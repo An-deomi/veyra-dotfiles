@@ -151,6 +151,14 @@ local terminals = "^(kitty|ghostty|[Kk]onsole|Alacritty|foot|gnome-terminal|xfce
 
 -- Terminals manage their own background alpha so terminal text stays 100% crisp.
 hl.window_rule({ match = { class = terminals }, opacity = "1.0 override" })
+hl.window_rule({
+    name = "veyra-floating-terminal",
+    match = { class = "^(veyra-floating-terminal|kitty-floating)$" },
+    float = true,
+    center = true,
+    size = { "monitor_w*0.58", "monitor_h*0.60" },
+    opacity = "1.0 override",
+})
 
 -- Per-app opacity rules controlled by Veyra Settings (defaults match Veyra's frosted glass balance).
 hl.window_rule({ match = { class = "^(firefox|zen-browser|zen|google-chrome|chromium|brave-browser|vivaldi-stable)$" }, opacity = appOpacityRule("app_opacity_browsers", 100) })

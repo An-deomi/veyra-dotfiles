@@ -410,8 +410,20 @@ def wrap_in_terminal(command: list[str], prefs: dict, floating: bool = False) ->
     if not terminal:
         print("No supported terminal was found. Install a terminal emulator or choose one in Veyra Settings.", file=sys.stderr)
         return 127
-    if floating and terminal == "kitty":
-        return spawn([terminal, "--class", "kitty-floating"])
+    if floating and not command:
+        if terminal == "foot":
+            return spawn([terminal, "--app-id=veyra-floating-terminal"])
+        if terminal == "kitty":
+            return spawn([terminal, "--class", "veyra-floating-terminal"])
+        if terminal == "alacritty":
+            return spawn([terminal, "--class", "veyra-floating-terminal"])
+        if terminal == "ghostty":
+            return spawn([terminal, "--class=veyra-floating-terminal"])
+        if terminal == "wezterm":
+            return spawn([terminal, "start", "--class", "veyra-floating-terminal"])
+        if shutil.which("hyprctl"):
+            return spawn(["hyprctl", "dispatch", "exec", f"[float; center; size 58% 60%] {terminal}"])
+        return spawn([terminal])
     if not command:
         return spawn([terminal])
 
