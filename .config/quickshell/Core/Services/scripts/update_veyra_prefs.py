@@ -13,6 +13,15 @@ ALLOWED = {
     "shadow_glow_enabled",
     "shadow_glow_mode",
     "shadow_glow_opacity",
+    "border_style",
+    "border_angle",
+    "app_opacity_browsers",
+    "app_opacity_discord",
+    "app_opacity_spotify",
+    "app_opacity_telegram",
+    "app_opacity_dolphin",
+    "app_opacity_editors",
+    "app_opacity_media",
     "anim_curve",
     "anim_window_style",
     "anim_workspace_style",
@@ -92,6 +101,15 @@ def main():
             elif key == "screen_shader":
                 if value not in ("none", "vibrance", "bloom", "film-grain", "crt", "warm"):
                     raise ValueError("Invalid screen_shader")
+            elif key == "border_style":
+                if value not in ("gradient", "accent", "complementary", "subtle"):
+                    raise ValueError("border_style must be gradient, accent, complementary, or subtle")
+            elif key == "border_angle":
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 360:
+                    raise ValueError("border_angle must be an integer from 0 to 360")
+            elif key.startswith("app_opacity_"):
+                if isinstance(value, bool) or not isinstance(value, int) or not 50 <= value <= 100:
+                    raise ValueError(f"{key} must be an integer from 50 to 100")
 
         config_home = Path(
             os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))

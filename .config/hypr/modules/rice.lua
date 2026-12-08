@@ -54,18 +54,32 @@ local shaderName = veyraPrefs.screen_shader or "none"
 local candidateShader = validShaders[shaderName] and (configHome .. "/hypr/shaders/" .. shaderName .. ".glsl") or ""
 local shaderPath = (candidateShader ~= "" and readableFile(candidateShader)) and candidateShader or ""
 
+local borderStyle = veyraPrefs.border_style or "gradient"
+local borderAngle = tonumber(veyraPrefs.border_angle)
+if borderAngle == nil then borderAngle = 45 end
+if borderAngle < 0 then borderAngle = 0 end
+if borderAngle > 360 then borderAngle = 360 end
+
+local activeBorderConfig
+if borderStyle == "accent" then
+    activeBorderConfig = colors.accent_alpha
+elseif borderStyle == "complementary" then
+    activeBorderConfig = colors.accent_complementary_alpha
+elseif borderStyle == "subtle" then
+    activeBorderConfig = colors.border_alpha
+else
+    activeBorderConfig = {
+        colors = { colors.accent_alpha, colors.accent_complementary_alpha },
+        angle = borderAngle,
+    }
+end
+
 -- ## Look -------------------------------------------------------------------
 hl.config({
     general = {
-        -- Accent -> complementary gradient, follows the wallpaper palette.
-        ["col.active_border"] = {
-            colors = { colors.accent_alpha, colors.accent_complementary_alpha },
-            angle = 45,
-        },
+        ["col.active_border"] = activeBorderConfig,
     },
     decoration = {
-        dim_inactive = true,
-        dim_strength = 0.05,
         screen_shader = shaderPath,
         shadow = {
             color = activeShadowColor,

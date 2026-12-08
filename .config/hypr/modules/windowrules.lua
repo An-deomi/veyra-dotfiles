@@ -132,23 +132,34 @@ hl.window_rule({
     },
 })
 
--- Opacity & Frosted Glass Overrides
+-- Opacity & Frosted Glass Overrides (configurable via Veyra Settings -> Hyprland -> Per-App Opacity)
+local veyraPrefs = require("veyra_prefs")
+local function appOpacityRule(prefKey, defaultPct)
+    local pct = tonumber(veyraPrefs[prefKey])
+    if pct == nil then pct = defaultPct end
+    if pct < 50 then pct = 50 end
+    if pct > 100 then pct = 100 end
+    if pct >= 100 then
+        return "1.0 override"
+    end
+    local active = pct / 100.0
+    local inactive = math.max(0.50, active - 0.06)
+    return string.format("%.2f %.2f", active, inactive)
+end
+
 local terminals = "^(kitty|ghostty|[Kk]onsole|Alacritty|foot|gnome-terminal|xfce[0-9]?-terminal)$"
 
--- Keep browsers, terminals (they manage their own alpha), and media/image viewers crisp.
-hl.window_rule({ match = { class = "^(firefox|zen-browser|zen|google-chrome|chromium|brave-browser|vivaldi-stable)$" }, opacity = "1.0 override" })
+-- Terminals manage their own background alpha so terminal text stays 100% crisp.
 hl.window_rule({ match = { class = terminals }, opacity = "1.0 override" })
-hl.window_rule({ match = { class = "^(mpv|org\\.kde\\.haruna|.*plex.*|org\\.kde\\.gwenview|.*vlc.*)$" }, opacity = "1.0 override" })
 
--- Refined frosted glass translucency (active / inactive) for daily desktop apps.
-hl.window_rule({
-    match = { class = "^(org\\.kde\\.dolphin|[Ss]potify|discord|vesktop|org\\.telegram\\.desktop|telegram-desktop)$" },
-    opacity = "0.93 0.87",
-})
-hl.window_rule({
-    match = { class = "^(codium|VSCodium|code-oss|dev\\.zed\\.Zed)$" },
-    opacity = "0.95 0.90",
-})
+-- Per-app opacity rules controlled by Veyra Settings (defaults match Veyra's frosted glass balance).
+hl.window_rule({ match = { class = "^(firefox|zen-browser|zen|google-chrome|chromium|brave-browser|vivaldi-stable)$" }, opacity = appOpacityRule("app_opacity_browsers", 100) })
+hl.window_rule({ match = { class = "^(discord|vesktop)$" }, opacity = appOpacityRule("app_opacity_discord", 93) })
+hl.window_rule({ match = { class = "^([Ss]potify)$" }, opacity = appOpacityRule("app_opacity_spotify", 93) })
+hl.window_rule({ match = { class = "^(org\\.telegram\\.desktop|telegram-desktop)$" }, opacity = appOpacityRule("app_opacity_telegram", 93) })
+hl.window_rule({ match = { class = "^(org\\.kde\\.dolphin)$" }, opacity = appOpacityRule("app_opacity_dolphin", 93) })
+hl.window_rule({ match = { class = "^(codium|VSCodium|code-oss|dev\\.zed\\.Zed)$" }, opacity = appOpacityRule("app_opacity_editors", 95) })
+hl.window_rule({ match = { class = "^(mpv|org\\.kde\\.haruna|.*plex.*|org\\.kde\\.gwenview|.*vlc.*)$" }, opacity = appOpacityRule("app_opacity_media", 100) })
 
 -- Float Utility Windows with clean centered proportions
 local floatApps = {

@@ -12,8 +12,18 @@ AppContainer {
     id: root
 
     pageTitle: "Hyprland"
-    pageDescription: "One place for layout, window geometry, opacity, blur, shadows, animations and pointer behavior."
+    pageDescription: "One place for borders, gaps, per-app opacity, blur, shadows, shaders, animations, and layout."
     pageIcon: "monitor"
+
+    function borderStyleLabel(style) {
+        const labels = {
+            "gradient": "Gradient",
+            "accent": "Primary",
+            "complementary": "Secondary",
+            "subtle": "Subtle"
+        };
+        return labels[style] || "Gradient";
+    }
 
     Rectangle {
         Layout.fillWidth: true
@@ -69,6 +79,12 @@ AppContainer {
             }
 
             ThemeButton {
+                text: "Reload Hyprland"
+                enabled: HyprlandService.hyprPrefsLoaded
+                onClicked: HyprlandService.reloadCompositor()
+            }
+
+            ThemeButton {
                 text: "Refresh"
                 enabled: HyprlandService.hyprPrefsLoaded
                 onClicked: HyprlandService.reloadHyprPrefs()
@@ -80,6 +96,7 @@ AppContainer {
         title: "Layout & Workspace Behavior"
         icon: "layout-filled"
         badge: "LIVE"
+        summary: HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle"
         collapsible: true
 
         SettingSegmented {
@@ -324,8 +341,108 @@ AppContainer {
     }
 
     AppGroup {
-        title: "Window Geometry"
+        title: "Borders & Corners"
         icon: "window"
+        summary: HyprlandService.hyprBorderSize + "px · " + root.borderStyleLabel(SettingsService.hyprBorderStyle) + " · " + HyprlandService.hyprRounding + "px"
+        showReset: true
+        collapsible: true
+
+        SettingSpinBox {
+            label: "Border Thickness"
+            description: "Set the active and inactive window border width."
+            from: 0
+            to: 10
+            stepSize: 1
+            value: HyprlandService.hyprBorderSize
+            defaultValue: 2
+            suffix: "px"
+            onMoved: (value) => HyprlandService.hyprBorderSize = Math.round(value)
+        }
+
+        SettingSegmented {
+            label: "Active Border Style"
+            description: "Choose how the focused window's border is colored from your palette."
+            model: [
+                { "text": "Gradient", "value": "gradient" },
+                { "text": "Primary", "value": "accent" },
+                { "text": "Secondary", "value": "complementary" },
+                { "text": "Subtle", "value": "subtle" }
+            ]
+            currentValue: SettingsService.hyprBorderStyle
+            defaultValue: "gradient"
+            onActivated: (value) => SettingsService.hyprBorderStyle = value
+        }
+
+        SettingSpinBox {
+            label: "Border Gradient Angle"
+            description: "Direction of the two-color gradient around the active window."
+            visible: SettingsService.hyprBorderStyle === "gradient"
+            from: 0
+            to: 360
+            stepSize: 15
+            value: SettingsService.hyprBorderAngle
+            defaultValue: 45
+            suffix: "°"
+            onMoved: (value) => SettingsService.hyprBorderAngle = Math.round(value)
+        }
+
+        SettingToggle {
+            label: "Rotating Gradient Border"
+            description: "Continuously rotate the active window's accent gradient border."
+            visible: SettingsService.hyprBorderStyle === "gradient"
+            onToggled: (value) => SettingsService.hyprAnimBorderSpin = value
+            Binding on checked { value: SettingsService.hyprAnimBorderSpin }
+        }
+
+        SettingSpinBox {
+            label: "Border Spin Duration"
+            description: "Lower values spin the gradient border faster; higher values slow it down."
+            visible: SettingsService.hyprBorderStyle === "gradient" && SettingsService.hyprAnimBorderSpin
+            from: 15
+            to: 120
+            stepSize: 5
+            value: SettingsService.hyprAnimBorderSpeed
+            defaultValue: 60
+            onMoved: (value) => SettingsService.hyprAnimBorderSpeed = Math.round(value)
+        }
+
+        SettingToggle {
+            label: "Resize Windows on Border"
+            description: "Allow clicking and dragging window borders directly to resize."
+            onToggled: (value) => HyprlandService.hyprResizeOnBorder = value
+            Binding on checked { value: HyprlandService.hyprResizeOnBorder }
+        }
+
+        SettingSpinBox {
+            label: "Corner Rounding"
+            description: "Round the corners of application windows."
+            from: 0
+            to: 40
+            stepSize: 1
+            value: HyprlandService.hyprRounding
+            defaultValue: 16
+            suffix: "px"
+            onMoved: (value) => HyprlandService.hyprRounding = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Corner Squircle Power"
+            description: "2.0 is a standard circle; higher values (2.5–4.0) create smoother squircle corners."
+            from: 1.0
+            to: 4.0
+            stepSize: 0.1
+            decimals: 1
+            value: HyprlandService.hyprRoundingPower
+            defaultValue: 2.5
+            onMoved: (value) => HyprlandService.hyprRoundingPower = Number(value.toFixed(1))
+        }
+    }
+
+    AppGroup {
+        title: "Window Gaps"
+        icon: "layout-filled"
+        summary: HyprlandService.hyprGapsIn + "px in · " + HyprlandService.hyprGapsOut + "px out"
+        showReset: true
         collapsible: true
 
         SettingSpinBox {
@@ -351,40 +468,18 @@ AppContainer {
             suffix: "px"
             onMoved: (value) => HyprlandService.hyprGapsOut = Math.round(value)
         }
-
-        SettingSpinBox {
-            label: "Border Thickness"
-            description: "Set the active and inactive window border width."
-            from: 0
-            to: 10
-            stepSize: 1
-            value: HyprlandService.hyprBorderSize
-            defaultValue: 2
-            suffix: "px"
-            onMoved: (value) => HyprlandService.hyprBorderSize = Math.round(value)
-        }
-
-        SettingSpinBox {
-            label: "Corner Rounding"
-            description: "Round the corners of application windows."
-            from: 0
-            to: 40
-            stepSize: 1
-            value: HyprlandService.hyprRounding
-            defaultValue: 16
-            suffix: "px"
-            onMoved: (value) => HyprlandService.hyprRounding = Math.round(value)
-        }
     }
 
     AppGroup {
-        title: "Window Opacity"
+        title: "Window Opacity & Dimming"
         icon: "eye-off"
+        summary: HyprlandService.hyprActiveOpacity + "% / " + HyprlandService.hyprInactiveOpacity + "%" + (HyprlandService.hyprDimInactive ? " · Dim " + HyprlandService.hyprDimStrength + "%" : "")
+        showReset: true
         collapsible: true
 
         SettingSpinBox {
             label: "Focused Window"
-            description: "Opacity of the currently focused application."
+            description: "Default opacity of the currently focused application."
             from: 20
             to: 100
             stepSize: 5
@@ -396,20 +491,141 @@ AppContainer {
 
         SettingSpinBox {
             label: "Unfocused Windows"
-            description: "Opacity applied to windows that are not focused."
+            description: "Default opacity applied to windows that are not focused."
             from: 20
             to: 100
             stepSize: 5
             value: HyprlandService.hyprInactiveOpacity
-            defaultValue: 100
+            defaultValue: 95
             suffix: "%"
             onMoved: (value) => HyprlandService.hyprInactiveOpacity = Math.round(value)
+        }
+
+        SettingToggle {
+            label: "Dim Unfocused Windows"
+            description: "Subtly darken background windows to keep focus on the active window."
+            onToggled: (value) => HyprlandService.hyprDimInactive = value
+            Binding on checked { value: HyprlandService.hyprDimInactive }
+        }
+
+        SettingSpinBox {
+            label: "Dim Strength"
+            description: "How strongly unfocused windows are darkened."
+            visible: HyprlandService.hyprDimInactive
+            from: 0
+            to: 50
+            stepSize: 1
+            value: HyprlandService.hyprDimStrength
+            defaultValue: 5
+            suffix: "%"
+            onMoved: (value) => HyprlandService.hyprDimStrength = Math.round(value)
+        }
+    }
+
+    AppGroup {
+        title: "Per-App Opacity"
+        icon: "apps"
+        summary: "Zen " + SettingsService.appOpacityBrowsers + "% · Discord " + SettingsService.appOpacityDiscord + "%"
+        showReset: true
+        collapsible: true
+
+        SettingSpinBox {
+            label: "Browsers (Zen, Firefox, Chrome, Brave)"
+            description: "100% keeps web content opaque; lower values add frosted translucency."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacityBrowsers
+            defaultValue: 100
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacityBrowsers = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Discord & Vesktop"
+            description: "Active opacity for Discord and Vesktop (inactive windows dim by 6%)."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacityDiscord
+            defaultValue: 93
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacityDiscord = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Spotify"
+            description: "Active opacity for Spotify."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacitySpotify
+            defaultValue: 93
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacitySpotify = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Telegram"
+            description: "Active opacity for Telegram Desktop."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacityTelegram
+            defaultValue: 93
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacityTelegram = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Dolphin File Manager"
+            description: "Active opacity for KDE Dolphin."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacityDolphin
+            defaultValue: 93
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacityDolphin = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Code Editors (VSCodium, Code, Zed)"
+            description: "Active opacity for VSCodium, VS Code, and Zed."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacityEditors
+            defaultValue: 95
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacityEditors = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Media Players (mpv, VLC, Gwenview)"
+            description: "100% keeps videos and images crisp with accurate colors."
+            from: 50
+            to: 100
+            stepSize: 1
+            value: SettingsService.appOpacityMedia
+            defaultValue: 100
+            suffix: "%"
+            onMoved: (value) => SettingsService.appOpacityMedia = Math.round(value)
+        }
+
+        ThemedText {
+            Layout.fillWidth: true
+            text: "Terminals (Kitty, Foot) manage their own background transparency so text stays 100% sharp. For any other app, add a custom rule in Window Rules & Displays."
+            customSize: Constants.sizeXs + 1
+            color: Theme.muted
+            wrapMode: Text.WordWrap
         }
     }
 
     AppGroup {
         title: "Blur, Transparency & Shaders"
         icon: "window"
+        summary: (HyprlandService.hyprBlur ? "Blur " + HyprlandService.hyprBlurSize + "/" + HyprlandService.hyprBlurPasses : "Blur Off") + (SettingsService.hyprScreenShader !== "none" ? " · " + SettingsService.hyprScreenShader : "")
         collapsible: true
 
         SettingToggle {
@@ -447,6 +663,25 @@ AppContainer {
                 defaultValue: 4
                 onMoved: (value) => HyprlandService.hyprBlurPasses = Math.round(value)
             }
+
+            SettingSpinBox {
+                label: "Blur Vibrancy"
+                description: "Boost color saturation behind frosted translucent surfaces."
+                from: 0
+                to: 100
+                stepSize: 5
+                value: HyprlandService.hyprBlurVibrancy
+                defaultValue: 17
+                suffix: "%"
+                onMoved: (value) => HyprlandService.hyprBlurVibrancy = Math.round(value)
+            }
+
+            SettingToggle {
+                label: "Blur X-Ray"
+                description: "Floating windows blur the wallpaper directly instead of windows underneath (lower GPU usage)."
+                onToggled: (value) => HyprlandService.hyprBlurXray = value
+                Binding on checked { value: HyprlandService.hyprBlurXray }
+            }
         }
 
         SettingSegmented {
@@ -468,6 +703,7 @@ AppContainer {
     AppGroup {
         title: "Shadows & Accent Glow"
         icon: "sun"
+        summary: HyprlandService.hyprShadow ? (SettingsService.shadowGlowEnabled ? "Glow " + SettingsService.shadowGlowOpacity + "% · " + HyprlandService.hyprShadowRange + "px" : "Shadow " + HyprlandService.hyprShadowRange + "px") : "Off"
         collapsible: true
 
         SettingToggle {
@@ -544,6 +780,7 @@ AppContainer {
     AppGroup {
         title: "Animation & Motion"
         icon: "sparkles"
+        summary: HyprlandService.enableAnimations ? (SettingsService.hyprAnimCurve + " · " + HyprlandService.animationSpeedFactor.toFixed(1) + "x") : "Off"
         collapsible: true
 
         SettingToggle {
@@ -660,6 +897,7 @@ AppContainer {
     AppGroup {
         title: "Pointer & Focus Behavior"
         icon: "cursor-filled"
+        summary: HyprlandService.mouseFollowMouse !== 0 ? "Follow pointer" : "Click to focus"
         collapsible: true
 
         SettingToggle {

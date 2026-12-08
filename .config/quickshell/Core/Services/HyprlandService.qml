@@ -24,12 +24,18 @@ Item {
     property string wpCropGravity: "center"
     property bool hyprBlur: true
     property int hyprRounding: Constants.size3Xl
+    property real hyprRoundingPower: 2.5
     property int hyprActiveOpacity: 100
     property int hyprInactiveOpacity: 100
+    property bool hyprDimInactive: true
+    property int hyprDimStrength: 5
     property int hyprBlurSize: 6
     property int hyprBlurPasses: 4
+    property int hyprBlurVibrancy: 17
+    property bool hyprBlurXray: false
     property int hyprGapsIn: 4
     property int hyprGapsOut: 8
+    property bool hyprResizeOnBorder: true
     property string hyprLayout: "dwindle"
     property bool hyprPreserveSplit: true
     property bool dwindleSmartSplit: false
@@ -77,6 +83,13 @@ Item {
         if (!readHyprPrefsProc.running)
             readHyprPrefsProc.running = true;
 
+    }
+
+    function reloadCompositor() {
+        if (XdgPaths.safeTestMode)
+            return;
+        reloadCompositorProc.running = false;
+        reloadCompositorProc.running = true;
     }
 
     function checkFullscreen() {
@@ -225,12 +238,27 @@ Item {
             applyHyprlandSettings();
 
     }
+    onHyprRoundingPowerChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
     onHyprActiveOpacityChanged: {
         if (hyprPrefsLoaded && !isSyncing)
             applyHyprlandSettings();
 
     }
     onHyprInactiveOpacityChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
+    onHyprDimInactiveChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
+    onHyprDimStrengthChanged: {
         if (hyprPrefsLoaded && !isSyncing)
             applyHyprlandSettings();
 
@@ -245,12 +273,27 @@ Item {
             applyHyprlandSettings();
 
     }
+    onHyprBlurVibrancyChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
+    onHyprBlurXrayChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
     onHyprGapsInChanged: {
         if (hyprPrefsLoaded && !isSyncing)
             applyHyprlandSettings();
 
     }
     onHyprGapsOutChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
+    onHyprResizeOnBorderChanged: {
         if (hyprPrefsLoaded && !isSyncing)
             applyHyprlandSettings();
 
@@ -495,6 +538,7 @@ Item {
                     "gaps_in": hyprGapsIn,
                     "gaps_out": hyprGapsOut,
                     "border_size": hyprBorderSize,
+                    "resize_on_border": hyprResizeOnBorder,
                     "layout": hyprLayout
                 },
                 "dwindle": {
@@ -525,12 +569,17 @@ Item {
                 },
                 "decoration": {
                     "rounding": hyprRounding,
+                    "rounding_power": parseFloat(hyprRoundingPower.toFixed(1)),
                     "active_opacity": parseFloat(ao),
                     "inactive_opacity": parseFloat(io),
+                    "dim_inactive": hyprDimInactive,
+                    "dim_strength": parseFloat((hyprDimStrength / 100).toFixed(2)),
                     "blur": {
                         "enabled": hyprBlur,
                         "size": hyprBlurSize,
-                        "passes": hyprBlurPasses
+                        "passes": hyprBlurPasses,
+                        "vibrancy": parseFloat((hyprBlurVibrancy / 100).toFixed(2)),
+                        "xray": hyprBlurXray
                     },
                     "shadow": {
                         "enabled": hyprShadow,
@@ -659,6 +708,11 @@ Item {
 
     Process {
         id: patchUserPrefsProc
+    }
+
+    Process {
+        id: reloadCompositorProc
+        command: ["hyprctl", "reload"]
     }
 
     Process {
@@ -794,11 +848,20 @@ Item {
                         if (prefs["decoration:rounding"] !== undefined)
                             hyprRounding = prefs["decoration:rounding"];
 
+                        if (prefs["decoration:rounding_power"] !== undefined)
+                            hyprRoundingPower = Number(Number(prefs["decoration:rounding_power"]).toFixed(1));
+
                         if (prefs["decoration:active_opacity"] !== undefined)
                             hyprActiveOpacity = Math.round(prefs["decoration:active_opacity"] * 100);
 
                         if (prefs["decoration:inactive_opacity"] !== undefined)
                             hyprInactiveOpacity = Math.round(prefs["decoration:inactive_opacity"] * 100);
+
+                        if (prefs["decoration:dim_inactive"] !== undefined)
+                            hyprDimInactive = Boolean(prefs["decoration:dim_inactive"]);
+
+                        if (prefs["decoration:dim_strength"] !== undefined)
+                            hyprDimStrength = Math.round(prefs["decoration:dim_strength"] * 100);
 
                         if (prefs["decoration:blur:size"] !== undefined)
                             hyprBlurSize = prefs["decoration:blur:size"];
@@ -806,11 +869,20 @@ Item {
                         if (prefs["decoration:blur:passes"] !== undefined)
                             hyprBlurPasses = prefs["decoration:blur:passes"];
 
+                        if (prefs["decoration:blur:vibrancy"] !== undefined)
+                            hyprBlurVibrancy = Math.round(prefs["decoration:blur:vibrancy"] * 100);
+
+                        if (prefs["decoration:blur:xray"] !== undefined)
+                            hyprBlurXray = Boolean(prefs["decoration:blur:xray"]);
+
                         if (prefs["general:gaps_in"] !== undefined)
                             hyprGapsIn = prefs["general:gaps_in"];
 
                         if (prefs["general:gaps_out"] !== undefined)
                             hyprGapsOut = prefs["general:gaps_out"];
+
+                        if (prefs["general:resize_on_border"] !== undefined)
+                            hyprResizeOnBorder = Boolean(prefs["general:resize_on_border"]);
 
                         if (prefs["general:layout"] === "dwindle" || prefs["general:layout"] === "master")
                             hyprLayout = prefs["general:layout"];

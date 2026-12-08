@@ -15,8 +15,9 @@ local veyraPrefs = require("veyra_prefs")
 hl.config({
 	general = {
 		gaps_in = 4,
-		gaps_out = 10,
-		border_size = 1,
+		gaps_out = 8,
+		border_size = 4,
+		resize_on_border = true,
 		["col.active_border"] = colors.accent_alpha,
 		["col.inactive_border"] = colors.border_alpha,
 		allow_tearing = true, -- only applies to windows that request it (games)
@@ -37,12 +38,14 @@ hl.config({
 		},
 	},
 	decoration = {
-		rounding = 16,
+		rounding = 26,
 		rounding_power = 2.5,
-		active_opacity = 0.95,
-		inactive_opacity = 0.9,
+		active_opacity = 1,
+		inactive_opacity = 0.95,
+		dim_inactive = true,
+		dim_strength = 0.05,
 		blur = {
-			enabled = true,
+			enabled = false,
 			size = 6,
 			passes = 1,
 			new_optimizations = true,
@@ -51,7 +54,7 @@ hl.config({
 			noise = 0.0117,
 			contrast = 0.8916,
 			brightness = 0.8172,
-			vibrancy = 0.1696,
+			vibrancy = 0.17,
 			vibrancy_darkness = 0.0,
 			popups = false,
 			popups_ignorealpha = 0.2,
@@ -60,7 +63,7 @@ hl.config({
 		},
 		shadow = {
 			enabled = false,
-			range = 1,
+			range = 5,
 			render_power = 4,
 			offset = "0 4",
 			color = colors.shadow,

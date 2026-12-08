@@ -99,6 +99,15 @@ Item {
     property int hyprAnimBorderSpeed: 60
     property bool hyprAnimLayers: true
     property string hyprScreenShader: "none"
+    property string hyprBorderStyle: "gradient"
+    property int hyprBorderAngle: 45
+    property int appOpacityBrowsers: 100
+    property int appOpacityDiscord: 93
+    property int appOpacitySpotify: 93
+    property int appOpacityTelegram: 93
+    property int appOpacityDolphin: 93
+    property int appOpacityEditors: 95
+    property int appOpacityMedia: 100
     property bool uiSoundsEnabled: true
     property string lockScreenClockLayout: "horizontal"
     property string lockScreenClockWeight: "bold"
@@ -828,6 +837,15 @@ Item {
                 "hyprAnimBorderSpeed": settingsService.hyprAnimBorderSpeed,
                 "hyprAnimLayers": settingsService.hyprAnimLayers,
                 "hyprScreenShader": settingsService.hyprScreenShader,
+                "hyprBorderStyle": settingsService.hyprBorderStyle,
+                "hyprBorderAngle": settingsService.hyprBorderAngle,
+                "appOpacityBrowsers": settingsService.appOpacityBrowsers,
+                "appOpacityDiscord": settingsService.appOpacityDiscord,
+                "appOpacitySpotify": settingsService.appOpacitySpotify,
+                "appOpacityTelegram": settingsService.appOpacityTelegram,
+                "appOpacityDolphin": settingsService.appOpacityDolphin,
+                "appOpacityEditors": settingsService.appOpacityEditors,
+                "appOpacityMedia": settingsService.appOpacityMedia,
                 "uiSoundsEnabled": settingsService.uiSoundsEnabled,
                 "lockScreenClockLayout": settingsService.lockScreenClockLayout,
                 "lockScreenClockWeight": settingsService.lockScreenClockWeight,
@@ -1028,6 +1046,58 @@ Item {
         if (settingsService.settingsLoaded) {
             settingsService.saveSettings();
             settingsService.applyScreenShader();
+        }
+    }
+
+    onHyprBorderStyleChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onHyprBorderAngleChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacityBrowsersChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacityDiscordChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacitySpotifyChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacityTelegramChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacityDolphinChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacityEditorsChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onAppOpacityMediaChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+
+    function scheduleHyprRiceSync() {
+        if (!settingsLoaded || XdgPaths.safeTestMode)
+            return;
+        hyprRiceSyncTimer.restart();
+    }
+
+    Timer {
+        id: hyprRiceSyncTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            hyprRicePersistProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Core/Services/scripts/update_veyra_prefs.py",
+                JSON.stringify({
+                    "border_style": hyprBorderStyle,
+                    "border_angle": Math.max(0, Math.min(360, Math.round(hyprBorderAngle))),
+                    "app_opacity_browsers": Math.max(50, Math.min(100, Math.round(appOpacityBrowsers))),
+                    "app_opacity_discord": Math.max(50, Math.min(100, Math.round(appOpacityDiscord))),
+                    "app_opacity_spotify": Math.max(50, Math.min(100, Math.round(appOpacitySpotify))),
+                    "app_opacity_telegram": Math.max(50, Math.min(100, Math.round(appOpacityTelegram))),
+                    "app_opacity_dolphin": Math.max(50, Math.min(100, Math.round(appOpacityDolphin))),
+                    "app_opacity_editors": Math.max(50, Math.min(100, Math.round(appOpacityEditors))),
+                    "app_opacity_media": Math.max(50, Math.min(100, Math.round(appOpacityMedia)))
+                })
+            ];
+            hyprRicePersistProc.running = false;
+            hyprRicePersistProc.running = true;
+        }
+    }
+
+    Process {
+        id: hyprRicePersistProc
+        running: false
+        onExited: (exitCode) => {
+            if (exitCode === 0) {
+                shadowGlowReloadProc.running = false;
+                shadowGlowReloadProc.running = true;
+            }
         }
     }
 
@@ -1311,6 +1381,25 @@ Item {
 
                         if (["none", "vibrance", "bloom", "film-grain", "crt", "warm"].indexOf(prefs.hyprScreenShader) !== -1)
                             settingsService.hyprScreenShader = prefs.hyprScreenShader;
+
+                        if (["gradient", "accent", "complementary", "subtle"].indexOf(prefs.hyprBorderStyle) !== -1)
+                            settingsService.hyprBorderStyle = prefs.hyprBorderStyle;
+                        if (prefs.hyprBorderAngle !== undefined && isFinite(Number(prefs.hyprBorderAngle)))
+                            settingsService.hyprBorderAngle = Math.max(0, Math.min(360, Math.round(Number(prefs.hyprBorderAngle))));
+                        if (prefs.appOpacityBrowsers !== undefined && isFinite(Number(prefs.appOpacityBrowsers)))
+                            settingsService.appOpacityBrowsers = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityBrowsers))));
+                        if (prefs.appOpacityDiscord !== undefined && isFinite(Number(prefs.appOpacityDiscord)))
+                            settingsService.appOpacityDiscord = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityDiscord))));
+                        if (prefs.appOpacitySpotify !== undefined && isFinite(Number(prefs.appOpacitySpotify)))
+                            settingsService.appOpacitySpotify = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacitySpotify))));
+                        if (prefs.appOpacityTelegram !== undefined && isFinite(Number(prefs.appOpacityTelegram)))
+                            settingsService.appOpacityTelegram = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityTelegram))));
+                        if (prefs.appOpacityDolphin !== undefined && isFinite(Number(prefs.appOpacityDolphin)))
+                            settingsService.appOpacityDolphin = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityDolphin))));
+                        if (prefs.appOpacityEditors !== undefined && isFinite(Number(prefs.appOpacityEditors)))
+                            settingsService.appOpacityEditors = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityEditors))));
+                        if (prefs.appOpacityMedia !== undefined && isFinite(Number(prefs.appOpacityMedia)))
+                            settingsService.appOpacityMedia = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityMedia))));
 
                         if (prefs.uiSoundsEnabled !== undefined)
                             settingsService.uiSoundsEnabled = Boolean(prefs.uiSoundsEnabled);
