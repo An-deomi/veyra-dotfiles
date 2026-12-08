@@ -39,9 +39,9 @@ AppWindow {
     // internal tab references created by previous Veyra versions.
     property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp, desktopWidgetsComp]
     property int activeTab: 0
-    property bool allGroupsCollapsed: false
+    property bool allGroupsCollapsed: true
     readonly property var navOrder: [0, 17, 8, 1, 21, 15, 18, 19, 2, 16, 5, 6, 9, 20, 11, 13, 14, 4, 12, 10, 7]
-    onActiveTabChanged: allGroupsCollapsed = false
+    onActiveTabChanged: allGroupsCollapsed = true
     readonly property var tabMetadata: ({
         "0": {
             "title": "Appearance",

@@ -18,7 +18,7 @@ Card {
     // Titled groups fold like folders by default; pages that want a fixed
     // section can still set collapsible: false.
     property bool collapsible: root.title !== ""
-    property bool expanded: true
+    property bool expanded: !root.collapsible
     // Opt-in per group: only worth showing where the children declare defaults.
     property bool showReset: false
     // Flat groups render as plain sub-sections (no card/border) inside a parent group.

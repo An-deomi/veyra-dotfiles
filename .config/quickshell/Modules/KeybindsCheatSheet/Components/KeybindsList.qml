@@ -67,6 +67,7 @@ ColumnLayout {
                 icon: "keyboard"
                 badge: (modelData.binds ? modelData.binds.length : 0) + " binds"
                 showBadge: true
+                expanded: true
 
                 Repeater {
                     model: modelData.binds
