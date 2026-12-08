@@ -1,0 +1,182 @@
+-- Rice extras: gradient borders, dimming, extra animations, gestures,
+-- dropdown terminal and app -> workspace placement.
+-- Loaded last from hyprland.lua. Remove the require line to disable it all.
+
+local home = os.getenv("HOME") or ""
+local configHome = os.getenv("XDG_CONFIG_HOME")
+if not configHome or configHome == "" then
+    configHome = home .. "/.config"
+end
+local ok, colors = pcall(dofile, configHome .. "/hypr/colors.local.lua")
+if not ok or type(colors) ~= "table" then
+    colors = require("colors")
+end
+
+local veyraPrefs = require("veyra_prefs")
+local glowEnabled = veyraPrefs.shadow_glow_enabled
+if glowEnabled == nil then
+    glowEnabled = true
+end
+local glowMode = veyraPrefs.shadow_glow_mode or "accent"
+local glowOpacity = tonumber(veyraPrefs.shadow_glow_opacity) or 80
+if glowOpacity < 5 then glowOpacity = 5 end
+if glowOpacity > 100 then glowOpacity = 100 end
+
+local function withAlpha(colorStr, pct)
+    local hex = tostring(colorStr or ""):match("([0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]+)")
+    if not hex or #hex < 6 then
+        return colors.accent_alpha
+    end
+    local rgb = hex:sub(1, 6)
+    local a = math.floor((pct / 100) * 255 + 0.5)
+    return string.format("rgba(%s%02x)", rgb, a)
+end
+
+local baseGlow = (glowMode == "complementary") and colors.accent_complementary or colors.accent
+local activeShadowColor = glowEnabled and withAlpha(baseGlow, glowOpacity) or colors.shadow
+
+local validShaders = {
+    vibrance = true,
+    bloom = true,
+    ["film-grain"] = true,
+    crt = true,
+    warm = true,
+}
+local function readableFile(path)
+    local f = io.open(path, "r")
+    if not f then
+        return false
+    end
+    f:close()
+    return true
+end
+local shaderName = veyraPrefs.screen_shader or "none"
+local candidateShader = validShaders[shaderName] and (configHome .. "/hypr/shaders/" .. shaderName .. ".glsl") or ""
+local shaderPath = (candidateShader ~= "" and readableFile(candidateShader)) and candidateShader or ""
+
+-- ## Look -------------------------------------------------------------------
+hl.config({
+    general = {
+        -- Accent -> complementary gradient, follows the wallpaper palette.
+        ["col.active_border"] = {
+            colors = { colors.accent_alpha, colors.accent_complementary_alpha },
+            angle = 45,
+        },
+    },
+    decoration = {
+        dim_inactive = true,
+        dim_strength = 0.05,
+        screen_shader = shaderPath,
+        shadow = {
+            color = activeShadowColor,
+            color_inactive = colors.shadow,
+        },
+    },
+})
+
+-- ## Animations -------------------------------------------------------------
+local animCurve = veyraPrefs.anim_curve or "overshot"
+local animWinStyle = veyraPrefs.anim_window_style or "popin 80%"
+local animWsStyle = veyraPrefs.anim_workspace_style or "slide"
+local animSpeedFactor = tonumber(veyraPrefs.anim_speed_factor) or 1.0
+if animSpeedFactor < 0.2 then animSpeedFactor = 0.2 end
+if animSpeedFactor > 3.0 then animSpeedFactor = 3.0 end
+
+local borderSpin = veyraPrefs.anim_border_spin
+if borderSpin == nil then borderSpin = true end
+local borderSpeed = tonumber(veyraPrefs.anim_border_speed) or 60
+local layersAnim = veyraPrefs.anim_layers
+if layersAnim == nil then layersAnim = true end
+
+-- Battery-aware eye candy: any `hyprctl reload` on battery (wallpaper change,
+-- settings change) would otherwise undo Veyra's eco rules. Keep the spinning
+-- border off and blur light while unplugged; full effects return on AC.
+local function onBattery()
+    for _, name in ipairs({ "AC", "ACAD", "ADP0", "ADP1", "AC0" }) do
+        local f = io.open("/sys/class/power_supply/" .. name .. "/online", "r")
+        if f then
+            local v = f:read("*l")
+            f:close()
+            return v == "0"
+        end
+    end
+    return false
+end
+if onBattery() then
+    borderSpin = false
+    hl.config({ decoration = { blur = { passes = 1 } } })
+end
+
+local function scaledSpeed(base)
+    local s = math.floor((base / animSpeedFactor) + 0.5)
+    if s < 1 then s = 1 end
+    if s > 20 then s = 20 end
+    return s
+end
+
+hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
+hl.curve("snappy", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
+hl.curve("spring", { type = "bezier", points = { { 0.22, 1.35 }, { 0.36, 1.0 } } })
+-- Material-style emphasized curves: decelerate for things arriving,
+-- accelerate for things leaving (exits should feel lighter than entries).
+hl.curve("emphasizedDecel", { type = "bezier", points = { { 0.05, 0.7 }, { 0.1, 1.0 } } })
+hl.curve("emphasizedAccel", { type = "bezier", points = { { 0.3, 0.0 }, { 0.8, 0.15 } } })
+
+hl.animation({ leaf = "windowsIn", enabled = true, speed = scaledSpeed(4), bezier = animCurve, style = animWinStyle })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = scaledSpeed(2), bezier = "emphasizedAccel", style = animWinStyle })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = scaledSpeed(4), bezier = animCurve })
+hl.animation({ leaf = "fade", enabled = true, speed = scaledSpeed(3), bezier = "emphasizedDecel" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = scaledSpeed(2), bezier = "emphasizedAccel" })
+hl.animation({ leaf = "fadeDim", enabled = true, speed = scaledSpeed(4), bezier = "ease" })
+hl.animation({ leaf = "border", enabled = true, speed = scaledSpeed(3), bezier = "emphasizedDecel" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = scaledSpeed(5), bezier = animCurve, style = animWsStyle })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = scaledSpeed(5), bezier = animCurve, style = "slidevert" })
+hl.animation({ leaf = "borderangle", enabled = borderSpin, speed = borderSpeed, bezier = "linear", style = "loop" })
+hl.animation({ leaf = "layers", enabled = layersAnim, speed = scaledSpeed(3), bezier = animCurve, style = "popin 90%" })
+hl.animation({ leaf = "fadeLayers", enabled = layersAnim, speed = scaledSpeed(3), bezier = "ease" })
+hl.animation({ leaf = "layersOut", enabled = layersAnim, speed = scaledSpeed(2), bezier = "emphasizedAccel", style = "popin 95%" })
+hl.animation({ leaf = "fadeLayersOut", enabled = layersAnim, speed = scaledSpeed(2), bezier = "emphasizedAccel" })
+
+-- ## Touchpad gestures ------------------------------------------------------
+hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
+-- ## Dropdown terminal (SUPER + `) ------------------------------------------
+hl.window_rule({
+    match = { class = "^(dropterm)$" },
+    float = true,
+    size = { "monitor_w*0.70", "monitor_h*0.60" },
+    move = { "monitor_w*0.15", "monitor_h*0.06" },
+    workspace = "special:term",
+})
+hl.bind("SUPER + grave", function()
+    local hasDropterm = false
+    for _, win in ipairs(hl.get_windows()) do
+        if win.class == "dropterm" then
+            hasDropterm = true
+            break
+        end
+    end
+    if not hasDropterm then
+        hl.exec_cmd([[sh -c 'if command -v kitty >/dev/null 2>&1; then exec kitty --class dropterm; elif command -v foot >/dev/null 2>&1; then exec foot --app-id=dropterm; elif command -v alacritty >/dev/null 2>&1; then exec alacritty --class dropterm; fi']])
+    end
+    hl.dispatch(hl.dsp.workspace.toggle_special("term"))
+end)
+
+-- ## App -> workspace placement ---------------------------------------------
+hl.window_rule({ match = { class = "^(discord|vesktop|org\\.telegram\\.desktop|telegram-desktop)$" }, workspace = "3 silent" })
+hl.window_rule({ match = { class = "^([Ss]potify)$" }, workspace = "4 silent" })
+
+-- Smart single-window gaps removed: gaps are now uniform (see userprefs.lua)
+-- so windows do not jump when a second window opens.
+
+-- ## Hide sensitive windows from screen sharing / OBS / portals
+hl.window_rule({
+    match = { class = "^(proton-pass|Proton Pass|org\\.keepassxc\\.KeePassXC|bitwarden|Bitwarden|1Password|org\\.telegram\\.desktop|telegram-desktop)$" },
+    no_screen_share = true,
+})
+
+-- ## Night Light (hyprsunset) ------------------------------------------------
+hl.bind("SUPER + ALT + N", hl.dsp.exec_cmd("qs ipc call nightLight toggle"))
+
+-- ## Screen Shader Cycle -----------------------------------------------------
+hl.bind("SUPER + ALT + H", hl.dsp.exec_cmd("qs ipc call screenShader cycle"))

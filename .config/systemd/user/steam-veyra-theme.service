@@ -1,0 +1,12 @@
+[Unit]
+Description=Live Veyra dynamic theme sync for Steam CEF
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/steam-veyra-theme --daemon
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

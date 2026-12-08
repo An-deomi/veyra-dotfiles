@@ -1,0 +1,73 @@
+palette = "quickshell"
+add_newline = false
+format = "$directory$git_branch$git_status$character"
+right_format = "$cmd_duration$python$nodejs$rust$golang$jobs"
+
+[directory]
+style = "bold accent"
+truncation_length = 3
+truncate_to_repo = true
+truncation_symbol = "…/"
+read_only = " 󰌾"
+read_only_style = "red"
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = " "
+style = "bold accentcomplementary"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "accentcomplementary"
+format = "([$all_status$ahead_behind]($style) )"
+conflicted = "="
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕"
+modified = "!"
+staged = "+"
+untracked = "?"
+deleted = "✘"
+stashed = "≡"
+
+[cmd_duration]
+min_time = 2000
+style = "muted"
+format = "[ $duration]($style) "
+
+[python]
+symbol = " "
+style = "muted"
+format = "[$symbol($version)]($style) "
+
+[nodejs]
+symbol = " "
+style = "muted"
+format = "[$symbol($version)]($style) "
+
+[rust]
+symbol = " "
+style = "muted"
+format = "[$symbol($version)]($style) "
+
+[golang]
+symbol = " "
+style = "muted"
+format = "[$symbol($version)]($style) "
+
+[jobs]
+symbol = " "
+style = "accentcomplementary"
+
+[character]
+success_symbol = "[❯](bold accent)"
+error_symbol = "[❯](bold red)"
+vimcmd_symbol = "[❮](bold accentcomplementary)"
+
+# --- Quickshell Palette ---
+[palettes.quickshell]
+bg = "0"
+fg = "15"
+accent = "74"
+accentcomplementary = "179"
+muted = "244"

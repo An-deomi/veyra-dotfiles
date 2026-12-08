@@ -1,0 +1,560 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs.Core
+import qs.Core.Components
+import qs.Core.Services
+import qs.Modules.Settings.Components
+
+AppContainer {
+    id: root
+
+    pageTitle: "Theme Studio"
+    pageDescription: "Build, preview, and save Veyra color palettes."
+    pageIcon: "palette"
+    property color draftBg: Theme.opaqueBg
+    property color draftFg: Theme.fg
+    property color draftAccent: Theme.accent
+    property color draftComplementary: Theme.accentComplementary
+    property string presetName: ""
+    property string statusText: ""
+    property var savedPresets: []
+
+    function syncDraft() {
+        draftBg = Theme.opaqueBg;
+        draftFg = Theme.fg;
+        draftAccent = Theme.accent;
+        draftComplementary = Theme.accentComplementary;
+    }
+
+    function applyDraft() {
+        Theme.generateFromWallpaper = false;
+        Theme.applyScheme({
+            name: "Custom",
+            bg: String(draftBg),
+            fg: String(draftFg),
+            accent: String(draftAccent),
+            accentComplementary: String(draftComplementary)
+        });
+        statusText = "Custom palette applied. Wallpaper automation is paused until you enable it again.";
+    }
+
+    function applyWallpaperVariant(dark) {
+        if (!Theme.wallpaperColors || !Theme.wallpaperColors.dark || !Theme.wallpaperColors.light) {
+            statusText = "Generate a wallpaper palette first by enabling Dynamic Colors.";
+            return;
+        }
+        Theme.applyWallpaperTheme(dark);
+        syncDraft();
+        statusText = dark ? "Wallpaper dark palette applied." : "Wallpaper light palette applied.";
+    }
+
+    function savePreset() {
+        const name = presetName.trim();
+        if (!name) {
+            statusText = "Enter a name for this palette.";
+            return;
+        }
+        const palette = {
+            bg: String(draftBg),
+            fg: String(draftFg),
+            accent: String(draftAccent),
+            accentComplementary: String(draftComplementary)
+        };
+        presetActionMode = "save";
+        presetActionProcess.command = ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "save", name, JSON.stringify(palette)];
+        presetActionProcess.running = true;
+    }
+
+    function loadPreset(preset) {
+        if (!preset)
+            return;
+        Theme.generateFromWallpaper = false;
+        Theme.applyScheme({
+            name: preset.name,
+            bg: preset.bg,
+            fg: preset.fg,
+            accent: preset.accent,
+            accentComplementary: preset.accentComplementary
+        });
+        syncDraft();
+        statusText = "Applied " + preset.name + ".";
+    }
+
+    function deletePreset(id) {
+        presetActionMode = "delete";
+        presetActionProcess.command = ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "delete", id];
+        presetActionProcess.running = true;
+    }
+
+    function exportCurrentPalette(path) {
+        const palette = {
+            bg: String(draftBg),
+            fg: String(draftFg),
+            accent: String(draftAccent),
+            accentComplementary: String(draftComplementary)
+        };
+        presetActionMode = "export";
+        presetActionProcess.command = ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "export", Theme.currentScheme || "Custom", JSON.stringify(palette), path];
+        presetActionProcess.running = true;
+    }
+
+    function reloadPresets() {
+        if (!presetListProcess.running)
+            presetListProcess.running = true;
+    }
+
+    function updatePresets(raw) {
+        try {
+            const items = JSON.parse(raw || "[]");
+            root.savedPresets = Array.isArray(items) ? items : [];
+        } catch (error) {
+            root.statusText = "Could not read saved palettes: " + error;
+        }
+    }
+
+    Component.onCompleted: {
+        syncDraft();
+        reloadPresets();
+    }
+
+    Connections {
+        target: Theme
+        function onThemeApplied() {
+            if (!bgDialog.visible && !fgDialog.visible && !accentDialog.visible && !complementDialog.visible)
+                root.syncDraft();
+        }
+    }
+
+    Process {
+        id: presetListProcess
+        command: ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "list"]
+        stdout: StdioCollector { id: presetListOutput }
+        stderr: StdioCollector { id: presetListError }
+        onExited: function(exitCode) {
+            if (exitCode === 0)
+                root.updatePresets(presetListOutput.text);
+            else
+                root.statusText = presetListError.text || "Could not load saved palettes.";
+        }
+    }
+
+    property string presetActionMode: ""
+    Process {
+        id: presetActionProcess
+        command: []
+        stdout: StdioCollector { id: presetActionOutput }
+        stderr: StdioCollector { id: presetActionError }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                if (root.presetActionMode === "delete")
+                    root.statusText = "Palette deleted.";
+                else if (root.presetActionMode === "export")
+                    root.statusText = "Palette exported.";
+                else if (root.presetActionMode === "import")
+                    root.statusText = "Palette imported.";
+                else
+                    root.statusText = "Palette saved.";
+                if (root.presetActionMode === "save")
+                    root.presetName = "";
+                if (root.presetActionMode !== "export")
+                    root.reloadPresets();
+            } else {
+                root.statusText = presetActionError.text || "Palette operation failed.";
+            }
+        }
+    }
+
+    ColorDialog { id: bgDialog; title: "Background color"; selectedColor: root.draftBg; onAccepted: root.draftBg = selectedColor }
+    ColorDialog { id: fgDialog; title: "Foreground color"; selectedColor: root.draftFg; onAccepted: root.draftFg = selectedColor }
+    ColorDialog { id: accentDialog; title: "Accent color"; selectedColor: root.draftAccent; onAccepted: root.draftAccent = selectedColor }
+    ColorDialog { id: complementDialog; title: "Complementary accent"; selectedColor: root.draftComplementary; onAccepted: root.draftComplementary = selectedColor }
+
+    FileDialog {
+        id: importPaletteDialog
+        title: "Import Veyra palette"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
+        onAccepted: {
+            root.presetActionMode = "import";
+            presetActionProcess.command = ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "import", selectedFile.toLocalFile()];
+            presetActionProcess.running = true;
+        }
+    }
+
+    FileDialog {
+        id: exportPaletteDialog
+        title: "Export Veyra palette"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "json"
+        nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
+        onAccepted: root.exportCurrentPalette(selectedFile.toLocalFile())
+    }
+
+    AppGroup {
+        title: "Wallpaper Palette"
+        icon: "picture"
+        SettingToggle {
+            label: "Dynamic Colors"
+            description: "Regenerate the palette when the wallpaper changes."
+            checked: Theme.generateFromWallpaper
+            onToggled: (checked) => {
+                Theme.generateFromWallpaper = checked;
+                Theme.saveScheme();
+                if (checked && WallpaperManager.currentWallpaperPath !== "")
+                    Theme.generateTheme(WallpaperManager.currentWallpaperPath);
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeXs
+            ThemeButton {
+                text: "Apply Dark Palette"
+                enabled: Theme.wallpaperColors && Theme.wallpaperColors.dark
+                onClicked: root.applyWallpaperVariant(true)
+            }
+            ThemeButton {
+                text: "Apply Light Palette"
+                enabled: Theme.wallpaperColors && Theme.wallpaperColors.light
+                onClicked: root.applyWallpaperVariant(false)
+            }
+            Item { Layout.fillWidth: true }
+            ThemeButton {
+                text: "Regenerate"
+                enabled: WallpaperManager.currentWallpaperPath !== ""
+                onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
+            }
+        }
+        RowLayout {
+            visible: Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+            Repeater {
+                model: [
+                    {label: "Dark", value: Theme.wallpaperColors ? Theme.wallpaperColors.dark : null},
+                    {label: "Light", value: Theme.wallpaperColors ? Theme.wallpaperColors.light : null}
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 52
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Constants.sizeMd
+                        anchors.rightMargin: Constants.sizeMd
+                        spacing: Constants.sizeSm
+
+                        ThemedText {
+                            text: modelData.label
+                            customSize: Constants.sizeSm
+                            font.weight: Font.DemiBold
+                            color: Theme.fg
+                            Layout.fillWidth: true
+                        }
+
+                        Row {
+                            spacing: 6
+                            Layout.alignment: Qt.AlignVCenter
+                            Repeater {
+                                model: modelData.value ? [modelData.value.bg, modelData.value.fg, modelData.value.accent, modelData.value.accentComplementary] : []
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    width: 24
+                                    height: 24
+                                    radius: Chrome.radiusSm
+                                    color: modelData
+                                    border.width: Chrome.borderWidth
+                                    border.color: Chrome.borderColor
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    AppGroup {
+        title: "Custom Color Editor"
+        icon: "palette"
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: Constants.sizeSm
+            rowSpacing: Constants.sizeSm
+            Repeater {
+                model: [
+                    {label: "Background", color: root.draftBg, dialog: 0},
+                    {label: "Foreground", color: root.draftFg, dialog: 1},
+                    {label: "Accent", color: root.draftAccent, dialog: 2},
+                    {label: "Complementary", color: root.draftComplementary, dialog: 3}
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 58
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Constants.sizeMd
+                        anchors.rightMargin: Constants.sizeSm + 2
+                        spacing: Constants.sizeSm + 2
+
+                        Rectangle {
+                            Layout.preferredWidth: 32
+                            Layout.preferredHeight: 32
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Chrome.radiusSm
+                            color: modelData.color
+                            border.width: Chrome.borderWidth
+                            border.color: Chrome.borderColor
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 2
+                            ThemedText {
+                                text: modelData.label
+                                customSize: Constants.sizeSm
+                                font.weight: Font.DemiBold
+                                color: Theme.fg
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                            ThemedText {
+                                text: String(modelData.color).toUpperCase()
+                                customSize: Constants.sizeXs + 1
+                                font.features: ({ "tnum": 1 })
+                                color: Theme.muted
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        ThemeButton {
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 68
+                            implicitHeight: 32
+                            text: "Edit"
+                            onClicked: {
+                                if (modelData.dialog === 0) bgDialog.open();
+                                else if (modelData.dialog === 1) fgDialog.open();
+                                else if (modelData.dialog === 2) accentDialog.open();
+                                else complementDialog.open();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 92
+            radius: Chrome.radiusLg
+            color: root.draftBg
+            border.color: Qt.rgba(root.draftAccent.r, root.draftAccent.g, root.draftAccent.b, 0.85)
+            border.width: 2
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Constants.sizeLg
+                anchors.rightMargin: Constants.sizeLg
+                spacing: Constants.sizeMd
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 3
+                    ThemedText {
+                        text: "Veyra Preview"
+                        color: root.draftFg
+                        customSize: Constants.sizeMd + 1
+                        font.bold: true
+                        Layout.fillWidth: true
+                    }
+                    ThemedText {
+                        text: "Your custom palette in action"
+                        color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.7)
+                        customSize: Constants.sizeXs + 2
+                        Layout.fillWidth: true
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 82
+                    Layout.preferredHeight: 34
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Chrome.radiusMd
+                    color: root.draftAccent
+                    ThemedText {
+                        anchors.centerIn: parent
+                        text: "Accent"
+                        color: root.draftBg
+                        customSize: Constants.sizeXs + 2
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: 14
+                    color: root.draftComplementary
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+            ThemeButton { primary: true; text: "Apply Palette"; onClicked: root.applyDraft() }
+            ThemeButton { text: "Discard Changes"; onClicked: root.syncDraft() }
+            Item { Layout.fillWidth: true }
+        }
+    }
+
+    AppGroup {
+        title: "Saved Palettes"
+        icon: "layers"
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+            ThemeButton { text: "Import JSON"; onClicked: importPaletteDialog.open() }
+            ThemeButton { text: "Export Current"; onClicked: exportPaletteDialog.open() }
+            Item { Layout.fillWidth: true }
+            ThemedText {
+                text: root.savedPresets.length + " saved"
+                customSize: Constants.sizeXs + 1
+                font.features: ({ "tnum": 1 })
+                color: Theme.muted
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+            VeyraTextField {
+                id: presetNameField
+                Layout.fillWidth: true
+                placeholderText: "Name this palette…"
+                text: root.presetName
+                onTextChanged: root.presetName = text
+                color: Theme.fg
+            }
+            ThemeButton { primary: true; text: "Save Palette"; enabled: root.presetName.trim() !== "" && !presetActionProcess.running; onClicked: root.savePreset() }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeXs
+            visible: root.savedPresets.length > 0
+            Repeater {
+                model: root.savedPresets
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 54
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Constants.sizeMd
+                        anchors.rightMargin: Constants.sizeSm + 2
+                        spacing: Constants.sizeMd
+
+                        Row {
+                            spacing: 5
+                            Layout.alignment: Qt.AlignVCenter
+                            Repeater {
+                                model: [modelData.bg, modelData.fg, modelData.accent, modelData.accentComplementary]
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    width: 18
+                                    height: 18
+                                    radius: 6
+                                    color: modelData
+                                    border.width: Chrome.borderWidth
+                                    border.color: Chrome.borderColor
+                                }
+                            }
+                        }
+
+                        ThemedText {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: modelData.name
+                            customSize: Constants.sizeSm
+                            font.weight: Font.DemiBold
+                            color: Theme.fg
+                            elide: Text.ElideRight
+                        }
+
+                        ThemeButton {
+                            implicitHeight: 32
+                            text: "Apply"
+                            onClicked: root.loadPreset(modelData)
+                        }
+
+                        ThemeButton {
+                            implicitHeight: 32
+                            text: "Delete"
+                            onClicked: {
+                                deleteConfirmDialog.presetId = modelData.id;
+                                deleteConfirmDialog.presetName = modelData.name;
+                                deleteConfirmDialog.open();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ThemedText {
+            visible: root.savedPresets.length === 0
+            text: "No saved palettes yet. Apply a custom palette and save it here."
+            customSize: Constants.sizeXs + 1
+            color: Theme.muted
+        }
+        ThemedText { text: root.statusText; visible: text !== ""; customSize: Constants.sizeXs + 1; color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    }
+
+    Dialog {
+        id: deleteConfirmDialog
+        property string presetId: ""
+        property string presetName: ""
+        anchors.centerIn: Overlay.overlay
+        width: 380
+        title: "Delete palette?"
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: root.deletePreset(presetId)
+        contentItem: Item {
+            implicitWidth: 340
+            implicitHeight: deleteConfirmText.implicitHeight + 16
+            ThemedText {
+                id: deleteConfirmText
+                anchors.fill: parent
+                anchors.margins: 8
+                text: "Delete '" + deleteConfirmDialog.presetName + "'? This cannot be undone."
+                color: Theme.fg
+                customSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+}

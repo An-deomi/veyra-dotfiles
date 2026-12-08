@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+USER_HOME="${HOME}"
+if [[ "${EUID:-$(id -u)}" -eq 0 && -n "${SUDO_USER:-}" ]]; then
+    USER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+fi
+
+STAGE_DIR="$USER_HOME/.local/share/veyra/sddm-theme"
+SYSTEM_DIR="/usr/share/sddm/themes/veyra-glass"
+SCHEME_JSON="$USER_HOME/.local/state/veyra/colorscheme.json"
+CURRENT_WP_FILE="$USER_HOME/.cache/current_wallpaper"
+WP_DIR="$USER_HOME/Pictures/Wallpapers"
+
+WP_PATH=""
+if command -v awww >/dev/null 2>&1; then
+    WP_PATH="$(awww query 2>/dev/null | sed -n 's/.*currently displaying: image: //p' | head -n1 || true)"
+fi
+if [[ -z "$WP_PATH" && -f "$CURRENT_WP_FILE" ]]; then
+    WP_NAME="$(head -n1 "$CURRENT_WP_FILE" | tr -d '\r\n')"
+    if [[ -n "$WP_NAME" ]]; then
+        [[ "$WP_NAME" = /* ]] && WP_PATH="$WP_NAME" || WP_PATH="$WP_DIR/$WP_NAME"
+    fi
+fi
+
+if [[ -n "$WP_PATH" && -f "$WP_PATH" ]]; then
+    cp -f "$WP_PATH" "$STAGE_DIR/background.jpg"
+    echo "Updated staged SDDM wallpaper from: $WP_PATH"
+fi
+
+if [[ -f "$USER_HOME/.face" ]]; then
+    cp -f "$USER_HOME/.face" "$STAGE_DIR/avatar.jpg"
+fi
+
+python3 - "$SCHEME_JSON" "$STAGE_DIR/theme.conf" <<'PYEOF'
+import json, sys, pathlib
+
+scheme_path = pathlib.Path(sys.argv[1])
+conf_path = pathlib.Path(sys.argv[2])
+
+bg = "#08080c"
+fg = "#f0eff4"
+accent = "#47688b"
+comp = "#8a4562"
+
+if scheme_path.is_file():
+    try:
+        data = json.loads(scheme_path.read_text(encoding="utf-8"))
+        bg = str(data.get("opaqueBg") or data.get("bg") or bg)
+        fg = str(data.get("fg") or fg)
+        accent = str(data.get("accent") or accent)
+        comp = str(data.get("accentComplementary") or comp)
+    except Exception:
+        pass
+
+conf_path.write_text(
+    "[General]\n"
+    "background=background.jpg\n"
+    "font=Geist\n"
+    f"accent={accent}\n"
+    f"accentComplementary={comp}\n"
+    f"bg={bg}\n"
+    f"fg={fg}\n"
+    "clock24h=false\n",
+    encoding="utf-8",
+)
+PYEOF
+
+if [[ "${EUID:-$(id -u)}" -eq 0 && -d "$SYSTEM_DIR" ]]; then
+    install -m 0644 "$STAGE_DIR/theme.conf" "$SYSTEM_DIR/theme.conf"
+    [[ -f "$STAGE_DIR/background.jpg" ]] && install -m 0644 "$STAGE_DIR/background.jpg" "$SYSTEM_DIR/background.jpg"
+    [[ -f "$STAGE_DIR/avatar.jpg" ]] && install -m 0644 "$STAGE_DIR/avatar.jpg" "$SYSTEM_DIR/avatar.jpg"
+    echo "Synced into $SYSTEM_DIR"
+else
+    echo "Updated staged theme in $STAGE_DIR (run with sudo to push to $SYSTEM_DIR)"
+fi
