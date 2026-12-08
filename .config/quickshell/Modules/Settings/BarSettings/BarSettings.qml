@@ -40,6 +40,7 @@ AppContainer {
         title: "Shell Appearance"
         icon: "palette"
         badge: "VEYRA"
+        summary: Math.round(SettingsService.shellBackgroundOpacity * 100) + "% opacity"
 
         SettingSpinBox {
             label: "Shell Background Opacity"
@@ -64,20 +65,179 @@ AppContainer {
     AppGroup {
         title: "Bar Style"
         icon: "bar"
+        summary: SettingsService.barStyle === "convex" ? "Convex" : "Island"
 
-        SettingSegmented {
-            label: "Style"
-            description: "Choose between Convex or Island"
-            model: [{
-                "text": "Convex",
-                "value": "convex"
-            }, {
-                "text": "Island",
-                "value": "island"
-            }]
-            currentValue: SettingsService.barStyle
-            onActivated: (value) => {
-                SettingsService.barStyle = value;
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeMd
+
+            Repeater {
+                model: [
+                    {
+                        id: "island",
+                        name: "Dynamic Island",
+                        subtitle: "Floating top capsules with gradient borders"
+                    },
+                    {
+                        id: "convex",
+                        name: "Convex Bar",
+                        subtitle: "Connected notched bar and screen bezel frame"
+                    }
+                ]
+
+                delegate: Rectangle {
+                    id: styleCard
+                    required property var modelData
+                    readonly property bool selected: SettingsService.barStyle === modelData.id
+
+                    Layout.fillWidth: true
+                    implicitHeight: 132
+                    radius: Chrome.radiusMd
+                    color: selected ? Chrome.accentTint : (cardHover.hovered ? Theme.bgTertiary : Theme.bgSecondary)
+                    border.width: selected ? 1.5 : Chrome.borderWidth
+                    border.color: selected ? Theme.accent : (cardHover.hovered ? Theme.muted : Chrome.borderColor)
+
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Constants.sizeSm
+                        spacing: Constants.sizeXs
+
+                        // Mini desktop silhouette preview
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: Chrome.radiusSm
+                            color: Theme.opaqueBg
+                            border.width: modelData.id === "convex" ? 2 : 1
+                            border.color: modelData.id === "convex"
+                                ? (styleCard.selected ? Theme.accent : Chrome.borderColor)
+                                : Chrome.borderColor
+                            clip: true
+
+                            // Island silhouette: 3 floating pills
+                            Row {
+                                visible: modelData.id === "island"
+                                anchors.top: parent.top
+                                anchors.topMargin: 8
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 6
+
+                                Rectangle {
+                                    width: 28; height: 10; radius: 5
+                                    color: Theme.bgSecondary
+                                    border.width: 1
+                                    border.color: styleCard.selected ? Theme.accent : Theme.muted
+                                }
+                                Rectangle {
+                                    width: 56; height: 10; radius: 5
+                                    color: Theme.bgSecondary
+                                    border.width: 1
+                                    border.color: styleCard.selected ? Theme.accentComplementary : Theme.muted
+                                }
+                                Rectangle {
+                                    width: 34; height: 10; radius: 5
+                                    color: Theme.bgSecondary
+                                    border.width: 1
+                                    border.color: styleCard.selected ? Theme.accent : Theme.muted
+                                }
+                            }
+
+                            // Convex silhouette: full-width top bar + centered notch
+                            Item {
+                                visible: modelData.id === "convex"
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 16
+
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    height: 10
+                                    color: Theme.bgSecondary
+                                }
+                                Rectangle {
+                                    anchors.top: parent.top
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: 64
+                                    height: 15
+                                    radius: 6
+                                    color: Theme.bgSecondary
+                                    border.width: 1
+                                    border.color: styleCard.selected ? Theme.accent : Theme.muted
+                                }
+                            }
+
+                            // Subtle wallpaper window hint inside mini preview
+                            Row {
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 8
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 6
+                                opacity: 0.45
+
+                                Rectangle {
+                                    width: 54; height: 28; radius: 4
+                                    color: Theme.bgSecondary
+                                    border.width: 1
+                                    border.color: styleCard.selected ? Chrome.accentTintStrong : Chrome.borderColor
+                                }
+                                Rectangle {
+                                    width: 38; height: 28; radius: 4
+                                    color: Theme.bgSecondary
+                                    border.width: 1
+                                    border.color: Chrome.borderColor
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeXs
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                ThemedText {
+                                    text: modelData.name
+                                    customSize: Constants.sizeSm
+                                    font.weight: Font.DemiBold
+                                    color: styleCard.selected ? Theme.accent : Theme.fg
+                                }
+
+                                ThemedText {
+                                    text: modelData.subtitle
+                                    customSize: 10
+                                    color: Theme.muted
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            Rectangle {
+                                visible: styleCard.selected
+                                width: 18; height: 18; radius: 9
+                                color: Theme.accent
+
+                                SvgIcon {
+                                    anchors.centerIn: parent
+                                    icon: "check"
+                                    iconSize: 11
+                                    iconColor: Theme.opaqueBg
+                                    flat: true
+                                }
+                            }
+                        }
+                    }
+
+                    HoverHandler { id: cardHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: SettingsService.barStyle = styleCard.modelData.id }
+                }
             }
         }
 

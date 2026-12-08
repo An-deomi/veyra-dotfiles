@@ -92,6 +92,13 @@ AppContainer {
     property string themeStatusSummary: ""
     property int themeStatusFailedCount: 0
     property string themeStatusFailedNames: ""
+    readonly property int enabledAppThemeCount: (SettingsService.appThemeZenBrowserEnabled ? 1 : 0)
+        + (SettingsService.appThemeSpicetifyEnabled ? 1 : 0)
+        + (SettingsService.appThemeHeroicEnabled ? 1 : 0)
+        + (SettingsService.appThemePapirusEnabled ? 1 : 0)
+        + (SettingsService.appThemeTelegramEnabled ? 1 : 0)
+        + (SettingsService.appThemeVSCodiumEnabled ? 1 : 0)
+        + (SettingsService.appThemeSteamEnabled ? 1 : 0)
 
     function parseThemeStatus(raw) {
         try {
@@ -318,6 +325,7 @@ AppContainer {
         title: "Dynamic Theme Appliers"
         icon: "palette"
         badge: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 controls"
+        summary: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 appliers"
         showDividers: false
 
         RowLayout {
@@ -488,6 +496,7 @@ AppContainer {
         title: "App Themes"
         icon: "color-palette"
         badge: "6 integrations"
+        summary: appearanceRoot.enabledAppThemeCount + " active"
         columns: 2
         collapsible: true
         expanded: false
@@ -581,6 +590,7 @@ AppContainer {
         title: "Custom App Templates"
         icon: "code"
         badge: "GitHub + local"
+        summary: customTemplateModel.count + " imported"
         showDividers: false
 
         ThemedText {
@@ -595,22 +605,12 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeXs
 
-            VeyraTextField {
+            ThemedTextField {
                 id: customTemplateSourceField
                 Layout.fillWidth: true
                 enabled: !customTemplateActionProcess.running
                 placeholderText: "GitHub template-folder URL or local path"
-                selectByMouse: true
-                color: Theme.fg
-                background: Rectangle {
-                    implicitHeight: 36
-                    color: Theme.isDark
-                        ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.68)
-                        : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.82)
-                    radius: Constants.sizeSm
-                    border.width: customTemplateSourceField.activeFocus ? 1.5 : 1
-                    border.color: customTemplateSourceField.activeFocus ? Theme.accent : (customTemplateSourceField.hovered ? Theme.muted : Theme.border)
-                }
+                showSubmitHint: false
             }
 
             ThemeButton {
@@ -630,40 +630,20 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeXs
 
-            VeyraTextField {
+            ThemedTextField {
                 id: customTemplateNameField
                 Layout.fillWidth: true
                 enabled: !customTemplateActionProcess.running
                 placeholderText: "Name (optional — auto-detected)"
-                selectByMouse: true
-                color: Theme.fg
-                background: Rectangle {
-                    implicitHeight: 36
-                    color: Theme.isDark
-                        ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.68)
-                        : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.82)
-                    radius: Constants.sizeSm
-                    border.width: customTemplateNameField.activeFocus ? 1.5 : 1
-                    border.color: customTemplateNameField.activeFocus ? Theme.accent : (customTemplateNameField.hovered ? Theme.muted : Theme.border)
-                }
+                showSubmitHint: false
             }
 
-            VeyraTextField {
+            ThemedTextField {
                 id: customTemplateOutputField
                 Layout.fillWidth: true
                 enabled: !customTemplateActionProcess.running
                 placeholderText: "Output path (standalone file only)"
-                selectByMouse: true
-                color: Theme.fg
-                background: Rectangle {
-                    implicitHeight: 36
-                    color: Theme.isDark
-                        ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.68)
-                        : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.82)
-                    radius: Constants.sizeSm
-                    border.width: customTemplateOutputField.activeFocus ? 1.5 : 1
-                    border.color: customTemplateOutputField.activeFocus ? Theme.accent : (customTemplateOutputField.hovered ? Theme.muted : Theme.border)
-                }
+                showSubmitHint: false
             }
         }
 
@@ -754,6 +734,7 @@ AppContainer {
     AppGroup {
         title: "System Fonts"
         icon: "font"
+        summary: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x"
 
         ThemedSelect {
             id: fontSelect

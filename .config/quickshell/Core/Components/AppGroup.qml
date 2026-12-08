@@ -10,6 +10,9 @@ Card {
     property string title: ""
     property string icon: ""
     property string badge: ""
+    // Concise live state shown on the header (ideal when sections start collapsed),
+    // e.g. "Island", "Auto · Standard", "Geist · 1.00x", "22 synced".
+    property string summary: ""
     property bool showDividers: true
     // Gap around each divider. Kept as one value so the dividers cannot drift
     // away from the rows they separate.
@@ -38,11 +41,15 @@ Card {
     }
 
     Layout.fillWidth: true
-    contentPadding: root.flat ? 0 : Constants.sizeLg
+    contentPadding: root.flat ? 0 : (root.collapsible && !root.expanded ? Constants.sizeMd : Constants.sizeLg)
     cardRadius: Chrome.radiusLg
     useBorder: !root.flat
-    borderColor: Chrome.borderColor
+    borderColor: (root.collapsible && root.expanded) ? Chrome.accentTintStrong : (headerHover.hovered && root.collapsible ? Theme.muted : Chrome.borderColor)
     backgroundColor: root.flat ? "transparent" : Theme.bgSecondary
+
+    Behavior on borderColor {
+        ColorAnimation { duration: Constants.animFast }
+    }
 
     ColumnLayout {
         id: mainLayout
@@ -82,9 +89,17 @@ Card {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     radius: Chrome.radiusSm
-                    color: Chrome.accentTint
+                    color: (root.collapsible && root.expanded) ? Chrome.accentTintStrong : Chrome.accentTint
                     border.width: Chrome.borderWidth
-                    border.color: Chrome.accentTintStrong
+                    border.color: (root.collapsible && root.expanded) ? Theme.accent : Chrome.accentTintStrong
+
+                    Behavior on color {
+                        ColorAnimation { duration: Constants.animFast }
+                    }
+
+                    Behavior on border.color {
+                        ColorAnimation { duration: Constants.animFast }
+                    }
 
                     SvgIcon {
                         anchors.centerIn: parent
@@ -102,6 +117,29 @@ Card {
                     color: Theme.fg
                     elide: Text.ElideRight
                     Layout.fillWidth: true
+                }
+
+                Rectangle {
+                    visible: root.summary !== "" && (!root.collapsible || !root.expanded)
+                    radius: height / 2
+                    implicitWidth: Math.min(240, summaryLabel.implicitWidth + Constants.sizeSm * 2)
+                    implicitHeight: 24
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
+                    Layout.alignment: Qt.AlignVCenter
+
+                    ThemedText {
+                        id: summaryLabel
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, parent.width - Constants.sizeSm * 2)
+                        text: root.summary
+                        customSize: Constants.sizeXs + 1
+                        color: Theme.muted
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                        font.features: ({ "tnum": 1 })
+                    }
                 }
 
                 SvgIconButton {

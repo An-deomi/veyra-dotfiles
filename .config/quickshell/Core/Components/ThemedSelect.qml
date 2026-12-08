@@ -13,6 +13,7 @@ SettingRowTemplate {
     property var model: []
     property int currentIndex: 0
     property int comboWidth: 160
+    property bool autoFitWidth: true
     property string fallbackText: "Auto"
     property var iconMap: ({
     })
@@ -21,6 +22,20 @@ SettingRowTemplate {
     property bool searchable: false
     property int defaultIndex: -1
     property var _filteredModel: root.model
+
+    readonly property int computedComboWidth: {
+        if (!root.autoFitWidth || !root.model || root.model.length === 0)
+            return root.comboWidth;
+        let maxChars = 0;
+        for (let i = 0; i < root.model.length; i++) {
+            const raw = String(root.model[i]);
+            const label = (root.textMap && root.textMap[raw]) ? String(root.textMap[raw]) : raw;
+            if (label.length > maxChars)
+                maxChars = label.length;
+        }
+        const estimated = Math.round(maxChars * 7.6 * SettingsService.fontScale) + 46;
+        return Math.max(root.comboWidth, Math.min(250, estimated));
+    }
 
     signal activated(int index)
 
@@ -57,7 +72,7 @@ SettingRowTemplate {
         z: 10
         opacity: root.enabled ? 1 : 0.5
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-        implicitWidth: root.comboWidth
+        implicitWidth: root.computedComboWidth
         implicitHeight: Constants.size3Xl
 
         ToolTip.text: internalCombo.displayText

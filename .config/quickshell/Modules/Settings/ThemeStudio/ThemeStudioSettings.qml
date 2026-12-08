@@ -72,6 +72,15 @@ AppContainer {
         return best;
     }
 
+    function contrastName(value) {
+        const snapped = snappedContrast(value);
+        for (let i = 0; i < contrastOptions.length; i++) {
+            if (contrastOptions[i].value === snapped)
+                return contrastOptions[i].text;
+        }
+        return "Standard";
+    }
+
     Timer {
         id: schemeReapplyTimer
         interval: 450
@@ -253,6 +262,150 @@ AppContainer {
     AppGroup {
         title: "Wallpaper Palette"
         icon: "picture"
+        summary: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: livePreviewCol.implicitHeight + Constants.sizeMd * 2
+            radius: Chrome.radiusMd
+            color: Theme.opaqueBg
+            border.width: Chrome.borderWidth
+            border.color: Chrome.accentTintStrong
+
+            ColumnLayout {
+                id: livePreviewCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: Constants.sizeMd
+                spacing: Constants.sizeSm
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeSm
+
+                    ThemedText {
+                        text: "Active Palette"
+                        customSize: Constants.sizeXs + 1
+                        font.weight: Font.DemiBold
+                        color: Theme.fg
+                    }
+
+                    Rectangle {
+                        implicitHeight: 22
+                        implicitWidth: samplePillText.implicitWidth + 16
+                        radius: height / 2
+                        color: Chrome.accentTint
+                        border.width: 1
+                        border.color: Theme.accent
+
+                        ThemedText {
+                            id: samplePillText
+                            anchors.centerIn: parent
+                            text: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
+                            customSize: Constants.sizeXs
+                            font.weight: Font.DemiBold
+                            color: Theme.accent
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        implicitHeight: 22
+                        implicitWidth: sampleBtnText.implicitWidth + 16
+                        radius: Chrome.radiusSm
+                        color: Theme.accent
+
+                        ThemedText {
+                            id: sampleBtnText
+                            anchors.centerIn: parent
+                            text: "Primary"
+                            customSize: Constants.sizeXs
+                            font.weight: Font.Bold
+                            color: Theme.opaqueBg
+                        }
+                    }
+
+                    Rectangle {
+                        implicitHeight: 22
+                        implicitWidth: sampleCompText.implicitWidth + 16
+                        radius: Chrome.radiusSm
+                        color: Theme.accentComplementary
+
+                        ThemedText {
+                            id: sampleCompText
+                            anchors.centerIn: parent
+                            text: "Accent 2"
+                            customSize: Constants.sizeXs
+                            font.weight: Font.Bold
+                            color: Theme.opaqueBg
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeXs
+
+                    Repeater {
+                        model: [
+                            { label: "Surface", swatch: Theme.opaqueBg },
+                            { label: "Text", swatch: Theme.fg },
+                            { label: "Primary", swatch: Theme.accent },
+                            { label: "Complementary", swatch: Theme.accentComplementary }
+                        ]
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            radius: Chrome.radiusSm
+                            color: Theme.bgSecondary
+                            border.width: Chrome.borderWidth
+                            border.color: Chrome.borderColor
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: 8
+
+                                Rectangle {
+                                    width: 18
+                                    height: 18
+                                    radius: 5
+                                    color: modelData.swatch
+                                    border.width: 1
+                                    border.color: Chrome.borderColor
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+
+                                    ThemedText {
+                                        text: modelData.label
+                                        customSize: 10
+                                        font.weight: Font.DemiBold
+                                        color: Theme.fg
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+
+                                    ThemedText {
+                                        text: String(modelData.swatch).toUpperCase()
+                                        customSize: 9
+                                        color: Theme.muted
+                                        font.features: ({ "tnum": 1 })
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         SettingToggle {
             label: "Dynamic Colors"
             description: "Regenerate the palette when the wallpaper changes."
@@ -367,6 +520,7 @@ AppContainer {
     AppGroup {
         title: "Custom Color Editor"
         icon: "palette"
+        summary: Theme.currentScheme || "Custom"
         GridLayout {
             Layout.fillWidth: true
             columns: 2
@@ -513,6 +667,7 @@ AppContainer {
     AppGroup {
         title: "Saved Palettes"
         icon: "layers"
+        summary: root.savedPresets.length + " saved"
         RowLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm

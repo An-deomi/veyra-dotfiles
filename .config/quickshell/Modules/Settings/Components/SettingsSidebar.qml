@@ -14,6 +14,38 @@ AppSidebar {
     // Individual controls matching the query, from Scripts/settings/search_settings.py.
     property var settingMatches: []
 
+    function shortSchemeLabel(raw) {
+        const map = {
+            "auto": "Auto",
+            "scheme-fidelity": "Fidelity",
+            "scheme-tonal-spot": "Tonal",
+            "scheme-expressive": "Expressive",
+            "scheme-vibrant": "Vibrant",
+            "scheme-content": "Content",
+            "scheme-neutral": "Neutral",
+            "scheme-monochrome": "Mono",
+            "scheme-rainbow": "Rainbow",
+            "scheme-fruit-salad": "Fruit"
+        };
+        return map[raw] || "Auto";
+    }
+
+    function navStatusFor(tabId) {
+        if (tabId === 1)
+            return SettingsService.barStyle === "convex" ? "Convex" : "Island";
+        if (tabId === 17)
+            return shortSchemeLabel(SettingsService.matugenSchemeType);
+        if (tabId === 10 && SettingsService.notificationsDndEnabled)
+            return "DND";
+        if (tabId === 13) {
+            const p = SettingsService.powerProfile || "";
+            if (p === "performance") return "Perf";
+            if (p === "power-saver") return "Eco";
+            if (p === "balanced") return "Bal";
+        }
+        return "";
+    }
+
     signal tabClicked(int index)
     signal settingClicked(int page, string label, string group)
 
@@ -299,12 +331,13 @@ AppSidebar {
                             Layout.fillWidth: true
                             Layout.leftMargin: Constants.sizeSm
                             Layout.rightMargin: Constants.sizeSm
-                            Layout.preferredHeight: 38
+                            Layout.preferredHeight: 35
 
                             SidebarNavRow {
                                 anchors.fill: parent
                                 iconName: navItem.modelData.icon
                                 labelText: navItem.modelData.label
+                                statusText: sidebarRoot.navStatusFor(navItem.modelData.id)
                                 isActive: sidebarRoot.activeTab === navItem.modelData.id
                                 onRowClicked: sidebarRoot.tabClicked(navItem.modelData.id)
                             }

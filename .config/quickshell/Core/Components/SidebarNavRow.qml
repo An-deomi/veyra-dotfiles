@@ -14,7 +14,7 @@ Rectangle {
     signal rowClicked()
 
     Layout.fillWidth: true
-    Layout.preferredHeight: 38
+    Layout.preferredHeight: 35
     radius: Chrome.radiusMd
     scale: tapHandler.pressed ? 0.985 : 1
     color: isActive ? Chrome.accentTint : (hoverHandler.hovered ? Theme.bgTertiary : "transparent")
