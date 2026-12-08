@@ -12,9 +12,11 @@ if str(THEME_DIR) not in sys.path:
     sys.path.insert(0, str(THEME_DIR))
 
 from gio_gtk4_reload.build import ensure_built
+from core import io_utils, post_actions, status_report
 import custom_template_manager
+import generate_theme
 import matugen_palette
-from theme_appliers import gtk, kcolorscheme
+from theme_appliers import gtk, kcolorscheme, sddm_stage
 
 
 SAMPLE_COLORS = {
@@ -242,6 +244,69 @@ print(f"{initial}|{after}")
         colors["is_dark"] = False
         rendered_light = custom_template_manager.render_text('<* if mode == "dark" *>DARK<* else *>LIGHT<* endif *>', colors)
         self.assertEqual(rendered_light, "LIGHT")
+
+    def test_core_io_status_report_and_json_merge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = tmp_path / "config.json"
+            cfg.write_text('{"userSettings": {"themeMode": "THEME_MODE_DARK", "customThemeSeedsDark": {"primary": "#111111"}}, "other": true}\n', encoding="utf-8")
+            src = b'{"userSettings": {"customThemeSeedsDark": {"primary": "#85d1ec"}, "customThemeSeedsLight": {"primary": "#00677e"}}}'
+            updated, init_new = post_actions.run_json_merge(
+                src, cfg, section_key="userSettings", merge_keys=("customThemeSeedsDark", "customThemeSeedsLight")
+            )
+            self.assertTrue(updated)
+            self.assertFalse(init_new)
+            self.assertTrue((tmp_path / "config.json.veyra-backup").is_file())
+            merged = io_utils.read_json_dict(cfg)
+            self.assertEqual(merged["other"], True)
+            self.assertEqual(merged["userSettings"]["themeMode"], "THEME_MODE_DARK")
+            self.assertEqual(merged["userSettings"]["customThemeSeedsDark"]["primary"], "#85d1ec")
+
+            # Second identical merge should be a no-op.
+            updated2, _ = post_actions.run_json_merge(
+                src, cfg, section_key="userSettings", merge_keys=("customThemeSeedsDark", "customThemeSeedsLight")
+            )
+            self.assertFalse(updated2)
+
+            # StatusReport writes valid JSON summary.
+            rep = status_report.StatusReport(tmp_path)
+            rep.record("applier", "GTK", "ok", "", 12.3)
+            rep.record("custom", "Foot", "unchanged", "0 updated")
+            rep.record("app", "Steam", "failed", "offline")
+            out_path = rep.save()
+            self.assertIsNotNone(out_path)
+            saved = io_utils.read_json_dict(out_path)
+            self.assertEqual(saved["summary"]["ok"], 1)
+            self.assertEqual(saved["summary"]["unchanged"], 1)
+            self.assertEqual(saved["summary"]["failed"], 1)
+
+    def test_sddm_stage_and_wallpaper_extraction_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            stage_dir = tmp_path / ".local/share/veyra/sddm-theme"
+            stage_dir.mkdir(parents=True)
+            (stage_dir / "Main.qml").write_text("// stub\n", encoding="utf-8")
+            with patch.dict(os.environ, {"HOME": str(tmp_path), "XDG_DATA_HOME": str(tmp_path / ".local/share"), "XDG_STATE_HOME": str(tmp_path / ".local/state"), "XDG_CACHE_HOME": str(tmp_path / ".cache")}):
+                self.assertTrue(sddm_stage.apply(str(tmp_path), SAMPLE_COLORS))
+                conf = (stage_dir / "theme.conf").read_text(encoding="utf-8")
+                self.assertIn("accent=#f2f2f2", conf)
+                self.assertIn("accentComplementary=#d4d4d4", conf)
+                # Identical re-run returns False (unchanged).
+                self.assertFalse(sddm_stage.apply(str(tmp_path), SAMPLE_COLORS))
+
+                # Wallpaper extraction cache hit + invalidation on file change.
+                wp = tmp_path / "wall.png"
+                wp.write_bytes(b"fake-image-v1")
+                key, hit = generate_theme._load_cached_extraction(str(wp))
+                self.assertIsNotNone(key)
+                self.assertIsNone(hit)
+                generate_theme._save_cached_extraction(key, True, {"bg": "#000000"}, {"bg": "#ffffff"})
+                _key2, hit2 = generate_theme._load_cached_extraction(str(wp))
+                self.assertIsNotNone(hit2)
+                self.assertEqual(hit2["dark"]["bg"], "#000000")
+                wp.write_bytes(b"fake-image-v2-longer")
+                _key3, hit3 = generate_theme._load_cached_extraction(str(wp))
+                self.assertIsNone(hit3)
 
 
 if __name__ == "__main__":

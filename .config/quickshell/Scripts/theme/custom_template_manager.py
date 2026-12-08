@@ -23,6 +23,8 @@ from typing import Any
 
 sys.dont_write_bytecode = True
 
+from core.io_utils import atomic_write_bytes
+from core.post_actions import run_builtin_actions_for_outputs
 from xdg_paths import cache_home, config_home, data_home, is_live_session, state_home
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -1167,41 +1169,24 @@ def sha256(data: bytes) -> str:
 
 def atomic_write(path: Path, data: bytes, *, durable: bool = True) -> None:
     """Atomically write generated files; skip identical content."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.is_file():
-        try:
-            if path.read_bytes() == data:
-                return
-        except OSError:
-            pass
-    fd, tmp_name = tempfile.mkstemp(prefix=".veyra-template-", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            # Template outputs are reproducible; skip the per-file fsync for
-            # those outputs to avoid dozens of synchronous disk barriers per
-            # wallpaper update. Metadata writes keep durable=True by default.
-            if durable:
-                os.fsync(stream.fileno())
-        os.replace(tmp_name, path)
-    except Exception:
-        try: os.unlink(tmp_name)
-        except OSError: pass
-        raise
+    atomic_write_bytes(path, data, mode=0o600, durable=durable, skip_if_unchanged=True)
 
 
-def apply_enabled(home: str, colors: dict[str, Any]) -> None:
+def apply_enabled(home: str, colors: dict[str, Any], report: Any = None) -> None:
     _bind_home(home)
     live_session = is_live_session(HOME)
     for folder in iter_template_folders():
         meta = read_json(folder / "template.json")
         if not isinstance(meta, dict):
             continue
+        display_name = str(meta.get("name", folder.name))
         try:
             folder, meta = template_folder(str(meta.get("id", "")))
+            display_name = str(meta.get("name", meta.get("id", folder.name)))
             state = read_template_state(folder, meta)
             if not state.get("enabled"):
+                if report is not None:
+                    report.record("custom", display_name, "skipped", "disabled")
                 continue
             outputs = prepare_render(meta, folder, colors)
             backups = state.setdefault("backups", {})
@@ -1240,194 +1225,23 @@ def apply_enabled(home: str, colors: dict[str, Any]) -> None:
                     metadata_changed = True
             if metadata_changed:
                 save_template_state(str(meta.get("id", folder.name)), state)
-            # VEYRA_FOOT_LIVE_COLORS_V2: push the freshly rendered palette to running Foot PTYs.
-            foot_theme_path = (CONFIG_HOME / "foot/themes/noctalia").resolve()
-            foot_theme_content = next(
-                (content for target, content in outputs if target.resolve() == foot_theme_path),
-                None,
+            run_builtin_actions_for_outputs(
+                HOME,
+                CONFIG_HOME,
+                outputs,
+                changed_paths,
+                live_session,
+                emit,
+                declarative_actions=meta.get("post_actions") if isinstance(meta.get("post_actions"), list) else None,
             )
-            foot_theme_changed = any(
-                target.resolve() == foot_theme_path and target.resolve() in changed_paths
-                for target, _content in outputs
-            )
-            if live_session and foot_theme_content is not None and foot_theme_changed:
-                try:
-                    import configparser
-                    import os
-                    import re
-                    import subprocess
-
-                    parser = configparser.ConfigParser(interpolation=None, strict=False)
-                    parser.read_string(foot_theme_content.decode("utf-8"))
-                    if not parser.has_section("colors-dark"):
-                        raise ValueError("generated Foot theme has no [colors-dark] section")
-                    foot_colors = parser["colors-dark"]
-
-                    def foot_color(key: str) -> str:
-                        raw = foot_colors.get(key, "").strip()
-                        value = raw.split()[0].lstrip("#") if raw else ""
-                        if not re.fullmatch(r"[0-9a-fA-F]{6}", value):
-                            raise ValueError(f"invalid or missing Foot color {key}={raw!r}")
-                        return "#" + value
-
-                    # Foot supports OSC 4 (ANSI palette), 10/11 (default fg/bg),
-                    # 12 (cursor), and 17/19 (selection colors).
-                    sequences = [
-                        f"\x1b]10;{foot_color('foreground')}\x1b\\",
-                        f"\x1b]11;{foot_color('background')}\x1b\\",
-                    ]
-                    for color_index in range(16):
-                        key = f"regular{color_index}" if color_index < 8 else f"bright{color_index - 8}"
-                        sequences.append(f"\x1b]4;{color_index};{foot_color(key)}\x1b\\")
-                    for extra_index in (16, 17, 74, 179, 244):
-                        extra_key = str(extra_index)
-                        if extra_key in foot_colors:
-                            sequences.append(f"\x1b]4;{extra_index};{foot_color(extra_key)}\x1b\\")
-
-                    cursor_parts = foot_colors.get("cursor", "").split()
-                    if len(cursor_parts) >= 2:
-                        cursor_color = cursor_parts[1].lstrip("#")
-                        if re.fullmatch(r"[0-9a-fA-F]{6}", cursor_color):
-                            sequences.append(f"\x1b]12;#{cursor_color}\x1b\\")
-                    sequences.extend([
-                        f"\x1b]17;{foot_color('selection-background')}\x1b\\",
-                        f"\x1b]19;{foot_color('selection-foreground')}\x1b\\",
-                    ])
-                    payload = "".join(sequences).encode("ascii")
-
-                    # Map each Foot process to descendant shell TTYs. Writing OSC to the
-                    # slave PTY sends it to that terminal emulator, without typing into
-                    # the shell or restarting its session.
-                    ps_result = subprocess.run(
-                        ["ps", "-eo", "pid=,ppid=,comm=,tty="],
-                        capture_output=True,
-                        text=True,
-                        timeout=3,
-                        check=False,
-                    )
-                    if ps_result.returncode != 0:
-                        raise RuntimeError("could not inspect running terminal processes")
-
-                    processes = {}
-                    children = {}
-                    for line in ps_result.stdout.splitlines():
-                        fields = line.split(maxsplit=3)
-                        if len(fields) != 4:
-                            continue
-                        try:
-                            pid, ppid = int(fields[0]), int(fields[1])
-                        except ValueError:
-                            continue
-                        comm, tty = fields[2], fields[3].strip()
-                        processes[pid] = (ppid, comm, tty)
-                        children.setdefault(ppid, []).append(pid)
-
-                    roots = [
-                        pid for pid, (_ppid, comm, _tty) in processes.items()
-                        if comm in ("foot", "footclient")
-                    ]
-                    live_ttys = set()
-                    for root_pid in roots:
-                        stack = [root_pid]
-                        visited = set()
-                        while stack:
-                            pid = stack.pop()
-                            if pid in visited:
-                                continue
-                            visited.add(pid)
-                            record = processes.get(pid)
-                            if record is None:
-                                continue
-                            _ppid, _comm, tty = record
-                            if tty and tty not in ("?", "??", "-") and not tty.startswith("/"):
-                                live_ttys.add(tty)
-                            stack.extend(children.get(pid, []))
-
-                    refreshed = []
-                    failures = []
-                    for tty in sorted(live_ttys):
-                        device = Path("/dev") / tty
-                        fd = None
-                        try:
-                            fd = os.open(
-                                str(device),
-                                os.O_WRONLY | getattr(os, "O_NOCTTY", 0) | getattr(os, "O_NONBLOCK", 0),
-                            )
-                            sent = 0
-                            while sent < len(payload):
-                                amount = os.write(fd, payload[sent:])
-                                if amount <= 0:
-                                    raise OSError("no bytes written to terminal")
-                                sent += amount
-                            refreshed.append(tty)
-                        except OSError as exc:
-                            failures.append(f"{device}: {exc}")
-                        finally:
-                            if fd is not None:
-                                os.close(fd)
-
-                    if refreshed:
-                        emit(
-                            "Veyra: live-updated Foot palette in "
-                            f"{len(refreshed)} running terminal(s)."
-                        )
-                    elif failures:
-                        emit(
-                            "Veyra: wrote Foot's theme file, but live color push failed: "
-                            + "; ".join(failures[:3]),
-                            True,
-                        )
-                except Exception as exc:
-                    emit(f"Veyra: could not live-update Foot colors: {exc}", True)
-            # VEYRA_ANTIGRAVITY_CONFIG_MERGE: safely merge rendered Antigravity theme seeds
-            # from ~/.gemini/config/theme.json into ~/.gemini/config/config.json without
-            # executing third-party shell hooks.
-            ag_theme_path = (HOME / ".gemini/config/theme.json").resolve()
-            ag_theme_content = next(
-                (content for target, content in outputs if target.resolve() == ag_theme_path),
-                None,
-            )
-            if ag_theme_content is not None:
-                try:
-                    theme_payload = json.loads(ag_theme_content.decode("utf-8"))
-                    theme_settings = theme_payload.get("userSettings") if isinstance(theme_payload, dict) else None
-                    if isinstance(theme_settings, dict):
-                        dark_seeds = theme_settings.get("customThemeSeedsDark")
-                        light_seeds = theme_settings.get("customThemeSeedsLight")
-                        if isinstance(dark_seeds, dict) or isinstance(light_seeds, dict):
-                            ag_config_path = HOME / ".gemini/config/config.json"
-                            if ag_config_path.is_file():
-                                backup_path = ag_config_path.with_name(ag_config_path.name + ".veyra-backup")
-                                if not backup_path.exists():
-                                    shutil.copy2(ag_config_path, backup_path)
-                                existing_cfg = json.loads(ag_config_path.read_text(encoding="utf-8"))
-                                if not isinstance(existing_cfg, dict):
-                                    raise ValueError("Antigravity config.json root is not a JSON object")
-                                user_settings = existing_cfg.setdefault("userSettings", {})
-                                if not isinstance(user_settings, dict):
-                                    raise ValueError("Antigravity config.json userSettings is not a JSON object")
-                                merged_changed = False
-                                if isinstance(dark_seeds, dict) and user_settings.get("customThemeSeedsDark") != dark_seeds:
-                                    user_settings["customThemeSeedsDark"] = dark_seeds
-                                    merged_changed = True
-                                if isinstance(light_seeds, dict) and user_settings.get("customThemeSeedsLight") != light_seeds:
-                                    user_settings["customThemeSeedsLight"] = light_seeds
-                                    merged_changed = True
-                                if merged_changed:
-                                    merged_bytes = (json.dumps(existing_cfg, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-                                    atomic_write(ag_config_path, merged_bytes, durable=True)
-                                    emit("Veyra: synced Antigravity theme seeds into ~/.gemini/config/config.json.")
-                            else:
-                                atomic_write(ag_config_path, ag_theme_content, durable=True)
-                                emit("Veyra: initialized ~/.gemini/config/config.json with Antigravity theme seeds.")
-                except Exception as exc:
-                    emit(f"Veyra: could not merge Antigravity theme into config.json: {exc}", True)
-            emit(
-                f"Veyra custom template '{meta.get('name', meta.get('id'))}': "
-                f"updated {updated_count} output file(s); {unchanged_count} unchanged."
-            )
+            detail = f"updated {updated_count} file(s); {unchanged_count} unchanged"
+            emit(f"Veyra custom template '{display_name}': {detail}.")
+            if report is not None:
+                report.record("custom", display_name, "ok" if updated_count > 0 else "unchanged", detail)
         except Exception as exc:
-            emit(f"Veyra custom template '{meta.get('name', folder.name)}' skipped: {exc}", True)
+            emit(f"Veyra custom template '{display_name}' skipped: {exc}", True)
+            if report is not None:
+                report.record("custom", display_name, "failed", str(exc))
 
 
 def preview(template_id: str) -> str:
@@ -1453,6 +1267,63 @@ def set_enabled(template_id: str, value: bool) -> str:
     return f"{meta.get('name', template_id)}: automatic palette updates {'enabled' if value else 'disabled'}. Disabling leaves the last generated files in place."
 
 
+def _restore_outputs(state: dict[str, Any]) -> list[str]:
+    notes: list[str] = []
+    colors_hashes = state.get("last_hashes", {})
+    backups = state.get("backups", {})
+    ag_theme_resolved = (HOME / ".gemini/config/theme.json").resolve()
+    touched_antigravity = False
+    for raw_path, last_hash in list(colors_hashes.items()):
+        path = Path(raw_path)
+        try:
+            if path.resolve() == ag_theme_resolved:
+                touched_antigravity = True
+        except OSError:
+            pass
+        if not path.exists() or not path.is_file():
+            continue
+        try:
+            if sha256(path.read_bytes()) != last_hash:
+                notes.append(f"Left modified output untouched: {path}")
+                continue
+            backup_name = backups.get(raw_path)
+            if backup_name and Path(backup_name).is_file():
+                shutil.copy2(backup_name, path)
+                Path(backup_name).unlink(missing_ok=True)
+                backups.pop(raw_path, None)
+                notes.append(f"Restored backup: {path}")
+            else:
+                path.unlink()
+                notes.append(f"Removed generated file: {path}")
+            colors_hashes.pop(raw_path, None)
+        except OSError as exc:
+            notes.append(f"Could not clean {path}: {exc}")
+    if touched_antigravity:
+        ag_cfg = HOME / ".gemini/config/config.json"
+        ag_bak = ag_cfg.with_name(ag_cfg.name + ".veyra-backup")
+        if ag_bak.is_file():
+            try:
+                shutil.copy2(ag_bak, ag_cfg)
+                ag_bak.unlink(missing_ok=True)
+                notes.append(f"Restored Antigravity config backup: {ag_cfg}")
+            except OSError as exc:
+                notes.append(f"Could not restore {ag_cfg}: {exc}")
+    return notes
+
+
+def restore_template(template_id: str) -> str:
+    """Disable a template and restore original backed-up files without deleting the template."""
+    folder, meta = template_folder(template_id)
+    state = read_template_state(folder, meta)
+    state["enabled"] = False
+    notes = _restore_outputs(state)
+    save_template_state(template_id, state)
+    label = meta.get("name", template_id)
+    if notes:
+        return f"Restored '{label}' and disabled automatic updates.\n" + "\n".join(notes)
+    return f"Disabled '{label}'. No generated files needed restoring."
+
+
 def remove_template(template_id: str) -> str:
     folder, meta = template_folder(template_id)
     # Bundled templates are part of the project checkout. Users can disable
@@ -1466,28 +1337,7 @@ def remove_template(template_id: str) -> str:
     state = read_template_state(folder, meta)
     if state.get("enabled"):
         raise TemplateError("Disable this template before removing it.")
-    notes: list[str] = []
-    colors_hashes = state.get("last_hashes", {})
-    backups = state.get("backups", {})
-    # Restore only when the output still matches the last rendered version; preserve user edits.
-    for raw_path, last_hash in colors_hashes.items():
-        path = Path(raw_path)
-        if not path.exists() or not path.is_file():
-            continue
-        try:
-            if sha256(path.read_bytes()) != last_hash:
-                notes.append(f"Left modified output untouched: {path}")
-                continue
-            backup_name = backups.get(raw_path)
-            if backup_name and Path(backup_name).is_file():
-                shutil.copy2(backup_name, path)
-                Path(backup_name).unlink(missing_ok=True)
-                notes.append(f"Restored backup: {path}")
-            else:
-                path.unlink()
-                notes.append(f"Removed generated file: {path}")
-        except OSError as exc:
-            notes.append(f"Could not clean {path}: {exc}")
+    notes = _restore_outputs(state)
     shutil.rmtree(folder)
     try:
         template_state_path(template_id).unlink(missing_ok=True)
@@ -1510,6 +1360,8 @@ def main() -> int:
     en.add_argument("enabled", choices=("true", "false"))
     prev = sub.add_parser("preview", help="render a preview without writing any output")
     prev.add_argument("template_id")
+    rest = sub.add_parser("restore", help="disable template and restore original app files without deleting it")
+    rest.add_argument("template_id")
     rem = sub.add_parser("remove", help="remove template and safely restore generated outputs")
     rem.add_argument("template_id")
     args = parser.parse_args()
@@ -1522,6 +1374,8 @@ def main() -> int:
             emit(set_enabled(args.template_id, args.enabled == "true"))
         elif args.command == "preview":
             emit(preview(args.template_id))
+        elif args.command == "restore":
+            emit(restore_template(args.template_id))
         elif args.command == "remove":
             emit(remove_template(args.template_id))
         return 0

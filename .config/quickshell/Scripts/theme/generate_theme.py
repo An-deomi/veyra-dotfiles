@@ -5,31 +5,74 @@ sys.dont_write_bytecode = True
 
 import json
 import os
-import tempfile
+from pathlib import Path
 
+from core.io_utils import atomic_write_json, read_json_dict
 from xdg_paths import cache_home, state_home
 from theme_extractors.image_utils import prepare_image
 from theme_extractors.magick_utils import extract_histogram_colors, get_brightness
 from theme_extractors.palette import generate_palette
 
+WALLPAPER_CACHE_VERSION = 1
+MAX_WALLPAPER_CACHE_ENTRIES = 128
+
 
 def write_json_atomic(path, data):
     """Write palette JSON atomically so FileView never reads a partial file."""
-    directory = os.path.dirname(path)
-    os.makedirs(directory, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".palette-", suffix=".tmp", dir=directory)
+    atomic_write_json(path, data, indent=2, durable=True)
+
+
+def _wallpaper_cache_path() -> Path:
+    return cache_home() / "veyra" / "wallpaper_extract_cache.json"
+
+
+def _wallpaper_cache_key(image_path: str) -> str | None:
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(data, stream, indent=2)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    finally:
-        try:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
-        except OSError:
-            pass
+        resolved = os.path.realpath(image_path)
+        st = os.stat(resolved)
+        return f"{resolved}|{st.st_size}|{st.st_mtime_ns}"
+    except OSError:
+        return None
+
+
+def _load_cached_extraction(image_path: str):
+    key = _wallpaper_cache_key(image_path)
+    if not key:
+        return None, None
+    data = read_json_dict(_wallpaper_cache_path())
+    if data.get("version") != WALLPAPER_CACHE_VERSION:
+        return key, None
+    entries = data.get("entries")
+    if not isinstance(entries, dict):
+        return key, None
+    hit = entries.get(key)
+    if (
+        isinstance(hit, dict)
+        and isinstance(hit.get("dark"), dict)
+        and isinstance(hit.get("light"), dict)
+        and "is_dark" in hit
+    ):
+        return key, hit
+    return key, None
+
+
+def _save_cached_extraction(key: str | None, is_dark: bool, generated_dark: dict, generated_light: dict) -> None:
+    if not key:
+        return
+    path = _wallpaper_cache_path()
+    data = read_json_dict(path)
+    entries = data.get("entries") if data.get("version") == WALLPAPER_CACHE_VERSION and isinstance(data.get("entries"), dict) else {}
+    entries.pop(key, None)
+    entries[key] = {
+        "is_dark": bool(is_dark),
+        "dark": generated_dark,
+        "light": generated_light,
+    }
+    trimmed = dict(list(entries.items())[-MAX_WALLPAPER_CACHE_ENTRIES:])
+    try:
+        atomic_write_json(path, {"version": WALLPAPER_CACHE_VERSION, "entries": trimmed}, indent=None, durable=False)
+    except OSError:
+        pass
 
 
 def main():
@@ -42,19 +85,26 @@ def main():
         print(f"Error: image not found: {image_path}")
         sys.exit(1)
 
-    processing_path, magick_path = prepare_image(image_path)
-    brightness = get_brightness(magick_path)
-    is_dark = brightness <= 0.4
+    cache_key, cached = _load_cached_extraction(image_path)
+    if cached is not None:
+        is_dark = bool(cached["is_dark"])
+        generated_dark = dict(cached["dark"])
+        generated_light = dict(cached["light"])
+    else:
+        processing_path, magick_path = prepare_image(image_path)
+        brightness = get_brightness(magick_path)
+        is_dark = brightness <= 0.4
 
-    histogram_colors = extract_histogram_colors(magick_path)
-    if not histogram_colors:
-        print("Error: ImageMagick returned no colors.")
-        sys.exit(1)
+        histogram_colors = extract_histogram_colors(magick_path)
+        if not histogram_colors:
+            print("Error: ImageMagick returned no colors.")
+            sys.exit(1)
 
-    generated_dark, generated_light = generate_palette(histogram_colors)
-    if not generated_dark:
-        print("Error processing colors.")
-        sys.exit(1)
+        generated_dark, generated_light = generate_palette(histogram_colors)
+        if not generated_dark:
+            print("Error processing colors.")
+            sys.exit(1)
+        _save_cached_extraction(cache_key, is_dark, generated_dark, generated_light)
 
     cache_dir = os.path.join(str(cache_home()), "quickshell")
     os.makedirs(cache_dir, exist_ok=True)
@@ -73,18 +123,12 @@ def main():
     # Apply the user's chosen Material You scheme style / contrast when non-default.
     effective_dark = dict(generated_dark)
     effective_light = dict(generated_light)
-    prefs_file = os.path.join(state_dir, "settings_prefs.json")
-    scheme_type = "auto"
-    contrast = 0.0
-    if os.path.isfile(prefs_file):
-        try:
-            with open(prefs_file, "r", encoding="utf-8") as pf:
-                prefs = json.load(pf)
-            if isinstance(prefs, dict):
-                scheme_type = str(prefs.get("matugenSchemeType", "auto"))
-                contrast = float(prefs.get("matugenContrast", 0.0))
-        except (OSError, ValueError, TypeError):
-            pass
+    prefs = read_json_dict(os.path.join(state_dir, "settings_prefs.json"))
+    scheme_type = str(prefs.get("matugenSchemeType", "auto"))
+    try:
+        contrast = float(prefs.get("matugenContrast", 0.0))
+    except (TypeError, ValueError):
+        contrast = 0.0
 
     if scheme_type != "auto" or abs(contrast) >= 0.01:
         try:
@@ -103,15 +147,11 @@ def main():
     should_write_active = True
     user_is_dark = is_dark
 
-    if os.path.exists(read_file):
-        try:
-            with open(read_file, "r") as f:
-                curr_data = json.load(f)
-                should_write_active = curr_data.get("generateFromWallpaper", False)
-                if "wallpaperIsDark" in curr_data:
-                    user_is_dark = curr_data["wallpaperIsDark"]
-        except Exception:
-            pass
+    curr_data = read_json_dict(read_file)
+    if curr_data:
+        should_write_active = curr_data.get("generateFromWallpaper", False)
+        if "wallpaperIsDark" in curr_data:
+            user_is_dark = curr_data["wallpaperIsDark"]
 
     if len(sys.argv) >= 3:
         should_write_active = sys.argv[2].lower() in ["true", "1", "yes"]

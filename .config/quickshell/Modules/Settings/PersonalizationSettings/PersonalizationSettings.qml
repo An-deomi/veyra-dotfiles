@@ -89,12 +89,50 @@ AppContainer {
         runCustomTemplateAction(argsList, "import");
     }
 
+    property string themeStatusSummary: ""
+    property int themeStatusFailedCount: 0
+    property string themeStatusFailedNames: ""
+
+    function parseThemeStatus(raw) {
+        try {
+            const data = JSON.parse(raw);
+            if (!data || !data.summary)
+                return;
+            const ok = Number(data.summary.ok || 0);
+            const unchanged = Number(data.summary.unchanged || 0);
+            const failed = Number(data.summary.failed || 0);
+            const ms = Math.round(Number(data.totalDurationMs || 0));
+            const failedList = [];
+            if (Array.isArray(data.items)) {
+                for (let i = 0; i < data.items.length; i++) {
+                    if (data.items[i].status === "failed")
+                        failedList.push(data.items[i].name);
+                }
+            }
+            themeStatusFailedCount = failed;
+            themeStatusFailedNames = failedList.join(", ");
+            themeStatusSummary = (ok + unchanged) + " synced (" + ms + " ms)" + (failed > 0 ? " • " + failed + " failed: " + themeStatusFailedNames : "");
+        } catch (e) {}
+    }
+
+    FileView {
+        id: themeStatusWatcher
+        path: XdgPaths.stateDir + "/theme_apply_status.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: appearanceRoot.parseThemeStatus(text())
+    }
+
     function setCustomTemplateEnabled(templateId, enabled) {
         runCustomTemplateAction(["set-enabled", templateId, enabled ? "true" : "false"], "set-enabled");
     }
 
     function previewCustomTemplate(templateId) {
         runCustomTemplateAction(["preview", templateId], "preview");
+    }
+
+    function restoreCustomTemplate(templateId) {
+        runCustomTemplateAction(["restore", templateId], "restore");
     }
 
     function removeCustomTemplate(templateId) {
@@ -279,8 +317,29 @@ AppContainer {
     AppGroup {
         title: "Dynamic Theme Appliers"
         icon: "palette"
-        badge: "10 controls"
+        badge: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 controls"
         showDividers: false
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeXs
+            visible: appearanceRoot.themeStatusSummary !== ""
+
+            ThemedText {
+                Layout.fillWidth: true
+                text: appearanceRoot.themeStatusFailedCount > 0
+                    ? "Last sync had errors: " + appearanceRoot.themeStatusFailedNames
+                    : "Last theme sync: " + appearanceRoot.themeStatusSummary
+                customSize: Constants.sizeXs
+                color: appearanceRoot.themeStatusFailedCount > 0 ? Theme.accentComplementary : Theme.muted
+            }
+
+            ThemeButton {
+                text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
+                enabled: !appThemeRefreshProcess.running
+                onClicked: appearanceRoot.refreshAppThemes()
+            }
+        }
 
         AppGroup {
             title: "Desktop & Appearance"
@@ -666,6 +725,12 @@ AppContainer {
                         text: "Preview"
                         enabled: !customTemplateActionProcess.running
                         onClicked: appearanceRoot.previewCustomTemplate(templateId)
+                    }
+
+                    ThemeButton {
+                        text: "Restore"
+                        enabled: !customTemplateActionProcess.running
+                        onClicked: appearanceRoot.restoreCustomTemplate(templateId)
                     }
 
                     ThemeButton {

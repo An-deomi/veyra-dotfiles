@@ -12,6 +12,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from core.io_utils import atomic_write_json, read_json_dict
+from core.status_report import StatusReport
 from color_utils import (
     blend_hex, get_brightness, resolve_color, sanitize_color,
     contrast_ratio, ensure_contrast,
@@ -27,6 +29,7 @@ from theme_appliers import (
     lazygit,
     nvim,
     qt,
+    sddm_stage,
     starship,
     svg_assets,
 )
@@ -85,14 +88,22 @@ def _seed_default_colorscheme(home, state_file):
         return False
 
 
-def _run_applier(name, callback, *args, **kwargs):
+def _run_applier(name, callback, *args, report=None, **kwargs):
     """Run one integration without preventing later integrations from running."""
+    t0 = time.perf_counter()
     try:
-        callback(*args, **kwargs)
+        res = callback(*args, **kwargs)
+        ms = (time.perf_counter() - t0) * 1000.0
         print(f"Veyra theme applier [{name}]: OK")
+        if report is not None:
+            status = "unchanged" if res is False else "ok"
+            report.record("applier", name, status, "", ms)
         return True
     except Exception as exc:
+        ms = (time.perf_counter() - t0) * 1000.0
         print(f"Veyra theme applier [{name}] failed: {type(exc).__name__}: {exc}")
+        if report is not None:
+            report.record("applier", name, "failed", f"{type(exc).__name__}: {exc}", ms)
         return False
 
 
@@ -289,6 +300,14 @@ def _apply_theme_locked(home):
     except Exception as e:
         print(f"Terminal palette generation failed: {e}")
 
+    report = StatusReport(home)
+    report.set_meta(
+        schemeType=scheme_type,
+        contrast=contrast,
+        accent=accent,
+        isDark=is_dark,
+    )
+
     # Track the KDE and Qt palettes used by the system file chooser.
     chooser_palette_files = (
         data_home(home) / "color-schemes/Veyra.colors",
@@ -302,7 +321,9 @@ def _apply_theme_locked(home):
     # Keep KDE -> Qt -> GTK ordered in one worker while independent appliers fan out in parallel.
     def _run_desktop_toolkits():
         if applier_enabled("dynamicThemeKColorSchemeEnabled"):
-            _run_applier("KColorScheme", kcolorscheme.apply, home, colors)
+            _run_applier("KColorScheme", kcolorscheme.apply, home, colors, report=report)
+        else:
+            report.record("applier", "KColorScheme", "skipped", "disabled")
         if applier_enabled("dynamicThemeQtEnabled"):
             _run_applier(
                 "Qt",
@@ -310,30 +331,42 @@ def _apply_theme_locked(home):
                 home,
                 colors,
                 preserve_kcolorscheme=applier_enabled("dynamicThemeKColorSchemeEnabled"),
+                report=report,
             )
+        else:
+            report.record("applier", "Qt", "skipped", "disabled")
         if applier_enabled("dynamicThemeGtkEnabled"):
-            _run_applier("GTK", gtk.apply, home, colors)
+            _run_applier("GTK", gtk.apply, home, colors, report=report)
+        else:
+            report.record("applier", "GTK", "skipped", "disabled")
 
-    parallel_tasks = [(_run_desktop_toolkits, ())]
-    if applier_enabled("dynamicThemeKittyEnabled"):
-        parallel_tasks.append((_run_applier, ("Kitty", kitty.apply, home, colors)))
-    if applier_enabled("dynamicThemeNeovimEnabled"):
-        parallel_tasks.append((_run_applier, ("Neovim", nvim.apply, home, colors)))
+    parallel_tasks = [(_run_desktop_toolkits, (), {})]
+    optional_appliers = (
+        ("dynamicThemeKittyEnabled", "Kitty", kitty.apply),
+        ("dynamicThemeNeovimEnabled", "Neovim", nvim.apply),
+        ("dynamicThemeStarshipEnabled", "Starship", starship.apply),
+        ("dynamicThemeBtopEnabled", "Btop", btop.apply),
+        ("dynamicThemeSvgAssetsEnabled", "SVG assets", svg_assets.apply),
+        ("dynamicThemeLazygitEnabled", "LazyGit", lazygit.apply),
+    )
+    for pref_key, label, fn in optional_appliers:
+        if applier_enabled(pref_key):
+            parallel_tasks.append((_run_applier, (label, fn, home, colors), {"report": report}))
+        else:
+            report.record("applier", label, "skipped", "disabled")
+
     if applier_enabled("dynamicThemeHyprlandEnabled"):
-        parallel_tasks.append((_run_applier, ("Hyprland", hyprland.apply, home, colors)))
+        parallel_tasks.append((_run_applier, ("Hyprland", hyprland.apply, home, colors), {"report": report}))
         # hyprtoolkit consumes the same palette and has no user-facing toggle.
-        parallel_tasks.append((_run_applier, ("Hyprtoolkit", hyprtoolkit.apply, home, colors)))
-    if applier_enabled("dynamicThemeStarshipEnabled"):
-        parallel_tasks.append((_run_applier, ("Starship", starship.apply, home, colors)))
-    if applier_enabled("dynamicThemeBtopEnabled"):
-        parallel_tasks.append((_run_applier, ("Btop", btop.apply, home, colors)))
-    if applier_enabled("dynamicThemeSvgAssetsEnabled"):
-        parallel_tasks.append((_run_applier, ("SVG assets", svg_assets.apply, home, colors)))
-    if applier_enabled("dynamicThemeLazygitEnabled"):
-        parallel_tasks.append((_run_applier, ("LazyGit", lazygit.apply, home, colors)))
+        parallel_tasks.append((_run_applier, ("Hyprtoolkit", hyprtoolkit.apply, home, colors), {"report": report}))
+    else:
+        report.record("applier", "Hyprland", "skipped", "disabled")
+
+    # Auto-stage Veyra Glass SDDM theme (user-level only, no sudo).
+    parallel_tasks.append((_run_applier, ("SDDM Stage", sddm_stage.apply, home, colors), {"report": report}))
 
     with ThreadPoolExecutor(max_workers=min(6, len(parallel_tasks))) as pool:
-        futures = [pool.submit(fn, *args) for fn, args in parallel_tasks]
+        futures = [pool.submit(fn, *args, **kwargs) for fn, args, kwargs in parallel_tasks]
         for fut in futures:
             fut.result()
 
@@ -361,17 +394,21 @@ def _apply_theme_locked(home):
 
     try:
         from app_theme_manager import apply as apply_app_theme_manager
-        apply_app_theme_manager(home, colors)
+        apply_app_theme_manager(home, colors, report=report)
     except Exception as e:
         print(f"Veyra app theme manager failed: {e}")
+        report.record("app", "App Theme Manager", "failed", str(e))
 
     # Apply user-imported custom templates after Veyra's built-in integrations.
     # The renderer never executes template shell hooks.
     try:
         from custom_template_manager import apply_enabled as apply_custom_templates
-        apply_custom_templates(home, colors)
+        apply_custom_templates(home, colors, report=report)
     except Exception as e:
         print(f"Veyra custom templates failed: {e}")
+        report.record("custom", "Custom Templates", "failed", str(e))
+
+    report.save()
 
     # Refresh the KDE file chooser only when its generated palette changes.
     chooser_palette_after = tuple(

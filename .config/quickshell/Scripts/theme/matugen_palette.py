@@ -12,6 +12,7 @@ from typing import Any
 
 sys.dont_write_bytecode = True
 
+from core.io_utils import atomic_write_json as _core_atomic_write_json, read_json_dict as _core_read_json_dict
 from xdg_paths import cache_home, state_home
 
 SCHEME_ALIASES: dict[str, str] = {
@@ -308,29 +309,11 @@ def derive_veyra_colors(
 
 
 def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_name, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
+    _core_atomic_write_json(path, data, indent=2, durable=True)
 
 
 def _read_json_dict(path: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return _core_read_json_dict(path)
 
 
 def reapply_active_scheme(home: str | Path | None = None) -> bool:

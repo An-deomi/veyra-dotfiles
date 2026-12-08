@@ -10,10 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 
+from core.io_utils import atomic_write_text, read_json_dict
 from xdg_paths import config_home, data_home, cache_home, is_live_session, state_home
 
 PLACEHOLDER = re.compile(r"\{\{\s*colors\.([A-Za-z0-9_]+)\.(default|dark|light)\.(hex_stripped|hex)\s*\}\}")
@@ -62,45 +64,11 @@ def _paths(home):
 
 
 def _load_preferences(path):
-    try:
-        value = json.loads(Path(path).read_text(encoding="utf-8"))
-        return value if isinstance(value, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return read_json_dict(path)
 
 
 def _write_text(path, text):
-    # Veyra optimization: avoid rewriting identical theme files.
-    try:
-        if os.path.isfile(path):
-            with open(path, "r", encoding="utf-8") as current_file:
-                if current_file.read() == text:
-                    return
-    except (OSError, UnicodeError, TypeError):
-        pass
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    if path.is_file():
-        try:
-            if path.read_text(encoding="utf-8") == text:
-                return
-        except (OSError, UnicodeError):
-            pass
-
-    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".veyra-tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_name, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
+    atomic_write_text(path, text, durable=True, skip_if_unchanged=True)
 
 
 def _write_text_in_place(path, text):
@@ -1196,7 +1164,7 @@ def _apply_steam(paths, colors, dark_palette, light_palette, enabled):
     print("Veyra app themes: Steam live CEF theme applied.")
 
 
-def apply(home, colors):
+def apply(home, colors, report=None):
     """Called by apply_theme.py whenever Veyra regenerates its palette."""
     paths = _paths(home)
     for directory in (paths["state"], paths["originals"], paths["active"], paths["cache"]):
@@ -1222,10 +1190,18 @@ def apply(home, colors):
     )
 
     def _run_handler(app_name, fn):
+        t0 = time.perf_counter()
+        is_enabled = enabled[app_name]
         try:
-            fn(paths, colors, dark_palette, light_palette, enabled[app_name])
+            fn(paths, colors, dark_palette, light_palette, is_enabled)
+            ms = (time.perf_counter() - t0) * 1000.0
+            if report is not None:
+                report.record("app", app_name, "ok" if is_enabled else "skipped", "" if is_enabled else "disabled", ms)
         except Exception as exc:
+            ms = (time.perf_counter() - t0) * 1000.0
             print(f"Veyra app theme '{app_name}' failed: {exc}")
+            if report is not None:
+                report.record("app", app_name, "failed", str(exc), ms)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(_run_handler, app, handler) for app, handler in handlers]
