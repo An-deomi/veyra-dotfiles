@@ -175,6 +175,8 @@ Item {
     property bool dynamicThemeBtopEnabled: true
     property bool dynamicThemeLazygitEnabled: true
     property bool dynamicThemeSvgAssetsEnabled: true
+    property string matugenSchemeType: "auto"
+    property real matugenContrast: 0.0
     property string cursorTheme: "Bibata-Modern-Classic"
     property int cursorSize: Constants.size2Xl
     property string barStyle: "island"
@@ -258,6 +260,14 @@ Item {
             settingsService.saveSettings();
     }
     onWallpaperDirectoryChanged: {
+        if (settingsService.settingsLoaded)
+            settingsService.saveSettings();
+    }
+    onMatugenSchemeTypeChanged: {
+        if (settingsService.settingsLoaded)
+            settingsService.saveSettings();
+    }
+    onMatugenContrastChanged: {
         if (settingsService.settingsLoaded)
             settingsService.saveSettings();
     }
@@ -756,6 +766,8 @@ Item {
                 "dynamicThemeBtopEnabled": settingsService.dynamicThemeBtopEnabled,
                 "dynamicThemeLazygitEnabled": settingsService.dynamicThemeLazygitEnabled,
                 "dynamicThemeSvgAssetsEnabled": settingsService.dynamicThemeSvgAssetsEnabled,
+                "matugenSchemeType": settingsService.matugenSchemeType,
+                "matugenContrast": settingsService.matugenContrast,
                 "appThemeVSCodiumEnabled": settingsService.appThemeVSCodiumEnabled,
                 "appThemeSteamEnabled": settingsService.appThemeSteamEnabled,
                 "barSlotR3": settingsService.barSlotR3,
@@ -1727,6 +1739,10 @@ Item {
                             settingsService.dynamicThemeLazygitEnabled = prefs.dynamicThemeLazygitEnabled;
                         if (prefs.dynamicThemeSvgAssetsEnabled !== undefined)
                             settingsService.dynamicThemeSvgAssetsEnabled = prefs.dynamicThemeSvgAssetsEnabled;
+                        if (typeof prefs.matugenSchemeType === "string" && prefs.matugenSchemeType.trim() !== "")
+                            settingsService.matugenSchemeType = prefs.matugenSchemeType.trim();
+                        if (prefs.matugenContrast !== undefined && isFinite(Number(prefs.matugenContrast)))
+                            settingsService.matugenContrast = Math.max(-1.0, Math.min(1.0, Number(prefs.matugenContrast)));
 
                     } catch (e) {
                         console.error("Error loading settings: " + e);

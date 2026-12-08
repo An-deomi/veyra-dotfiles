@@ -118,6 +118,8 @@
   "dynamicThemeBtopEnabled": true,
   "dynamicThemeLazygitEnabled": true,
   "dynamicThemeSvgAssetsEnabled": true,
+  "matugenSchemeType": "auto",
+  "matugenContrast": 0.0,
   "appThemeZenBrowserEnabled": true,
   "appThemeSpicetifyEnabled": true,
   "appThemeHeroicEnabled": true,

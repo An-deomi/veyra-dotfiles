@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Veyra-managed app theme templates. No Noctalia runtime is required."""
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -275,10 +276,16 @@ def _restore_icon_theme(paths):
 
 def _semantic_palette(home, colors, dark):
     palette = dict(colors)
+    precomputed = colors.get("_m3_dark" if dark else "_m3_light")
+    if isinstance(precomputed, dict) and precomputed:
+        palette.update(precomputed)
+        return palette
     try:
         from matugen_palette import generate
         accent = colors.get("accent", "#a77ef5")
-        palette.update(generate(accent, dark))
+        scheme_type = colors.get("matugen_scheme_type", "auto")
+        contrast = colors.get("matugen_contrast", 0.0)
+        palette.update(generate(accent, dark, scheme_type=scheme_type, contrast=contrast, home=home))
     except Exception as exc:
         print(f"Veyra app themes: couldn't generate {'dark' if dark else 'light'} Matugen palette: {exc}")
     return palette
@@ -1159,23 +1166,30 @@ def _apply_steam(paths, colors, dark_palette, light_palette, enabled):
         return
 
     if is_live_session():
+        # Only run systemctl enable --now on first activation; the daemon watches
+        # ~/.config/gtk-4.0/colors.css directly on subsequent theme switches.
+        if not active:
+            try:
+                subprocess.run(
+                    ["systemctl", "--user", "enable", "--now", service],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5,
+                )
+            except (OSError, subprocess.SubprocessError):
+                pass
+        # Fire a non-blocking one-shot refresh so Steam repaints immediately without
+        # stalling apply_theme.py when Steam is closed or busy.
         try:
-            subprocess.run(
-                ["systemctl", "--user", "enable", "--now", service],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=5,
-            )
-        except (OSError, subprocess.SubprocessError):
-            pass
-        try:
-            subprocess.run(
+            subprocess.Popen(
                 [str(helper), "--once"],
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=8,
+                start_new_session=True,
+                close_fds=True,
             )
-        except (OSError, subprocess.SubprocessError):
+        except OSError:
             pass
 
     _set_active(paths, app, True)
@@ -1190,8 +1204,6 @@ def apply(home, colors):
     prefs = _load_preferences(paths["prefs"])
     enabled = {app: bool(prefs.get(setting, False)) for app, setting in SETTING_KEYS.items()}
 
-    # Zen contains explicit .dark and .light placeholders; compute both modes
-    # only when it is enabled. Other templates use .default and current colors.
     if enabled["zen-browser"]:
         dark_palette = _semantic_palette(home, colors, True)
         light_palette = _semantic_palette(home, colors, False)
@@ -1208,8 +1220,14 @@ def apply(home, colors):
         ("vscodium", _apply_vscodium),
         ("steam", _apply_steam),
     )
-    for app, handler in handlers:
+
+    def _run_handler(app_name, fn):
         try:
-            handler(paths, colors, dark_palette, light_palette, enabled[app])
+            fn(paths, colors, dark_palette, light_palette, enabled[app_name])
         except Exception as exc:
-            print(f"Veyra app theme '{app}' failed: {exc}")
+            print(f"Veyra app theme '{app_name}' failed: {exc}")
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(_run_handler, app, handler) for app, handler in handlers]
+        for fut in futures:
+            fut.result()

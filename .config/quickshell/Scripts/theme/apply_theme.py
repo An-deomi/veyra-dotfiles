@@ -3,10 +3,14 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import fcntl
 import json
 import os
 import subprocess
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from color_utils import (
     blend_hex, get_brightness, resolve_color, sanitize_color,
@@ -92,8 +96,59 @@ def _run_applier(name, callback, *args, **kwargs):
         return False
 
 
+def _acquire_latest_wins_lock(home):
+    """Coalesce rapid back-to-back apply_theme runs so only the newest run executes."""
+    state_dir = state_home(home) / "veyra"
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        ticket = f"{os.getpid()}:{time.monotonic_ns()}"
+        gen_path = state_dir / ".apply_theme.gen"
+        fd, tmp_name = tempfile.mkstemp(prefix=".apply_theme.gen.", dir=str(state_dir))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(ticket)
+            os.replace(tmp_name, gen_path)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+
+        lock_path = state_dir / ".apply_theme.lock"
+        lock_file = open(lock_path, "a+", encoding="utf-8")
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+
+        try:
+            current_ticket = gen_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            current_ticket = ticket
+        if current_ticket != ticket:
+            lock_file.close()
+            return None, True
+        return lock_file, False
+    except OSError:
+        return None, False
+
+
 def main():
     home = os.environ.get("HOME", "")
+    lock_handle, superseded = _acquire_latest_wins_lock(home)
+    if superseded:
+        print("Veyra theme: superseded by newer apply_theme request; exiting early.")
+        return
+    try:
+        _apply_theme_locked(home)
+    finally:
+        if lock_handle is not None:
+            try:
+                fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+                lock_handle.close()
+            except OSError:
+                pass
+
+
+def _apply_theme_locked(home):
     # Active palette lives in the state dir; fall back to the legacy cache copy.
     state_file = os.path.join(str(state_home(home)), "veyra", "colorscheme.json")
     legacy_file = os.path.join(str(cache_home(home)), "quickshell", "colorscheme.json")
@@ -207,10 +262,23 @@ def main():
         "is_dark": is_dark,
     }
 
-    # Add Matugen colors without replacing Veyra's original palette.
+    # Add Matugen dark + light palettes once (cached in memory & on disk) so
+    # app_theme_manager and custom_template_manager never re-invoke matugen.
+    scheme_type = settings_prefs.get("matugenSchemeType", "auto")
+    contrast = settings_prefs.get("matugenContrast", 0.0)
+    colors["matugen_scheme_type"] = scheme_type
+    colors["matugen_contrast"] = contrast
     try:
-        from matugen_palette import generate as generate_matugen_palette
-        colors.update(generate_matugen_palette(accent, is_dark))
+        from matugen_palette import generate_both as generate_matugen_both
+        dark_m3, light_m3 = generate_matugen_both(
+            accent,
+            scheme_type=scheme_type,
+            contrast=contrast,
+            home=home,
+        )
+        colors["_m3_dark"] = dark_m3
+        colors["_m3_light"] = light_m3
+        colors.update(dark_m3 if is_dark else light_m3)
     except Exception as e:
         print(f"Matugen palette generation failed; keeping Veyra colors: {e}")
 
@@ -222,7 +290,6 @@ def main():
         print(f"Terminal palette generation failed: {e}")
 
     # Track the KDE and Qt palettes used by the system file chooser.
-    from pathlib import Path
     chooser_palette_files = (
         data_home(home) / "color-schemes/Veyra.colors",
         config_home(home) / "qt6ct/colors/Veyra.conf",
@@ -232,51 +299,64 @@ def main():
         for path in chooser_palette_files
     )
 
-    if applier_enabled("dynamicThemeKColorSchemeEnabled"):
-        _run_applier("KColorScheme", kcolorscheme.apply, home, colors)
+    # Keep KDE -> Qt -> GTK ordered in one worker while independent appliers fan out in parallel.
+    def _run_desktop_toolkits():
+        if applier_enabled("dynamicThemeKColorSchemeEnabled"):
+            _run_applier("KColorScheme", kcolorscheme.apply, home, colors)
+        if applier_enabled("dynamicThemeQtEnabled"):
+            _run_applier(
+                "Qt",
+                qt.apply,
+                home,
+                colors,
+                preserve_kcolorscheme=applier_enabled("dynamicThemeKColorSchemeEnabled"),
+            )
+        if applier_enabled("dynamicThemeGtkEnabled"):
+            _run_applier("GTK", gtk.apply, home, colors)
 
+    parallel_tasks = [(_run_desktop_toolkits, ())]
     if applier_enabled("dynamicThemeKittyEnabled"):
-        _run_applier("Kitty", kitty.apply, home, colors)
-    if applier_enabled("dynamicThemeGtkEnabled"):
-        _run_applier("GTK", gtk.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("Kitty", kitty.apply, home, colors)))
     if applier_enabled("dynamicThemeNeovimEnabled"):
-        _run_applier("Neovim", nvim.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("Neovim", nvim.apply, home, colors)))
     if applier_enabled("dynamicThemeHyprlandEnabled"):
-        _run_applier("Hyprland", hyprland.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("Hyprland", hyprland.apply, home, colors)))
         # hyprtoolkit consumes the same palette and has no user-facing toggle.
-        _run_applier("Hyprtoolkit", hyprtoolkit.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("Hyprtoolkit", hyprtoolkit.apply, home, colors)))
     if applier_enabled("dynamicThemeStarshipEnabled"):
-        _run_applier("Starship", starship.apply, home, colors)
-    if applier_enabled("dynamicThemeQtEnabled"):
-        _run_applier("Qt", qt.apply, home, colors, preserve_kcolorscheme=applier_enabled("dynamicThemeKColorSchemeEnabled"))
+        parallel_tasks.append((_run_applier, ("Starship", starship.apply, home, colors)))
     if applier_enabled("dynamicThemeBtopEnabled"):
-        _run_applier("Btop", btop.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("Btop", btop.apply, home, colors)))
     if applier_enabled("dynamicThemeSvgAssetsEnabled"):
-        _run_applier("SVG assets", svg_assets.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("SVG assets", svg_assets.apply, home, colors)))
     if applier_enabled("dynamicThemeLazygitEnabled"):
-        _run_applier("LazyGit", lazygit.apply, home, colors)
+        parallel_tasks.append((_run_applier, ("LazyGit", lazygit.apply, home, colors)))
+
+    with ThreadPoolExecutor(max_workers=min(6, len(parallel_tasks))) as pool:
+        futures = [pool.submit(fn, *args) for fn, args in parallel_tasks]
+        for fut in futures:
+            fut.result()
 
     live_session = is_live_session(home)
 
-    # Notify running toolkit applications as soon as the system palettes are written.
-    # App-specific template output can take longer, so refresh global palettes first.
-    # This remains best-effort; some apps ignore external theme notifications.
-    refresh_args = [sys.executable, os.path.join(os.path.dirname(__file__), "refresh_live_themes.py")]
-    if applier_enabled("dynamicThemeGtkEnabled"):
-        refresh_args.append("--gtk")
-    if applier_enabled("dynamicThemeQtEnabled"):
-        refresh_args.append("--qt")
-    if applier_enabled("dynamicThemeKColorSchemeEnabled"):
-        refresh_args.append("--kde")
-    if live_session and len(refresh_args) > 2:
+    # Notify running toolkit applications in-process (avoids extra Python startup overhead).
+    want_gtk = applier_enabled("dynamicThemeGtkEnabled")
+    want_qt = applier_enabled("dynamicThemeQtEnabled")
+    want_kde = applier_enabled("dynamicThemeKColorSchemeEnabled")
+    if live_session and (want_gtk or want_qt or want_kde):
         try:
-            result = subprocess.run(refresh_args, capture_output=True, text=True, timeout=18, check=False)
-            if result.stdout.strip():
-                print(result.stdout.strip())
-            if result.returncode != 0:
-                detail = (result.stderr or result.stdout).strip()
-                print(f"Veyra live theme refresh: helper returned {result.returncode}: {detail[:240]}")
-        except (OSError, subprocess.SubprocessError) as exc:
+            import refresh_live_themes
+            home_path = Path(home) if home else Path.home()
+            actions = []
+            if want_kde:
+                actions.extend(refresh_live_themes.notify_kde(home_path, False))
+            if want_qt:
+                actions.extend(refresh_live_themes.refresh_qt(home_path, False))
+            if want_gtk:
+                actions.extend(refresh_live_themes.refresh_gtk(home_path, False))
+            for action in actions:
+                print("Veyra live theme:", action)
+        except Exception as exc:
             print(f"Veyra live theme refresh failed: {exc}")
 
     try:

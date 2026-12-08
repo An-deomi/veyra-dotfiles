@@ -65,6 +65,14 @@ QtObject {
 
     signal themeApplied()
 
+    function reapplyExternalThemes() {
+        if (!XdgPaths.safeTestMode) {
+            applyThemeProc.running = false;
+            applyThemeProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/apply_theme.py"];
+            applyThemeProc.running = true;
+        }
+    }
+
     function applyScheme(scheme) {
         currentScheme = scheme.name;
         _rawBg = scheme.bg;

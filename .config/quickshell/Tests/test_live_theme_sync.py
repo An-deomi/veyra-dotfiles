@@ -12,6 +12,7 @@ if str(THEME_DIR) not in sys.path:
     sys.path.insert(0, str(THEME_DIR))
 
 from gio_gtk4_reload.build import ensure_built
+import custom_template_manager
 import matugen_palette
 from theme_appliers import gtk, kcolorscheme
 
@@ -186,6 +187,51 @@ print(f"{initial}|{after}")
             for slot in ("Veyra-A", "Veyra-B"):
                 self.assertTrue((data_dir / "themes" / slot / "gtk-3.0" / "gtk.css").is_file())
                 self.assertTrue((data_dir / "themes" / slot / "gtk-4.0" / "gtk.css").is_file())
+
+    def test_matugen_scheme_aliases_and_disk_cache(self):
+        self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "auto"), "scheme-fidelity")
+        self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "tonal-spot"), "scheme-tonal-spot")
+        self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "scheme-vibrant"), "scheme-vibrant")
+        self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "invalid-scheme"), "scheme-fidelity")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_palette = {"m3_primary": "#123456", "m3_surface": "#0a0b0c"}
+            with patch.object(matugen_palette, "_invoke_matugen", return_value=fake_palette) as mocked:
+                matugen_palette._MEM_CACHE.clear()
+                matugen_palette._DISK_LOADED_PATH = None
+                first = matugen_palette.generate("#65bfcc", True, scheme_type="vibrant", home=tmp)
+                second = matugen_palette.generate("#65bfcc", True, scheme_type="scheme-vibrant", home=tmp)
+                self.assertEqual(first, fake_palette)
+                self.assertEqual(second, fake_palette)
+                self.assertEqual(mocked.call_count, 1)
+
+                # Clear memory cache to verify disk cache persistence.
+                matugen_palette._MEM_CACHE.clear()
+                matugen_palette._DISK_LOADED_PATH = None
+                third = matugen_palette.generate("#65bfcc", True, scheme_type="vibrant", home=tmp)
+                self.assertEqual(third, fake_palette)
+                self.assertEqual(mocked.call_count, 1)
+
+    def test_custom_template_blocks_and_dark_light_polarity(self):
+        colors = dict(SAMPLE_COLORS)
+        colors["_m3_dark"] = {"m3_surface": "#101415", "m3_primary": "#85d1ec"}
+        colors["_m3_light"] = {"m3_surface": "#f7fafc", "m3_primary": "#00677e"}
+        colors["m3_surface"] = "#101415"
+        colors["m3_primary"] = "#85d1ec"
+
+        tpl = (
+            '<* if mode == "dark" *>DARK<* else *>LIGHT<* endif *>|'
+            "{{colors.surface.dark.hex}}|{{colors.surface.light.hex}}|"
+            "<* for name, value in colors *><* if mode == 'dark' *>{{name}}={{value.default.hex}}; <* endif *><* endfor *>"
+        )
+        rendered = custom_template_manager.render_text(tpl, colors)
+        self.assertTrue(rendered.startswith("DARK|#101415|#f7fafc|"))
+        self.assertIn("primary=#85d1ec;", rendered)
+        self.assertIn("surface=#101415;", rendered)
+
+        colors["is_dark"] = False
+        rendered_light = custom_template_manager.render_text('<* if mode == "dark" *>DARK<* else *>LIGHT<* endif *>', colors)
+        self.assertEqual(rendered_light, "LIGHT")
 
 
 if __name__ == "__main__":

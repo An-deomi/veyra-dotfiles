@@ -745,9 +745,23 @@ def current_palette() -> dict[str, Any]:
         colors = dict(data)
         bg = str(colors.get("bg", "#000000"))
         colors["is_dark"] = colors.get("wallpaperIsDark", True)
+    prefs_file = STATE_HOME / "veyra/settings_prefs.json"
+    prefs = read_json(prefs_file)
+    scheme_type = prefs.get("matugenSchemeType", "auto") if isinstance(prefs, dict) else "auto"
+    contrast = prefs.get("matugenContrast", 0.0) if isinstance(prefs, dict) else 0.0
+    colors["matugen_scheme_type"] = scheme_type
+    colors["matugen_contrast"] = contrast
     try:
-        from matugen_palette import generate as generate_matugen_palette
-        colors.update(generate_matugen_palette(str(colors.get("accent", "#a77ef5")), bool(colors.get("is_dark", True))))
+        from matugen_palette import generate_both as generate_matugen_both
+        dark_m3, light_m3 = generate_matugen_both(
+            str(colors.get("accent", "#a77ef5")),
+            scheme_type=scheme_type,
+            contrast=contrast,
+            home=HOME,
+        )
+        colors["_m3_dark"] = dark_m3
+        colors["_m3_light"] = light_m3
+        colors.update(dark_m3 if bool(colors.get("is_dark", True)) else light_m3)
     except Exception:
         pass
     try:
@@ -878,7 +892,7 @@ def format_color(base: str, fmt: str, colors: dict[str, Any], alpha: float = 1.0
     raise TemplateError(f"Unsupported color format: {fmt}")
 
 
-_MODE_PALETTE_CACHE: dict[tuple[str, bool], dict[str, Any]] = {}
+_MODE_PALETTE_CACHE: dict[tuple[str, bool, str, float], dict[str, Any]] = {}
 
 
 def _palette_for_mode(colors: dict[str, Any], requested_mode: str) -> dict[str, Any]:
@@ -887,8 +901,19 @@ def _palette_for_mode(colors: dict[str, Any], requested_mode: str) -> dict[str, 
     want_dark = requested_mode == "dark"
     if bool(colors.get("is_dark", True)) == want_dark:
         return colors
+    precomputed = colors.get("_m3_dark" if want_dark else "_m3_light")
+    if isinstance(precomputed, dict) and precomputed:
+        alt = dict(colors)
+        alt["is_dark"] = want_dark
+        alt.update(precomputed)
+        return alt
     accent = str(colors.get("accent") or colors.get("primary") or colors.get("m3_primary") or "#a77ef5")
-    cache_key = (accent.lower(), want_dark)
+    scheme_type = str(colors.get("matugen_scheme_type", "auto"))
+    try:
+        contrast = float(colors.get("matugen_contrast", 0.0))
+    except (TypeError, ValueError):
+        contrast = 0.0
+    cache_key = (accent.lower(), want_dark, scheme_type, contrast)
     cached = _MODE_PALETTE_CACHE.get(cache_key)
     if cached is not None:
         return cached
@@ -896,39 +921,56 @@ def _palette_for_mode(colors: dict[str, Any], requested_mode: str) -> dict[str, 
     alt["is_dark"] = want_dark
     try:
         from matugen_palette import generate as generate_matugen_palette
-        alt.update(generate_matugen_palette(accent, want_dark))
+        alt.update(generate_matugen_palette(accent, want_dark, scheme_type=scheme_type, contrast=contrast, home=HOME))
     except Exception:
         pass
     _MODE_PALETTE_CACHE[cache_key] = alt
     return alt
 
 
-def evaluate_expression(expression: str, colors: dict[str, Any]) -> str:
+def _apply_color_filters(value: str, filter_parts: list[str], fmt: str, colors: dict[str, Any]) -> str:
+    alpha = 1.0
+    for filt in filter_parts:
+        m = re.fullmatch(r"([a-zA-Z_]+)(?:\s*\(\s*([-+]?[0-9]*\.?[0-9]+)\s*\)|\s*:?[ \t]+([-+]?[0-9]*\.?[0-9]+))?", filt)
+        if not m:
+            raise TemplateError(f"Unsupported template filter syntax: {filt}")
+        fname, arg = m.group(1), m.group(2) or m.group(3) or ""
+        if fname == "set_alpha":
+            alpha = max(0.0, min(1.0, float(arg)))
+        value = modify_color(str(value), fname, arg)
+    return format_color(str(value), fmt, colors, alpha)
+
+
+def evaluate_expression(expression: str, colors: dict[str, Any], loop_vars: dict[str, Any] | None = None) -> str:
     parts = [x.strip() for x in expression.split("|")]
     base_expr = parts[0]
-    alpha = 1.0
-    if base_expr == "mode":
-        value: Any = "dark" if bool(colors.get("is_dark", True)) else "light"
-        is_color = False
+    if loop_vars:
+        if base_expr in loop_vars and isinstance(loop_vars[base_expr], str):
+            value: Any = loop_vars[base_expr]
+        else:
+            loop_color_match = re.fullmatch(r"([a-zA-Z_][a-zA-Z0-9_]*)\.(default|dark|light)\.([a-zA-Z0-9_]+)", base_expr)
+            if loop_color_match and loop_color_match.group(1) in loop_vars and isinstance(loop_vars[loop_color_match.group(1)], dict):
+                var_name, mode_name, fmt = loop_color_match.groups()
+                role = str(loop_vars[var_name].get("role", ""))
+                mode_colors = _palette_for_mode(colors, mode_name)
+                return _apply_color_filters(token_color(role, mode_colors), parts[1:], fmt, colors)
+            value = None
+    else:
+        value = None
+
+    if value is not None:
+        pass
+    elif base_expr == "mode":
+        value = "dark" if bool(colors.get("is_dark", True)) else "light"
     elif base_expr == "image":
-        value, is_color = "", False
+        value = ""
     else:
         match = re.fullmatch(r"colors\.([a-zA-Z0-9_]+)\.(default|dark|light)\.([a-zA-Z0-9_]+)", base_expr)
         if not match:
             raise TemplateError(f"Unsupported template expression: {{{{ {expression} }}}}")
         role, mode_name, fmt = match.groups()
         mode_colors = _palette_for_mode(colors, mode_name)
-        value = token_color(role, mode_colors)
-        is_color = True
-        for filt in parts[1:]:
-            m = re.fullmatch(r"([a-zA-Z_]+)(?:\s*\(\s*([-+]?[0-9]*\.?[0-9]+)\s*\)|\s*:?[ \t]+([-+]?[0-9]*\.?[0-9]+))?", filt)
-            if not m:
-                raise TemplateError(f"Unsupported template filter syntax: {filt}")
-            fname, arg = m.group(1), m.group(2) or m.group(3) or ""
-            if fname == "set_alpha":
-                alpha = max(0.0, min(1.0, float(arg)))
-            value = modify_color(str(value), fname, arg)
-        return format_color(str(value), fmt, colors, alpha)
+        return _apply_color_filters(token_color(role, mode_colors), parts[1:], fmt, colors)
     if parts[1:]:
         for filt in parts[1:]:
             m = re.fullmatch(r"([a-zA-Z_]+)(?:\s*:?\s*(.*))?", filt)
@@ -951,10 +993,126 @@ def evaluate_expression(expression: str, colors: dict[str, Any]) -> str:
     return str(value)
 
 
+BLOCK_TAG_RE = re.compile(r"<\*\s*(.*?)\s*\*>", re.DOTALL)
+
+
+def _eval_condition(expr: str, colors: dict[str, Any]) -> bool:
+    cond = expr.strip()
+    is_dark = bool(colors.get("is_dark", True))
+    mode_val = "dark" if is_dark else "light"
+    env_vals = {
+        "mode": mode_val,
+        "is_dark": is_dark,
+        "is_light": not is_dark,
+        "true": True,
+        "false": False,
+    }
+    eq_match = re.fullmatch(r"([a-zA-Z0-9_.]+)\s*(==|!=)\s*(['\"]?)([a-zA-Z0-9_.-]+)\3", cond)
+    if eq_match:
+        lhs_key, op, _q, rhs_val = eq_match.groups()
+        lhs = env_vals.get(lhs_key, lhs_key)
+        rhs: Any = rhs_val
+        if isinstance(lhs, bool):
+            rhs = rhs_val.lower() == "true"
+        return (lhs == rhs) if op == "==" else (lhs != rhs)
+    if cond.startswith("not "):
+        return not _eval_condition(cond[4:], colors)
+    if cond.startswith("!"):
+        return not _eval_condition(cond[1:], colors)
+    if cond in env_vals:
+        return bool(env_vals[cond])
+    raise TemplateError(f"Unsupported template condition: <* if {expr} *>")
+
+
+def _iter_color_roles(colors: dict[str, Any]) -> list[str]:
+    roles: list[str] = []
+    seen: set[str] = set()
+    for key in colors:
+        if key.startswith("m3_"):
+            role = key[3:]
+            if role not in seen:
+                seen.add(role)
+                roles.append(role)
+    if not roles:
+        for role in ("background", "on_background", "surface", "on_surface", "primary", "on_primary", "secondary", "tertiary", "outline"):
+            roles.append(role)
+    return roles
+
+
+def _render_blocks(text: str, colors: dict[str, Any], loop_vars: dict[str, Any] | None = None) -> str:
+    """Evaluate Noctalia/Matugen <* if/else/endif *> and <* for/endfor *> blocks."""
+    tokens = list(BLOCK_TAG_RE.finditer(text))
+    if not tokens:
+        return EXPR_RE.sub(lambda m: evaluate_expression(m.group(1), colors, loop_vars), text)
+
+    def _parse(pos: int, tok_idx: int, stop_tags: set[str]) -> tuple[str, int, int, str | None]:
+        out: list[str] = []
+        n = len(tokens)
+        while tok_idx < n:
+            m = tokens[tok_idx]
+            tag = m.group(1).strip()
+            segment = text[pos:m.start()]
+            if segment:
+                out.append(EXPR_RE.sub(lambda em: evaluate_expression(em.group(1), colors, loop_vars), segment))
+            pos = m.end()
+            tok_idx += 1
+
+            if tag in stop_tags:
+                return "".join(out), pos, tok_idx, tag
+
+            if tag.startswith("if "):
+                cond_expr = tag[3:].strip()
+                true_body, pos, tok_idx, end_tag = _parse(pos, tok_idx, {"else", "endif"})
+                false_body = ""
+                if end_tag == "else":
+                    false_body, pos, tok_idx, end_tag = _parse(pos, tok_idx, {"endif"})
+                if end_tag != "endif":
+                    raise TemplateError("Unclosed <* if ... *> block in template.")
+                out.append(true_body if _eval_condition(cond_expr, colors) else false_body)
+            elif tag.startswith("for "):
+                for_match = re.fullmatch(r"for\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*([a-zA-Z_][a-zA-Z0-9_]*)\s+in\s+colors", tag)
+                if not for_match:
+                    raise TemplateError(f"Unsupported template loop: <* {tag} *>")
+                name_var, val_var = for_match.groups()
+                body_start = pos
+                depth = 1
+                end_m = None
+                while tok_idx < n:
+                    cur = tokens[tok_idx]
+                    ctag = cur.group(1).strip()
+                    tok_idx += 1
+                    if ctag.startswith("for "):
+                        depth += 1
+                    elif ctag == "endfor":
+                        depth -= 1
+                        if depth == 0:
+                            end_m = cur
+                            break
+                if end_m is None:
+                    raise TemplateError("Unclosed <* for ... *> block in template.")
+                raw_body = text[body_start:end_m.start()]
+                pos = end_m.end()
+                for role in _iter_color_roles(colors):
+                    child_vars = dict(loop_vars or {})
+                    child_vars[name_var] = role
+                    child_vars[val_var] = {"role": role}
+                    out.append(_render_blocks(raw_body, colors, child_vars))
+            else:
+                raise TemplateError(f"Unsupported template directive: <* {tag} *>")
+
+        tail = text[pos:]
+        if tail:
+            out.append(EXPR_RE.sub(lambda em: evaluate_expression(em.group(1), colors, loop_vars), tail))
+        return "".join(out), len(text), n, None
+
+    rendered, _pos, _idx, unmatched = _parse(0, 0, set())
+    if unmatched is not None:
+        raise TemplateError(f"Unexpected template directive: <* {unmatched} *>")
+    return rendered
+
+
 def render_text(template_text: str, colors: dict[str, Any]) -> str:
-    if re.search(r"<\*", template_text):
-        raise TemplateError("This template uses Noctalia loop/conditional blocks, which Veyra's first version does not render yet.")
-    result = EXPR_RE.sub(lambda m: evaluate_expression(m.group(1), colors), template_text)
+    result = _render_blocks(template_text, colors)
     if "{{" in result or "}}" in result:
         raise TemplateError("Template contains unresolved placeholders; no output was written.")
     return result

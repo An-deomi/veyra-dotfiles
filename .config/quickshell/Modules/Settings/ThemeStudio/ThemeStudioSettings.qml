@@ -23,6 +23,62 @@ AppContainer {
     property string statusText: ""
     property var savedPresets: []
 
+    readonly property var schemeTypeChoices: [
+        "auto",
+        "scheme-fidelity",
+        "scheme-tonal-spot",
+        "scheme-expressive",
+        "scheme-vibrant",
+        "scheme-content",
+        "scheme-neutral",
+        "scheme-monochrome",
+        "scheme-rainbow",
+        "scheme-fruit-salad"
+    ]
+    readonly property var schemeTypeNames: ({
+        "auto": "Auto (Fidelity / Monochrome)",
+        "scheme-fidelity": "Fidelity",
+        "scheme-tonal-spot": "Tonal Spot (Material Default)",
+        "scheme-expressive": "Expressive",
+        "scheme-vibrant": "Vibrant",
+        "scheme-content": "Content",
+        "scheme-neutral": "Neutral",
+        "scheme-monochrome": "Monochrome",
+        "scheme-rainbow": "Rainbow",
+        "scheme-fruit-salad": "Fruit Salad"
+    })
+    readonly property var contrastOptions: [
+        { text: "Soft", value: -0.5 },
+        { text: "Standard", value: 0.0 },
+        { text: "High", value: 0.5 },
+        { text: "Max", value: 1.0 }
+    ]
+
+    function schemeTypeIndex(value) {
+        const idx = schemeTypeChoices.indexOf(value);
+        return idx >= 0 ? idx : 0;
+    }
+
+    function snappedContrast(value) {
+        let best = 0.0;
+        let bestDiff = 999;
+        for (let i = 0; i < contrastOptions.length; i++) {
+            const diff = Math.abs(Number(value) - contrastOptions[i].value);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                best = contrastOptions[i].value;
+            }
+        }
+        return best;
+    }
+
+    Timer {
+        id: schemeReapplyTimer
+        interval: 450
+        repeat: false
+        onTriggered: Theme.reapplyExternalThemes()
+    }
+
     function syncDraft() {
         draftBg = Theme.opaqueBg;
         draftFg = Theme.fg;
@@ -206,6 +262,32 @@ AppContainer {
                 Theme.saveScheme();
                 if (checked && WallpaperManager.currentWallpaperPath !== "")
                     Theme.generateTheme(WallpaperManager.currentWallpaperPath);
+            }
+        }
+        ThemedSelect {
+            label: "Material You Scheme Style"
+            description: "Controls how Matugen derives tones for GTK, Qt, KDE, terminals, and app themes."
+            model: root.schemeTypeChoices
+            textMap: root.schemeTypeNames
+            currentIndex: root.schemeTypeIndex(SettingsService.matugenSchemeType)
+            defaultIndex: 0
+            onActivated: (index) => {
+                const chosen = root.schemeTypeChoices[index] || "auto";
+                SettingsService.matugenSchemeType = chosen;
+                root.statusText = "Switched scheme style to " + (root.schemeTypeNames[chosen] || chosen) + ".";
+                schemeReapplyTimer.restart();
+            }
+        }
+        SettingSegmented {
+            label: "Palette Contrast"
+            description: "Adjust Material You tonal contrast across themed apps."
+            model: root.contrastOptions
+            currentValue: root.snappedContrast(SettingsService.matugenContrast)
+            defaultValue: 0.0
+            onActivated: (value) => {
+                SettingsService.matugenContrast = Number(value);
+                root.statusText = "Updated palette contrast to " + Number(value).toFixed(1) + ".";
+                schemeReapplyTimer.restart();
             }
         }
         RowLayout {
