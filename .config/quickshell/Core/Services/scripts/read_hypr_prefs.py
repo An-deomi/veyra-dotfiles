@@ -21,7 +21,9 @@ OPTIONS = [
     "general:gaps_in",
     "general:gaps_out",
     "general:resize_on_border",
+    "general:allow_tearing",
     "general:layout",
+    "misc:vrr",
     "dwindle:preserve_split",
     "dwindle:smart_split",
     "dwindle:smart_resizing",
@@ -88,6 +90,15 @@ def main():
                     res[opt] = int(parts[0])
         except Exception:
             continue
+
+    try:
+        err_out = subprocess.check_output(
+            ["hyprctl", "configerrors"],
+            stderr=subprocess.DEVNULL,
+        ).decode("utf-8", errors="replace")
+        res["_config_errors"] = [line.strip() for line in err_out.splitlines() if line.strip()]
+    except Exception:
+        res["_config_errors"] = []
 
     print(json.dumps(res))
 

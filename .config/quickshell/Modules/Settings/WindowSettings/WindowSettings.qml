@@ -25,6 +25,11 @@ AppContainer {
         return labels[style] || "Gradient";
     }
 
+    function vrrLabel(mode) {
+        const labels = ["Off", "On", "Fullscreen", "Video & Game"];
+        return labels[mode] || "Off";
+    }
+
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 76
@@ -59,14 +64,23 @@ AppContainer {
                 spacing: Constants.size2Xs
 
                 ThemedText {
-                    text: HyprlandService.hyprPrefsLoaded ? "Compositor connected" : "Reading compositor settings…"
+                    text: {
+                        if (!HyprlandService.hyprPrefsLoaded)
+                            return "Reading compositor settings…";
+                        const errCount = (HyprlandService.hyprConfigErrors || []).length;
+                        return errCount > 0
+                            ? "Hyprland config reported " + errCount + " error" + (errCount === 1 ? "" : "s")
+                            : "Compositor healthy · 0 config errors";
+                    }
                     customSize: Constants.sizeSm + 1
                     font.weight: Font.DemiBold
-                    color: Theme.fg
+                    color: (HyprlandService.hyprConfigErrors || []).length > 0 ? Theme.accentComplementary : Theme.fg
                 }
 
                 ThemedText {
-                    text: "Current layout: " + (HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle") + "  ·  " + (HyprlandService.enableAnimations ? "Animations enabled" : "Animations disabled")
+                    text: "Layout: " + (HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle")
+                        + "  ·  VRR: " + root.vrrLabel(HyprlandService.hyprVrr)
+                        + "  ·  " + (HyprlandService.enableAnimations ? "Animations on" : "Animations off")
                     customSize: Constants.sizeXs + 1
                     color: Theme.muted
                 }
@@ -88,6 +102,40 @@ AppContainer {
                 text: "Refresh"
                 enabled: HyprlandService.hyprPrefsLoaded
                 onClicked: HyprlandService.reloadHyprPrefs()
+            }
+        }
+    }
+
+    Rectangle {
+        visible: (HyprlandService.hyprConfigErrors || []).length > 0
+        Layout.fillWidth: true
+        implicitHeight: errCol.implicitHeight + Constants.sizeMd * 2
+        radius: Chrome.radiusMd
+        color: Theme.bgAccentComplementary
+        border.width: Chrome.borderWidth
+        border.color: Theme.accentComplementary
+
+        ColumnLayout {
+            id: errCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Constants.sizeMd
+            spacing: Constants.size2Xs
+
+            ThemedText {
+                text: "Hyprland Config Diagnostics (hyprctl configerrors)"
+                customSize: Constants.sizeXs + 1
+                font.weight: Font.DemiBold
+                color: Theme.fg
+            }
+
+            ThemedText {
+                Layout.fillWidth: true
+                text: (HyprlandService.hyprConfigErrors || []).slice(0, 5).join("\n")
+                customSize: Constants.sizeXs
+                color: Theme.muted
+                wrapMode: Text.WordWrap
             }
         }
     }
@@ -413,6 +461,13 @@ AppContainer {
             Binding on checked { value: HyprlandService.hyprResizeOnBorder }
         }
 
+        SettingToggle {
+            label: "Borderless Single Window"
+            description: "Automatically hide borders and corner rounding when only one tiled window is visible on a workspace."
+            onToggled: (value) => SettingsService.hyprSmartBorderless = value
+            Binding on checked { value: SettingsService.hyprSmartBorderless }
+        }
+
         SettingSpinBox {
             label: "Corner Rounding"
             description: "Round the corners of application windows."
@@ -441,9 +496,16 @@ AppContainer {
     AppGroup {
         title: "Window Gaps"
         icon: "layout-filled"
-        summary: HyprlandService.hyprGapsIn + "px in · " + HyprlandService.hyprGapsOut + "px out"
+        summary: HyprlandService.hyprGapsIn + "px in · " + HyprlandService.hyprGapsOut + "px out" + (SettingsService.hyprSmartGaps ? " · Smart" : "")
         showReset: true
         collapsible: true
+
+        SettingToggle {
+            label: "Smart Gaps (Single Window)"
+            description: "Remove inner and outer gaps automatically when only one tiled window is open on a workspace."
+            onToggled: (value) => SettingsService.hyprSmartGaps = value
+            Binding on checked { value: SettingsService.hyprSmartGaps }
+        }
 
         SettingSpinBox {
             label: "Inner Gaps"
@@ -928,6 +990,35 @@ AppContainer {
             description: "Stop automatic pointer movement when focus changes."
             onToggled: (value) => HyprlandService.cursorNoWarps = value
             Binding on checked { value: HyprlandService.cursorNoWarps }
+        }
+    }
+
+    AppGroup {
+        title: "Display Sync & Gaming Performance"
+        icon: "monitor"
+        summary: "VRR " + root.vrrLabel(HyprlandService.hyprVrr) + " · Tearing " + (HyprlandService.hyprAllowTearing ? "On" : "Off")
+        showReset: true
+        collapsible: true
+
+        SettingSegmented {
+            label: "Adaptive Sync (VRR)"
+            description: "Match monitor refresh rate to frame rate on FreeSync / G-Sync displays."
+            model: [
+                { "text": "Off", "value": 0 },
+                { "text": "On", "value": 1 },
+                { "text": "Fullscreen", "value": 2 },
+                { "text": "Video & Game", "value": 3 }
+            ]
+            currentValue: HyprlandService.hyprVrr
+            defaultValue: 0
+            onActivated: (value) => HyprlandService.hyprVrr = Math.round(value)
+        }
+
+        SettingToggle {
+            label: "Allow Tearing (Low-Latency Games)"
+            description: "Permit immediate frame presentation for fullscreen games that request tearing to reduce input lag."
+            onToggled: (value) => HyprlandService.hyprAllowTearing = value
+            Binding on checked { value: HyprlandService.hyprAllowTearing }
         }
     }
 }

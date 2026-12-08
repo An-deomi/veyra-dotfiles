@@ -36,6 +36,9 @@ Item {
     property int hyprGapsIn: 4
     property int hyprGapsOut: 8
     property bool hyprResizeOnBorder: true
+    property bool hyprAllowTearing: true
+    property int hyprVrr: 0
+    property var hyprConfigErrors: []
     property string hyprLayout: "dwindle"
     property bool hyprPreserveSplit: true
     property bool dwindleSmartSplit: false
@@ -298,6 +301,16 @@ Item {
             applyHyprlandSettings();
 
     }
+    onHyprAllowTearingChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
+    onHyprVrrChanged: {
+        if (hyprPrefsLoaded && !isSyncing)
+            applyHyprlandSettings();
+
+    }
     onHyprLayoutChanged: {
         if (hyprPrefsLoaded && !isSyncing && (hyprLayout === "dwindle" || hyprLayout === "master")) {
             layoutApplyProc.command = ["hyprctl", "keyword", "general:layout", hyprLayout];
@@ -539,7 +552,11 @@ Item {
                     "gaps_out": hyprGapsOut,
                     "border_size": hyprBorderSize,
                     "resize_on_border": hyprResizeOnBorder,
+                    "allow_tearing": hyprAllowTearing,
                     "layout": hyprLayout
+                },
+                "misc": {
+                    "vrr": Math.max(0, Math.min(3, Math.round(hyprVrr)))
                 },
                 "dwindle": {
                     "preserve_split": hyprPreserveSplit,
@@ -883,6 +900,15 @@ Item {
 
                         if (prefs["general:resize_on_border"] !== undefined)
                             hyprResizeOnBorder = Boolean(prefs["general:resize_on_border"]);
+
+                        if (prefs["general:allow_tearing"] !== undefined)
+                            hyprAllowTearing = Boolean(prefs["general:allow_tearing"]);
+
+                        if (prefs["misc:vrr"] !== undefined)
+                            hyprVrr = Math.max(0, Math.min(3, Math.round(prefs["misc:vrr"])));
+
+                        if (Array.isArray(prefs["_config_errors"]))
+                            hyprConfigErrors = prefs["_config_errors"];
 
                         if (prefs["general:layout"] === "dwindle" || prefs["general:layout"] === "master")
                             hyprLayout = prefs["general:layout"];

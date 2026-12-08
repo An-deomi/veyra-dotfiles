@@ -24,3 +24,22 @@ for workspace = 1, 3 do
     end
     hl.workspace_rule(rule)
 end
+
+-- Smart Gaps & Borderless Single Window (controlled via Veyra Settings -> Hyprland)
+local veyraPrefs = require("veyra_prefs")
+local smartGaps = veyraPrefs.smart_gaps == true
+local smartBorderless = veyraPrefs.smart_borderless == true
+if smartGaps or smartBorderless then
+    for _, selector in ipairs({ "w[tv1]", "f[1]" }) do
+        local singleRule = { workspace = selector }
+        if smartGaps then
+            singleRule.gaps_in = 0
+            singleRule.gaps_out = 0
+        end
+        if smartBorderless then
+            singleRule.no_border = true
+            singleRule.no_rounding = true
+        end
+        hl.workspace_rule(singleRule)
+    end
+end

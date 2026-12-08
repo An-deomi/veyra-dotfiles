@@ -15,6 +15,8 @@ ALLOWED = {
     "shadow_glow_opacity",
     "border_style",
     "border_angle",
+    "smart_gaps",
+    "smart_borderless",
     "app_opacity_browsers",
     "app_opacity_discord",
     "app_opacity_spotify",
@@ -107,6 +109,9 @@ def main():
             elif key == "border_angle":
                 if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 360:
                     raise ValueError("border_angle must be an integer from 0 to 360")
+            elif key in ("smart_gaps", "smart_borderless"):
+                if not isinstance(value, bool):
+                    raise ValueError(f"{key} must be a boolean")
             elif key.startswith("app_opacity_"):
                 if isinstance(value, bool) or not isinstance(value, int) or not 50 <= value <= 100:
                     raise ValueError(f"{key} must be an integer from 50 to 100")

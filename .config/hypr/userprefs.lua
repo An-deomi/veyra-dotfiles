@@ -62,7 +62,7 @@ hl.config({
 			special = false,
 		},
 		shadow = {
-			enabled = false,
+			enabled = true,
 			range = 5,
 			render_power = 4,
 			offset = "0 4",
@@ -100,6 +100,7 @@ hl.config({
 		disable_hyprland_logo = true,
 		initial_workspace_tracking = 0,
 		allow_session_lock_restore = true,
+		vrr = 0,
 	},
 	cursor = {
 		inactive_timeout = 0,

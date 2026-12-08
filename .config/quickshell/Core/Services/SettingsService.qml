@@ -101,6 +101,8 @@ Item {
     property string hyprScreenShader: "none"
     property string hyprBorderStyle: "gradient"
     property int hyprBorderAngle: 45
+    property bool hyprSmartGaps: false
+    property bool hyprSmartBorderless: false
     property int appOpacityBrowsers: 100
     property int appOpacityDiscord: 93
     property int appOpacitySpotify: 93
@@ -839,6 +841,8 @@ Item {
                 "hyprScreenShader": settingsService.hyprScreenShader,
                 "hyprBorderStyle": settingsService.hyprBorderStyle,
                 "hyprBorderAngle": settingsService.hyprBorderAngle,
+                "hyprSmartGaps": settingsService.hyprSmartGaps,
+                "hyprSmartBorderless": settingsService.hyprSmartBorderless,
                 "appOpacityBrowsers": settingsService.appOpacityBrowsers,
                 "appOpacityDiscord": settingsService.appOpacityDiscord,
                 "appOpacitySpotify": settingsService.appOpacitySpotify,
@@ -1051,6 +1055,8 @@ Item {
 
     onHyprBorderStyleChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
     onHyprBorderAngleChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onHyprSmartGapsChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onHyprSmartBorderlessChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
     onAppOpacityBrowsersChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
     onAppOpacityDiscordChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
     onAppOpacitySpotifyChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
@@ -1076,6 +1082,8 @@ Item {
                 JSON.stringify({
                     "border_style": hyprBorderStyle,
                     "border_angle": Math.max(0, Math.min(360, Math.round(hyprBorderAngle))),
+                    "smart_gaps": hyprSmartGaps,
+                    "smart_borderless": hyprSmartBorderless,
                     "app_opacity_browsers": Math.max(50, Math.min(100, Math.round(appOpacityBrowsers))),
                     "app_opacity_discord": Math.max(50, Math.min(100, Math.round(appOpacityDiscord))),
                     "app_opacity_spotify": Math.max(50, Math.min(100, Math.round(appOpacitySpotify))),
@@ -1386,6 +1394,10 @@ Item {
                             settingsService.hyprBorderStyle = prefs.hyprBorderStyle;
                         if (prefs.hyprBorderAngle !== undefined && isFinite(Number(prefs.hyprBorderAngle)))
                             settingsService.hyprBorderAngle = Math.max(0, Math.min(360, Math.round(Number(prefs.hyprBorderAngle))));
+                        if (prefs.hyprSmartGaps !== undefined)
+                            settingsService.hyprSmartGaps = Boolean(prefs.hyprSmartGaps);
+                        if (prefs.hyprSmartBorderless !== undefined)
+                            settingsService.hyprSmartBorderless = Boolean(prefs.hyprSmartBorderless);
                         if (prefs.appOpacityBrowsers !== undefined && isFinite(Number(prefs.appOpacityBrowsers)))
                             settingsService.appOpacityBrowsers = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityBrowsers))));
                         if (prefs.appOpacityDiscord !== undefined && isFinite(Number(prefs.appOpacityDiscord)))

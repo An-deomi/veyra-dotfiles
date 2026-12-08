@@ -185,6 +185,8 @@
   "hyprScreenShader": "vibrance",
   "hyprBorderStyle": "gradient",
   "hyprBorderAngle": 45,
+  "hyprSmartGaps": false,
+  "hyprSmartBorderless": false,
   "appOpacityBrowsers": 100,
   "appOpacityDiscord": 93,
   "appOpacitySpotify": 93,
