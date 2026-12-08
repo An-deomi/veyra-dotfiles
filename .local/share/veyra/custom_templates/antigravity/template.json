@@ -1,0 +1,18 @@
+{
+  "id": "antigravity",
+  "name": "Antigravity",
+  "origin": "https://github.com/noctalia-dev/community-templates/tree/main/antigravity",
+  "kind": "noctalia",
+  "entries": [
+    {
+      "name": "antigravity",
+      "input_paths": {
+        "default": "antigravity.json"
+      },
+      "output_paths": [
+        "~/.gemini/config/theme.json"
+      ],
+      "requires_path": ""
+    }
+  ]
+}

@@ -878,6 +878,31 @@ def format_color(base: str, fmt: str, colors: dict[str, Any], alpha: float = 1.0
     raise TemplateError(f"Unsupported color format: {fmt}")
 
 
+_MODE_PALETTE_CACHE: dict[tuple[str, bool], dict[str, Any]] = {}
+
+
+def _palette_for_mode(colors: dict[str, Any], requested_mode: str) -> dict[str, Any]:
+    if requested_mode not in ("dark", "light"):
+        return colors
+    want_dark = requested_mode == "dark"
+    if bool(colors.get("is_dark", True)) == want_dark:
+        return colors
+    accent = str(colors.get("accent") or colors.get("primary") or colors.get("m3_primary") or "#a77ef5")
+    cache_key = (accent.lower(), want_dark)
+    cached = _MODE_PALETTE_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    alt = dict(colors)
+    alt["is_dark"] = want_dark
+    try:
+        from matugen_palette import generate as generate_matugen_palette
+        alt.update(generate_matugen_palette(accent, want_dark))
+    except Exception:
+        pass
+    _MODE_PALETTE_CACHE[cache_key] = alt
+    return alt
+
+
 def evaluate_expression(expression: str, colors: dict[str, Any]) -> str:
     parts = [x.strip() for x in expression.split("|")]
     base_expr = parts[0]
@@ -891,8 +916,9 @@ def evaluate_expression(expression: str, colors: dict[str, Any]) -> str:
         match = re.fullmatch(r"colors\.([a-zA-Z0-9_]+)\.(default|dark|light)\.([a-zA-Z0-9_]+)", base_expr)
         if not match:
             raise TemplateError(f"Unsupported template expression: {{{{ {expression} }}}}")
-        role, _mode, fmt = match.groups()
-        value = token_color(role, colors)
+        role, mode_name, fmt = match.groups()
+        mode_colors = _palette_for_mode(colors, mode_name)
+        value = token_color(role, mode_colors)
         is_color = True
         for filt in parts[1:]:
             m = re.fullmatch(r"([a-zA-Z_]+)(?:\s*\(\s*([-+]?[0-9]*\.?[0-9]+)\s*\)|\s*:?[ \t]+([-+]?[0-9]*\.?[0-9]+))?", filt)
@@ -1195,6 +1221,49 @@ def apply_enabled(home: str, colors: dict[str, Any]) -> None:
                         )
                 except Exception as exc:
                     emit(f"Veyra: could not live-update Foot colors: {exc}", True)
+            # VEYRA_ANTIGRAVITY_CONFIG_MERGE: safely merge rendered Antigravity theme seeds
+            # from ~/.gemini/config/theme.json into ~/.gemini/config/config.json without
+            # executing third-party shell hooks.
+            ag_theme_path = (HOME / ".gemini/config/theme.json").resolve()
+            ag_theme_content = next(
+                (content for target, content in outputs if target.resolve() == ag_theme_path),
+                None,
+            )
+            if ag_theme_content is not None:
+                try:
+                    theme_payload = json.loads(ag_theme_content.decode("utf-8"))
+                    theme_settings = theme_payload.get("userSettings") if isinstance(theme_payload, dict) else None
+                    if isinstance(theme_settings, dict):
+                        dark_seeds = theme_settings.get("customThemeSeedsDark")
+                        light_seeds = theme_settings.get("customThemeSeedsLight")
+                        if isinstance(dark_seeds, dict) or isinstance(light_seeds, dict):
+                            ag_config_path = HOME / ".gemini/config/config.json"
+                            if ag_config_path.is_file():
+                                backup_path = ag_config_path.with_name(ag_config_path.name + ".veyra-backup")
+                                if not backup_path.exists():
+                                    shutil.copy2(ag_config_path, backup_path)
+                                existing_cfg = json.loads(ag_config_path.read_text(encoding="utf-8"))
+                                if not isinstance(existing_cfg, dict):
+                                    raise ValueError("Antigravity config.json root is not a JSON object")
+                                user_settings = existing_cfg.setdefault("userSettings", {})
+                                if not isinstance(user_settings, dict):
+                                    raise ValueError("Antigravity config.json userSettings is not a JSON object")
+                                merged_changed = False
+                                if isinstance(dark_seeds, dict) and user_settings.get("customThemeSeedsDark") != dark_seeds:
+                                    user_settings["customThemeSeedsDark"] = dark_seeds
+                                    merged_changed = True
+                                if isinstance(light_seeds, dict) and user_settings.get("customThemeSeedsLight") != light_seeds:
+                                    user_settings["customThemeSeedsLight"] = light_seeds
+                                    merged_changed = True
+                                if merged_changed:
+                                    merged_bytes = (json.dumps(existing_cfg, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+                                    atomic_write(ag_config_path, merged_bytes, durable=True)
+                                    emit("Veyra: synced Antigravity theme seeds into ~/.gemini/config/config.json.")
+                            else:
+                                atomic_write(ag_config_path, ag_theme_content, durable=True)
+                                emit("Veyra: initialized ~/.gemini/config/config.json with Antigravity theme seeds.")
+                except Exception as exc:
+                    emit(f"Veyra: could not merge Antigravity theme into config.json: {exc}", True)
             emit(
                 f"Veyra custom template '{meta.get('name', meta.get('id'))}': "
                 f"updated {updated_count} output file(s); {unchanged_count} unchanged."
