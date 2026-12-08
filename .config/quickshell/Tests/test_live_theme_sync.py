@@ -194,6 +194,16 @@ print(f"{initial}|{after}")
         self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "scheme-vibrant"), "scheme-vibrant")
         self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "invalid-scheme"), "scheme-fidelity")
 
+        # Verify Matugen 4.x nested {"color": "#hex"} and 3.x string payloads both parse.
+        v4_dark, v4_light = matugen_palette._parse_matugen_json({
+            "colors": {
+                "primary": {"dark": {"color": "#ffb2b7"}, "light": {"color": "#9c404b"}},
+                "surface": {"dark": "#140c0c", "light": "#fff8f7"},
+            }
+        })
+        self.assertEqual(v4_dark, {"m3_primary": "#ffb2b7", "m3_surface": "#140c0c"})
+        self.assertEqual(v4_light, {"m3_primary": "#9c404b", "m3_surface": "#fff8f7"})
+
         with tempfile.TemporaryDirectory() as tmp:
             fake_palette = {"m3_primary": "#123456", "m3_surface": "#0a0b0c"}
             with patch.object(matugen_palette, "_invoke_matugen", return_value=fake_palette) as mocked:

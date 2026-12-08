@@ -63,11 +63,39 @@ def main():
     state_dir = os.path.join(str(state_home()), "veyra")
     os.makedirs(state_dir, exist_ok=True)
 
+    # Keep the raw wallpaper variants on disk so switching back to Auto/Standard restores them.
     wallpaper_file_dark = os.path.join(cache_dir, "wallpaper_colorscheme_dark.json")
     write_json_atomic(wallpaper_file_dark, generated_dark)
 
     wallpaper_file_light = os.path.join(cache_dir, "wallpaper_colorscheme_light.json")
     write_json_atomic(wallpaper_file_light, generated_light)
+
+    # Apply the user's chosen Material You scheme style / contrast when non-default.
+    effective_dark = dict(generated_dark)
+    effective_light = dict(generated_light)
+    prefs_file = os.path.join(state_dir, "settings_prefs.json")
+    scheme_type = "auto"
+    contrast = 0.0
+    if os.path.isfile(prefs_file):
+        try:
+            with open(prefs_file, "r", encoding="utf-8") as pf:
+                prefs = json.load(pf)
+            if isinstance(prefs, dict):
+                scheme_type = str(prefs.get("matugenSchemeType", "auto"))
+                contrast = float(prefs.get("matugenContrast", 0.0))
+        except (OSError, ValueError, TypeError):
+            pass
+
+    if scheme_type != "auto" or abs(contrast) >= 0.01:
+        try:
+            from matugen_palette import derive_veyra_colors, generate_both, resolve_scheme_type
+            seed_accent = str(generated_dark.get("accent", "#a77ef5"))
+            resolved = resolve_scheme_type(seed_accent, scheme_type)
+            dark_m3, light_m3 = generate_both(seed_accent, scheme_type=scheme_type, contrast=contrast)
+            effective_dark = derive_veyra_colors(generated_dark, dark_m3, True, resolved)
+            effective_light = derive_veyra_colors(generated_light, light_m3, False, resolved)
+        except Exception as exc:
+            print(f"Warning: Matugen scheme transform failed ({exc}); using histogram palette", file=sys.stderr)
 
     active_file = os.path.join(state_dir, "colorscheme.json")
     legacy_active_file = os.path.join(cache_dir, "colorscheme.json")
@@ -88,13 +116,30 @@ def main():
     if len(sys.argv) >= 3:
         should_write_active = sys.argv[2].lower() in ["true", "1", "yes"]
 
-    active_generated = dict(generated_dark if user_is_dark else generated_light)
+    active_generated = dict(effective_dark if user_is_dark else effective_light)
     active_generated["wallpaperIsDark"] = user_is_dark
 
     wallpaper_file = os.path.join(cache_dir, "wallpaper_colorscheme.json")
     write_json_atomic(wallpaper_file, active_generated)
 
     if should_write_active:
+        raw_seed = generated_dark if user_is_dark else generated_light
+        write_json_atomic(
+            os.path.join(state_dir, "theme_seed.json"),
+            {
+                "seed": {
+                    "bg": raw_seed.get("bg", "#080a0b"),
+                    "fg": raw_seed.get("fg", "#f0f2f4"),
+                    "accent": raw_seed.get("accent", "#a77ef5"),
+                    "accentComplementary": raw_seed.get("accentComplementary", "#f57eb6"),
+                },
+                "lastDerived": {
+                    "bg": active_generated.get("bg", ""),
+                    "accent": active_generated.get("accent", ""),
+                    "accentComplementary": active_generated.get("accentComplementary", ""),
+                },
+            },
+        )
         write_json_atomic(active_file, active_generated)
         print("Success: Generated colorscheme.json and wallpaper variants")
     else:
@@ -104,8 +149,8 @@ def main():
         "COLORS:"
         + json.dumps(
             {
-                "dark": generated_dark,
-                "light": generated_light,
+                "dark": effective_dark,
+                "light": effective_light,
                 "activeIsDark": user_is_dark,
             }
         )

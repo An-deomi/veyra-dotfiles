@@ -36,9 +36,9 @@ AppContainer {
         "scheme-fruit-salad"
     ]
     readonly property var schemeTypeNames: ({
-        "auto": "Auto (Fidelity / Monochrome)",
+        "auto": "Auto",
         "scheme-fidelity": "Fidelity",
-        "scheme-tonal-spot": "Tonal Spot (Material Default)",
+        "scheme-tonal-spot": "Tonal Spot",
         "scheme-expressive": "Expressive",
         "scheme-vibrant": "Vibrant",
         "scheme-content": "Content",
@@ -266,7 +266,7 @@ AppContainer {
         }
         ThemedSelect {
             label: "Material You Scheme Style"
-            description: "Controls how Matugen derives tones for GTK, Qt, KDE, terminals, and app themes."
+            description: "Changes how colors are derived across Quickshell, Hyprland, terminals, GTK/Qt, and apps."
             model: root.schemeTypeChoices
             textMap: root.schemeTypeNames
             currentIndex: root.schemeTypeIndex(SettingsService.matugenSchemeType)
@@ -280,7 +280,7 @@ AppContainer {
         }
         SettingSegmented {
             label: "Palette Contrast"
-            description: "Adjust Material You tonal contrast across themed apps."
+            description: "Adjust tonal contrast across Quickshell and all themed apps."
             model: root.contrastOptions
             currentValue: root.snappedContrast(SettingsService.matugenContrast)
             defaultValue: 0.0

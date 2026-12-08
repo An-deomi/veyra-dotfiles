@@ -68,7 +68,7 @@ QtObject {
     function reapplyExternalThemes() {
         if (!XdgPaths.safeTestMode) {
             applyThemeProc.running = false;
-            applyThemeProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/apply_theme.py"];
+            applyThemeProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/matugen_palette.py", "--reapply-active"];
             applyThemeProc.running = true;
         }
     }
