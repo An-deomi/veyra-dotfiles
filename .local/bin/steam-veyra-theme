@@ -2,22 +2,32 @@
 """
 steam-veyra-theme: Live dynamic Material You / Veyra theming for Steam over CEF.
 
-Reads Veyra's generated palette (~/.config/gtk-4.0/colors.css), computes a
-balanced dark/light tonal surface & accent ramp, and injects live CSS variables
-+ a stylesheet color remapper into Steam's UI windows via CEF DevTools Protocol
-(using the port published in ~/.local/share/Lumen/cef_port).
+Automatically adapts to whichever theme is active in Lumen (~/.config/Lumen/themes.json):
+  1. Material-Theme (Color = Matugen):
+     Reads/generates Veyra's full Material 3 palette (--md-sys-color-*), keeps
+     ~/.local/share/Lumen/themes/Material-Theme/css/main/colors/matugen.css up
+     to date on disk (zero-flash cold starts), and live-injects --md-sys-color-*
+     into every open Steam UI & Store/Community window over CEF.
+  2. Adwaita (Color theme = Veyra (Dynamic)):
+     Keeps adwaita/colorthemes/veyra/veyra.css updated on disk and live-injects
+     --adw-* CSS variables over CEF.
+  3. Any other Lumen theme or static preset:
+     Keeps Veyra color files fresh on disk but clears live CEF overrides so it
+     never fights the user's selected theme.
+  4. Default Steam theme (Lumen themes disabled):
+     Falls back to the default-Steam CSS variable + stylesheet color remapper.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import colorsys
 import json
-import os
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import aiohttp
 
@@ -26,7 +36,16 @@ COLORS_CANDIDATES = [
     HOME / ".config/gtk-4.0/colors.css",
     HOME / ".config/gtk-3.0/colors.css",
 ]
+VEYRA_COLORSCHEME = HOME / ".local/state/veyra/colorscheme.json"
+VEYRA_THEME_SCRIPTS = HOME / ".config/quickshell/Scripts/theme"
+VEYRA_MATUGEN_CACHE = HOME / ".cache/quickshell/app-themes/steam_matugen.css"
 CEF_PORT_FILE = HOME / ".local/share/Lumen/cef_port"
+LUMEN_THEMES_CONFIG = HOME / ".config/Lumen/themes.json"
+MATERIAL_THEME_DIR = HOME / ".local/share/Lumen/themes/Material-Theme"
+MATERIAL_MATUGEN_CSS = MATERIAL_THEME_DIR / "css/main/colors/matugen.css"
+ADWAITA_THEME_DIR = HOME / ".local/share/Lumen/themes/Adwaita"
+ADWAITA_VEYRA_CSS = ADWAITA_THEME_DIR / "adwaita/colorthemes/veyra/veyra.css"
+VEYRA_PRESET_NAME = "Veyra (Dynamic)"
 
 
 def hex_to_rgb(h: str) -> Tuple[int, int, int]:
@@ -57,6 +76,25 @@ def rel_luma(c: str) -> float:
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
 
 
+def file_mtime(path: Path) -> float:
+    try:
+        return path.stat().st_mtime if path.is_file() else 0.0
+    except OSError:
+        return 0.0
+
+
+def atomic_write(path: Path, text: str) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_file() and path.read_text(encoding="utf-8", errors="replace") == text:
+            return
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
 def read_veyra_palette() -> Tuple[Dict[str, str], float]:
     """Parse Veyra's GTK colors.css and return (palette_dict, mtime)."""
     for path in COLORS_CANDIDATES:
@@ -78,8 +116,274 @@ def read_veyra_palette() -> Tuple[Dict[str, str], float]:
     return {}, 0.0
 
 
+def build_material_css() -> Tuple[str, float]:
+    """
+    Generate or read Veyra's Material 3 matugen.css.
+    Prefers generating directly from Veyra's colorscheme.json + matugen_palette.py
+    so changes apply immediately even before app_theme_manager finishes.
+    """
+    cs_mtime = file_mtime(VEYRA_COLORSCHEME)
+    cache_mtime = file_mtime(VEYRA_MATUGEN_CACHE)
+
+    if cache_mtime >= cs_mtime and VEYRA_MATUGEN_CACHE.is_file():
+        try:
+            text = VEYRA_MATUGEN_CACHE.read_text(encoding="utf-8", errors="replace")
+            if "--md-sys-color-primary" in text:
+                return text, max(cs_mtime, cache_mtime)
+        except OSError:
+            pass
+
+    if VEYRA_COLORSCHEME.is_file() and VEYRA_THEME_SCRIPTS.is_dir():
+        try:
+            cs = json.loads(VEYRA_COLORSCHEME.read_text(encoding="utf-8"))
+            if str(VEYRA_THEME_SCRIPTS) not in sys.path:
+                sys.path.insert(0, str(VEYRA_THEME_SCRIPTS))
+            from matugen_palette import generate  # type: ignore
+
+            use_dark = bool(cs.get("wallpaperIsDark", True))
+            accent = cs.get("accent", "#a77ef5")
+            pal = generate(
+                accent,
+                use_dark,
+                scheme_type=cs.get("matugen_scheme_type", "auto"),
+                contrast=cs.get("matugen_contrast", 0.0),
+                home=str(HOME),
+            )
+            m3_items = []
+            for key in sorted(pal):
+                if not key.startswith("m3_"):
+                    continue
+                val = pal[key]
+                if not isinstance(val, str):
+                    continue
+                h = val.strip().lstrip("#")
+                if len(h) == 3:
+                    h = "".join(c * 2 for c in h)
+                if len(h) != 6:
+                    continue
+                r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+                role = key[3:].replace("_", "-")
+                m3_items.append(f"    --md-sys-color-{role}: rgb({r}, {g}, {b}) !important;")
+
+            if m3_items:
+                hue_deg = 220
+                accent_hex = (pal.get("m3_primary") or accent or "").strip().lstrip("#")
+                if len(accent_hex) == 6:
+                    ar, ag, ab = (int(accent_hex[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+                    ah, _, _ = colorsys.rgb_to_hls(ar, ag, ab)
+                    hue_deg = int(round((ah * 360.0 - 215.0) % 360.0))
+
+                if use_dark:
+                    scheme_block = (
+                        "    color-scheme: only dark !important;\n"
+                        "    --scheme: dark !important;\n"
+                        "    --scheme-light: var(--OFF) !important;\n"
+                        "    --scheme-dark: var(--ON) !important;\n"
+                        "    --scheme-color: black !important;\n"
+                        "    --scheme-color-inverse: white !important;\n"
+                    )
+                else:
+                    scheme_block = (
+                        "    color-scheme: only light !important;\n"
+                        "    --scheme: light !important;\n"
+                        "    --scheme-light: var(--ON) !important;\n"
+                        "    --scheme-dark: var(--OFF) !important;\n"
+                        "    --scheme-color: white !important;\n"
+                        "    --scheme-color-inverse: black !important;\n"
+                    )
+
+                css = (
+                    "/* Auto-generated by Veyra from Material 3 palette */\n"
+                    ":root {\n"
+                    '    --theme-color: "Matugen";\n'
+                    f"    --hue-rotate: {hue_deg}deg;\n"
+                    f"{scheme_block}"
+                    + "\n".join(m3_items)
+                    + "\n}\n"
+                )
+                return css, max(cs_mtime, cache_mtime)
+        except Exception:
+            pass
+
+    if MATERIAL_MATUGEN_CSS.is_file():
+        try:
+            text = MATERIAL_MATUGEN_CSS.read_text(encoding="utf-8", errors="replace")
+            if "--md-sys-color-primary" in text:
+                return text, file_mtime(MATERIAL_MATUGEN_CSS)
+        except OSError:
+            pass
+    return "", 0.0
+
+
+def detect_lumen_mode() -> Tuple[str, float]:
+    """
+    Return (mode, config_mtime) where mode is one of:
+      - 'material': Material-Theme is active in Lumen with Color = Matugen
+      - 'adwaita': Adwaita is active in Lumen with 'Veyra (Dynamic)' selected
+      - 'other_theme': Another Lumen theme or another static color preset is active
+      - 'default_steam': Lumen themes are disabled or set to Default Steam theme
+    """
+    if not LUMEN_THEMES_CONFIG.is_file():
+        return "default_steam", 0.0
+    try:
+        mtime = LUMEN_THEMES_CONFIG.stat().st_mtime
+        cfg = json.loads(LUMEN_THEMES_CONFIG.read_text(encoding="utf-8"))
+    except Exception:
+        return "default_steam", 0.0
+
+    if not cfg.get("enabled") or cfg.get("force_default_theme"):
+        return "default_steam", mtime
+    active = cfg.get("active")
+    if not active:
+        return "default_steam", mtime
+
+    prefs = (cfg.get("preferences") or {}).get(active) or {}
+    if active == "Material-Theme":
+        color_choice = prefs.get("Color", "Blue")
+        if color_choice == "Matugen":
+            return "material", mtime
+        return "other_theme", mtime
+    if active == "Adwaita":
+        color_theme = prefs.get("Color theme", "Adwaita")
+        if color_theme == VEYRA_PRESET_NAME:
+            return "adwaita", mtime
+        return "other_theme", mtime
+    return "other_theme", mtime
+
+
+def build_adwaita_css(raw: Dict[str, str]) -> str:
+    """Build Adwaita-for-Steam --adw-* color overrides from Veyra's GTK4 palette."""
+    bg = raw.get("window_bg_color", "#121415")
+    view_bg = raw.get("view_bg_color", bg)
+    card = raw.get("card_bg_color", raw.get("headerbar_bg_color", "#1e2021"))
+    headerbar = raw.get("headerbar_bg_color", card)
+    sidebar = raw.get("sidebar_bg_color", card)
+    secondary_sidebar = raw.get("secondary_sidebar_bg_color", mix(bg, sidebar, 0.45))
+    dialog = raw.get("dialog_bg_color", card)
+    popover = raw.get("popover_bg_color", card)
+    fg = raw.get("window_fg_color", "#e2e2e3")
+    accent = raw.get("accent_color", raw.get("accent_bg_color", "#47d6ff"))
+    accent_fg = raw.get("accent_fg_color", "#003543")
+    error = raw.get("destructive_bg_color", raw.get("error_bg_color", raw.get("error_color", "#ffb4ab")))
+    error_fg = raw.get("destructive_fg_color", raw.get("error_fg_color", "#690005"))
+    warning = raw.get("warning_color", raw.get("warning_bg_color", "#ebbe94"))
+    warning_fg = raw.get("warning_fg_color", "rgba(0, 0, 0, 0.85)")
+    success = raw.get("success_color", raw.get("success_bg_color", "#a6e3a1"))
+    success_fg = raw.get("success_fg_color", accent_fg)
+
+    is_dark = rel_luma(bg) < 0.5
+    scheme = "dark" if is_dark else "light"
+    extreme_dark = "#000000" if is_dark else "#ffffff"
+
+    view_canvas = mix(view_bg, extreme_dark, 0.14 if is_dark else 0.0)
+    card_surface = card if not is_dark else mix(bg, card, 0.92)
+    dialog_surface = mix(dialog, card, 0.65)
+    popover_surface = mix(popover, fg, 0.06 if is_dark else 0.02)
+    thumb_surface = mix(card, fg, 0.08 if is_dark else 0.04)
+    sidebar_backdrop = mix(bg, sidebar, 0.55)
+    sec_sidebar_bg = mix(bg, sidebar, 0.45) if secondary_sidebar == bg else secondary_sidebar
+    shade = "rgba(0, 0, 0, 0.36)" if is_dark else "rgba(0, 0, 6, 0.08)"
+    header_shade = "rgba(0, 0, 0, 0.36)" if is_dark else "rgba(0, 0, 6, 0.12)"
+    header_darker = "rgba(0, 0, 0, 0.85)" if is_dark else "rgba(0, 0, 6, 0.16)"
+    banner = mix(card, fg, 0.30)
+    offline = mix(fg, bg, 0.52)
+
+    return f"""/* Auto-generated by steam-veyra-theme from Veyra's GTK4 palette */
+:root {{
+    color-scheme: {scheme} !important;
+    --adw-color-scheme: {scheme} !important;
+
+    --adw-system-accent: {accent} !important;
+    --adw-accent-bg-light: {accent} !important;
+    --adw-accent-bg-dark: {accent} !important;
+    --adw-accent-bg: {accent} !important;
+    --adw-accent: {accent} !important;
+    --adw-accent-fg: {accent_fg} !important;
+
+    --adw-destructive-bg-light: {error} !important;
+    --adw-destructive-bg-dark: {error} !important;
+    --adw-destructive-bg: {error} !important;
+    --adw-destructive: {error} !important;
+    --adw-destructive-fg: {error_fg} !important;
+
+    --adw-error-bg-light: {error} !important;
+    --adw-error-bg-dark: {error} !important;
+    --adw-error-bg: {error} !important;
+    --adw-error: {error} !important;
+    --adw-error-fg: {error_fg} !important;
+
+    --adw-warning-bg-light: {warning} !important;
+    --adw-warning-bg-dark: {warning} !important;
+    --adw-warning-bg: {warning} !important;
+    --adw-warning: {warning} !important;
+    --adw-warning-fg: {warning_fg} !important;
+
+    --adw-success-bg-light: {success} !important;
+    --adw-success-bg-dark: {success} !important;
+    --adw-success-bg: {success} !important;
+    --adw-success: {success} !important;
+    --adw-success-fg: {success_fg} !important;
+
+    --adw-window-bg: {bg} !important;
+    --adw-window-fg: {fg} !important;
+
+    --adw-view-bg: {view_canvas} !important;
+    --adw-view-fg: {fg} !important;
+
+    --adw-headerbar-bg: {headerbar} !important;
+    --adw-headerbar-fg: {fg} !important;
+    --adw-headerbar-backdrop: {bg} !important;
+    --adw-headerbar-border: {fg} !important;
+    --adw-headerbar-shade: {header_shade} !important;
+    --adw-headerbar-darker-shade: {header_darker} !important;
+
+    --adw-sidebar-bg: {sidebar} !important;
+    --adw-sidebar-fg: {fg} !important;
+    --adw-sidebar-backdrop: {sidebar_backdrop} !important;
+    --adw-sidebar-shade: {shade} !important;
+
+    --adw-secondary-sidebar-bg: {sec_sidebar_bg} !important;
+    --adw-secondary-sidebar-fg: {fg} !important;
+    --adw-secondary-sidebar-backdrop: {bg} !important;
+    --adw-secondary-sidebar-border: {shade} !important;
+    --adw-secondary-sidebar-shade: {shade} !important;
+
+    --adw-card-bg: {card_surface} !important;
+    --adw-card-fg: {fg} !important;
+    --adw-card-shade: {shade} !important;
+
+    --adw-dialog-bg: {dialog_surface} !important;
+    --adw-dialog-fg: {fg} !important;
+
+    --adw-popover-bg: {popover_surface} !important;
+    --adw-popover-fg: {fg} !important;
+    --adw-popover-shade: {shade} !important;
+
+    --adw-thumbnail-bg: {thumb_surface} !important;
+    --adw-thumbnail-fg: {fg} !important;
+
+    --adw-shade: {shade} !important;
+    --adw-banner: {banner} !important;
+
+    --adw-user-offline: {offline} !important;
+    --adw-user-online: {accent} !important;
+    --adw-user-ingame: {success} !important;
+
+    --adw-accent-blue: {accent} !important;
+}}
+"""
+
+
+def sync_disk_files(raw: Dict[str, str], m3_css: str) -> None:
+    if raw and ADWAITA_THEME_DIR.is_dir():
+        atomic_write(ADWAITA_VEYRA_CSS, build_adwaita_css(raw))
+    if m3_css and MATERIAL_THEME_DIR.is_dir():
+        atomic_write(MATERIAL_MATUGEN_CSS, m3_css)
+
+
+# --- Fallback default-Steam palette & remapper (when Lumen themes are OFF) ---
+
 def build_palette_vars(raw: Dict[str, str]) -> Dict[str, str]:
-    """Derive a full 12-step surface & accent palette from Veyra's GTK colors."""
     bg = raw.get("window_bg_color", "#121415")
     card = raw.get("card_bg_color", raw.get("headerbar_bg_color", "#1e2021"))
     fg = raw.get("window_fg_color", "#e2e2e3")
@@ -92,7 +396,6 @@ def build_palette_vars(raw: Dict[str, str]) -> Dict[str, str]:
     extreme_dark = "#000000" if is_dark else "#ffffff"
     extreme_light = "#ffffff" if is_dark else "#000000"
 
-    # Surface ramp (0 = deepest chrome, 5 = highest button/hover elevation)
     bg0 = mix(bg, extreme_dark, 0.22 if is_dark else 0.04)
     bg1 = bg
     bg2 = mix(bg, card, 0.65)
@@ -104,7 +407,6 @@ def build_palette_vars(raw: Dict[str, str]) -> Dict[str, str]:
     fg_muted = mix(fg, bg, 0.34)
     fg_subtle = mix(fg, bg, 0.52)
 
-    # Accent tonal ramp (for Steam's --color-blue-1..12 and buttons/highlights)
     acc_deep = mix(bg1, accent, 0.24)
     acc_dark = mix(bg1, accent, 0.42)
     acc_mid = mix(bg1, accent, 0.65)
@@ -136,7 +438,6 @@ def build_palette_vars(raw: Dict[str, str]) -> Dict[str, str]:
         "--veyra-surface-alpha-85": rgba_str(bg2, 0.85),
         "--veyra-error": error,
         "--veyra-warning": warning,
-        # Override Steam's native CSS variable ramps directly
         "--left-track-color": accent,
         "--background-dark": acc_deep,
         "--color-greyneutral-1": bg0,
@@ -189,7 +490,6 @@ def build_vars_css(pvars: Dict[str, str]) -> str:
 {decls}
 }}
 
-/* Global selection & scrollbars */
 ::selection {{
   background: var(--veyra-accent) !important;
   color: var(--veyra-accent-fg) !important;
@@ -209,7 +509,6 @@ def build_vars_css(pvars: Dict[str, str]) -> str:
   background: var(--veyra-accent-mid) !important;
 }}
 
-/* Base document background */
 html, body {{
   background-color: var(--veyra-bg-1) !important;
   color: var(--veyra-fg) !important;
@@ -217,12 +516,47 @@ html, body {{
 """
 
 
-# Runs inside each Steam CEF page. Scans Steam's loaded stylesheets once (and on
-# stylesheet additions) to remap Valve's hardcoded blue-grey hex/rgb colors to
-# var(--veyra-*) so theme updates repaint instantaneously without brittle
-# minified class hashes.
-INJECTOR_JS_TEMPLATE = r"""
+VARS_ONLY_INJECTOR_JS = r"""
 (() => {
+  const KEEP_ID = __KEEP_ID__;
+  for (const id of ['veyra-m3-vars', 'veyra-adw-vars', 'veyra-steam-vars', 'veyra-steam-remap']) {
+    if (id === KEEP_ID) continue;
+    const old = document.getElementById(id);
+    if (old) old.remove();
+  }
+  if (window.__veyraObserver) {
+    window.__veyraObserver.disconnect();
+    delete window.__veyraObserver;
+  }
+
+  const head = document.head || document.documentElement;
+  if (!head) return 'no-head';
+
+  const CSS = __CSS__;
+  let el = document.getElementById(KEEP_ID);
+  if (!el) {
+    el = document.createElement('style');
+    el.id = KEEP_ID;
+    head.appendChild(el);
+  }
+  if (el.textContent !== CSS) {
+    el.textContent = CSS;
+  }
+  if (head.lastElementChild !== el) {
+    head.appendChild(el);
+  }
+  return __STATUS__;
+})()
+"""
+
+
+DEFAULT_STEAM_INJECTOR_JS = r"""
+(() => {
+  for (const id of ['veyra-m3-vars', 'veyra-adw-vars']) {
+    const old = document.getElementById(id);
+    if (old) old.remove();
+  }
+
   const VARS_ID = 'veyra-steam-vars';
   const REMAP_ID = 'veyra-steam-remap';
   const VARS_CSS = __VARS_CSS__;
@@ -240,137 +574,156 @@ INJECTOR_JS_TEMPLATE = r"""
     varsEl.textContent = VARS_CSS;
   }
 
-  // Only build the stylesheet color-remapper once per document (re-runs if new stylesheets arrive)
   const buildRemap = () => {
-    // Map normalized lowercase "r,g,b" -> Veyra CSS variable
     const MAP = {
-      // Deepest Steam chrome (#060a0e, #0e141b, #141a21, #171d25, #1b2838)
       '6,10,14': 'var(--veyra-bg-0)',
       '14,20,27': 'var(--veyra-bg-0)',
       '17,22,29': 'var(--veyra-bg-0)',
+      '18,24,32': 'var(--veyra-bg-0)',
       '20,26,33': 'var(--veyra-bg-0)',
+      '23,26,33': 'var(--veyra-bg-0)',
       '23,29,37': 'var(--veyra-bg-0)',
-      '24,29,36': 'var(--veyra-bg-0)',
+      '26,32,40': 'var(--veyra-bg-0)',
       '27,40,56': 'var(--veyra-bg-1)',
-      // Primary dark panels (#1d1f23, #1e2329, #22242a, #23262e, #24282f, #25282e)
-      '29,31,35': 'var(--veyra-bg-1)',
+      '22,32,45': 'var(--veyra-bg-1)',
+      '24,30,38': 'var(--veyra-bg-1)',
+      '26,29,34': 'var(--veyra-bg-1)',
+      '28,33,40': 'var(--veyra-bg-1)',
+      '29,32,37': 'var(--veyra-bg-1)',
       '30,35,41': 'var(--veyra-bg-1)',
-      '31,34,40': 'var(--veyra-bg-1)',
-      '33,35,40': 'var(--veyra-bg-1)',
-      '34,36,42': 'var(--veyra-bg-1)',
+      '31,36,42': 'var(--veyra-bg-1)',
+      '32,37,43': 'var(--veyra-bg-1)',
+      '33,36,41': 'var(--veyra-bg-1)',
+      '34,37,42': 'var(--veyra-bg-1)',
       '35,38,46': 'var(--veyra-bg-2)',
       '36,40,47': 'var(--veyra-bg-2)',
       '37,40,46': 'var(--veyra-bg-2)',
       '38,42,50': 'var(--veyra-bg-2)',
-      // Cards / sidebar / elevated surfaces (#2a2e33, #2c3036, #2d323d, #31353e, #32353c, #343a44)
-      '42,46,51': 'var(--veyra-bg-3)',
-      '43,47,54': 'var(--veyra-bg-3)',
-      '44,48,54': 'var(--veyra-bg-3)',
-      '45,50,61': 'var(--veyra-bg-3)',
-      '49,53,62': 'var(--veyra-bg-3)',
-      '50,53,60': 'var(--veyra-bg-3)',
-      '52,58,68': 'var(--veyra-bg-3)',
-      // Menus / popups / buttons / hover (#3d4450, #434953, #464d58, #474f5c, #4b5463, #525b6b)
-      '59,63,72': 'var(--veyra-bg-4)',
+      '39,43,51': 'var(--veyra-bg-2)',
+      '40,46,54': 'var(--veyra-bg-2)',
+      '41,45,53': 'var(--veyra-bg-2)',
+      '42,46,51': 'var(--veyra-bg-2)',
+      '42,71,94': 'var(--veyra-accent-deep)',
+      '43,47,55': 'var(--veyra-bg-3)',
+      '44,48,56': 'var(--veyra-bg-3)',
+      '45,50,58': 'var(--veyra-bg-3)',
+      '46,51,59': 'var(--veyra-bg-3)',
+      '47,52,60': 'var(--veyra-bg-3)',
+      '48,54,63': 'var(--veyra-bg-3)',
+      '49,56,67': 'var(--veyra-bg-3)',
+      '50,55,63': 'var(--veyra-bg-3)',
+      '52,58,66': 'var(--veyra-bg-3)',
+      '53,58,66': 'var(--veyra-bg-3)',
+      '56,62,71': 'var(--veyra-bg-4)',
+      '57,62,70': 'var(--veyra-bg-4)',
+      '59,64,73': 'var(--veyra-bg-4)',
       '61,68,80': 'var(--veyra-bg-4)',
-      '67,73,83': 'var(--veyra-bg-4)',
-      '70,77,88': 'var(--veyra-bg-4)',
-      '71,79,92': 'var(--veyra-bg-5)',
-      '75,84,99': 'var(--veyra-bg-5)',
-      '82,91,107': 'var(--veyra-bg-5)',
-      '103,112,123': 'var(--veyra-bg-6)',
-      // Steam signature blue accents (#1a9fff, #1999ff, #00bbff, #47bfff, #66c0f4, #2870bd, #263672, #1a44c2)
-      '26,159,255': 'var(--veyra-accent)',
-      '25,153,255': 'var(--veyra-accent)',
-      '0,187,255': 'var(--veyra-accent)',
-      '71,191,255': 'var(--veyra-accent-bright)',
+      '62,69,81': 'var(--veyra-bg-4)',
+      '64,71,83': 'var(--veyra-bg-4)',
+      '67,73,83': 'var(--veyra-bg-5)',
+      '70,77,88': 'var(--veyra-bg-5)',
+      '74,81,92': 'var(--veyra-bg-5)',
+      '78,86,98': 'var(--veyra-bg-5)',
+      '82,90,102': 'var(--veyra-bg-5)',
+      '87,96,110': 'var(--veyra-bg-6)',
+      '96,105,120': 'var(--veyra-bg-6)',
+      '103,112,123': 'var(--veyra-border)',
       '102,192,244': 'var(--veyra-accent)',
-      '59,158,255': 'var(--veyra-accent)',
-      '86,171,255': 'var(--veyra-accent-bright)',
-      '112,184,255': 'var(--veyra-accent-bright)',
-      '40,112,189': 'var(--veyra-accent-mid)',
-      '16,77,135': 'var(--veyra-accent-dark)',
-      '38,54,114': 'var(--veyra-accent-deep)',
-      '26,68,194': 'var(--veyra-accent-mid)',
-      '49,69,108': 'var(--veyra-accent-deep)',
-      '33,57,89': 'var(--veyra-accent-deep)',
-      '13,40,71': 'var(--veyra-accent-deep)',
+      '26,159,255': 'var(--veyra-accent)',
+      '26,158,255': 'var(--veyra-accent)',
+      '0,187,255': 'var(--veyra-accent)',
+      '45,115,255': 'var(--veyra-accent-mid)',
+      '6,191,255': 'var(--veyra-accent-bright)',
+      '103,193,245': 'var(--veyra-accent)',
+      '119,204,255': 'var(--veyra-accent-bright)',
+      '75,180,247': 'var(--veyra-accent)',
+      '35,96,145': 'var(--veyra-accent-dark)',
+      '39,105,158': 'var(--veyra-accent-dark)',
+      '27,77,118': 'var(--veyra-accent-deep)',
+      '33,57,78': 'var(--veyra-accent-deep)',
+      '42,63,90': 'var(--veyra-accent-deep)',
+      '139,146,154': 'var(--veyra-fg-muted)',
+      '143,152,160': 'var(--veyra-fg-muted)',
+      '166,174,182': 'var(--veyra-fg-muted)',
+      '184,188,191': 'var(--veyra-fg)',
+      '220,222,223': 'var(--veyra-fg)',
     };
 
-    const rgbRe = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/g;
-    const hexRe = /#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g;
-
     const hexToKey = (hex) => {
-      let h = hex.toLowerCase();
+      let h = hex.slice(1);
       if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+      if (h.length !== 6) return null;
       return `${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)}`;
     };
 
-    const replaceColors = (val) => {
-      if (!val || val.includes('var(--veyra-')) return null;
+    const remapValue = (val) => {
       let changed = false;
-      let out = val.replace(rgbRe, (m, r, g, b, a) => {
-        const key = `${r},${g},${b}`;
-        const repl = MAP[key];
-        if (!repl) return m;
-        changed = true;
-        if (a !== undefined && parseFloat(a) < 0.99) {
-          return `color-mix(in srgb, ${repl} ${Math.round(parseFloat(a) * 100)}%, transparent)`;
-        }
-        return repl;
+      let out = val.replace(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, (m) => {
+        const k = hexToKey(m);
+        if (k && MAP[k]) { changed = true; return MAP[k]; }
+        return m;
       });
-      out = out.replace(hexRe, (m, h) => {
-        const repl = MAP[hexToKey(h)];
-        if (!repl) return m;
-        changed = true;
-        return repl;
+      out = out.replace(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi, (m, r, g, b) => {
+        const k = `${r},${g},${b}`;
+        if (MAP[k]) { changed = true; return MAP[k]; }
+        return m;
+      });
+      out = out.replace(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)/gi, (m, r, g, b, a) => {
+        const k = `${r},${g},${b}`;
+        if (MAP[k]) {
+          const af = parseFloat(a);
+          if (af >= 0.98) { changed = true; return MAP[k]; }
+          if (af >= 0.15) {
+            changed = true;
+            return `color-mix(in srgb, ${MAP[k]} ${Math.round(af * 100)}%, transparent)`;
+          }
+        }
+        return m;
       });
       return changed ? out : null;
     };
 
-    const PROPS = ['background-color', 'background-image', 'background', 'border-color', 'border-top-color', 'border-bottom-color', 'border-left-color', 'border-right-color', 'color', 'fill'];
-    const rulesOut = [];
+    const PROPS = ['background-color', 'background', 'background-image', 'border-color',
+                   'border-top-color', 'border-bottom-color', 'border-left-color', 'border-right-color',
+                   'outline-color', 'color', 'fill', 'stroke', 'box-shadow'];
 
-    const visitRules = (rules) => {
-      for (const rule of rules) {
-        if (rule.type === 1 && rule.style && rule.selectorText) {
+    const outRules = [];
+    const walkRules = (rules) => {
+      if (!rules) return;
+      for (let i = 0; i < rules.length; i++) {
+        const rule = rules[i];
+        if (rule.type === 1) {
+          const sel = rule.selectorText;
+          if (!sel) continue;
+          const style = rule.style;
           const decls = [];
-          for (const prop of PROPS) {
-            const raw = rule.style.getPropertyValue(prop);
-            if (!raw) continue;
-            // For text 'color', only remap Steam's signature blues (keep white/grey text untouched for crisp readability)
-            if (prop === 'color' || prop === 'fill') {
-              const blueOnly = raw.replace(rgbRe, (m, r, g, b) => {
-                const repl = MAP[`${r},${g},${b}`];
-                return (repl && repl.includes('accent')) ? repl : m;
-              }).replace(hexRe, (m, h) => {
-                const repl = MAP[hexToKey(h)];
-                return (repl && repl.includes('accent')) ? repl : m;
-              });
-              if (blueOnly !== raw) decls.push(`${prop}:${blueOnly} !important`);
-            } else {
-              const rep = replaceColors(raw);
-              if (rep) decls.push(`${prop}:${rep} !important`);
+          for (let p = 0; p < PROPS.length; p++) {
+            const prop = PROPS[p];
+            const val = style.getPropertyValue(prop);
+            if (!val) continue;
+            if (val.indexOf('#') === -1 && val.indexOf('rgb') === -1) continue;
+            const mapped = remapValue(val);
+            if (mapped) {
+              decls.push(`${prop}:${mapped}`);
             }
           }
-          if (decls.length) {
-            rulesOut.push(`${rule.selectorText}{${decls.join(';')}}`);
+          if (decls.length > 0) {
+            outRules.push(`${sel}{${decls.join(';')}}`);
           }
         } else if (rule.cssRules && rule.cssRules.length) {
-          visitRules(rule.cssRules);
+          walkRules(rule.cssRules);
         }
       }
     };
 
-    let sheetCount = 0;
-    for (const sheet of document.styleSheets) {
+    let sheetsScanned = 0;
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      const sheet = document.styleSheets[i];
       const owner = sheet.ownerNode;
-      if (owner && (owner.id === VARS_ID || owner.id === REMAP_ID)) continue;
+      if (owner && (owner.id === VARS_ID || owner.id === REMAP_ID || owner.id === 'veyra-adw-vars' || owner.id === 'veyra-m3-vars')) continue;
       try {
-        if (sheet.cssRules) {
-          sheetCount++;
-          visitRules(sheet.cssRules);
-        }
+        walkRules(sheet.cssRules);
+        sheetsScanned++;
       } catch (e) {}
     }
 
@@ -380,46 +733,33 @@ INJECTOR_JS_TEMPLATE = r"""
       remapEl.id = REMAP_ID;
       head.appendChild(remapEl);
     }
-    remapEl.textContent = rulesOut.join('\n');
-    window.__veyraSheetCount = sheetCount;
-    window.__veyraRuleCount = rulesOut.length;
+    remapEl.textContent = outRules.join('\n');
+    window.__veyraSheetCount = document.styleSheets.length;
+    window.__veyraRuleCount = outRules.length;
+    return `default-ok:${sheetsScanned}sheets:${outRules.length}rules`;
   };
 
-  // Build now if not yet built or if new stylesheets loaded
-  let curSheets = 0;
-  for (const s of document.styleSheets) {
-    const o = s.ownerNode;
-    if (o && (o.id === VARS_ID || o.id === REMAP_ID)) continue;
-    curSheets++;
+  if (!document.getElementById(REMAP_ID) || window.__veyraSheetCount !== document.styleSheets.length) {
+    const res = buildRemap();
+    if (!window.__veyraObserver) {
+      let timer = null;
+      window.__veyraObserver = new MutationObserver(() => {
+        if (window.__veyraSheetCount === document.styleSheets.length) return;
+        clearTimeout(timer);
+        timer = setTimeout(buildRemap, 350);
+      });
+      window.__veyraObserver.observe(head, { childList: true });
+    }
+    return res;
   }
-  if (!document.getElementById(REMAP_ID) || window.__veyraSheetCount !== curSheets) {
-    buildRemap();
-  }
-
-  // Watch <head> for dynamically loaded Steam chunk stylesheets
-  if (!window.__veyraObserver) {
-    let timer = null;
-    window.__veyraObserver = new MutationObserver((muts) => {
-      for (const m of muts) {
-        for (const n of m.addedNodes) {
-          if (n.nodeType === 1 && (n.tagName === 'LINK' || n.tagName === 'STYLE') && n.id !== VARS_ID && n.id !== REMAP_ID) {
-            clearTimeout(timer);
-            timer = setTimeout(buildRemap, 250);
-            return;
-          }
-        }
-      }
-    });
-    window.__veyraObserver.observe(head, { childList: true });
-  }
-
-  return `ok:sheets=${window.__veyraSheetCount}:rules=${window.__veyraRuleCount}`;
+  return `vars-updated:${window.__veyraRuleCount || 0}rules`;
 })()
 """
 
+
 CLEAR_JS = r"""
 (() => {
-  for (const id of ['veyra-steam-vars', 'veyra-steam-remap']) {
+  for (const id of ['veyra-m3-vars', 'veyra-adw-vars', 'veyra-steam-vars', 'veyra-steam-remap']) {
     const el = document.getElementById(id);
     if (el) el.remove();
   }
@@ -445,7 +785,7 @@ def read_cef_port() -> int:
     return 8080
 
 
-def is_steam_ui_target(t: dict) -> bool:
+def is_steam_target(t: dict, include_web: bool = False) -> bool:
     if t.get("type") != "page":
         return False
     ws = t.get("webSocketDebuggerUrl")
@@ -455,10 +795,17 @@ def is_steam_ui_target(t: dict) -> bool:
     title = t.get("title", "")
     if title == "SharedJSContext":
         return False
-    if url.startswith("data:") or url.startswith("http://") or url.startswith("https://"):
-        # Only theme local steamloopback UI pages, never external Store/Community sites
-        if not url.startswith("https://steamloopback.host/"):
-            return False
+    if url.startswith("data:"):
+        return False
+    if url.startswith("http://") or url.startswith("https://"):
+        if url.startswith("https://steamloopback.host/"):
+            return True
+        if include_web and (
+            url.startswith("https://store.steampowered.com/")
+            or url.startswith("https://steamcommunity.com/")
+        ):
+            return True
+        return False
     return True
 
 
@@ -482,7 +829,13 @@ async def eval_target(session: aiohttp.ClientSession, ws_url: str, js: str) -> O
     return None
 
 
-async def apply_all(session: aiohttp.ClientSession, port: int, js: str, only_ids: Optional[set] = None) -> Tuple[set, Dict[str, str]]:
+async def apply_all(
+    session: aiohttp.ClientSession,
+    port: int,
+    js: str,
+    include_web: bool = False,
+    only_ids: Optional[set] = None,
+) -> Tuple[set, Dict[str, str]]:
     try:
         async with session.get(f"http://127.0.0.1:{port}/json", timeout=aiohttp.ClientTimeout(total=2.0)) as r:
             if r.status != 200:
@@ -491,7 +844,7 @@ async def apply_all(session: aiohttp.ClientSession, port: int, js: str, only_ids
     except Exception:
         return set(), {}
 
-    ui_targets = [t for t in targets if is_steam_ui_target(t)]
+    ui_targets = [t for t in targets if is_steam_target(t, include_web=include_web)]
     all_ids = {t["id"] for t in ui_targets if "id" in t}
     to_inject = [t for t in ui_targets if only_ids is None or t.get("id") in only_ids]
 
@@ -505,22 +858,56 @@ async def apply_all(session: aiohttp.ClientSession, port: int, js: str, only_ids
     return all_ids, results
 
 
+def build_js_for_mode(mode: str, raw: Dict[str, str], m3_css: str) -> Tuple[str, bool]:
+    """Return (js_payload, include_web_targets)."""
+    sync_disk_files(raw, m3_css)
+
+    if mode == "material" and m3_css:
+        js = (
+            VARS_ONLY_INJECTOR_JS
+            .replace("__KEEP_ID__", json.dumps("veyra-m3-vars"))
+            .replace("__CSS__", json.dumps(m3_css))
+            .replace("__STATUS__", json.dumps("material-ok"))
+        )
+        return js, True
+
+    if mode == "adwaita" and raw:
+        adw_css = build_adwaita_css(raw)
+        js = (
+            VARS_ONLY_INJECTOR_JS
+            .replace("__KEEP_ID__", json.dumps("veyra-adw-vars"))
+            .replace("__CSS__", json.dumps(adw_css))
+            .replace("__STATUS__", json.dumps("adwaita-ok"))
+        )
+        return js, False
+
+    if mode == "other_theme":
+        return CLEAR_JS, True
+
+    vars_css = build_vars_css(build_palette_vars(raw))
+    return DEFAULT_STEAM_INJECTOR_JS.replace("__VARS_CSS__", json.dumps(vars_css)), False
+
+
 async def run_once(clear: bool = False) -> int:
     port = read_cef_port()
     if clear:
+        if ADWAITA_THEME_DIR.is_dir():
+            atomic_write(ADWAITA_VEYRA_CSS, "/* Veyra dynamic colors disabled */\n")
         js = CLEAR_JS
+        include_web = True
     else:
         raw, _ = read_veyra_palette()
-        if not raw:
-            print("steam-veyra-theme: could not find Veyra colors.css", file=sys.stderr)
+        m3_css, _ = build_material_css()
+        if not raw and not m3_css:
+            print("steam-veyra-theme: could not find Veyra palette", file=sys.stderr)
             return 1
-        vars_css = build_vars_css(build_palette_vars(raw))
-        js = INJECTOR_JS_TEMPLATE.replace("__VARS_CSS__", json.dumps(vars_css))
+        mode, _ = detect_lumen_mode()
+        js, include_web = build_js_for_mode(mode, raw, m3_css)
 
     async with aiohttp.ClientSession() as session:
-        _, results = await apply_all(session, port, js)
+        _, results = await apply_all(session, port, js, include_web=include_web)
     if not results:
-        print(f"steam-veyra-theme: no Steam UI targets found on CEF port {port}", file=sys.stderr)
+        print(f"steam-veyra-theme: no Steam targets found on CEF port {port}", file=sys.stderr)
         return 1
     for name, res in results.items():
         print(f"  {name}: {res}")
@@ -528,45 +915,70 @@ async def run_once(clear: bool = False) -> int:
 
 
 async def run_daemon() -> None:
-    last_mtime = -1.0
-    last_vars_css = ""
+    last_sig = None
+    last_mode = ""
+    last_payload = ""
+    last_include_web = False
     known_ids: set = set()
     last_port = 0
 
     async with aiohttp.ClientSession() as session:
         while True:
-            raw, mtime = read_veyra_palette()
-            palette_changed = bool(raw) and (mtime != last_mtime)
-            if palette_changed:
-                new_css = build_vars_css(build_palette_vars(raw))
-                palette_changed = (new_css != last_vars_css)
-                last_vars_css = new_css
-                last_mtime = mtime
+            raw, p_mtime = read_veyra_palette()
+            m3_css, m3_mtime = build_material_css()
+            mode, l_mtime = detect_lumen_mode()
+            sig = (p_mtime, m3_mtime, l_mtime, mode)
+
+            changed = False
+            if (raw or m3_css) and sig != last_sig:
+                new_payload, new_include_web = build_js_for_mode(mode, raw, m3_css)
+                if new_payload != last_payload or mode != last_mode:
+                    last_payload = new_payload
+                    last_include_web = new_include_web
+                    changed = True
+                last_sig = sig
+                last_mode = mode
 
             port = read_cef_port()
             if port != last_port:
                 known_ids = set()
                 last_port = port
 
-            if last_vars_css:
-                js = INJECTOR_JS_TEMPLATE.replace("__VARS_CSS__", json.dumps(last_vars_css))
-                if palette_changed:
-                    all_ids, results = await apply_all(session, port, js, only_ids=None)
+            if last_payload:
+                if changed:
+                    all_ids, results = await apply_all(
+                        session, port, last_payload, include_web=last_include_web, only_ids=None
+                    )
                     known_ids = all_ids
                     if results:
-                        print(f"[steam-veyra-theme] Applied updated Veyra palette to {len(results)} Steam window(s) (port {port})", flush=True)
-                else:
-                    # Check if Steam opened new windows/popups or restarted
+                        print(
+                            f"[steam-veyra-theme] Mode={last_mode}: updated {len(results)} Steam window(s) (port {port})",
+                            flush=True,
+                        )
+                elif last_mode != "other_theme":
                     try:
                         async with session.get(f"http://127.0.0.1:{port}/json", timeout=aiohttp.ClientTimeout(total=1.5)) as r:
                             if r.status == 200:
                                 targets = await r.json()
-                                ui_ids = {t["id"] for t in targets if is_steam_ui_target(t) and "id" in t}
+                                ui_ids = {
+                                    t["id"]
+                                    for t in targets
+                                    if is_steam_target(t, include_web=last_include_web) and "id" in t
+                                }
                                 new_ids = ui_ids - known_ids
                                 if new_ids:
-                                    _, results = await apply_all(session, port, js, only_ids=new_ids)
+                                    _, results = await apply_all(
+                                        session,
+                                        port,
+                                        last_payload,
+                                        include_web=last_include_web,
+                                        only_ids=new_ids,
+                                    )
                                     if results:
-                                        print(f"[steam-veyra-theme] Themed {len(results)} new Steam window(s): {', '.join(results.keys())}", flush=True)
+                                        print(
+                                            f"[steam-veyra-theme] Mode={last_mode}: themed {len(results)} new window(s): {', '.join(results.keys())}",
+                                            flush=True,
+                                        )
                                 known_ids = ui_ids
                             else:
                                 known_ids = set()
@@ -577,7 +989,7 @@ async def run_daemon() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Live Veyra dynamic theme injector for Steam CEF")
+    parser = argparse.ArgumentParser(description="Live Veyra dynamic theme injector for Steam CEF + Lumen")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--daemon", action="store_true", help="Watch Veyra colors & Steam windows continuously")
     group.add_argument("--once", action="store_true", help="Apply once to currently open Steam windows and exit")

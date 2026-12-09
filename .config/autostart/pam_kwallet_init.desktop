@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=KWallet PAM Socket Connection
+Hidden=true
+X-GNOME-Autostart-enabled=false
