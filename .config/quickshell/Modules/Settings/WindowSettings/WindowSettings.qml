@@ -587,7 +587,7 @@ AppContainer {
     AppGroup {
         title: "Per-App Opacity"
         icon: "apps"
-        summary: "Zen " + SettingsService.appOpacityBrowsers + "% · Discord " + SettingsService.appOpacityDiscord + "%"
+        summary: "Zen " + SettingsService.appOpacityBrowsers + "% · Discord " + SettingsService.appOpacityDiscord + "% · Foot " + SettingsService.terminalOpacityFoot + "%"
         showReset: true
         collapsible: true
 
@@ -675,9 +675,33 @@ AppContainer {
             onMoved: (value) => SettingsService.appOpacityMedia = Math.round(value)
         }
 
+        SettingSpinBox {
+            label: "Foot Terminal Background"
+            description: "Sets background alpha in foot.ini so text stays 100% crisp (applies to new Foot windows)."
+            from: 40
+            to: 100
+            stepSize: 1
+            value: SettingsService.terminalOpacityFoot
+            defaultValue: 90
+            suffix: "%"
+            onMoved: (value) => SettingsService.terminalOpacityFoot = Math.round(value)
+        }
+
+        SettingSpinBox {
+            label: "Kitty Terminal Background"
+            description: "Sets background_opacity in kitty.conf and reloads open Kitty windows live."
+            from: 40
+            to: 100
+            stepSize: 1
+            value: SettingsService.terminalOpacityKitty
+            defaultValue: 90
+            suffix: "%"
+            onMoved: (value) => SettingsService.terminalOpacityKitty = Math.round(value)
+        }
+
         ThemedText {
             Layout.fillWidth: true
-            text: "Terminals (Kitty, Foot) manage their own background transparency so text stays 100% sharp. For any other app, add a custom rule in Window Rules & Displays."
+            text: "For any other app, add a custom rule in Window Rules & Displays."
             customSize: Constants.sizeXs + 1
             color: Theme.muted
             wrapMode: Text.WordWrap

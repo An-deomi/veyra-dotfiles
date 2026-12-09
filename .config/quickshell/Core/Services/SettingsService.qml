@@ -110,6 +110,8 @@ Item {
     property int appOpacityDolphin: 93
     property int appOpacityEditors: 95
     property int appOpacityMedia: 100
+    property int terminalOpacityFoot: 90
+    property int terminalOpacityKitty: 90
     property bool uiSoundsEnabled: true
     property string lockScreenClockLayout: "horizontal"
     property string lockScreenClockWeight: "bold"
@@ -850,6 +852,8 @@ Item {
                 "appOpacityDolphin": settingsService.appOpacityDolphin,
                 "appOpacityEditors": settingsService.appOpacityEditors,
                 "appOpacityMedia": settingsService.appOpacityMedia,
+                "terminalOpacityFoot": settingsService.terminalOpacityFoot,
+                "terminalOpacityKitty": settingsService.terminalOpacityKitty,
                 "uiSoundsEnabled": settingsService.uiSoundsEnabled,
                 "lockScreenClockLayout": settingsService.lockScreenClockLayout,
                 "lockScreenClockWeight": settingsService.lockScreenClockWeight,
@@ -1064,6 +1068,36 @@ Item {
     onAppOpacityDolphinChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
     onAppOpacityEditorsChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
     onAppOpacityMediaChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleHyprRiceSync(); } }
+    onTerminalOpacityFootChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleTerminalOpacitySync(); } }
+    onTerminalOpacityKittyChanged: { if (settingsService.settingsLoaded) { settingsService.saveSettings(); settingsService.scheduleTerminalOpacitySync(); } }
+
+    function scheduleTerminalOpacitySync() {
+        if (!settingsLoaded || XdgPaths.safeTestMode)
+            return;
+        terminalOpacitySyncTimer.restart();
+    }
+
+    Timer {
+        id: terminalOpacitySyncTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            terminalOpacitySyncProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Scripts/system/terminal_opacity.py",
+                "sync",
+                String(Math.max(40, Math.min(100, Math.round(settingsService.terminalOpacityFoot)))),
+                String(Math.max(40, Math.min(100, Math.round(settingsService.terminalOpacityKitty))))
+            ];
+            terminalOpacitySyncProc.running = false;
+            terminalOpacitySyncProc.running = true;
+        }
+    }
+
+    Process {
+        id: terminalOpacitySyncProc
+        running: false
+    }
 
     function scheduleHyprRiceSync() {
         if (!settingsLoaded || XdgPaths.safeTestMode)
@@ -1412,6 +1446,10 @@ Item {
                             settingsService.appOpacityEditors = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityEditors))));
                         if (prefs.appOpacityMedia !== undefined && isFinite(Number(prefs.appOpacityMedia)))
                             settingsService.appOpacityMedia = Math.max(50, Math.min(100, Math.round(Number(prefs.appOpacityMedia))));
+                        if (prefs.terminalOpacityFoot !== undefined && isFinite(Number(prefs.terminalOpacityFoot)))
+                            settingsService.terminalOpacityFoot = Math.max(40, Math.min(100, Math.round(Number(prefs.terminalOpacityFoot))));
+                        if (prefs.terminalOpacityKitty !== undefined && isFinite(Number(prefs.terminalOpacityKitty)))
+                            settingsService.terminalOpacityKitty = Math.max(40, Math.min(100, Math.round(Number(prefs.terminalOpacityKitty))));
 
                         if (prefs.uiSoundsEnabled !== undefined)
                             settingsService.uiSoundsEnabled = Boolean(prefs.uiSoundsEnabled);

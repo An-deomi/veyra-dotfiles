@@ -14,8 +14,8 @@ local veyraPrefs = require("veyra_prefs")
 
 hl.config({
 	general = {
-		gaps_in = 4,
-		gaps_out = 8,
+		gaps_in = 2,
+		gaps_out = 6,
 		border_size = 4,
 		resize_on_border = true,
 		["col.active_border"] = colors.accent_alpha,
