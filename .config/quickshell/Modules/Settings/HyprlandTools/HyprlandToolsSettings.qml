@@ -31,6 +31,10 @@ AppContainer {
     property real ruleOpacity: 1.0
     property int ruleRounding: 0
     property string ruleMonitor: ""
+    property var openClients: []
+    property var openClientKeys: []
+    property var openClientTextMap: ({})
+    property int selectedClientIndex: -1
     property int editingRuleIndex: -1
 
     readonly property var selectedMonitor: selectedMonitorIndex >= 0 && selectedMonitorIndex < pendingMonitors.length
@@ -42,6 +46,11 @@ AppContainer {
     function refreshMonitors() {
         monitorReadProc.running = false;
         monitorReadProc.running = true;
+    }
+
+    function refreshOpenClients() {
+        clientsReadProc.running = false;
+        clientsReadProc.running = true;
     }
 
     function updateSelectedMonitor(key, value) {
@@ -109,6 +118,7 @@ AppContainer {
         }
         customRules = next;
         editingRuleIndex = -1;
+        selectedClientIndex = -1;
         ruleClassField.text = "";
         ruleTitleField.text = "";
         ruleWorkspaceField.text = "";
@@ -170,12 +180,16 @@ AppContainer {
 
     Component.onCompleted: {
         refreshMonitors();
+        refreshOpenClients();
         rulesReadProc.running = true;
     }
 
     AppGroup {
         title: "Connected Displays"
         icon: "monitor"
+        summary: root.pendingMonitors.length > 0
+            ? root.pendingMonitors.length + " detected" + (root.selectedMonitor ? " · " + root.selectedMonitor.output : "")
+            : "Scanning"
         badge: root.pendingMonitors.length ? root.pendingMonitors.length + " DETECTED" : "SCANNING"
 
         RowLayout {
@@ -298,14 +312,66 @@ AppContainer {
     AppGroup {
         title: "Custom Window Rules"
         icon: "app-window"
+        summary: root.customRules.length + (root.customRules.length === 1 ? " rule" : " rules")
         badge: root.customRules.length + " RULES"
 
         ThemedText {
-            text: "Create simple per-application rules. Match by class or title, then choose floating, centered, opacity and workspace behavior."
+            text: "Create simple per-application rules. Pick an open window or enter a class/title, then choose floating, centered, opacity, and workspace behavior."
             color: Theme.muted
             customSize: Constants.sizeXs + 1
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
+        }
+
+        ThemedSelect {
+            label: "Pick Open Window"
+            description: "Select a currently open window to fill its application class automatically."
+            model: root.openClientKeys
+            textMap: root.openClientTextMap
+            currentIndex: root.selectedClientIndex
+            comboWidth: 220
+            fallbackText: root.openClientKeys.length > 0 ? "Choose open window…" : "No open windows"
+            enabled: root.openClientKeys.length > 0
+            onActivated: (index) => {
+                if (index < 0 || index >= root.openClients.length)
+                    return;
+                root.selectedClientIndex = index;
+                const picked = root.openClients[index];
+                ruleClassField.text = picked.class || "";
+                if (!picked.class && picked.title)
+                    ruleTitleField.text = picked.title;
+                root.rulesStatus = "Filled from " + (picked.class || picked.title) + ". Adjust options below and click Add Rule.";
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+
+            ThemeButton {
+                text: "Refresh Windows"
+                onClicked: root.refreshOpenClients()
+            }
+
+            ThemeButton {
+                text: "Also Fill Title"
+                visible: root.selectedClientIndex >= 0
+                    && root.selectedClientIndex < root.openClients.length
+                    && String(root.openClients[root.selectedClientIndex].title || "") !== ""
+                onClicked: {
+                    const picked = root.openClients[root.selectedClientIndex];
+                    ruleTitleField.text = picked.title || "";
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            ThemedText {
+                visible: root.openClients.length > 0
+                text: root.openClients.length + " open"
+                customSize: Constants.sizeXs
+                color: Theme.muted
+            }
         }
 
         ThemedTextField {
@@ -416,6 +482,7 @@ AppContainer {
                 visible: root.editingRuleIndex >= 0
                 onClicked: {
                     root.editingRuleIndex = -1;
+                    root.selectedClientIndex = -1;
                     ruleClassField.text = "";
                     ruleTitleField.text = "";
                     ruleWorkspaceField.text = "";
@@ -583,6 +650,80 @@ AppContainer {
                 const detail = saveMonitorError.text.trim();
                 root.monitorStatus = "Display update failed: " + root.monitorStatus
                     + (detail ? " — " + detail : "");
+            }
+        }
+    }
+
+    Process {
+        id: clientsReadProc
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector { id: clientsReadOutput }
+        onExited: (code) => {
+            if (code !== 0) {
+                root.openClients = [];
+                root.openClientKeys = [];
+                root.openClientTextMap = ({});
+                root.selectedClientIndex = -1;
+                return;
+            }
+            try {
+                const raw = JSON.parse(clientsReadOutput.text || "[]");
+                const filtered = [];
+                const seen = {};
+                for (let i = 0; i < raw.length; i++) {
+                    const item = raw[i];
+                    if (!item || item.mapped === false)
+                        continue;
+                    const cls = String(item["class"] || "").trim();
+                    const title = String(item.title || "").trim();
+                    if (!cls && !title)
+                        continue;
+                    const wsName = item.workspace && item.workspace.name ? String(item.workspace.name).trim() : "";
+                    const dedupKey = cls + "\n" + title;
+                    if (seen[dedupKey])
+                        continue;
+                    seen[dedupKey] = true;
+                    filtered.push({
+                        "class": cls,
+                        "title": title,
+                        "workspaceName": wsName
+                    });
+                }
+                filtered.sort((a, b) => {
+                    const ac = (a["class"] || a.title).toLowerCase();
+                    const bc = (b["class"] || b.title).toLowerCase();
+                    if (ac !== bc)
+                        return ac < bc ? -1 : 1;
+                    const at = a.title.toLowerCase();
+                    const bt = b.title.toLowerCase();
+                    return at < bt ? -1 : (at > bt ? 1 : 0);
+                });
+                const keys = [];
+                const map = {};
+                for (let i = 0; i < filtered.length; i++) {
+                    const c = filtered[i];
+                    const cls = c["class"];
+                    let shortTitle = c.title;
+                    if (shortTitle.length > 22)
+                        shortTitle = shortTitle.slice(0, 21) + "…";
+                    let label = cls || shortTitle;
+                    if (cls && shortTitle && shortTitle.toLowerCase() !== cls.toLowerCase())
+                        label += " — " + shortTitle;
+                    if (c.workspaceName)
+                        label += " (WS " + c.workspaceName + ")";
+                    const k = String(i);
+                    keys.push(k);
+                    map[k] = label;
+                }
+                root.openClients = filtered;
+                root.openClientTextMap = map;
+                root.openClientKeys = keys;
+                root.selectedClientIndex = -1;
+            } catch (error) {
+                root.openClients = [];
+                root.openClientKeys = [];
+                root.openClientTextMap = ({});
+                root.selectedClientIndex = -1;
             }
         }
     }

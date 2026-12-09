@@ -401,7 +401,9 @@ SettingRowTemplate {
 
                 ThemedText {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     Layout.fillHeight: true
+                    elide: Text.ElideRight
                     text: {
                         if (typeof modelData !== "string")
                             return "";
