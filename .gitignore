@@ -6,9 +6,11 @@ __pycache__/
 *.veyra-backup
 *.minflair-backup
 *.tmp
+.*.tmp
 *~
 .DS_Store
 .config/hypr/.userprefs.*
+.config/hypr/.veyra-settings.*
 
 # Machine-local user configuration & personal state (preserved by install.sh)
 .config/hypr/monitors.lua
@@ -19,6 +21,7 @@ __pycache__/
 .config/quickshell/hotspot_backend.json
 .config/fish/fish_variables
 .local/share/veyra/todo.json
+.local/share/veyra/sddm-theme/.bg-source
 .local/share/veyra/sddm-theme/background.jpg
 .local/share/veyra/sddm-theme/avatar.jpg
 .local/state/

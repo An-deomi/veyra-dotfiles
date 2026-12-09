@@ -20,7 +20,7 @@ hl.config({
 		resize_on_border = true,
 		["col.active_border"] = colors.accent_alpha,
 		["col.inactive_border"] = colors.border_alpha,
-		allow_tearing = true, -- only applies to windows that request it (games)
+		allow_tearing = true,
 		layout = "dwindle",
 	},
 	group = {
@@ -42,7 +42,7 @@ hl.config({
 		rounding_power = 2.5,
 		active_opacity = 1,
 		inactive_opacity = 0.95,
-		dim_inactive = true,
+		dim_inactive = false,
 		dim_strength = 0.05,
 		blur = {
 			enabled = false,
@@ -54,7 +54,7 @@ hl.config({
 			noise = 0.0117,
 			contrast = 0.8916,
 			brightness = 0.8172,
-			vibrancy = 0.17,
+			vibrancy = 0.32,
 			vibrancy_darkness = 0.0,
 			popups = false,
 			popups_ignorealpha = 0.2,
@@ -100,7 +100,7 @@ hl.config({
 		disable_hyprland_logo = true,
 		initial_workspace_tracking = 0,
 		allow_session_lock_restore = true,
-		vrr = 0,
+		vrr = 3,
 	},
 	cursor = {
 		inactive_timeout = 0,

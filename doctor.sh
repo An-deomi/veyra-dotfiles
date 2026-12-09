@@ -658,6 +658,7 @@ for d in \
     "$CONFIG_HOME/fastfetch" \
     "$CONFIG_HOME/starship" \
     "$CONFIG_HOME/fish" \
+    "$CONFIG_HOME/autostart" \
     "$DATA_HOME/veyra"; do
     [[ -d "$d" ]] && SCAN_ROOTS+=("$d")
 done

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Cachy-Update Systray Applet
+Comment=Systray applet for Cachy-Update
+Icon=cachy-update_updates-available-blue
+Type=Application
+Exec=/bin/sh -c "timeout 30 sh -c 'until busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1; do sleep 1; done'; exec arch-update --tray"
+Categories=Utility
+NoDisplay=true

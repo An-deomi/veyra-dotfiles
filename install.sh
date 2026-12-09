@@ -235,6 +235,7 @@ for req_dir in \
     "$SCRIPT_DIR/.config/cava" \
     "$SCRIPT_DIR/.config/uwsm" \
     "$SCRIPT_DIR/.config/fontconfig" \
+    "$SCRIPT_DIR/.config/autostart" \
     "$SCRIPT_DIR/.config/systemd/user" \
     "$SCRIPT_DIR/.local/share/veyra/custom_templates" \
     "$SCRIPT_DIR/.local/share/veyra/sddm-theme"; do
@@ -423,7 +424,7 @@ esac
 # ------------------------------------------------------------------------------
 log_step "Checking existing configuration for backup"
 
-CONFIG_COMPONENTS=(hypr quickshell kitty foot fastfetch starship fish btop cava uwsm fontconfig)
+CONFIG_COMPONENTS=(hypr quickshell kitty foot fastfetch starship fish btop cava uwsm fontconfig autostart)
 SYSTEMD_UNITS=(steam-veyra-theme.service fast-alt-tab.service)
 BACKUP_ITEMS=()
 
@@ -496,7 +497,7 @@ is_excluded_relpath() {
         */.git/*|*/__pycache__/*) return 0 ;;
     esac
     case "$base" in
-        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak|*.bak*|*backup*|*.before-*|*.tmp|.userprefs.*)
+        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak|*.bak*|*backup*|*.before-*|*.tmp|.*.tmp|.userprefs.*|.veyra-settings.*|.bg-source)
             return 0
             ;;
     esac
