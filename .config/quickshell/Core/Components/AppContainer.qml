@@ -20,10 +20,22 @@ Item {
 
     // Fold or unfold every AppGroup on this page (headers call this).
     function setAllCollapsed(collapsed) {
-        for (let i = 0; i < contentLayout.children.length; i++) {
-            let child = contentLayout.children[i];
-            if (child && child.collapsible !== undefined && child.expanded !== undefined)
-                child.expanded = !collapsed;
+        _setGroupsCollapsed(contentLayout, collapsed);
+    }
+
+    function _setGroupsCollapsed(node, collapsed) {
+        if (!node || !node.children)
+            return ;
+        for (let i = 0; i < node.children.length; i++) {
+            let child = node.children[i];
+            if (!child)
+                continue;
+            if (child.collapsible !== undefined && child.expanded !== undefined && !child.flat) {
+                if (child.collapsible)
+                    child.expanded = !collapsed;
+            } else {
+                _setGroupsCollapsed(child, collapsed);
+            }
         }
     }
 
@@ -128,9 +140,13 @@ Item {
         // The ring lives in the container, outside the Flickable, so positions
         // are mapped to the container instead of to the scrolling content.
         let pos = target.mapToItem(root, 0, 0);
-        highlightRing.x = flickable.x + Math.max(0, (flickable.width - mainCard.width) / 2 - 6);
+        const minX = flickable.x + 2;
+        const maxRight = flickable.x + flickable.width - 2;
+        const left = Math.max(minX, pos.x - 6);
+        const right = Math.min(maxRight, pos.x + target.width + 6);
+        highlightRing.x = left;
         highlightRing.y = pos.y - 3;
-        highlightRing.width = mainCard.width + 12;
+        highlightRing.width = Math.max(24, right - left);
         highlightRing.height = target.height + 6;
         highlightAnim.restart();
     }

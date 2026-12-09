@@ -36,29 +36,33 @@ AppContainer {
     function widgetAt(index) {
         return widgetChoices[index] || "none";
     }
-    AppGroup {
-        title: "Shell Appearance"
-        icon: "palette"
-        badge: "VEYRA"
-        summary: Math.round(SettingsService.shellBackgroundOpacity * 100) + "% opacity"
+    // Top summary KPI strip
+    GridLayout {
+        Layout.fillWidth: true
+        columns: width >= 660 ? 3 : 1
+        columnSpacing: Constants.sizeMd
+        rowSpacing: Constants.sizeMd
 
-        SettingSpinBox {
-            label: "Shell Background Opacity"
-            description: "Adjust the transparency of Veyra panels, popups and shell surfaces. Lower values reveal more of your wallpaper."
-            from: 30
-            to: 100
-            stepSize: 5
-            value: Math.round(SettingsService.shellBackgroundOpacity * 100)
-            defaultValue: 85
-            suffix: "%"
-            onMoved: (value) => SettingsService.shellBackgroundOpacity = Math.max(0.3, Math.min(1, Math.round(value) / 100))
+        BentoStatTile {
+            icon: "bar"
+            label: "BAR MODE"
+            value: SettingsService.barStyle === "convex" ? "Convex Bar" : "Dynamic Island"
+            detail: "Active top panel"
+            active: true
         }
 
-        SettingToggle {
-            label: "UI Sound Effects"
-            description: "Play subtle audio cues on screenshot, recording, charger plug/unplug, lock/unlock, and focus timer completion."
-            onToggled: (value) => SettingsService.uiSoundsEnabled = value
-            Binding on checked { value: SettingsService.uiSoundsEnabled }
+        BentoStatTile {
+            icon: "palette"
+            label: "SURFACE OPACITY"
+            value: Math.round(SettingsService.shellBackgroundOpacity * 100) + "%"
+            detail: SettingsService.uiSoundsEnabled ? "UI sounds on" : "UI sounds off"
+        }
+
+        BentoStatTile {
+            icon: "clock"
+            label: "CLOCK & TRAY"
+            value: (SettingsService.clock24h ? "24-hour" : "12-hour") + (SettingsService.clockShowDate ? " · Date" : "")
+            detail: "Tray: " + SettingsService.trayIconSize
         }
     }
 
@@ -66,6 +70,7 @@ AppContainer {
         title: "Bar Style"
         icon: "bar"
         summary: SettingsService.barStyle === "convex" ? "Convex" : "Island"
+        collapsible: false
 
         RowLayout {
             Layout.fillWidth: true
@@ -91,8 +96,10 @@ AppContainer {
                     readonly property bool selected: SettingsService.barStyle === modelData.id
 
                     Layout.fillWidth: true
-                    implicitHeight: 132
-                    radius: Chrome.radiusMd
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    implicitHeight: 148
+                    radius: Chrome.radiusLg
                     color: selected ? Chrome.accentTint : (cardHover.hovered ? Theme.bgTertiary : Theme.bgSecondary)
                     border.width: selected ? 1.5 : Chrome.borderWidth
                     border.color: selected ? Theme.accent : (cardHover.hovered ? Theme.muted : Chrome.borderColor)
@@ -244,9 +251,38 @@ AppContainer {
     }
 
     AppGroup {
+        title: "Shell Appearance"
+        icon: "palette"
+        badge: "VEYRA"
+        summary: Math.round(SettingsService.shellBackgroundOpacity * 100) + "% opacity"
+        expanded: true
+
+        SettingSpinBox {
+            label: "Shell Background Opacity"
+            description: "Adjust the transparency of Veyra panels, popups and shell surfaces. Lower values reveal more of your wallpaper."
+            from: 30
+            to: 100
+            stepSize: 5
+            value: Math.round(SettingsService.shellBackgroundOpacity * 100)
+            defaultValue: 85
+            suffix: "%"
+            onMoved: (value) => SettingsService.shellBackgroundOpacity = Math.max(0.3, Math.min(1, Math.round(value) / 100))
+        }
+
+        SettingToggle {
+            label: "UI Sound Effects"
+            description: "Play subtle audio cues on screenshot, recording, charger plug/unplug, lock/unlock, and focus timer completion."
+            onToggled: (value) => SettingsService.uiSoundsEnabled = value
+            Binding on checked { value: SettingsService.uiSoundsEnabled }
+        }
+    }
+
+    AppGroup {
         title: "Bar Widgets"
         icon: "widgets"
+        summary: "Center: " + (barSettingsRoot.widgetNames[SettingsService.barSlotC1] || "Clock")
         showReset: true
+        expanded: false
 
         ThemedSelect {
             label: "Left Slot 1"
@@ -333,7 +369,9 @@ AppContainer {
         title: "Convex Bar Shape"
         icon: "sliders"
         badge: "LIVE"
+        summary: SettingsService.convexBarHeight + "px · r" + SettingsService.convexCornerRadius
         showReset: true
+        expanded: true
         visible: SettingsService.barConvexMode
 
         SettingSpinBox {
@@ -388,7 +426,9 @@ AppContainer {
     AppGroup {
         title: "Convex Bar Surface"
         icon: "palette"
+        summary: SettingsService.convexBackdropBlur ? Math.round(SettingsService.convexBackgroundOpacity * 100) + "% blur" : "Opaque"
         showReset: true
+        expanded: false
         visible: SettingsService.barConvexMode
 
         SettingToggle {
@@ -456,7 +496,9 @@ AppContainer {
     AppGroup {
         title: "Convex Screen Frame"
         icon: "monitor"
+        summary: SettingsService.convexFrameEnabled ? SettingsService.convexFrameSize + "px bezel" : "Off"
         showReset: true
+        expanded: false
         visible: SettingsService.barConvexMode
 
         SettingToggle {
@@ -484,6 +526,8 @@ AppContainer {
     AppGroup {
         title: "Bar Media Visualizer"
         icon: "music"
+        summary: SettingsService.barMediaVisualizerEnabled ? "On" : "Off"
+        expanded: false
 
         SettingToggle {
             label: "Enable Capsule Visualizer"
@@ -499,6 +543,8 @@ AppContainer {
         title: "Island Spacing & Shape"
         showReset: true
         icon: "sliders"
+        summary: SettingsService.islandGap + "px gap · r" + SettingsService.islandCornerRadius
+        expanded: false
         visible: SettingsService.barIslandMode
 
         SettingSpinBox {
@@ -531,6 +577,8 @@ AppContainer {
         showReset: true
         icon: "monitor"
         badge: "INDEPENDENT"
+        summary: SettingsService.islandLeftWidthScale + "% · " + SettingsService.islandLeftHeight + "px"
+        expanded: false
         visible: SettingsService.barIslandMode
 
         SettingSpinBox {
@@ -563,6 +611,8 @@ AppContainer {
         showReset: true
         icon: "clock"
         badge: "INDEPENDENT"
+        summary: SettingsService.islandCenterWidthScale + "% · " + SettingsService.islandCenterHeight + "px"
+        expanded: false
         visible: SettingsService.barIslandMode
 
         SettingSpinBox {
@@ -595,6 +645,8 @@ AppContainer {
         showReset: true
         icon: "music"
         badge: "INDEPENDENT"
+        summary: SettingsService.islandRightWidthScale + "% · " + SettingsService.islandRightHeight + "px"
+        expanded: false
         visible: SettingsService.barIslandMode
 
         SettingSpinBox {
@@ -627,6 +679,8 @@ AppContainer {
         showReset: true
         icon: "palette"
         badge: "LIVE"
+        summary: SettingsService.islandBackdropBlur ? Math.round(SettingsService.islandBackgroundOpacity * 100) + "% blur" : "Opaque"
+        expanded: false
         visible: SettingsService.barIslandMode
 
         SettingToggle {
@@ -710,6 +764,8 @@ AppContainer {
         showReset: true
         icon: "widgets"
         badge: "LIVE"
+        summary: (SettingsService.islandLeftWidget === "workspaces" ? "Workspaces" : "Sysmon") + " · " + SettingsService.islandCenterWidget
+        expanded: true
         visible: SettingsService.barIslandMode
 
         SettingSegmented {
@@ -750,6 +806,8 @@ AppContainer {
         title: "Right Capsule"
         showReset: true
         icon: "music"
+        summary: SettingsService.islandRightMode
+        expanded: false
         visible: SettingsService.barIslandMode
 
         SettingSegmented {
@@ -774,6 +832,8 @@ AppContainer {
     AppGroup {
         title: "System Tray"
         icon: "widgets"
+        summary: SettingsService.trayIconSize
+        expanded: false
 
         SettingSegmented {
             label: "Icon Size"
@@ -803,6 +863,8 @@ AppContainer {
         title: "Clock Format"
         showReset: true
         icon: "clock"
+        summary: (SettingsService.clock24h ? "24h" : "12h") + (SettingsService.clockSeconds ? " · sec" : "") + (SettingsService.clockWeatherEnabled ? " · weather" : "")
+        expanded: false
 
         SettingToggle {
             label: "24-Hour Time"
@@ -836,24 +898,13 @@ AppContainer {
             onToggled: (checked) => SettingsService.clockWeatherEnabled = checked
         }
 
-        ThemedText {
-            visible: SettingsService.clockWeatherEnabled
-            text: "Weather location"
-            customSize: Constants.sizeSm
-            color: Theme.muted
-        }
-
-        VeyraTextField {
+        ThemedTextField {
             id: weatherLocationField
             visible: SettingsService.clockWeatherEnabled
             Layout.fillWidth: true
-            Layout.preferredHeight: 42
-            text: SettingsService.clockWeatherLocation
+            label: "Weather location"
             placeholderText: "City, country"
-            placeholderTextColor: Theme.muted
-            color: Theme.fg
-            selectByMouse: true
-            font.pixelSize: 12
+            showSubmitHint: true
 
             function commitLocation() {
                 const value = text.trim();
@@ -862,17 +913,15 @@ AppContainer {
                 text = SettingsService.clockWeatherLocation;
             }
 
+            Component.onCompleted: text = SettingsService.clockWeatherLocation
             onEditingFinished: commitLocation()
-            onAccepted: {
-                commitLocation();
-                focus = false;
-            }
 
-            background: Rectangle {
-                radius: 8
-                color: Theme.bgSecondary
-                border.width: weatherLocationField.activeFocus ? 1 : 0
-                border.color: Theme.accent
+            Connections {
+                target: SettingsService
+                function onClockWeatherLocationChanged() {
+                    if (weatherLocationField.text !== SettingsService.clockWeatherLocation)
+                        weatherLocationField.text = SettingsService.clockWeatherLocation;
+                }
             }
         }
 

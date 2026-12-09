@@ -42,9 +42,11 @@ FocusScope {
             id: inputRect
 
             Layout.fillWidth: true
-            implicitHeight: 40
+            implicitHeight: 38
             Layout.preferredHeight: implicitHeight
-            color: Theme.bgTertiary
+            color: textInput.activeFocus
+                ? Qt.rgba(Theme.overlayBase.r, Theme.overlayBase.g, Theme.overlayBase.b, Theme.isDark ? 0.04 : 0.06)
+                : Theme.bgTertiary
             radius: Chrome.radiusMd
             border.color: textInput.activeFocus ? Chrome.focusRingColor : (textInput.hovered ? Theme.muted : Chrome.borderColor)
             border.width: textInput.activeFocus ? Chrome.focusRingWidth : Chrome.borderWidth
@@ -108,6 +110,10 @@ FocusScope {
                         root.editingFinished();
                     }
                 }
+            }
+
+            Behavior on color {
+                ColorAnimation { duration: Constants.animFast }
             }
 
             Behavior on border.color {

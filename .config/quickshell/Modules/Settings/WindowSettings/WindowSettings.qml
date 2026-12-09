@@ -30,80 +30,34 @@ AppContainer {
         return labels[mode] || "Off";
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 76
-        radius: Constants.sizeMd
-        color: Theme.bgSecondary
-        border.width: 1
-        border.color: Theme.border
+    BentoCard {
+        eyebrow: "COMPOSITOR STATUS"
+        icon: "hyprland"
+        attention: (HyprlandService.hyprConfigErrors || []).length > 0
+        title: {
+            if (!HyprlandService.hyprPrefsLoaded)
+                return "Reading compositor settings…";
+            const errCount = (HyprlandService.hyprConfigErrors || []).length;
+            return errCount > 0
+                ? "Hyprland config reported " + errCount + " error" + (errCount === 1 ? "" : "s")
+                : "Compositor healthy · 0 config errors";
+        }
+        subtitle: "Layout: " + (HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle")
+            + "  ·  VRR: " + root.vrrLabel(HyprlandService.hyprVrr)
+            + "  ·  " + (HyprlandService.enableAnimations ? "Animations on" : "Animations off")
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Constants.sizeLg
-            anchors.rightMargin: Constants.sizeLg
-            spacing: Constants.sizeMd
-
-            Rectangle {
-                Layout.preferredWidth: 42
-                Layout.preferredHeight: 42
-                radius: Constants.sizeSm
-                color: Theme.bgAccent
-
-                SvgIcon {
-                    anchors.centerIn: parent
-                    icon: "monitor"
-                    iconSize: 21
-                    iconColor: Theme.accent
-                    flat: true
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Constants.size2Xs
-
-                ThemedText {
-                    text: {
-                        if (!HyprlandService.hyprPrefsLoaded)
-                            return "Reading compositor settings…";
-                        const errCount = (HyprlandService.hyprConfigErrors || []).length;
-                        return errCount > 0
-                            ? "Hyprland config reported " + errCount + " error" + (errCount === 1 ? "" : "s")
-                            : "Compositor healthy · 0 config errors";
-                    }
-                    customSize: Constants.sizeSm + 1
-                    font.weight: Font.DemiBold
-                    color: (HyprlandService.hyprConfigErrors || []).length > 0 ? Theme.accentComplementary : Theme.fg
-                }
-
-                ThemedText {
-                    text: "Layout: " + (HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle")
-                        + "  ·  VRR: " + root.vrrLabel(HyprlandService.hyprVrr)
-                        + "  ·  " + (HyprlandService.enableAnimations ? "Animations on" : "Animations off")
-                    customSize: Constants.sizeXs + 1
-                    color: Theme.muted
-                }
-            }
-
-            Rectangle {
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 34
-                color: Theme.border
-            }
-
+        headerActions: [
             ThemeButton {
                 text: "Reload Hyprland"
                 enabled: HyprlandService.hyprPrefsLoaded
                 onClicked: HyprlandService.reloadCompositor()
-            }
-
+            },
             ThemeButton {
                 text: "Refresh"
                 enabled: HyprlandService.hyprPrefsLoaded
                 onClicked: HyprlandService.reloadHyprPrefs()
             }
-        }
+        ]
     }
 
     Rectangle {
@@ -140,12 +94,73 @@ AppContainer {
         }
     }
 
+    GridLayout {
+        Layout.fillWidth: true
+        columns: width >= 740 ? 4 : 2
+        columnSpacing: Constants.sizeMd
+        rowSpacing: Constants.sizeMd
+
+        BentoStatTile {
+            icon: "layers"
+            label: "LAYOUT"
+            value: HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle"
+            detail: "Tiling engine"
+            active: true
+            clickable: true
+            onClicked: layoutBehaviorGroup.expanded = true
+        }
+
+        BentoStatTile {
+            icon: "window"
+            label: "BORDERS & GAPS"
+            value: HyprlandService.hyprBorderSize + "px · r" + HyprlandService.hyprRounding
+            detail: "Gaps " + HyprlandService.hyprGapsIn + " / " + HyprlandService.hyprGapsOut
+            clickable: true
+            onClicked: bordersCornersGroup.expanded = true
+        }
+
+        BentoStatTile {
+            icon: "sparkles"
+            label: "EFFECTS"
+            value: HyprlandService.hyprBlur ? ("Blur " + HyprlandService.hyprBlurSize + "×" + HyprlandService.hyprBlurPasses) : "Blur off"
+            detail: HyprlandService.hyprShadow ? "Shadows on" : "Shadows off"
+            clickable: true
+            onClicked: blurShadersGroup.expanded = true
+        }
+
+        BentoStatTile {
+            icon: "monitor"
+            label: "MOTION & VRR"
+            value: HyprlandService.enableAnimations ? (HyprlandService.animationSpeedFactor.toFixed(1) + "× speed") : "Off"
+            detail: "VRR: " + root.vrrLabel(HyprlandService.hyprVrr)
+            clickable: true
+            onClicked: animationMotionGroup.expanded = true
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Constants.sizeSm
+
+        ThemedText {
+            text: "LAYOUT"
+            customSize: Constants.sizeXs
+            font.weight: Font.Bold
+            font.letterSpacing: 0.9
+            color: Theme.muted
+        }
+
+        Divider {}
+    }
+
     AppGroup {
+        id: layoutBehaviorGroup
         title: "Layout & Workspace Behavior"
-        icon: "layout-filled"
+        icon: "layers"
         badge: "LIVE"
         summary: HyprlandService.hyprLayout === "master" ? "Master" : "Dwindle"
         collapsible: true
+        expanded: true
 
         SettingSegmented {
             label: "Tiling Layout"
@@ -170,8 +185,9 @@ AppContainer {
 
     AppGroup {
         title: "Dwindle Layout Options"
-        icon: "layout-filled"
+        icon: "layers"
         badge: "DWINDLE"
+        summary: "Smart split " + (HyprlandService.dwindleSmartSplit ? "on" : "off") + " · ratio " + HyprlandService.dwindleDefaultSplitRatio.toFixed(1)
         collapsible: true
         visible: HyprlandService.hyprLayout === "dwindle"
 
@@ -264,8 +280,9 @@ AppContainer {
 
     AppGroup {
         title: "Master Layout Options"
-        icon: "layout-filled"
+        icon: "layers"
         badge: "MASTER"
+        summary: HyprlandService.masterOrientation + " · " + Math.round(HyprlandService.masterMfact * 100) + "%"
         collapsible: true
         visible: HyprlandService.hyprLayout === "master"
 
@@ -388,7 +405,23 @@ AppContainer {
         }
     }
 
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Constants.sizeSm
+
+        ThemedText {
+            text: "APPEARANCE & DEPTH"
+            customSize: Constants.sizeXs
+            font.weight: Font.Bold
+            font.letterSpacing: 0.9
+            color: Theme.muted
+        }
+
+        Divider {}
+    }
+
     AppGroup {
+        id: bordersCornersGroup
         title: "Borders & Corners"
         icon: "window"
         summary: HyprlandService.hyprBorderSize + "px · " + root.borderStyleLabel(SettingsService.hyprBorderStyle) + " · " + HyprlandService.hyprRounding + "px"
@@ -495,7 +528,7 @@ AppContainer {
 
     AppGroup {
         title: "Window Gaps"
-        icon: "layout-filled"
+        icon: "layers"
         summary: HyprlandService.hyprGapsIn + "px in · " + HyprlandService.hyprGapsOut + "px out" + (SettingsService.hyprSmartGaps ? " · Smart" : "")
         showReset: true
         collapsible: true
@@ -709,6 +742,7 @@ AppContainer {
     }
 
     AppGroup {
+        id: blurShadersGroup
         title: "Blur, Transparency & Shaders"
         icon: "window"
         summary: (HyprlandService.hyprBlur ? "Blur " + HyprlandService.hyprBlurSize + "/" + HyprlandService.hyprBlurPasses : "Blur Off") + (SettingsService.hyprScreenShader !== "none" ? " · " + SettingsService.hyprScreenShader : "")
@@ -863,7 +897,23 @@ AppContainer {
         }
     }
 
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Constants.sizeSm
+
+        ThemedText {
+            text: "MOTION & BEHAVIOR"
+            customSize: Constants.sizeXs
+            font.weight: Font.Bold
+            font.letterSpacing: 0.9
+            color: Theme.muted
+        }
+
+        Divider {}
+    }
+
     AppGroup {
+        id: animationMotionGroup
         title: "Animation & Motion"
         icon: "sparkles"
         summary: HyprlandService.enableAnimations ? (SettingsService.hyprAnimCurve + " · " + HyprlandService.animationSpeedFactor.toFixed(1) + "x") : "Off"
@@ -982,7 +1032,7 @@ AppContainer {
 
     AppGroup {
         title: "Pointer & Focus Behavior"
-        icon: "cursor-filled"
+        icon: "cursor"
         summary: HyprlandService.mouseFollowMouse !== 0 ? "Follow pointer" : "Click to focus"
         collapsible: true
 

@@ -8,6 +8,7 @@ Card {
     id: root
 
     property string title: ""
+    property string subtitle: ""
     property string icon: ""
     property string badge: ""
     // Concise live state shown on the header (ideal when sections start collapsed),
@@ -44,11 +45,25 @@ Card {
     contentPadding: root.flat ? 0 : (root.collapsible && !root.expanded ? Constants.sizeMd : Constants.sizeLg)
     cardRadius: Chrome.radiusLg
     useBorder: !root.flat
-    borderColor: (root.collapsible && root.expanded) ? Chrome.accentTintStrong : (headerHover.hovered && root.collapsible ? Theme.muted : Chrome.borderColor)
+    borderColor: (root.collapsible && root.expanded) ? Chrome.accentTintStrong : (headerHover.hovered && root.collapsible ? Chrome.accentTintStrong : Chrome.borderColor)
     backgroundColor: root.flat ? "transparent" : Theme.bgSecondary
 
     Behavior on borderColor {
         ColorAnimation { duration: Constants.animFast }
+    }
+
+    // Subtle top glass sheen hairline
+    Rectangle {
+        visible: !root.flat
+        z: 1
+        anchors.top: parent.top
+        anchors.topMargin: -root.contentPadding
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: Math.max(0, root.cardRadius - root.contentPadding)
+        anchors.rightMargin: Math.max(0, root.cardRadius - root.contentPadding)
+        height: 1
+        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, Theme.isDark ? 0.06 : 0.16)
     }
 
     ColumnLayout {
@@ -85,13 +100,14 @@ Card {
                 spacing: Constants.sizeSm
 
                 Rectangle {
+                    readonly property bool chipActive: !root.collapsible || root.expanded
                     visible: root.icon !== "" && root.icon !== "ghost"
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     radius: Chrome.radiusSm
-                    color: (root.collapsible && root.expanded) ? Chrome.accentTintStrong : Chrome.accentTint
+                    color: chipActive ? Chrome.accentTint : Theme.bgTertiary
                     border.width: Chrome.borderWidth
-                    border.color: (root.collapsible && root.expanded) ? Theme.accent : Chrome.accentTintStrong
+                    border.color: chipActive ? Chrome.accentTintStrong : Chrome.borderColor
 
                     Behavior on color {
                         ColorAnimation { duration: Constants.animFast }
@@ -105,18 +121,37 @@ Card {
                         anchors.centerIn: parent
                         icon: root.icon
                         iconSize: 15
-                        iconColor: Theme.accent
+                        iconColor: parent.chipActive ? Theme.accent : (headerHover.hovered ? Theme.fg : Theme.muted)
                         flat: true
+
+                        Behavior on iconColor {
+                            ColorAnimation { duration: Constants.animFast }
+                        }
                     }
                 }
 
-                ThemedText {
-                    text: root.title
-                    customSize: Constants.sizeMd
-                    font.weight: Font.DemiBold
-                    color: Theme.fg
-                    elide: Text.ElideRight
+                ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: 1
+
+                    ThemedText {
+                        text: root.title
+                        customSize: Constants.sizeMd
+                        font.weight: Font.DemiBold
+                        color: Theme.fg
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+
+                    ThemedText {
+                        visible: root.subtitle !== ""
+                        text: root.subtitle
+                        customSize: Constants.sizeXs
+                        color: Theme.muted
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
                 }
 
                 Rectangle {
@@ -202,6 +237,11 @@ Card {
                 id: headerHover
                 cursorShape: root.collapsible ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
+        }
+
+        Divider {
+            visible: !root.flat && root.title !== "" && (!root.collapsible || root.expanded)
+            opacity: 0.7
         }
 
         Item {

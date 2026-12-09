@@ -31,9 +31,34 @@ SettingRowTemplate {
         implicitWidth: row.implicitWidth + 6
         radius: Chrome.radiusMd
         color: Theme.bgTertiary
-        border.width: Chrome.borderWidth
-        border.color: Chrome.borderColor
+        border.width: controlContainer.activeFocus ? Chrome.focusRingWidth : Chrome.borderWidth
+        border.color: controlContainer.activeFocus ? Chrome.focusRingColor : Chrome.borderColor
         opacity: root.enabled ? 1 : 0.45
+        activeFocusOnTab: root.enabled
+
+        Keys.onLeftPressed: (event) => {
+            if (!root.model || root.model.length === 0)
+                return;
+            for (let i = 0; i < root.model.length; i++) {
+                if (root.model[i].value === root.currentValue && i > 0) {
+                    root.activated(root.model[i - 1].value);
+                    break;
+                }
+            }
+            event.accepted = true;
+        }
+
+        Keys.onRightPressed: (event) => {
+            if (!root.model || root.model.length === 0)
+                return;
+            for (let i = 0; i < root.model.length; i++) {
+                if (root.model[i].value === root.currentValue && i < root.model.length - 1) {
+                    root.activated(root.model[i + 1].value);
+                    break;
+                }
+            }
+            event.accepted = true;
+        }
 
         Rectangle {
             id: activeIndicator
@@ -111,9 +136,9 @@ SettingRowTemplate {
 
                             anchors.centerIn: parent
                             text: modelData.text
-                            font.weight: isActive ? Font.Bold : Font.Medium
+                            font.weight: isActive ? Font.DemiBold : Font.Normal
                             customSize: Constants.sizeXs + 1
-                            color: isActive ? Theme.bg : (mouseArea.containsMouse ? Theme.fg : Theme.muted)
+                            color: isActive ? Theme.opaqueBg : (mouseArea.containsMouse ? Theme.fg : Theme.muted)
 
                             Behavior on color {
                                 ColorAnimation { duration: Constants.animFast }

@@ -39,9 +39,93 @@ AppWindow {
     // internal tab references created by previous Veyra versions.
     property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp, desktopWidgetsComp]
     property int activeTab: 0
-    property bool allGroupsCollapsed: true
+    property string activeCategoryId: "personalization"
+    property var lastTabByCategory: ({})
+    property bool allGroupsCollapsed: false
+    readonly property var defaultExpandedTabs: [0, 1, 2, 17]
     readonly property var navOrder: [0, 17, 8, 1, 21, 15, 18, 19, 2, 16, 5, 6, 9, 20, 11, 13, 14, 4, 12, 10, 7]
-    onActiveTabChanged: allGroupsCollapsed = true
+
+    readonly property var sections: [
+        {
+            id: "personalization",
+            label: "Personalization",
+            icon: "color-palette",
+            items: [
+                { id: 0, label: "Appearance", icon: "color-palette", blurb: "Fonts & theme sync", keywords: "font typography app templates" },
+                { id: 17, label: "Theme Studio", icon: "palette", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export" },
+                { id: 8, label: "Wallpaper", icon: "picture", blurb: "Crop, motion & shuffle", keywords: "background image transition shuffle" }
+            ]
+        },
+        {
+            id: "shell",
+            label: "Veyra Shell",
+            icon: "layers",
+            items: [
+                { id: 1, label: "Shell", icon: "bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" },
+                { id: 21, label: "Desktop & Widgets", icon: "widgets", blurb: "Clock, notes & visualizer", keywords: "desktop widgets clock calendar sticky notes visualizer cava waveform edit layout" }
+            ]
+        },
+        {
+            id: "connectivity",
+            label: "Connectivity",
+            icon: "wifi",
+            items: [
+                { id: 15, label: "Wi-Fi & Network", icon: "wifi", blurb: "Networks, VPN & QR", keywords: "wifi wireless network internet ethernet vpn saved password qr" },
+                { id: 18, label: "Hotspot", icon: "network", blurb: "Share connection & clients", keywords: "hotspot tethering access point share internet vpn qr devices" },
+                { id: 19, label: "Bluetooth", icon: "bluetooth", blurb: "Pair & manage devices", keywords: "bluetooth wireless headphones audio keyboard mouse pair devices rfkill" }
+            ]
+        },
+        {
+            id: "compositor",
+            label: "Compositor",
+            icon: "hyprland",
+            items: [
+                { id: 2, label: "Hyprland", icon: "monitor", blurb: "Tiling, borders & blur", keywords: "window layout dwindle master gaps blur opacity shadows animations effects borders" },
+                { id: 16, label: "Window Rules & Displays", icon: "monitor-cog", blurb: "Rules & monitor layouts", keywords: "window rules application class title float pin opacity blur shadow animation monitor display resolution refresh rate scale rotation profile" }
+            ]
+        },
+        {
+            id: "input",
+            label: "Input",
+            icon: "cursor",
+            items: [
+                { id: 5, label: "Mouse & Touchpad", icon: "cursor", blurb: "Speed, scroll & gestures", keywords: "pointer sensitivity scrolling gestures" },
+                { id: 6, label: "Keyboard & Clipboard", icon: "keyboard", blurb: "Layouts, repeat & history", keywords: "layout repeat shortcuts clipboard" }
+            ]
+        },
+        {
+            id: "system",
+            label: "System",
+            icon: "sliders",
+            items: [
+                { id: 9, label: "Lock Screen", icon: "lock", blurb: "Appearance & idle rules", keywords: "idle timeout lock appearance" },
+                { id: 20, label: "Sound & Audio", icon: "volume", blurb: "Devices & app volume", keywords: "audio sound volume speaker headphones microphone pipewire output input stream" },
+                { id: 11, label: "Screen Capture", icon: "record-icon", blurb: "Recording & audio inputs", keywords: "screenshot recording audio" },
+                { id: 13, label: "Power & Battery", icon: "battery-charging", blurb: "Profiles & battery health", keywords: "performance profile energy" },
+                { id: 14, label: "Startup Applications", icon: "rocket", blurb: "Session launch entries", keywords: "autostart login launch" }
+            ]
+        },
+        {
+            id: "apps",
+            label: "Apps & Services",
+            icon: "apps",
+            items: [
+                { id: 4, label: "Integrations & Apps", icon: "apps", blurb: "Weather, GitHub & media", keywords: "weather github music services" },
+                { id: 12, label: "Default Apps", icon: "app-window", blurb: "Browser, terminal & editor", keywords: "browser terminal editor file manager" },
+                { id: 10, label: "Notifications", icon: "bell", blurb: "Popups, DND & history", keywords: "do not disturb popup history" }
+            ]
+        },
+        {
+            id: "about",
+            label: "About",
+            icon: "info",
+            bottom: true,
+            items: [
+                { id: 7, label: "About System", icon: "info", blurb: "Hardware, kernel & stack", keywords: "hardware kernel system information" }
+            ]
+        }
+    ]
+
     readonly property var tabMetadata: ({
         "0": {
             "title": "Appearance",
@@ -119,7 +203,7 @@ AppWindow {
             "title": "Default Apps",
             "subtitle": "Choose the apps used by Veyra and the Linux desktop",
             "category": "APPS & SERVICES",
-            "icon": "apps"
+            "icon": "app-window"
         },
         "13": {
             "title": "Power & Battery",
@@ -178,17 +262,74 @@ AppWindow {
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]
 
-    // Open as a compact utility window instead of filling the entire monitor.
-    implicitWidth: 1180
-    implicitHeight: 760
-    minimumSize: Qt.size(920, 600)
-    maximumSize: Qt.size(1440, 920)
+    function categoryIdForTab(tabId) {
+        const normalized = (tabId === 3) ? 2 : tabId;
+        for (let i = 0; i < root.sections.length; i++) {
+            const sec = root.sections[i];
+            for (let j = 0; j < sec.items.length; j++) {
+                if (sec.items[j].id === normalized)
+                    return sec.id;
+            }
+        }
+        return "personalization";
+    }
+
+    function selectCategory(catId) {
+        if (sidebar.filterText !== "")
+            sidebar.clearSearch();
+        for (let i = 0; i < root.sections.length; i++) {
+            const sec = root.sections[i];
+            if (sec.id !== catId)
+                continue;
+            const remembered = root.lastTabByCategory[catId];
+            if (remembered !== undefined && sec.items.some((entry) => entry.id === remembered)) {
+                root.activeTab = remembered;
+                return;
+            }
+            if (sec.items.length > 0)
+                root.activeTab = sec.items[0].id;
+            return;
+        }
+    }
+
+    function stepWithinCategory(delta) {
+        const normalized = (root.activeTab === 3) ? 2 : root.activeTab;
+        for (let i = 0; i < root.sections.length; i++) {
+            const sec = root.sections[i];
+            if (sec.id !== root.activeCategoryId || !sec.items || sec.items.length <= 1)
+                continue;
+            for (let j = 0; j < sec.items.length; j++) {
+                if (sec.items[j].id === normalized) {
+                    const nextIdx = (j + delta + sec.items.length) % sec.items.length;
+                    root.activeTab = sec.items[nextIdx].id;
+                    return;
+                }
+            }
+        }
+    }
+
+    onActiveTabChanged: {
+        const normalized = (activeTab === 3) ? 2 : activeTab;
+        const catId = categoryIdForTab(normalized);
+        activeCategoryId = catId;
+        const nextMap = Object.assign({}, lastTabByCategory);
+        nextMap[catId] = normalized;
+        lastTabByCategory = nextMap;
+        allGroupsCollapsed = defaultExpandedTabs.indexOf(normalized) === -1;
+    }
+
+    // Open as a utility window instead of filling the entire monitor.
+    implicitWidth: 1240
+    implicitHeight: 780
+    minimumSize: Qt.size(960, 620)
+    maximumSize: Qt.size(1520, 960)
 
     widgetId: "veyra_settings"
     windowTitle: "Veyra Settings"
     contentPadding: 0
     onIsOpenChanged: {
         if (isOpen) {
+            sidebar.clearSearch();
             if (AppState.pendingSettingsTab !== -1) {
                 activeTab = AppState.pendingSettingsTab;
                 AppState.pendingSettingsTab = -1;
@@ -220,10 +361,30 @@ AppWindow {
         Layout.fillHeight: true
         spacing: 0
 
+        SettingsRail {
+            id: rail
+
+            Layout.fillHeight: true
+            sections: root.sections
+            activeCategoryId: root.activeCategoryId
+            onCategorySelected: (catId) => root.selectCategory(catId)
+            onBrandClicked: {
+                sidebar.clearSearch();
+                root.activeTab = 0;
+            }
+            onSearchClicked: sidebar.focusSearch()
+            onPaletteClicked: {
+                sidebar.clearSearch();
+                root.activeTab = 17;
+            }
+        }
+
         SettingsSidebar {
             id: sidebar
 
             Layout.fillHeight: true
+            sections: root.sections
+            activeCategoryId: root.activeCategoryId
             activeTab: root.activeTab
             onTabClicked: (id) => {
                 root.activeTab = id;
@@ -248,50 +409,17 @@ AppWindow {
             Layout.fillHeight: true
             spacing: 0
 
-            AppHeader {
+            SettingsHeader {
                 title: root.currentTabMeta.title
                 category: root.currentTabMeta.category
                 subtitle: root.currentTabMeta.subtitle
                 icon: root.currentTabMeta.icon || ""
-                showDivider: true
-
-                Rectangle {
-                    visible: Boolean(pageLoader.item && typeof pageLoader.item.setAllCollapsed === "function")
-                    implicitWidth: foldRow.implicitWidth + Constants.sizeMd * 2
-                    implicitHeight: 30
-                    radius: Chrome.radiusSm
-                    color: foldHover.hovered ? Chrome.accentTint : Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: foldHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
-
-                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
-
-                    RowLayout {
-                        id: foldRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        SvgIcon {
-                            icon: root.allGroupsCollapsed ? "chevron-down" : "chevron-up"
-                            iconSize: 13
-                            flat: true
-                            iconColor: foldHover.hovered ? Theme.accent : Theme.muted
-                        }
-                        ThemedText {
-                            text: root.allGroupsCollapsed ? "Expand all" : "Collapse all"
-                            customSize: Constants.sizeXs + 1
-                            font.weight: Font.DemiBold
-                            color: foldHover.hovered ? Theme.accent : Theme.fg
-                        }
-                    }
-
-                    HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: {
-                            root.allGroupsCollapsed = !root.allGroupsCollapsed;
-                            if (pageLoader.item && typeof pageLoader.item.setAllCollapsed === "function")
-                                pageLoader.item.setAllCollapsed(root.allGroupsCollapsed);
-                        }
-                    }
+                showFoldButton: Boolean(pageLoader.item && typeof pageLoader.item.setAllCollapsed === "function")
+                allGroupsCollapsed: root.allGroupsCollapsed
+                onFoldToggled: {
+                    root.allGroupsCollapsed = !root.allGroupsCollapsed;
+                    if (pageLoader.item && typeof pageLoader.item.setAllCollapsed === "function")
+                        pageLoader.item.setAllCollapsed(root.allGroupsCollapsed);
                 }
             }
 
@@ -346,6 +474,30 @@ AppWindow {
             let prevIdx = (currentIdx - 1 + root.navOrder.length) % root.navOrder.length;
             root.activeTab = root.navOrder[prevIdx];
         }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+K"
+        enabled: root.isOpen
+        onActivated: sidebar.focusSearch()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: root.isOpen
+        onActivated: sidebar.focusSearch()
+    }
+
+    Shortcut {
+        sequence: "Alt+Up"
+        enabled: root.isOpen
+        onActivated: root.stepWithinCategory(-1)
+    }
+
+    Shortcut {
+        sequence: "Alt+Down"
+        enabled: root.isOpen
+        onActivated: root.stepWithinCategory(1)
     }
 
     Component {

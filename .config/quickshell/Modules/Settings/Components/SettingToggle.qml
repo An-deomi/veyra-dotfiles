@@ -41,18 +41,25 @@ SettingRowTemplate {
             radius: height / 2
             color: settingSwitch.checked ? Theme.accent : Theme.bgTertiary
             border.width: settingSwitch.activeFocus ? Chrome.focusRingWidth : (settingSwitch.checked ? 0 : Chrome.borderWidth)
-            border.color: settingSwitch.activeFocus ? Chrome.focusRingColor : Chrome.borderColor
+            border.color: settingSwitch.activeFocus ? Chrome.focusRingColor : (settingSwitch.hovered && !settingSwitch.checked ? Chrome.accentTintStrong : Chrome.borderColor)
 
             Rectangle {
                 id: knob
 
                 x: settingSwitch.checked ? parent.width - width - 3 : 3
                 y: (parent.height - height) / 2
-                width: 20
+                width: settingSwitch.pressed ? 23 : 20
                 height: 20
-                radius: width / 2
-                color: settingSwitch.checked ? Theme.bg : (settingSwitch.hovered ? Theme.fg : Theme.muted)
-                scale: settingSwitch.pressed ? 0.9 : (settingSwitch.hovered ? 1.06 : 1)
+                radius: height / 2
+                color: settingSwitch.checked ? Theme.opaqueBg : (settingSwitch.hovered ? Theme.fg : Theme.muted)
+                scale: settingSwitch.pressed ? 0.94 : (settingSwitch.hovered ? 1.06 : 1)
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: Constants.animUltraFast
+                        easing.type: Easing.OutCubic
+                    }
+                }
 
                 Behavior on x {
                     NumberAnimation {

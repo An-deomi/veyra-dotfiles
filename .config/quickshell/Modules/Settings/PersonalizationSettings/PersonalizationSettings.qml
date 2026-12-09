@@ -92,6 +92,16 @@ AppContainer {
     property string themeStatusSummary: ""
     property int themeStatusFailedCount: 0
     property string themeStatusFailedNames: ""
+    readonly property int enabledDynamicThemeCount: (SettingsService.dynamicThemeGtkEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeKColorSchemeEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeQtEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeHyprlandEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeSvgAssetsEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeKittyEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeNeovimEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeStarshipEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeBtopEnabled ? 1 : 0)
+        + (SettingsService.dynamicThemeLazygitEnabled ? 1 : 0)
     readonly property int enabledAppThemeCount: (SettingsService.appThemeZenBrowserEnabled ? 1 : 0)
         + (SettingsService.appThemeSpicetifyEnabled ? 1 : 0)
         + (SettingsService.appThemeHeroicEnabled ? 1 : 0)
@@ -303,6 +313,13 @@ AppContainer {
         height: Math.min(560, Math.max(300, appearanceRoot.height - 48))
         standardButtons: Dialog.Close
 
+        background: Rectangle {
+            color: Theme.opaqueBg
+            radius: Chrome.radiusLg
+            border.width: Chrome.borderWidth
+            border.color: Chrome.borderColor
+        }
+
         contentItem: ScrollView {
             id: customTemplatePreviewScroll
             clip: true
@@ -321,185 +338,417 @@ AppContainer {
         }
     }
 
-    AppGroup {
-        title: "Dynamic Theme Appliers"
-        icon: "palette"
-        badge: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 controls"
-        summary: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 appliers"
-        showDividers: false
+    // Hero specimen + live status Bento strip
+    GridLayout {
+        id: heroGrid
 
-        RowLayout {
+        Layout.fillWidth: true
+        columns: width >= 760 ? 2 : 1
+        columnSpacing: Constants.sizeMd
+        rowSpacing: Constants.sizeMd
+
+        BentoCard {
             Layout.fillWidth: true
-            spacing: Constants.sizeXs
-            visible: appearanceRoot.themeStatusSummary !== ""
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: heroGrid.columns >= 2 ? Math.round((heroGrid.width - heroGrid.columnSpacing) * 0.63) : heroGrid.width
+            Layout.fillHeight: true
+            eyebrow: "LIVE SPECIMEN"
+            title: appearanceRoot.currentFontName
+            icon: "font"
+
+            headerActions: [
+                ThemeButton {
+                    primary: true
+                    text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
+                    enabled: !appThemeRefreshProcess.running
+                    onClicked: appearanceRoot.refreshAppThemes()
+                }
+            ]
 
             ThemedText {
                 Layout.fillWidth: true
-                text: appearanceRoot.themeStatusFailedCount > 0
-                    ? "Last sync had errors: " + appearanceRoot.themeStatusFailedNames
-                    : "Last theme sync: " + appearanceRoot.themeStatusSummary
-                customSize: Constants.sizeXs
-                color: appearanceRoot.themeStatusFailedCount > 0 ? Theme.accentComplementary : Theme.muted
+                text: "Aa Bb Cc  0123"
+                customSize: Constants.size2Xl + 4
+                font.family: appearanceRoot.currentFontName
+                font.weight: Font.Bold
+                font.features: ({ "tnum": 1 })
+                color: Theme.fg
+                elide: Text.ElideRight
             }
 
-            ThemeButton {
-                text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
-                enabled: !appThemeRefreshProcess.running
-                onClicked: appearanceRoot.refreshAppThemes()
+            Item {
+                Layout.fillHeight: true
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x · " + appearanceRoot.currentFontSize + " pt"
+                    customSize: Constants.sizeXs + 1
+                    font.features: ({ "tnum": 1 })
+                    color: Theme.muted
+                    elide: Text.ElideRight
+                }
+
+                Row {
+                    spacing: 5
+                    Layout.alignment: Qt.AlignVCenter
+
+                    Repeater {
+                        model: [Theme.opaqueBg, Theme.fg, Theme.accent, Theme.accentComplementary]
+
+                        delegate: Rectangle {
+                            required property color modelData
+
+                            width: 16
+                            height: 16
+                            radius: 5
+                            color: modelData
+                            border.width: Chrome.borderWidth
+                            border.color: Chrome.borderColor
+                        }
+                    }
+                }
             }
         }
 
-        AppGroup {
-            title: "Desktop & Appearance"
-            icon: "color-palette"
-            badge: "5"
-            columns: 2
-            flat: true
-            collapsible: false
-            showDividers: false
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: heroGrid.columns >= 2 ? Math.round((heroGrid.width - heroGrid.columnSpacing) * 0.37) : heroGrid.width
+            Layout.fillHeight: true
+            spacing: Constants.sizeMd
 
-            SettingToggle {
-                label: "GTK"
-                description: "Update generated GTK 3 and GTK 4 colors."
-                checked: SettingsService.dynamicThemeGtkEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeGtkEnabled) {
-                        SettingsService.dynamicThemeGtkEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
+            BentoStatTile {
+                icon: "refresh-cw"
+                label: "SYNC STATUS"
+                value: appearanceRoot.themeStatusFailedCount > 0
+                    ? (appearanceRoot.themeStatusFailedCount + " failed")
+                    : (appearanceRoot.themeStatusSummary !== "" ? "Synced" : "Ready")
+                detail: appearanceRoot.themeStatusFailedCount > 0
+                    ? appearanceRoot.themeStatusFailedNames
+                    : (appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "Wallpaper palette active")
+                active: appearanceRoot.themeStatusFailedCount === 0 && appearanceRoot.themeStatusSummary !== ""
+                attention: appearanceRoot.themeStatusFailedCount > 0
             }
 
-            SettingToggle {
-                label: "KDE Color Scheme"
-                description: "Update the generated KDE color scheme."
-                checked: SettingsService.dynamicThemeKColorSchemeEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeKColorSchemeEnabled) {
-                        SettingsService.dynamicThemeKColorSchemeEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
+            BentoStatTile {
+                icon: "palette"
+                label: "INTEGRATIONS"
+                value: (appearanceRoot.enabledDynamicThemeCount + appearanceRoot.enabledAppThemeCount) + " enabled"
+                detail: appearanceRoot.enabledDynamicThemeCount + "/10 core · " + appearanceRoot.enabledAppThemeCount + "/7 apps"
+                active: true
+                clickable: true
+                onClicked: appThemesGroup.expanded = !appThemesGroup.expanded
             }
-
-            SettingToggle {
-                label: "Qt Applications"
-                description: "Update the qt6ct palette and color settings."
-                checked: SettingsService.dynamicThemeQtEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeQtEnabled) {
-                        SettingsService.dynamicThemeQtEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Hyprland"
-                description: "Update generated compositor colors."
-                checked: SettingsService.dynamicThemeHyprlandEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeHyprlandEnabled) {
-                        SettingsService.dynamicThemeHyprlandEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Shell SVG Assets"
-                description: "Update supported SVG assets with palette colors."
-                checked: SettingsService.dynamicThemeSvgAssetsEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeSvgAssetsEnabled) {
-                        SettingsService.dynamicThemeSvgAssetsEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-        }
-
-        AppGroup {
-            title: "Terminal & Developer"
-            icon: "terminal"
-            badge: "5"
-            columns: 2
-            flat: true
-            collapsible: false
-            showDividers: false
-
-            SettingToggle {
-                label: "Kitty Terminal"
-                description: "Update the generated Kitty terminal palette."
-                checked: SettingsService.dynamicThemeKittyEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeKittyEnabled) {
-                        SettingsService.dynamicThemeKittyEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Neovim"
-                description: "Update Veyra's generated Neovim theme."
-                checked: SettingsService.dynamicThemeNeovimEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeNeovimEnabled) {
-                        SettingsService.dynamicThemeNeovimEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Starship"
-                description: "Update generated prompt colors in Starship's config."
-                checked: SettingsService.dynamicThemeStarshipEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeStarshipEnabled) {
-                        SettingsService.dynamicThemeStarshipEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "btop"
-                description: "Update the generated btop theme."
-                checked: SettingsService.dynamicThemeBtopEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeBtopEnabled) {
-                        SettingsService.dynamicThemeBtopEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "lazygit"
-                description: "Update the generated lazygit theme section."
-                checked: SettingsService.dynamicThemeLazygitEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeLazygitEnabled) {
-                        SettingsService.dynamicThemeLazygitEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
         }
     }
 
     AppGroup {
+        id: fontsGroup
+        title: "System Fonts"
+        icon: "font"
+        summary: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x"
+        expanded: true
+
+        ThemedSelect {
+            id: fontSelect
+
+            function updateSelection() {
+                for (let i = 0; i < appearanceRoot.availableFonts.length; i++) {
+                    if (appearanceRoot.availableFonts[i] === appearanceRoot.currentFontName) {
+                        fontSelect.currentIndex = i;
+                        return ;
+                    }
+                }
+                fontSelect.currentIndex = 0;
+            }
+
+            label: "System Font"
+            description: "Global font for GTK, Qt and Shell"
+            comboWidth: 260
+            searchable: true
+            model: appearanceRoot.availableFonts
+            Component.onCompleted: updateSelection()
+            onModelChanged: updateSelection()
+            onActivated: (index) => {
+                let newFont = model[index];
+                if (appearanceRoot.currentFontName !== newFont) {
+                    appearanceRoot.currentFontName = newFont;
+                    appearanceRoot.applyFont();
+                }
+            }
+
+            Connections {
+                function onCurrentFontNameChanged() {
+                    fontSelect.updateSelection();
+                }
+
+                target: appearanceRoot
+            }
+
+        }
+
+        SettingSpinBox {
+            label: "Global Font Scale"
+            description: "Scales fonts across Quickshell, GTK and Qt"
+            from: 0.7
+            to: 2.5
+            stepSize: 0.05
+            value: SettingsService.fontScale
+            suffix: "x"
+            decimals: 2
+            onMoved: (val) => {
+                let newSize = Math.round(11 * val);
+                if (appearanceRoot.currentFontSize !== newSize) {
+                    appearanceRoot.currentFontSize = newSize;
+                    SettingsService.fontScale = val;
+                    appearanceRoot.applyFont();
+                } else {
+                    SettingsService.fontScale = val;
+                }
+            }
+        }
+
+    }
+
+    AppGroup {
+        id: dynamicAppliersGroup
+        title: "Dynamic Theme Appliers"
+        icon: "palette"
+        badge: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 controls"
+        summary: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : (appearanceRoot.enabledDynamicThemeCount + " / 10 active")
+        expanded: true
+        showDividers: false
+
+        Rectangle {
+            Layout.fillWidth: true
+            visible: appearanceRoot.themeStatusFailedCount > 0
+            implicitHeight: failedRow.implicitHeight + Constants.sizeSm * 2
+            radius: Chrome.radiusMd
+            color: Chrome.attentionTint
+            border.width: Chrome.borderWidth
+            border.color: Chrome.attention
+
+            RowLayout {
+                id: failedRow
+                anchors.fill: parent
+                anchors.margins: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: "Last sync had errors: " + appearanceRoot.themeStatusFailedNames
+                    customSize: Constants.sizeXs + 1
+                    font.weight: Font.DemiBold
+                    color: Chrome.attention
+                    wrapMode: Text.WordWrap
+                }
+
+                ThemeButton {
+                    text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
+                    enabled: !appThemeRefreshProcess.running
+                    onClicked: appearanceRoot.refreshAppThemes()
+                }
+            }
+        }
+
+        BentoSectionRow {
+            breakpoint: 780
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                implicitHeight: desktopGroupCol.implicitHeight + Constants.sizeMd * 2
+                radius: Chrome.radiusMd
+                color: Theme.bgTertiary
+                border.width: Chrome.borderWidth
+                border.color: Chrome.borderColor
+
+                ColumnLayout {
+                    id: desktopGroupCol
+                    anchors.fill: parent
+                    anchors.margins: Constants.sizeMd
+
+                    AppGroup {
+                        title: "Desktop & Appearance"
+                        icon: "color-palette"
+                        badge: "5"
+                        showBadge: true
+                        columns: 1
+                        flat: true
+                        collapsible: false
+                        showDividers: true
+
+                        SettingToggle {
+                            label: "GTK"
+                            description: "Update generated GTK 3 and GTK 4 colors."
+                            checked: SettingsService.dynamicThemeGtkEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeGtkEnabled) {
+                                    SettingsService.dynamicThemeGtkEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "KDE Color Scheme"
+                            description: "Update the generated KDE color scheme."
+                            checked: SettingsService.dynamicThemeKColorSchemeEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeKColorSchemeEnabled) {
+                                    SettingsService.dynamicThemeKColorSchemeEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "Qt Applications"
+                            description: "Update the qt6ct palette and color settings."
+                            checked: SettingsService.dynamicThemeQtEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeQtEnabled) {
+                                    SettingsService.dynamicThemeQtEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "Hyprland"
+                            description: "Update generated compositor colors."
+                            checked: SettingsService.dynamicThemeHyprlandEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeHyprlandEnabled) {
+                                    SettingsService.dynamicThemeHyprlandEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "Shell SVG Assets"
+                            description: "Update supported SVG assets with palette colors."
+                            checked: SettingsService.dynamicThemeSvgAssetsEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeSvgAssetsEnabled) {
+                                    SettingsService.dynamicThemeSvgAssetsEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                implicitHeight: devGroupCol.implicitHeight + Constants.sizeMd * 2
+                radius: Chrome.radiusMd
+                color: Theme.bgTertiary
+                border.width: Chrome.borderWidth
+                border.color: Chrome.borderColor
+
+                ColumnLayout {
+                    id: devGroupCol
+                    anchors.fill: parent
+                    anchors.margins: Constants.sizeMd
+
+                    AppGroup {
+                        title: "Terminal & Developer"
+                        icon: "terminal"
+                        badge: "5"
+                        showBadge: true
+                        columns: 1
+                        flat: true
+                        collapsible: false
+                        showDividers: true
+
+                        SettingToggle {
+                            label: "Kitty Terminal"
+                            description: "Update the generated Kitty terminal palette."
+                            checked: SettingsService.dynamicThemeKittyEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeKittyEnabled) {
+                                    SettingsService.dynamicThemeKittyEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "Neovim"
+                            description: "Update Veyra's generated Neovim theme."
+                            checked: SettingsService.dynamicThemeNeovimEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeNeovimEnabled) {
+                                    SettingsService.dynamicThemeNeovimEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "Starship"
+                            description: "Update generated prompt colors in Starship's config."
+                            checked: SettingsService.dynamicThemeStarshipEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeStarshipEnabled) {
+                                    SettingsService.dynamicThemeStarshipEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "btop"
+                            description: "Update the generated btop theme."
+                            checked: SettingsService.dynamicThemeBtopEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeBtopEnabled) {
+                                    SettingsService.dynamicThemeBtopEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+
+                        SettingToggle {
+                            label: "lazygit"
+                            description: "Update the generated lazygit theme section."
+                            checked: SettingsService.dynamicThemeLazygitEnabled
+                            onCheckedChanged: {
+                                if (checked !== SettingsService.dynamicThemeLazygitEnabled) {
+                                    SettingsService.dynamicThemeLazygitEnabled = checked;
+                                    appearanceRoot.refreshAppThemes();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    AppGroup {
+        id: appThemesGroup
         title: "App Themes"
         icon: "color-palette"
-        badge: "6 integrations"
-        summary: appearanceRoot.enabledAppThemeCount + " active"
-        columns: 2
+        badge: appearanceRoot.enabledAppThemeCount + " / 7"
+        summary: appearanceRoot.enabledAppThemeCount + " / 7 active"
+        columns: appearanceRoot.width >= 760 ? 2 : 1
         collapsible: true
         expanded: false
+        showDividers: false
 
         SettingToggle {
             label: "Zen Browser"
@@ -587,10 +836,13 @@ AppContainer {
     }
 
     AppGroup {
+        id: customTemplatesGroup
         title: "Custom App Templates"
         icon: "code"
         badge: "GitHub + local"
         summary: customTemplateModel.count + " imported"
+        collapsible: true
+        expanded: false
         showDividers: false
 
         ThemedText {
@@ -661,6 +913,7 @@ AppContainer {
             }
 
             ThemeButton {
+                primary: true
                 text: customTemplateActionProcess.running && appearanceRoot.customTemplateActionMode === "import"
                     ? (customTemplateSourceField.text.trim().startsWith("http") ? "Downloading…" : "Importing…")
                     : "Import Template"
@@ -684,117 +937,62 @@ AppContainer {
 
             Repeater {
                 model: customTemplateModel
-                delegate: RowLayout {
+                delegate: Rectangle {
                     required property string templateId
                     required property string templateName
                     required property bool templateEnabled
                     required property string templateSummary
                     Layout.fillWidth: true
-                    spacing: Constants.sizeXs
+                    implicitHeight: tplRow.implicitHeight + Constants.sizeSm * 2
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
 
-                    SettingToggle {
-                        Layout.fillWidth: true
-                        enabled: !customTemplateActionProcess.running
-                        label: templateName
-                        description: templateSummary
-                        checked: templateEnabled
-                        onToggled: (checked) => appearanceRoot.setCustomTemplateEnabled(templateId, checked)
-                    }
+                    RowLayout {
+                        id: tplRow
+                        anchors.fill: parent
+                        anchors.margins: Constants.sizeSm
+                        spacing: Constants.sizeXs
 
-                    ThemeButton {
-                        text: "Preview"
-                        enabled: !customTemplateActionProcess.running
-                        onClicked: appearanceRoot.previewCustomTemplate(templateId)
-                    }
+                        SettingToggle {
+                            Layout.fillWidth: true
+                            enabled: !customTemplateActionProcess.running
+                            label: templateName
+                            description: templateSummary
+                            checked: templateEnabled
+                            onToggled: (checked) => appearanceRoot.setCustomTemplateEnabled(templateId, checked)
+                        }
 
-                    ThemeButton {
-                        text: "Restore"
-                        enabled: !customTemplateActionProcess.running
-                        onClicked: appearanceRoot.restoreCustomTemplate(templateId)
-                    }
+                        ThemeButton {
+                            text: "Preview"
+                            enabled: !customTemplateActionProcess.running
+                            onClicked: appearanceRoot.previewCustomTemplate(templateId)
+                        }
 
-                    ThemeButton {
-                        text: "Remove"
-                        enabled: !customTemplateActionProcess.running
-                        onClicked: appearanceRoot.removeCustomTemplate(templateId)
+                        ThemeButton {
+                            text: "Restore"
+                            enabled: !customTemplateActionProcess.running
+                            onClicked: appearanceRoot.restoreCustomTemplate(templateId)
+                        }
+
+                        ThemeButton {
+                            text: "Remove"
+                            enabled: !customTemplateActionProcess.running
+                            onClicked: appearanceRoot.removeCustomTemplate(templateId)
+                        }
                     }
                 }
             }
         }
 
-        Text {
+        ThemedText {
             text: appearanceRoot.customTemplateStatus
             color: Theme.muted
-            font.pixelSize: 10
+            customSize: Constants.sizeXs
             wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
-    }
-
-    AppGroup {
-        title: "System Fonts"
-        icon: "font"
-        summary: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x"
-
-        ThemedSelect {
-            id: fontSelect
-
-            function updateSelection() {
-                for (let i = 0; i < appearanceRoot.availableFonts.length; i++) {
-                    if (appearanceRoot.availableFonts[i] === appearanceRoot.currentFontName) {
-                        fontSelect.currentIndex = i;
-                        return ;
-                    }
-                }
-                fontSelect.currentIndex = 0;
-            }
-
-            label: "System Font"
-            description: "Global font for GTK, Qt and Shell"
-            comboWidth: 260
-            searchable: true
-            model: appearanceRoot.availableFonts
-            Component.onCompleted: updateSelection()
-            onModelChanged: updateSelection()
-            onActivated: (index) => {
-                let newFont = model[index];
-                if (appearanceRoot.currentFontName !== newFont) {
-                    appearanceRoot.currentFontName = newFont;
-                    appearanceRoot.applyFont();
-                }
-            }
-
-            Connections {
-                function onCurrentFontNameChanged() {
-                    fontSelect.updateSelection();
-                }
-
-                target: appearanceRoot
-            }
-
-        }
-
-        SettingSpinBox {
-            label: "Global Font Scale"
-            description: "Scales fonts across Quickshell, GTK and Qt"
-            from: 0.7
-            to: 2.5
-            stepSize: 0.05
-            value: SettingsService.fontScale
-            suffix: "x"
-            decimals: 2
-            onMoved: (val) => {
-                let newSize = Math.round(11 * val);
-                if (appearanceRoot.currentFontSize !== newSize) {
-                    appearanceRoot.currentFontSize = newSize;
-                    SettingsService.fontScale = val;
-                    appearanceRoot.applyFont();
-                } else {
-                    SettingsService.fontScale = val;
-                }
-            }
-        }
-
     }
 
 }

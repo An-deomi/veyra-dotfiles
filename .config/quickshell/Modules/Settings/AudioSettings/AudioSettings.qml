@@ -2,13 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import qs.Core.Services
+import qs.Modules.Settings.Components
 import qs.Modules.ControlCenter.Widgets.QuickSettings.Components
 
 Item {
     id: root
 
     property bool windowOpen: true
-    property int maxContentWidth: 920
+    property int maxContentWidth: 1000
 
     Item {
         anchors.fill: parent
@@ -18,52 +20,65 @@ Item {
             width: Math.min(parent.width, root.maxContentWidth)
             height: parent.height
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Constants.sizeSm
+            spacing: Constants.sizeMd
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Constants.sizeSm
+                columns: width >= 680 ? 3 : 1
+                columnSpacing: Constants.sizeMd
+                rowSpacing: Constants.sizeMd
 
-                ThemedText {
-                    text: "AUDIO OUTPUTS, INPUTS & STREAMS"
-                    customSize: Constants.sizeXs + 1
-                    font.bold: true
-                    font.letterSpacing: 0.7
-                    color: Theme.muted
-                    Layout.fillWidth: true
+                BentoStatTile {
+                    icon: audioPage.outMuted ? "volume-off" : "volume"
+                    label: "OUTPUT VOLUME"
+                    value: audioPage.outMuted ? "Muted" : audioPage.outVolume + "%"
+                    detail: (audioPage.isOut && audioPage.currentDeviceDesc !== "") ? audioPage.currentDeviceDesc : "Default output sink"
+                    active: !audioPage.outMuted
+                    attention: audioPage.outMuted
                 }
 
-                Rectangle {
-                    implicitWidth: refreshRow.implicitWidth + Constants.sizeSm * 2 + 4
-                    implicitHeight: 28
-                    radius: Chrome.radiusSm
-                    color: refreshHover.hovered ? Chrome.accentTintStrong : Chrome.accentTint
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.accentTintStrong
+                BentoStatTile {
+                    icon: (AudioService.micMuted || !AudioService.hasPhysicalMic) ? "microphone-off" : "microphone"
+                    label: "MICROPHONE"
+                    value: AudioService.hasPhysicalMic ? (AudioService.micMuted ? "Muted" : AudioService.micVolume + "%") : "Unavailable"
+                    detail: AudioService.hasPhysicalMic ? "Default input source" : "No physical input"
+                    active: AudioService.hasPhysicalMic && !AudioService.micMuted
+                }
 
-                    RowLayout {
-                        id: refreshRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        SvgIcon { icon: "refresh"; iconSize: 13; flat: true; iconColor: Theme.accent }
-                        ThemedText {
-                            text: "Refresh"
-                            customSize: Constants.sizeXs + 1
-                            font.bold: true
-                            color: Theme.accent
-                        }
-                    }
-
-                    HoverHandler { id: refreshHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: audioPage.refresh() }
+                BentoStatTile {
+                    icon: "music"
+                    label: "STREAMS & DEVICES"
+                    value: audioPage.trackedPipewireStreams.length + (audioPage.trackedPipewireStreams.length === 1 ? " stream" : " streams")
+                    detail: (audioPage.isOut ? "Outputs view" : "Inputs view") + " · " + audioPage.devices.length + " devices"
                 }
             }
 
-            AudioPage {
-                id: audioPage
+            BentoCard {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                isOpen: root.windowOpen
+                fillBody: true
+                showHeaderDivider: true
+                eyebrow: "AUDIO ROUTING"
+                title: "Outputs, Inputs & Streams"
+                icon: "volume"
+
+                headerActions: [
+                    ThemeButton {
+                        text: "Refresh"
+                        implicitHeight: 30
+                        onClicked: {
+                            audioPage.refresh();
+                            AudioService.updateMicStatus();
+                        }
+                    }
+                ]
+
+                AudioPage {
+                    id: audioPage
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    isOpen: root.windowOpen
+                }
             }
         }
     }

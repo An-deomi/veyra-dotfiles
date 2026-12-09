@@ -439,153 +439,186 @@ AppContainer {
         onAccepted: root.exportCurrentPalette(selectedFile.toLocalFile())
     }
 
-    AppGroup {
-        title: "Wallpaper Palette"
-        icon: "picture"
-        summary: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
-        Rectangle {
+    BentoCard {
+        eyebrow: Theme.generateFromWallpaper ? "DYNAMIC WALLPAPER PALETTE" : "MANUAL PALETTE"
+        title: Theme.currentScheme || "Custom"
+        subtitle: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast) + " contrast"
+        icon: "palette"
+
+        headerActions: [
+            ThemeButton {
+                text: "Regenerate"
+                enabled: WallpaperManager.currentWallpaperPath !== ""
+                onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
+            }
+        ]
+
+        GridLayout {
             Layout.fillWidth: true
-            implicitHeight: livePreviewCol.implicitHeight + Constants.sizeMd * 2
-            radius: Chrome.radiusMd
-            color: Theme.opaqueBg
-            border.width: Chrome.borderWidth
-            border.color: Chrome.accentTintStrong
+            columns: width >= 560 ? 4 : 2
+            columnSpacing: Constants.sizeSm
+            rowSpacing: Constants.sizeSm
 
-            ColumnLayout {
-                id: livePreviewCol
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Constants.sizeMd
-                spacing: Constants.sizeSm
+            Repeater {
+                model: [
+                    { label: "Surface", swatch: Theme.opaqueBg },
+                    { label: "Text", swatch: Theme.fg },
+                    { label: "Primary", swatch: Theme.accent },
+                    { label: "Complementary", swatch: Theme.accentComplementary }
+                ]
 
-                RowLayout {
+                delegate: Rectangle {
+                    required property var modelData
+
                     Layout.fillWidth: true
-                    spacing: Constants.sizeSm
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    implicitHeight: swatchCardCol.implicitHeight + Constants.sizeSm * 2
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
 
-                    ThemedText {
-                        text: "Active Palette"
-                        customSize: Constants.sizeXs + 1
-                        font.weight: Font.DemiBold
-                        color: Theme.fg
-                    }
+                    ColumnLayout {
+                        id: swatchCardCol
 
-                    Rectangle {
-                        implicitHeight: 22
-                        implicitWidth: samplePillText.implicitWidth + 16
-                        radius: height / 2
-                        color: Chrome.accentTint
-                        border.width: 1
-                        border.color: Theme.accent
+                        anchors.fill: parent
+                        anchors.margins: Constants.sizeSm
+                        spacing: Constants.sizeXs
 
-                        ThemedText {
-                            id: samplePillText
-                            anchors.centerIn: parent
-                            text: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
-                            customSize: Constants.sizeXs
-                            font.weight: Font.DemiBold
-                            color: Theme.accent
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Rectangle {
-                        implicitHeight: 22
-                        implicitWidth: sampleBtnText.implicitWidth + 16
-                        radius: Chrome.radiusSm
-                        color: Theme.accent
-
-                        ThemedText {
-                            id: sampleBtnText
-                            anchors.centerIn: parent
-                            text: "Primary"
-                            customSize: Constants.sizeXs
-                            font.weight: Font.Bold
-                            color: Theme.opaqueBg
-                        }
-                    }
-
-                    Rectangle {
-                        implicitHeight: 22
-                        implicitWidth: sampleCompText.implicitWidth + 16
-                        radius: Chrome.radiusSm
-                        color: Theme.accentComplementary
-
-                        ThemedText {
-                            id: sampleCompText
-                            anchors.centerIn: parent
-                            text: "Accent 2"
-                            customSize: Constants.sizeXs
-                            font.weight: Font.Bold
-                            color: Theme.opaqueBg
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Constants.sizeXs
-
-                    Repeater {
-                        model: [
-                            { label: "Surface", swatch: Theme.opaqueBg },
-                            { label: "Text", swatch: Theme.fg },
-                            { label: "Primary", swatch: Theme.accent },
-                            { label: "Complementary", swatch: Theme.accentComplementary }
-                        ]
-                        delegate: Rectangle {
-                            required property var modelData
+                        Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: 36
+                            Layout.preferredHeight: 26
                             radius: Chrome.radiusSm
-                            color: Theme.bgSecondary
+                            color: modelData.swatch
                             border.width: Chrome.borderWidth
                             border.color: Chrome.borderColor
+                        }
 
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                spacing: 8
+                        ThemedText {
+                            Layout.fillWidth: true
+                            text: modelData.label
+                            customSize: Constants.sizeXs + 1
+                            font.weight: Font.DemiBold
+                            color: Theme.fg
+                            elide: Text.ElideRight
+                        }
 
-                                Rectangle {
-                                    width: 18
-                                    height: 18
-                                    radius: 5
-                                    color: modelData.swatch
-                                    border.width: 1
-                                    border.color: Chrome.borderColor
-                                }
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 0
-
-                                    ThemedText {
-                                        text: modelData.label
-                                        customSize: 10
-                                        font.weight: Font.DemiBold
-                                        color: Theme.fg
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-
-                                    ThemedText {
-                                        text: String(modelData.swatch).toUpperCase()
-                                        customSize: 9
-                                        color: Theme.muted
-                                        font.features: ({ "tnum": 1 })
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                }
-                            }
+                        ThemedText {
+                            Layout.fillWidth: true
+                            text: String(modelData.swatch).toUpperCase()
+                            customSize: Constants.sizeXs
+                            font.features: ({ "tnum": 1 })
+                            color: Theme.muted
+                            elide: Text.ElideRight
                         }
                     }
                 }
             }
         }
+
+        GridLayout {
+            visible: Boolean(Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light)
+            Layout.fillWidth: true
+            columns: width >= 520 ? 2 : 1
+            columnSpacing: Constants.sizeSm
+            rowSpacing: Constants.sizeSm
+
+            Repeater {
+                model: [
+                    { label: "Dark Palette", icon: "moon", isDarkVariant: true, data: Theme.wallpaperColors ? Theme.wallpaperColors.dark : null },
+                    { label: "Light Palette", icon: "sun", isDarkVariant: false, data: Theme.wallpaperColors ? Theme.wallpaperColors.light : null }
+                ]
+
+                delegate: Rectangle {
+                    id: variantCard
+
+                    required property var modelData
+                    readonly property bool isCurrent: Boolean(modelData.data) && (
+                        (Theme.generateFromWallpaper && Theme.isDark === modelData.isDarkVariant)
+                        || String(Theme.opaqueBg).toLowerCase() === String(modelData.data.bg || "").toLowerCase()
+                    )
+
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    implicitHeight: 54
+                    radius: Chrome.radiusMd
+                    color: isCurrent ? Chrome.accentTint : (variantHover.hovered ? Theme.bgSecondary : Theme.bgTertiary)
+                    border.width: isCurrent ? 1.5 : Chrome.borderWidth
+                    border.color: isCurrent ? Theme.accent : (variantHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor)
+                    scale: variantTap.pressed ? 0.985 : 1
+
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Constants.sizeSm + 2
+                        anchors.rightMargin: Constants.sizeSm + 2
+                        spacing: Constants.sizeSm
+
+                        Rectangle {
+                            Layout.preferredWidth: 28
+                            Layout.preferredHeight: 28
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Chrome.radiusSm
+                            color: variantCard.isCurrent ? Chrome.accentTintStrong : Theme.bgSecondary
+                            border.width: Chrome.borderWidth
+                            border.color: variantCard.isCurrent ? Chrome.accentTintStrong : Chrome.borderColor
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                icon: variantCard.modelData.icon
+                                iconSize: 14
+                                flat: true
+                                iconColor: variantCard.isCurrent ? Theme.accent : Theme.muted
+                            }
+                        }
+
+                        ThemedText {
+                            text: variantCard.modelData.label
+                            customSize: Constants.sizeSm
+                            font.weight: Font.DemiBold
+                            color: variantCard.isCurrent ? Theme.accent : Theme.fg
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+
+                        Row {
+                            spacing: 5
+                            Layout.alignment: Qt.AlignVCenter
+
+                            Repeater {
+                                model: variantCard.modelData.data ? [variantCard.modelData.data.bg, variantCard.modelData.data.fg, variantCard.modelData.data.accent, variantCard.modelData.data.accentComplementary] : []
+
+                                delegate: Rectangle {
+                                    required property string modelData
+                                    width: 18
+                                    height: 18
+                                    radius: 5
+                                    color: modelData
+                                    border.width: Chrome.borderWidth
+                                    border.color: Chrome.borderColor
+                                }
+                            }
+                        }
+                    }
+
+                    HoverHandler { id: variantHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: variantTap; onTapped: root.applyWallpaperVariant(variantCard.modelData.isDarkVariant) }
+                }
+            }
+        }
+    }
+
+    AppGroup {
+        title: "Wallpaper Palette"
+        icon: "picture"
+        summary: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
+        expanded: true
+
         SettingToggle {
             label: "Dynamic Colors"
             description: "Regenerate the palette when the wallpaper changes."
@@ -623,84 +656,14 @@ AppContainer {
                 schemeReapplyTimer.restart();
             }
         }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-            ThemeButton {
-                text: "Apply Dark Palette"
-                enabled: Theme.wallpaperColors && Theme.wallpaperColors.dark
-                onClicked: root.applyWallpaperVariant(true)
-            }
-            ThemeButton {
-                text: "Apply Light Palette"
-                enabled: Theme.wallpaperColors && Theme.wallpaperColors.light
-                onClicked: root.applyWallpaperVariant(false)
-            }
-            Item { Layout.fillWidth: true }
-            ThemeButton {
-                text: "Regenerate"
-                enabled: WallpaperManager.currentWallpaperPath !== ""
-                onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
-            }
-        }
-        RowLayout {
-            visible: Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-            Repeater {
-                model: [
-                    {label: "Dark", value: Theme.wallpaperColors ? Theme.wallpaperColors.dark : null},
-                    {label: "Light", value: Theme.wallpaperColors ? Theme.wallpaperColors.light : null}
-                ]
-                delegate: Rectangle {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 52
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Constants.sizeMd
-                        anchors.rightMargin: Constants.sizeMd
-                        spacing: Constants.sizeSm
-
-                        ThemedText {
-                            text: modelData.label
-                            customSize: Constants.sizeSm
-                            font.weight: Font.DemiBold
-                            color: Theme.fg
-                            Layout.fillWidth: true
-                        }
-
-                        Row {
-                            spacing: 6
-                            Layout.alignment: Qt.AlignVCenter
-                            Repeater {
-                                model: modelData.value ? [modelData.value.bg, modelData.value.fg, modelData.value.accent, modelData.value.accentComplementary] : []
-                                delegate: Rectangle {
-                                    required property string modelData
-                                    width: 24
-                                    height: 24
-                                    radius: Chrome.radiusSm
-                                    color: modelData
-                                    border.width: Chrome.borderWidth
-                                    border.color: Chrome.borderColor
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     AppGroup {
         title: "Rice Profiles"
         icon: "layers"
         summary: root.riceProfiles.length + " profiles"
+        expanded: true
+        showDividers: false
 
         ThemedText {
             Layout.fillWidth: true
@@ -714,12 +677,24 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
 
-            VeyraTextField {
+            ThemedTextField {
+                id: riceProfileNameField
                 Layout.fillWidth: true
                 placeholderText: "Name current rice setup…"
-                text: root.riceProfileName
-                onTextChanged: root.riceProfileName = text
-                color: Theme.fg
+                showSubmitHint: false
+                Component.onCompleted: text = root.riceProfileName
+                onTextChanged: {
+                    if (root.riceProfileName !== text)
+                        root.riceProfileName = text;
+                }
+
+                Connections {
+                    target: root
+                    function onRiceProfileNameChanged() {
+                        if (riceProfileNameField.text !== root.riceProfileName)
+                            riceProfileNameField.text = root.riceProfileName;
+                    }
+                }
             }
 
             ThemeButton {
@@ -730,9 +705,11 @@ AppContainer {
             }
         }
 
-        ColumnLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: Constants.sizeXs
+            columns: width >= 740 ? 2 : 1
+            columnSpacing: Constants.sizeSm
+            rowSpacing: Constants.sizeSm
             visible: root.riceProfiles.length > 0
 
             Repeater {
@@ -740,77 +717,84 @@ AppContainer {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 62
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: riceCardCol.implicitHeight + Constants.sizeMd * 2
                     radius: Chrome.radiusMd
                     color: Theme.bgTertiary
                     border.width: Chrome.borderWidth
                     border.color: Chrome.borderColor
 
-                    RowLayout {
+                    ColumnLayout {
+                        id: riceCardCol
                         anchors.fill: parent
-                        anchors.leftMargin: Constants.sizeMd
-                        anchors.rightMargin: Constants.sizeSm + 2
+                        anchors.margins: Constants.sizeMd
                         spacing: Constants.sizeSm
 
-                        ColumnLayout {
+                        RowLayout {
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            spacing: 2
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: Constants.sizeXs
-
-                                ThemedText {
-                                    text: modelData.name
-                                    customSize: Constants.sizeSm
-                                    font.weight: Font.DemiBold
-                                    color: Theme.fg
-                                    elide: Text.ElideRight
-                                }
-
-                                Rectangle {
-                                    implicitWidth: riceTypeLbl.implicitWidth + Constants.sizeSm * 2
-                                    implicitHeight: 18
-                                    radius: height / 2
-                                    color: modelData.builtin ? Chrome.accentTint : Theme.bgSecondary
-                                    border.width: Chrome.borderWidth
-                                    border.color: modelData.builtin ? Chrome.accentTintStrong : Chrome.borderColor
-
-                                    ThemedText {
-                                        id: riceTypeLbl
-                                        anchors.centerIn: parent
-                                        text: modelData.builtin ? "Built-in" : "Custom"
-                                        customSize: Constants.sizeXs
-                                        font.weight: Font.DemiBold
-                                        color: modelData.builtin ? Theme.accent : Theme.muted
-                                    }
-                                }
-                            }
+                            spacing: Constants.sizeXs
 
                             ThemedText {
                                 Layout.fillWidth: true
-                                text: modelData.summary || ""
-                                customSize: Constants.sizeXs
-                                color: Theme.muted
+                                text: modelData.name
+                                customSize: Constants.sizeSm
+                                font.weight: Font.DemiBold
+                                color: Theme.fg
                                 elide: Text.ElideRight
+                            }
+
+                            Rectangle {
+                                implicitWidth: riceTypeLbl.implicitWidth + Constants.sizeSm * 2
+                                implicitHeight: 18
+                                radius: height / 2
+                                color: modelData.builtin ? Chrome.accentTint : Theme.bgSecondary
+                                border.width: Chrome.borderWidth
+                                border.color: modelData.builtin ? Chrome.accentTintStrong : Chrome.borderColor
+
+                                ThemedText {
+                                    id: riceTypeLbl
+                                    anchors.centerIn: parent
+                                    text: modelData.builtin ? "Built-in" : "Custom"
+                                    customSize: Constants.sizeXs
+                                    font.weight: Font.DemiBold
+                                    color: modelData.builtin ? Theme.accent : Theme.muted
+                                }
                             }
                         }
 
-                        ThemeButton {
-                            implicitHeight: 32
-                            text: "Apply"
-                            onClicked: root.applyRiceProfile(modelData)
+                        ThemedText {
+                            Layout.fillWidth: true
+                            text: modelData.summary || ""
+                            customSize: Constants.sizeXs
+                            color: Theme.muted
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                         }
 
-                        ThemeButton {
-                            implicitHeight: 32
-                            visible: !modelData.builtin
-                            text: "Delete"
-                            onClicked: {
-                                deleteRiceProfileDialog.profileId = modelData.id;
-                                deleteRiceProfileDialog.profileName = modelData.name;
-                                deleteRiceProfileDialog.open();
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeXs
+
+                            Item { Layout.fillWidth: true }
+
+                            ThemeButton {
+                                implicitHeight: 30
+                                text: "Apply"
+                                onClicked: root.applyRiceProfile(modelData)
+                            }
+
+                            ThemeButton {
+                                implicitHeight: 30
+                                visible: !modelData.builtin
+                                text: "Delete"
+                                onClicked: {
+                                    deleteRiceProfileDialog.profileId = modelData.id;
+                                    deleteRiceProfileDialog.profileName = modelData.name;
+                                    deleteRiceProfileDialog.open();
+                                }
                             }
                         }
                     }
@@ -832,9 +816,12 @@ AppContainer {
         title: "Custom Color Editor"
         icon: "palette"
         summary: Theme.currentScheme || "Custom"
+        expanded: false
+        showDividers: false
+
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: width >= 540 ? 2 : 1
             columnSpacing: Constants.sizeSm
             rowSpacing: Constants.sizeSm
             Repeater {
@@ -845,13 +832,30 @@ AppContainer {
                     {label: "Complementary", color: root.draftComplementary, dialog: 3}
                 ]
                 delegate: Rectangle {
+                    id: editorSwatchCard
                     required property var modelData
+
+                    function openPicker() {
+                        if (modelData.dialog === 0) bgDialog.open();
+                        else if (modelData.dialog === 1) fgDialog.open();
+                        else if (modelData.dialog === 2) accentDialog.open();
+                        else complementDialog.open();
+                    }
+
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
                     Layout.preferredHeight: 58
                     radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
+                    color: swatchHover.hovered ? Theme.bgSecondary : Theme.bgTertiary
                     border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    border.color: swatchHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                    HoverHandler { id: swatchHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: editorSwatchCard.openPicker() }
 
                     RowLayout {
                         anchors.fill: parent
@@ -897,12 +901,7 @@ AppContainer {
                             implicitWidth: 68
                             implicitHeight: 32
                             text: "Edit"
-                            onClicked: {
-                                if (modelData.dialog === 0) bgDialog.open();
-                                else if (modelData.dialog === 1) fgDialog.open();
-                                else if (modelData.dialog === 2) accentDialog.open();
-                                else complementDialog.open();
-                            }
+                            onClicked: editorSwatchCard.openPicker()
                         }
                     }
                 }
@@ -910,59 +909,92 @@ AppContainer {
         }
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 92
+            Layout.preferredHeight: 108
             radius: Chrome.radiusLg
             color: root.draftBg
             border.color: Qt.rgba(root.draftAccent.r, root.draftAccent.g, root.draftAccent.b, 0.85)
             border.width: 2
 
-            RowLayout {
+            ColumnLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Constants.sizeLg
-                anchors.rightMargin: Constants.sizeLg
-                spacing: Constants.sizeMd
+                anchors.margins: Constants.sizeMd
+                spacing: Constants.sizeXs
 
-                ColumnLayout {
+                // Tiny mock top capsule hint
+                Row {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 5
+                    opacity: 0.9
+
+                    Rectangle {
+                        width: 24
+                        height: 6
+                        radius: 3
+                        color: root.draftAccent
+                    }
+
+                    Rectangle {
+                        width: 44
+                        height: 6
+                        radius: 3
+                        color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.25)
+                    }
+
+                    Rectangle {
+                        width: 18
+                        height: 6
+                        radius: 3
+                        color: root.draftComplementary
+                    }
+                }
+
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: 3
-                    ThemedText {
-                        text: "Veyra Preview"
-                        color: root.draftFg
-                        customSize: Constants.sizeMd + 1
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    ThemedText {
-                        text: "Your custom palette in action"
-                        color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.7)
-                        customSize: Constants.sizeXs + 2
-                        Layout.fillWidth: true
-                    }
-                }
+                    Layout.fillHeight: true
+                    spacing: Constants.sizeMd
 
-                Rectangle {
-                    Layout.preferredWidth: 82
-                    Layout.preferredHeight: 34
-                    Layout.alignment: Qt.AlignVCenter
-                    radius: Chrome.radiusMd
-                    color: root.draftAccent
-                    ThemedText {
-                        anchors.centerIn: parent
-                        text: "Accent"
-                        color: root.draftBg
-                        customSize: Constants.sizeXs + 2
-                        font.bold: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 2
+                        ThemedText {
+                            text: "Veyra Preview"
+                            color: root.draftFg
+                            customSize: Constants.sizeMd + 1
+                            font.bold: true
+                            Layout.fillWidth: true
+                        }
+                        ThemedText {
+                            text: "Your custom palette in action"
+                            color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.7)
+                            customSize: Constants.sizeXs + 2
+                            Layout.fillWidth: true
+                        }
                     }
-                }
 
-                Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    Layout.alignment: Qt.AlignVCenter
-                    radius: 14
-                    color: root.draftComplementary
+                    Rectangle {
+                        Layout.preferredWidth: 82
+                        Layout.preferredHeight: 34
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: Chrome.radiusMd
+                        color: root.draftAccent
+                        ThemedText {
+                            anchors.centerIn: parent
+                            text: "Accent"
+                            color: root.draftBg
+                            customSize: Constants.sizeXs + 2
+                            font.bold: true
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 14
+                        color: root.draftComplementary
+                    }
                 }
             }
         }
@@ -979,6 +1011,8 @@ AppContainer {
         title: "Saved Palettes"
         icon: "layers"
         summary: root.savedPresets.length + " saved"
+        expanded: false
+        showDividers: false
         RowLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
@@ -995,77 +1029,107 @@ AppContainer {
         RowLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
-            VeyraTextField {
+            ThemedTextField {
                 id: presetNameField
                 Layout.fillWidth: true
                 placeholderText: "Name this palette…"
-                text: root.presetName
-                onTextChanged: root.presetName = text
-                color: Theme.fg
+                showSubmitHint: false
+                Component.onCompleted: text = root.presetName
+                onTextChanged: {
+                    if (root.presetName !== text)
+                        root.presetName = text;
+                }
+
+                Connections {
+                    target: root
+                    function onPresetNameChanged() {
+                        if (presetNameField.text !== root.presetName)
+                            presetNameField.text = root.presetName;
+                    }
+                }
             }
             ThemeButton { primary: true; text: "Save Palette"; enabled: root.presetName.trim() !== "" && !presetActionProcess.running; onClicked: root.savePreset() }
         }
-        ColumnLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: Constants.sizeXs
+            columns: width >= 740 ? 2 : 1
+            columnSpacing: Constants.sizeSm
+            rowSpacing: Constants.sizeSm
             visible: root.savedPresets.length > 0
             Repeater {
                 model: root.savedPresets
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 54
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: presetCardCol.implicitHeight + Constants.sizeMd * 2
                     radius: Chrome.radiusMd
                     color: Theme.bgTertiary
                     border.width: Chrome.borderWidth
                     border.color: Chrome.borderColor
 
-                    RowLayout {
+                    ColumnLayout {
+                        id: presetCardCol
                         anchors.fill: parent
-                        anchors.leftMargin: Constants.sizeMd
-                        anchors.rightMargin: Constants.sizeSm + 2
-                        spacing: Constants.sizeMd
+                        anchors.margins: Constants.sizeMd
+                        spacing: Constants.sizeSm
 
-                        Row {
-                            spacing: 5
-                            Layout.alignment: Qt.AlignVCenter
-                            Repeater {
-                                model: [modelData.bg, modelData.fg, modelData.accent, modelData.accentComplementary]
-                                delegate: Rectangle {
-                                    required property string modelData
-                                    width: 18
-                                    height: 18
-                                    radius: 6
-                                    color: modelData
-                                    border.width: Chrome.borderWidth
-                                    border.color: Chrome.borderColor
+                        // 4-segment color ribbon
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 20
+                            radius: Chrome.radiusSm
+                            clip: true
+                            color: "transparent"
+                            border.width: Chrome.borderWidth
+                            border.color: Chrome.borderColor
+
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: 0
+
+                                Repeater {
+                                    model: [modelData.bg, modelData.fg, modelData.accent, modelData.accentComplementary]
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        color: modelData
+                                    }
                                 }
                             }
                         }
 
-                        ThemedText {
+                        RowLayout {
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            text: modelData.name
-                            customSize: Constants.sizeSm
-                            font.weight: Font.DemiBold
-                            color: Theme.fg
-                            elide: Text.ElideRight
-                        }
+                            spacing: Constants.sizeXs
 
-                        ThemeButton {
-                            implicitHeight: 32
-                            text: "Apply"
-                            onClicked: root.loadPreset(modelData)
-                        }
+                            ThemedText {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: modelData.name
+                                customSize: Constants.sizeSm
+                                font.weight: Font.DemiBold
+                                color: Theme.fg
+                                elide: Text.ElideRight
+                            }
 
-                        ThemeButton {
-                            implicitHeight: 32
-                            text: "Delete"
-                            onClicked: {
-                                deleteConfirmDialog.presetId = modelData.id;
-                                deleteConfirmDialog.presetName = modelData.name;
-                                deleteConfirmDialog.open();
+                            ThemeButton {
+                                implicitHeight: 30
+                                text: "Apply"
+                                onClicked: root.loadPreset(modelData)
+                            }
+
+                            ThemeButton {
+                                implicitHeight: 30
+                                text: "Delete"
+                                onClicked: {
+                                    deleteConfirmDialog.presetId = modelData.id;
+                                    deleteConfirmDialog.presetName = modelData.name;
+                                    deleteConfirmDialog.open();
+                                }
                             }
                         }
                     }

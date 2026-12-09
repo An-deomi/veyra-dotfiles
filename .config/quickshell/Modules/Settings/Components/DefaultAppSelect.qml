@@ -63,16 +63,21 @@ Item {
             Layout.preferredWidth: 40
             Layout.preferredHeight: 40
             radius: Chrome.radiusSm
-            color: Chrome.accentTint
+            color: rowHover.hovered ? Chrome.accentTint : Theme.bgSecondary
             border.width: Chrome.borderWidth
-            border.color: Chrome.accentTintStrong
+            border.color: rowHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+
+            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
             SvgIcon {
                 anchors.centerIn: parent
                 icon: root.iconName
                 iconSize: 18
-                iconColor: Theme.accent
+                iconColor: rowHover.hovered ? Theme.accent : Theme.muted
                 flat: true
+
+                Behavior on iconColor { ColorAnimation { duration: Constants.animFast } }
             }
         }
 
