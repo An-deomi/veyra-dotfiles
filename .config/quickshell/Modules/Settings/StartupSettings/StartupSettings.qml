@@ -18,13 +18,14 @@ AppContainer {
     property string listOutput: ""
     property string actionOutput: ""
     property string statusText: "Reading your autostart entries…"
+    property int enabledCount: 0
     property bool busy: false
 
     function reloadEntries() {
         if (listProcess.running)
             return;
         root.listOutput = "";
-        root.statusText = "Scanning ~/.config/autostart…";
+        root.statusText = "Scanning ~/.config/autostart & /etc/xdg/autostart…";
         listProcess.running = true;
     }
 
@@ -32,19 +33,25 @@ AppContainer {
         try {
             const entries = JSON.parse(root.listOutput || "[]");
             startupModel.clear();
+            let active = 0;
             for (let i = 0; i < entries.length; i++) {
                 const entry = entries[i];
+                const isEnabled = Boolean(entry.enabled);
+                if (isEnabled)
+                    active += 1;
                 startupModel.append({
                     appId: String(entry.id || ""),
                     appName: String(entry.name || entry.id || "Startup application"),
                     appComment: String(entry.comment || ""),
                     appExec: String(entry.exec || ""),
-                    appEnabled: Boolean(entry.enabled)
+                    appSource: String(entry.source || "user"),
+                    appEnabled: isEnabled
                 });
             }
+            root.enabledCount = active;
             root.statusText = entries.length === 0
                 ? "No XDG autostart entries were found."
-                : entries.length + " startup entries found";
+                : active + " active of " + entries.length + " startup entries";
         } catch (error) {
             root.statusText = "Could not parse startup applications: " + error;
         }
@@ -109,6 +116,7 @@ AppContainer {
     AppGroup {
         title: "Login Applications"
         icon: "rocket"
+        summary: root.enabledCount + " active · " + startupModel.count + " total"
         showBadge: true
         badge: startupModel.count + " entries"
 
@@ -140,6 +148,7 @@ AppContainer {
                 required property string appName
                 required property string appComment
                 required property string appExec
+                required property string appSource
                 required property bool appEnabled
 
                 Layout.fillWidth: true
@@ -197,6 +206,24 @@ AppContainer {
                                 }
 
                                 Rectangle {
+                                    implicitWidth: sourcePillLbl.implicitWidth + Constants.sizeSm * 2
+                                    implicitHeight: 20
+                                    radius: height / 2
+                                    color: Theme.bgSecondary
+                                    border.width: Chrome.borderWidth
+                                    border.color: Chrome.borderColor
+
+                                    ThemedText {
+                                        id: sourcePillLbl
+                                        anchors.centerIn: parent
+                                        text: entryRoot.appSource === "system" ? "System"
+                                            : (entryRoot.appSource === "override" ? "Override" : "User")
+                                        customSize: Constants.sizeXs
+                                        color: Theme.muted
+                                    }
+                                }
+
+                                Rectangle {
                                     implicitWidth: statusPillLbl.implicitWidth + Constants.sizeSm * 2
                                     implicitHeight: 20
                                     radius: height / 2
@@ -247,10 +274,11 @@ AppContainer {
     AppGroup {
         title: "How this works"
         icon: "info"
+        summary: "XDG Autostart"
 
         ThemedText {
             Layout.fillWidth: true
-            text: "This page manages only your user-level XDG autostart entries in ~/.config/autostart. Disabling an entry marks its desktop file as hidden; it does not uninstall the application or remove the file. Hyprland startup commands in your Lua configuration are left untouched."
+            text: "This page lists both your user autostart files (~/.config/autostart) and system-wide XDG autostart apps (/etc/xdg/autostart) relevant to Hyprland. Toggling any system app writes a safe user-level override in ~/.config/autostart without modifying system files in /etc or touching Hyprland Lua startup commands."
             customSize: Constants.sizeXs + 1
             color: Theme.muted
             wrapMode: Text.WordWrap
