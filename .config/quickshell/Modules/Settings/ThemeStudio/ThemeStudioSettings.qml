@@ -22,6 +22,10 @@ AppContainer {
     property string presetName: ""
     property string statusText: ""
     property var savedPresets: []
+    property var riceProfiles: []
+    property string riceProfileName: ""
+    property string riceProfileStatus: ""
+    property string riceProfileActionMode: ""
 
     readonly property var schemeTypeChoices: [
         "auto",
@@ -172,6 +176,142 @@ AppContainer {
             presetListProcess.running = true;
     }
 
+    function reloadRiceProfiles() {
+        if (!riceProfileListProcess.running)
+            riceProfileListProcess.running = true;
+    }
+
+    function snapshotCurrentRiceProfile() {
+        return {
+            barStyle: SettingsService.barStyle,
+            shellBackgroundOpacity: Number(SettingsService.shellBackgroundOpacity.toFixed(2)),
+            matugenSchemeType: SettingsService.matugenSchemeType,
+            matugenContrast: root.snappedContrast(SettingsService.matugenContrast),
+            hyprBorderSize: HyprlandService.hyprBorderSize,
+            hyprBorderStyle: SettingsService.hyprBorderStyle,
+            hyprBorderAngle: SettingsService.hyprBorderAngle,
+            hyprAnimBorderSpin: SettingsService.hyprAnimBorderSpin,
+            hyprSmartBorderless: SettingsService.hyprSmartBorderless,
+            hyprRounding: HyprlandService.hyprRounding,
+            hyprRoundingPower: Number(HyprlandService.hyprRoundingPower.toFixed(1)),
+            hyprGapsIn: HyprlandService.hyprGapsIn,
+            hyprGapsOut: HyprlandService.hyprGapsOut,
+            hyprSmartGaps: SettingsService.hyprSmartGaps,
+            hyprBlur: HyprlandService.hyprBlur,
+            hyprBlurSize: HyprlandService.hyprBlurSize,
+            hyprBlurPasses: HyprlandService.hyprBlurPasses,
+            hyprBlurXray: HyprlandService.hyprBlurXray,
+            hyprShadow: HyprlandService.hyprShadow,
+            shadowGlowEnabled: SettingsService.shadowGlowEnabled,
+            hyprActiveOpacity: HyprlandService.hyprActiveOpacity,
+            hyprInactiveOpacity: HyprlandService.hyprInactiveOpacity,
+            terminalOpacityFoot: SettingsService.terminalOpacityFoot,
+            terminalOpacityKitty: SettingsService.terminalOpacityKitty,
+            enableAnimations: HyprlandService.enableAnimations,
+            animationSpeedFactor: Number(HyprlandService.animationSpeedFactor.toFixed(1))
+        };
+    }
+
+    function saveRiceProfile() {
+        const name = riceProfileName.trim();
+        if (!name) {
+            riceProfileStatus = "Enter a name for this rice profile.";
+            return;
+        }
+        riceProfileActionMode = "save";
+        riceProfileActionProcess.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/rice_profile_manager.py",
+            "save",
+            name,
+            JSON.stringify(snapshotCurrentRiceProfile())
+        ];
+        riceProfileActionProcess.running = true;
+    }
+
+    function deleteRiceProfile(profileId) {
+        riceProfileActionMode = "delete";
+        riceProfileActionProcess.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/rice_profile_manager.py",
+            "delete",
+            profileId
+        ];
+        riceProfileActionProcess.running = true;
+    }
+
+    function applyRiceProfile(profile) {
+        if (!profile || !profile.settings)
+            return;
+        const s = profile.settings;
+        const prevScheme = SettingsService.matugenSchemeType;
+        const prevContrast = SettingsService.matugenContrast;
+
+        if (s.barStyle !== undefined)
+            SettingsService.barStyle = s.barStyle;
+        if (s.shellBackgroundOpacity !== undefined) {
+            const bgAlpha = Number(s.shellBackgroundOpacity);
+            SettingsService.shellBackgroundOpacity = bgAlpha;
+            SettingsService.islandBackgroundOpacity = bgAlpha;
+            SettingsService.convexBackgroundOpacity = bgAlpha;
+        }
+        if (s.matugenSchemeType !== undefined)
+            SettingsService.matugenSchemeType = s.matugenSchemeType;
+        if (s.matugenContrast !== undefined)
+            SettingsService.matugenContrast = Number(s.matugenContrast);
+        if (s.hyprBorderStyle !== undefined)
+            SettingsService.hyprBorderStyle = s.hyprBorderStyle;
+        if (s.hyprBorderAngle !== undefined)
+            SettingsService.hyprBorderAngle = Number(s.hyprBorderAngle);
+        if (s.hyprAnimBorderSpin !== undefined)
+            SettingsService.hyprAnimBorderSpin = Boolean(s.hyprAnimBorderSpin);
+        if (s.hyprSmartBorderless !== undefined)
+            SettingsService.hyprSmartBorderless = Boolean(s.hyprSmartBorderless);
+        if (s.hyprSmartGaps !== undefined)
+            SettingsService.hyprSmartGaps = Boolean(s.hyprSmartGaps);
+        if (s.shadowGlowEnabled !== undefined)
+            SettingsService.shadowGlowEnabled = Boolean(s.shadowGlowEnabled);
+        if (s.terminalOpacityFoot !== undefined)
+            SettingsService.terminalOpacityFoot = Number(s.terminalOpacityFoot);
+        if (s.terminalOpacityKitty !== undefined)
+            SettingsService.terminalOpacityKitty = Number(s.terminalOpacityKitty);
+
+        if (s.hyprBorderSize !== undefined)
+            HyprlandService.hyprBorderSize = Number(s.hyprBorderSize);
+        if (s.hyprRounding !== undefined)
+            HyprlandService.hyprRounding = Number(s.hyprRounding);
+        if (s.hyprRoundingPower !== undefined)
+            HyprlandService.hyprRoundingPower = Number(s.hyprRoundingPower);
+        if (s.hyprGapsIn !== undefined)
+            HyprlandService.hyprGapsIn = Number(s.hyprGapsIn);
+        if (s.hyprGapsOut !== undefined)
+            HyprlandService.hyprGapsOut = Number(s.hyprGapsOut);
+        if (s.hyprBlur !== undefined)
+            HyprlandService.hyprBlur = Boolean(s.hyprBlur);
+        if (s.hyprBlurSize !== undefined)
+            HyprlandService.hyprBlurSize = Number(s.hyprBlurSize);
+        if (s.hyprBlurPasses !== undefined)
+            HyprlandService.hyprBlurPasses = Number(s.hyprBlurPasses);
+        if (s.hyprBlurXray !== undefined)
+            HyprlandService.hyprBlurXray = Boolean(s.hyprBlurXray);
+        if (s.hyprShadow !== undefined)
+            HyprlandService.hyprShadow = Boolean(s.hyprShadow);
+        if (s.hyprActiveOpacity !== undefined)
+            HyprlandService.hyprActiveOpacity = Number(s.hyprActiveOpacity);
+        if (s.hyprInactiveOpacity !== undefined)
+            HyprlandService.hyprInactiveOpacity = Number(s.hyprInactiveOpacity);
+        if (s.enableAnimations !== undefined)
+            HyprlandService.enableAnimations = Boolean(s.enableAnimations);
+        if (s.animationSpeedFactor !== undefined)
+            HyprlandService.animationSpeedFactor = Number(s.animationSpeedFactor);
+
+        HyprlandService.applyHyprlandSettings();
+        SettingsService.scheduleHyprRiceSync();
+        if (SettingsService.matugenSchemeType !== prevScheme || SettingsService.matugenContrast !== prevContrast)
+            schemeReapplyTimer.restart();
+        riceProfileStatus = "Applied '" + profile.name + "' rice profile.";
+    }
+
     function updatePresets(raw) {
         try {
             const items = JSON.parse(raw || "[]");
@@ -184,6 +324,7 @@ AppContainer {
     Component.onCompleted: {
         syncDraft();
         reloadPresets();
+        reloadRiceProfiles();
     }
 
     Connections {
@@ -229,6 +370,45 @@ AppContainer {
                     root.reloadPresets();
             } else {
                 root.statusText = presetActionError.text || "Palette operation failed.";
+            }
+        }
+    }
+
+    Process {
+        id: riceProfileListProcess
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/rice_profile_manager.py", "list"]
+        stdout: StdioCollector { id: riceProfileListOutput }
+        stderr: StdioCollector { id: riceProfileListError }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                try {
+                    const parsed = JSON.parse(riceProfileListOutput.text || "[]");
+                    root.riceProfiles = Array.isArray(parsed) ? parsed : [];
+                } catch (err) {
+                    root.riceProfileStatus = "Could not load rice profiles.";
+                }
+            } else {
+                root.riceProfileStatus = riceProfileListError.text || "Could not load rice profiles.";
+            }
+        }
+    }
+
+    Process {
+        id: riceProfileActionProcess
+        command: []
+        stdout: StdioCollector { id: riceProfileActionOutput }
+        stderr: StdioCollector { id: riceProfileActionError }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                if (root.riceProfileActionMode === "delete") {
+                    root.riceProfileStatus = "Rice profile deleted.";
+                } else {
+                    root.riceProfileName = "";
+                    root.riceProfileStatus = "Saved current rice profile.";
+                }
+                root.reloadRiceProfiles();
+            } else {
+                root.riceProfileStatus = riceProfileActionError.text.trim() || "Rice profile update failed.";
             }
         }
     }
@@ -518,6 +698,137 @@ AppContainer {
     }
 
     AppGroup {
+        title: "Rice Profiles"
+        icon: "layers"
+        summary: root.riceProfiles.length + " profiles"
+
+        ThemedText {
+            Layout.fillWidth: true
+            text: "Switch your bar layout, borders, gaps, blur, opacity, terminal alpha, and scheme style together in one click."
+            customSize: Constants.sizeXs + 1
+            color: Theme.muted
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+
+            VeyraTextField {
+                Layout.fillWidth: true
+                placeholderText: "Name current rice setup…"
+                text: root.riceProfileName
+                onTextChanged: root.riceProfileName = text
+                color: Theme.fg
+            }
+
+            ThemeButton {
+                primary: true
+                text: "Save Profile"
+                enabled: root.riceProfileName.trim() !== "" && !riceProfileActionProcess.running
+                onClicked: root.saveRiceProfile()
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeXs
+            visible: root.riceProfiles.length > 0
+
+            Repeater {
+                model: root.riceProfiles
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 62
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: Chrome.borderColor
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Constants.sizeMd
+                        anchors.rightMargin: Constants.sizeSm + 2
+                        spacing: Constants.sizeSm
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: 2
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Constants.sizeXs
+
+                                ThemedText {
+                                    text: modelData.name
+                                    customSize: Constants.sizeSm
+                                    font.weight: Font.DemiBold
+                                    color: Theme.fg
+                                    elide: Text.ElideRight
+                                }
+
+                                Rectangle {
+                                    implicitWidth: riceTypeLbl.implicitWidth + Constants.sizeSm * 2
+                                    implicitHeight: 18
+                                    radius: height / 2
+                                    color: modelData.builtin ? Chrome.accentTint : Theme.bgSecondary
+                                    border.width: Chrome.borderWidth
+                                    border.color: modelData.builtin ? Chrome.accentTintStrong : Chrome.borderColor
+
+                                    ThemedText {
+                                        id: riceTypeLbl
+                                        anchors.centerIn: parent
+                                        text: modelData.builtin ? "Built-in" : "Custom"
+                                        customSize: Constants.sizeXs
+                                        font.weight: Font.DemiBold
+                                        color: modelData.builtin ? Theme.accent : Theme.muted
+                                    }
+                                }
+                            }
+
+                            ThemedText {
+                                Layout.fillWidth: true
+                                text: modelData.summary || ""
+                                customSize: Constants.sizeXs
+                                color: Theme.muted
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        ThemeButton {
+                            implicitHeight: 32
+                            text: "Apply"
+                            onClicked: root.applyRiceProfile(modelData)
+                        }
+
+                        ThemeButton {
+                            implicitHeight: 32
+                            visible: !modelData.builtin
+                            text: "Delete"
+                            onClicked: {
+                                deleteRiceProfileDialog.profileId = modelData.id;
+                                deleteRiceProfileDialog.profileName = modelData.name;
+                                deleteRiceProfileDialog.open();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ThemedText {
+            text: root.riceProfileStatus
+            visible: text !== ""
+            customSize: Constants.sizeXs + 1
+            color: Theme.accent
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+    }
+
+    AppGroup {
         title: "Custom Color Editor"
         icon: "palette"
         summary: Theme.currentScheme || "Custom"
@@ -788,6 +1099,31 @@ AppContainer {
                 anchors.fill: parent
                 anchors.margins: 8
                 text: "Delete '" + deleteConfirmDialog.presetName + "'? This cannot be undone."
+                color: Theme.fg
+                customSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    Dialog {
+        id: deleteRiceProfileDialog
+        property string profileId: ""
+        property string profileName: ""
+        anchors.centerIn: Overlay.overlay
+        width: 380
+        title: "Delete rice profile?"
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: root.deleteRiceProfile(profileId)
+        contentItem: Item {
+            implicitWidth: 340
+            implicitHeight: deleteRiceProfileText.implicitHeight + 16
+            ThemedText {
+                id: deleteRiceProfileText
+                anchors.fill: parent
+                anchors.margins: 8
+                text: "Delete '" + deleteRiceProfileDialog.profileName + "'? This cannot be undone."
                 color: Theme.fg
                 customSize: 12
                 wrapMode: Text.WordWrap
