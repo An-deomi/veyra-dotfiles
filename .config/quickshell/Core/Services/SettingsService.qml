@@ -116,6 +116,7 @@ Item {
     property string lockScreenClockLayout: "horizontal"
     property string lockScreenClockWeight: "bold"
     property bool autoBatteryEyeCandy: true
+    property string autoBatteryEcoLevel: "balanced"
     property bool autoBatteryDim: true
     property string packageManagerMode: "install"
     property int clipboardMaxItems: 100
@@ -636,6 +637,8 @@ Item {
 
     }
 
+    onAutoBatteryEcoLevelChanged: { if (settingsLoaded) saveSettings(); }
+
     Timer {
         id: saveTimer
 
@@ -858,6 +861,7 @@ Item {
                 "lockScreenClockLayout": settingsService.lockScreenClockLayout,
                 "lockScreenClockWeight": settingsService.lockScreenClockWeight,
                 "autoBatteryEyeCandy": settingsService.autoBatteryEyeCandy,
+                "autoBatteryEcoLevel": settingsService.autoBatteryEcoLevel,
                 "autoBatteryDim": settingsService.autoBatteryDim,
             };
             if (settingsService.legacyGithubTokenFound)
@@ -1462,6 +1466,9 @@ Item {
 
                         if (prefs.autoBatteryEyeCandy !== undefined)
                             settingsService.autoBatteryEyeCandy = Boolean(prefs.autoBatteryEyeCandy);
+
+                        if (["light", "balanced", "max"].indexOf(prefs.autoBatteryEcoLevel) !== -1)
+                            settingsService.autoBatteryEcoLevel = prefs.autoBatteryEcoLevel;
 
                         if (prefs.autoBatteryDim !== undefined)
                             settingsService.autoBatteryDim = Boolean(prefs.autoBatteryDim);

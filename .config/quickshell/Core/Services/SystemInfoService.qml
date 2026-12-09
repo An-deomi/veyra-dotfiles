@@ -37,6 +37,7 @@ Item {
     property int batteryLevel: 100
     property bool lastOnBatteryState: UPower.onBattery
     property bool batteryRulesInitialized: false
+    property bool ecoVisualsActive: false
     readonly property string batteryPercentage: batteryLevel + "%"
     property string batteryStatus: ""
     property string batteryEstimation: {
@@ -273,25 +274,47 @@ Item {
         if (!systemInfoService.batteryRulesInitialized) {
             systemInfoService.lastOnBatteryState = UPower.onBattery;
             systemInfoService.batteryRulesInitialized = true;
+            if (SettingsService.settingsLoaded && UPower.onBattery && SettingsService.autoBatteryEyeCandy)
+                systemInfoService.setEcoVisuals(true, false);
         }
+    }
+
+    function ecoVisualsLuaSnippet() {
+        const level = SettingsService.autoBatteryEcoLevel || "balanced";
+        const stopSpin = "hl.animation({ leaf = 'borderangle', enabled = false, speed = 60, bezier = 'linear', style = 'loop' })";
+        if (level === "light")
+            return "hl.config({ decoration = { blur = { passes = 1 } } }); " + stopSpin;
+        if (level === "max")
+            return "hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, dim_inactive = false } }); " + stopSpin;
+        return "hl.config({ decoration = { blur = { enabled = false } } }); " + stopSpin;
+    }
+
+    function setEcoVisuals(enabled, reloadFirst) {
+        if (XdgPaths.safeTestMode || DisplayProfileService.gameModeActive)
+            return;
+
+        const nextEnabled = Boolean(enabled);
+        systemInfoService.ecoVisualsActive = nextEnabled;
+        if (nextEnabled) {
+            const snippet = ecoVisualsLuaSnippet();
+            if (reloadFirst) {
+                ecoVisualsProc.command = ["sh", "-c", 'hyprctl reload >/dev/null && exec hyprctl eval "$1"', "eco-eval", snippet];
+            } else {
+                ecoVisualsProc.command = ["hyprctl", "eval", snippet];
+            }
+        } else {
+            ecoVisualsProc.command = ["hyprctl", "reload"];
+        }
+        ecoVisualsProc.running = false;
+        ecoVisualsProc.running = true;
     }
 
     function applyBatteryEcoRules(onBattery, announce) {
         if (XdgPaths.safeTestMode || !SettingsService.settingsLoaded || !systemInfoService.hasBattery || DisplayProfileService.gameModeActive)
             return;
 
-        if (SettingsService.autoBatteryEyeCandy) {
-            if (onBattery) {
-                ecoVisualsProc.command = [
-                    "hyprctl", "eval",
-                    "hl.config({ decoration = { blur = { passes = 1 } } }); hl.animation({ leaf = 'borderangle', enabled = false, speed = 60, bezier = 'linear', style = 'loop' })"
-                ];
-            } else {
-                ecoVisualsProc.command = ["hyprctl", "reload"];
-            }
-            ecoVisualsProc.running = false;
-            ecoVisualsProc.running = true;
-        }
+        if (SettingsService.autoBatteryEyeCandy)
+            systemInfoService.setEcoVisuals(onBattery, false);
 
         if (SettingsService.autoBatteryDim) {
             if (onBattery) {
@@ -411,6 +434,22 @@ Item {
                 systemInfoService.lastOnBatteryState = UPower.onBattery;
                 systemInfoService.applyBatteryEcoRules(UPower.onBattery, true);
             }
+        }
+    }
+
+    Connections {
+        target: SettingsService
+
+        function onSettingsLoadedChanged() {
+            if (SettingsService.settingsLoaded && systemInfoService.hasBattery && UPower.onBattery
+                    && SettingsService.autoBatteryEyeCandy && !systemInfoService.ecoVisualsActive) {
+                systemInfoService.setEcoVisuals(true, false);
+            }
+        }
+
+        function onAutoBatteryEcoLevelChanged() {
+            if (systemInfoService.ecoVisualsActive)
+                systemInfoService.setEcoVisuals(true, true);
         }
     }
 

@@ -16,6 +16,9 @@ AppContainer {
         collapsible: true
         title: "Performance Profile"
         icon: "cpu"
+        summary: SystemInfoService.hasPerformanceProfile
+            ? SystemInfoService.effectivePowerProfile + (SettingsService.adaptivePowerEnabled ? " · Adaptive" : "")
+            : "Unavailable"
         badge: SystemInfoService.hasPerformanceProfile
             ? SystemInfoService.effectivePowerProfile
             : "Unavailable"
@@ -58,6 +61,9 @@ AppContainer {
         collapsible: true
         title: "Battery"
         icon: "battery-full"
+        summary: SystemInfoService.hasBattery
+            ? SystemInfoService.batteryPercentage + (SystemInfoService.batteryStatus ? " · " + SystemInfoService.batteryStatus : "")
+            : "AC Desktop"
         badge: SystemInfoService.hasBattery
             ? SystemInfoService.batteryPercentage : "Desktop"
 
@@ -83,13 +89,35 @@ AppContainer {
         collapsible: true
         title: "Automatic Power Saving"
         icon: "power"
+        summary: (SystemInfoService.ecoVisualsActive ? "Eco Active" : (SettingsService.autoBatteryEyeCandy ? "On Battery (" + SettingsService.autoBatteryEcoLevel + ")" : "Manual"))
 
         SettingToggle {
             label: "Eco Visuals on Battery"
-            description: "Automatically drop blur passes to 1 and pause the spinning gradient border on battery, restoring full eye-candy on AC."
+            description: "Automatically reduce heavy compositor effects when unplugged and restore full eye-candy on AC."
             enabled: SystemInfoService.hasBattery
             onToggled: (value) => SettingsService.autoBatteryEyeCandy = value
             Binding on checked { value: SettingsService.autoBatteryEyeCandy }
+        }
+
+        SettingSegmented {
+            label: "Eco Visuals Level"
+            description: "Choose how aggressively GPU effects are trimmed when Eco Visuals is active."
+            visible: SettingsService.autoBatteryEyeCandy || SystemInfoService.ecoVisualsActive
+            model: [
+                { "text": "Light", "value": "light" },
+                { "text": "Blur Off", "value": "balanced" },
+                { "text": "Max Eco", "value": "max" }
+            ]
+            currentValue: SettingsService.autoBatteryEcoLevel
+            defaultValue: "balanced"
+            onActivated: (value) => SettingsService.autoBatteryEcoLevel = value
+        }
+
+        SettingToggle {
+            label: "Eco Visuals Active Now"
+            description: "Toggle lightweight Intel/laptop visuals right now without changing your saved Hyprland config."
+            onToggled: (value) => SystemInfoService.setEcoVisuals(value, false)
+            Binding on checked { value: SystemInfoService.ecoVisualsActive }
         }
 
         SettingToggle {
