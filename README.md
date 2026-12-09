@@ -8,13 +8,18 @@ A wallpaper-driven **Hyprland 0.57+ (Lua)** and **Quickshell** desktop rice (**V
 
 ## Showcase
 
+| Convex Mode (Connected Bar & Bezel Frame) | Live Island Overview (`SUPER + Tab`) |
+| :---: | :---: |
+| <img src="assets/screenshots/convex-desktop.png" alt="Veyra Convex Mode" width="100%" /> | <img src="assets/screenshots/island-overview.png" alt="Veyra Island Overview" width="100%" /> |
+
 | Veyra Settings Studio (`SUPER + Z`) | Control Center (`SUPER + X`) |
 | :---: | :---: |
 | <img src="assets/screenshots/settings-studio.png" alt="Veyra Settings Studio" width="100%" /> | <img src="assets/screenshots/control-center.png" alt="Veyra Control Center" width="100%" /> |
 
-| Dashboard & Quick-Note Pad (`CTRL + ALT + D`) | Convex Mode (Connected Bar & Bezel Frame) |
-| :---: | :---: |
-| <img src="assets/screenshots/dashboard-quicknote.png" alt="Veyra Dashboard and Quick Note" width="100%" /> | <img src="assets/screenshots/convex-desktop.png" alt="Veyra Convex Mode" width="100%" /> |
+<p align="center">
+  <b>Dashboard & Quick-Note Pad (<code>CTRL + ALT + D</code>)</b><br /><br />
+  <img src="assets/screenshots/dashboard-quicknote.png" alt="Veyra Dashboard and Quick Note" width="75%" />
+</p>
 
 ## Highlights
 
