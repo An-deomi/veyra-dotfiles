@@ -32,9 +32,26 @@ install -m 0644 "$SCRIPT_DIR/theme.conf" "$TARGET_DIR/theme.conf"
 install -m 0644 "$SCRIPT_DIR/Main.qml" "$TARGET_DIR/Main.qml"
 if [[ -f "$SCRIPT_DIR/background.jpg" ]]; then
     install -m 0644 "$SCRIPT_DIR/background.jpg" "$TARGET_DIR/background.jpg"
+else
+    touch "$TARGET_DIR/background.jpg" && chmod 0644 "$TARGET_DIR/background.jpg"
 fi
 if [[ -f "$SCRIPT_DIR/avatar.jpg" ]]; then
     install -m 0644 "$SCRIPT_DIR/avatar.jpg" "$TARGET_DIR/avatar.jpg"
+else
+    touch "$TARGET_DIR/avatar.jpg" && chmod 0644 "$TARGET_DIR/avatar.jpg"
+fi
+
+# Allow the installing desktop user to live-sync only the 3 pure data files
+# (theme.conf, background.jpg, avatar.jpg) on wallpaper changes without sudo,
+# while keeping Main.qml, metadata.desktop, and the directory strictly root-owned.
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    for data_file in theme.conf background.jpg avatar.jpg; do
+        if [[ -f "$TARGET_DIR/$data_file" ]]; then
+            chown "${SUDO_USER}:root" "$TARGET_DIR/$data_file"
+            chmod 0644 "$TARGET_DIR/$data_file"
+        fi
+    done
+    echo "Enabled passwordless live wallpaper/palette sync for user '$SUDO_USER' on SDDM data files."
 fi
 
 rm -f "$LEGACY_CONF_FILE"

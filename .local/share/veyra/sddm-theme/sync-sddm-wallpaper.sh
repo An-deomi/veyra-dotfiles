@@ -9,22 +9,30 @@ fi
 STAGE_DIR="$USER_HOME/.local/share/veyra/sddm-theme"
 SYSTEM_DIR="/usr/share/sddm/themes/veyra-glass"
 SCHEME_JSON="$USER_HOME/.local/state/veyra/colorscheme.json"
+CURRENT_WP_QS="$USER_HOME/.cache/quickshell/current_wallpaper"
 CURRENT_WP_FILE="$USER_HOME/.cache/current_wallpaper"
 WP_DIR="$USER_HOME/Pictures/Wallpapers"
 
 WP_PATH=""
-if command -v awww >/dev/null 2>&1; then
-    WP_PATH="$(awww query 2>/dev/null | sed -n 's/.*currently displaying: image: //p' | head -n1 || true)"
-fi
-if [[ -z "$WP_PATH" && -f "$CURRENT_WP_FILE" ]]; then
-    WP_NAME="$(head -n1 "$CURRENT_WP_FILE" | tr -d '\r\n')"
-    if [[ -n "$WP_NAME" ]]; then
-        [[ "$WP_NAME" = /* ]] && WP_PATH="$WP_NAME" || WP_PATH="$WP_DIR/$WP_NAME"
+for wp_cache in "$CURRENT_WP_QS" "$CURRENT_WP_FILE"; do
+    if [[ -z "$WP_PATH" && -f "$wp_cache" ]]; then
+        WP_NAME="$(head -n1 "$wp_cache" | tr -d '\r\n')"
+        if [[ -n "$WP_NAME" ]]; then
+            [[ "$WP_NAME" = /* ]] && WP_PATH="$WP_NAME" || WP_PATH="$WP_DIR/$WP_NAME"
+            [[ -f "$WP_PATH" ]] || WP_PATH=""
+        fi
     fi
+done
+if [[ -z "$WP_PATH" ]] && command -v awww >/dev/null 2>&1; then
+    WP_PATH="$(awww query 2>/dev/null | sed -n 's/.*currently displaying: image: //p' | head -n1 || true)"
 fi
 
 if [[ -n "$WP_PATH" && -f "$WP_PATH" ]]; then
-    cp -f "$WP_PATH" "$STAGE_DIR/background.jpg"
+    if [[ "${WP_PATH,,}" =~ \.(gif|webp|avif|jxl)$ ]] && command -v magick >/dev/null 2>&1; then
+        magick "${WP_PATH}[0]" -strip -quality 92 "$STAGE_DIR/background.jpg"
+    else
+        cp -f "$WP_PATH" "$STAGE_DIR/background.jpg"
+    fi
     echo "Updated staged SDDM wallpaper from: $WP_PATH"
 fi
 

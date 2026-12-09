@@ -1,8 +1,11 @@
-"""Auto-stage Veyra Glass SDDM theme.conf, background, and avatar (no sudo needed)."""
+"""Auto-stage Veyra Glass SDDM theme.conf, background, and avatar (and sync live if writable)."""
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -13,25 +16,48 @@ if _THEME_ROOT not in sys.path:
 from core.io_utils import atomic_write_text, read_json_dict
 from xdg_paths import cache_home, data_home, state_home
 
+SYSTEM_SDDM_DIR = Path("/usr/share/sddm/themes/veyra-glass")
+CONVERT_SUFFIXES = {".gif", ".webp", ".avif", ".jxl", ".bmp", ".tiff", ".tif"}
+
 
 def _resolve_current_wallpaper(home_path: Path) -> Path | None:
-    wp_file = cache_home(home_path) / "current_wallpaper"
-    if not wp_file.is_file():
-        return None
-    try:
-        raw = wp_file.read_text(encoding="utf-8").splitlines()[0].strip()
-    except (OSError, IndexError):
-        return None
-    if not raw:
-        return None
-    candidate = Path(raw)
-    if candidate.is_absolute():
-        return candidate if candidate.is_file() else None
+    cache_root = cache_home(home_path)
     prefs = read_json_dict(state_home(home_path) / "veyra" / "settings_prefs.json")
     wp_dir_str = str(prefs.get("wallpaperDirectory") or "").strip()
     wp_dir = Path(wp_dir_str).expanduser() if wp_dir_str else (home_path / "Pictures" / "Wallpapers")
-    resolved = wp_dir / raw
-    return resolved if resolved.is_file() else None
+
+    for wp_file in (cache_root / "quickshell" / "current_wallpaper", cache_root / "current_wallpaper"):
+        if not wp_file.is_file():
+            continue
+        try:
+            lines = wp_file.read_text(encoding="utf-8").splitlines()
+            raw = lines[0].strip() if lines else ""
+        except OSError:
+            continue
+        if not raw:
+            continue
+        candidate = Path(raw)
+        if candidate.is_absolute():
+            if candidate.is_file():
+                return candidate
+        else:
+            resolved = wp_dir / raw
+            if resolved.is_file():
+                return resolved
+
+    # Fallback: query live awww daemon if available.
+    if shutil.which("awww"):
+        try:
+            res = subprocess.run(["awww", "query"], capture_output=True, text=True, timeout=2, check=False)
+            for line in res.stdout.splitlines():
+                marker = "currently displaying: image: "
+                if marker in line:
+                    p = Path(line.split(marker, 1)[1].strip())
+                    if p.is_file():
+                        return p
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return None
 
 
 def _copy_if_changed(src: Path, dst: Path) -> bool:
@@ -47,8 +73,78 @@ def _copy_if_changed(src: Path, dst: Path) -> bool:
         return False
 
 
-def apply(home: str, colors: dict[str, Any]) -> bool:
-    """Keep ~/.local/share/veyra/sddm-theme/ synced with active palette & wallpaper."""
+def _stage_wallpaper_image(wp: Path, stage_dir: Path) -> bool:
+    """Copy or render frame 0 of *wp* into stage_dir/background.jpg only when source changes."""
+    dst = stage_dir / "background.jpg"
+    marker_file = stage_dir / ".bg-source"
+    try:
+        st = wp.stat()
+        sig = f"{wp.resolve()}|{st.st_size}|{st.st_mtime_ns}"
+    except OSError:
+        return False
+
+    if dst.is_file() and marker_file.is_file():
+        try:
+            if marker_file.read_text(encoding="utf-8").strip() == sig:
+                return False
+        except OSError:
+            pass
+
+    magick = shutil.which("magick")
+    if wp.suffix.lower() in CONVERT_SUFFIXES and magick:
+        fd, tmp_name = tempfile.mkstemp(prefix=".sddm-bg-", suffix=".jpg", dir=str(stage_dir))
+        os.close(fd)
+        try:
+            res = subprocess.run(
+                [magick, f"{wp}[0]", "-strip", "-quality", "92", tmp_name],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+            if res.returncode == 0 and os.path.getsize(tmp_name) > 0:
+                os.chmod(tmp_name, 0o644)
+                os.replace(tmp_name, dst)
+                atomic_write_text(marker_file, sig + "\n", mode=0o600, durable=False)
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+        finally:
+            try:
+                if os.path.exists(tmp_name):
+                    os.unlink(tmp_name)
+            except OSError:
+                pass
+
+    try:
+        shutil.copy2(wp, dst)
+        os.chmod(dst, 0o644)
+        atomic_write_text(marker_file, sig + "\n", mode=0o600, durable=False)
+        return True
+    except OSError:
+        return False
+
+
+def _sync_writable_file(src: Path, dst: Path) -> bool:
+    """Write *src* bytes in-place into *dst* if *dst* is user-writable (works inside root-owned dir)."""
+    if not src.is_file() or not dst.is_file() or dst.is_symlink():
+        return False
+    if not os.access(dst, os.W_OK):
+        return False
+    try:
+        src_bytes = src.read_bytes()
+        if dst.read_bytes() == src_bytes:
+            return False
+        with open(dst, "wb") as handle:
+            handle.write(src_bytes)
+            handle.flush()
+        return True
+    except OSError:
+        return False
+
+
+def apply(home: str, colors: dict[str, Any], system_dir: Path | None = SYSTEM_SDDM_DIR) -> bool:
+    """Keep ~/.local/share/veyra/sddm-theme/ synced and mirror into system SDDM data files if writable."""
     home_path = Path(home).expanduser() if home else Path.home()
     stage_dir = data_home(home_path) / "veyra" / "sddm-theme"
     if not (stage_dir / "Main.qml").is_file():
@@ -77,12 +173,19 @@ def apply(home: str, colors: dict[str, Any]) -> bool:
 
     wp = _resolve_current_wallpaper(home_path)
     if wp is not None:
-        if _copy_if_changed(wp, stage_dir / "background.jpg"):
+        if _stage_wallpaper_image(wp, stage_dir):
             changed = True
 
     face = home_path / ".face"
     if face.is_file():
         if _copy_if_changed(face, stage_dir / "avatar.jpg"):
             changed = True
+
+    # Mirror the 3 pure data files into /usr/share/sddm/themes/veyra-glass/ automatically
+    # when install-sddm.sh has granted the user write access to those data files.
+    if system_dir is not None and system_dir.is_dir():
+        for name in ("theme.conf", "background.jpg", "avatar.jpg"):
+            if _sync_writable_file(stage_dir / name, system_dir / name):
+                changed = True
 
     return changed
