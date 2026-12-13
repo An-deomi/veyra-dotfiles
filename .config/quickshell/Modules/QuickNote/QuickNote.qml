@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Services
@@ -8,7 +7,7 @@ import qs.Core.Windows
 Item {
     id: root
 
-    property string widgetId: "dashboard"
+    property string widgetId: "quicknote"
     property bool isOpen: false
     readonly property bool _visible: contentLoader.item ? contentLoader.item._visible : false
 
@@ -72,34 +71,11 @@ Item {
             preferredWidth: sideContent.implicitWidth + (Constants.sizeLg * 2) + 8
             contentHeight: sideContent.implicitHeight
 
-            Flickable {
-                id: sideFlickable
+            QuickNoteWidget {
+                id: sideContent
 
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                implicitWidth: sideContent.implicitWidth
-                implicitHeight: sideContent.implicitHeight
-                contentWidth: width
-                contentHeight: sideContent.implicitHeight
-                clip: true
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-
-                DashboardContent {
-                    id: sideContent
-
-                    width: sideFlickable.width
-                    widget: sidebarWindow
-                    isVertical: true
-                }
-
-                ScrollIndicator.vertical: ScrollIndicator {
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    visible: sideFlickable.contentHeight > sideFlickable.height
-                }
-
+                Layout.fillHeight: false
             }
 
         }

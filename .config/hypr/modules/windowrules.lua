@@ -106,11 +106,12 @@ addMonitorAwareRule({
     border_size = 1,
 })
 addMonitorAwareRule({
-    match = { title = "^Veyra Package Manager$" },
+    match = { title = "^Veyra Keybinds Manager$" },
     float = true,
     center = true,
-    size = { "monitor_w*0.76", "monitor_h*0.80" },
+    size = { "monitor_w*0.72", "monitor_h*0.84" },
     opacity = "1.0 override",
+    border_size = 1,
 })
 addMonitorAwareRule({ match = { class = "^(.*\\.exe)$" }, float = true, center = true, fullscreen_state = 0 })
 addMonitorAwareRule({ match = { class = "^(.*[Ll]auncher.*)$" }, float = true })

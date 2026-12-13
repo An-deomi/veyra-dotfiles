@@ -1,135 +1,449 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import qs.Modules.Settings.Components
 
-AppSidebar {
+Rectangle {
     id: sidebarRoot
 
     required property var keybindsRoot
-    property bool groupsExpanded: true
+    readonly property alias searchField: searchField
 
-    title: "KEYBINDS MANAGER"
-    subtitle: "MANAGE YOUR SHORTCUTS"
-    brandIcon: "keybinds-icon"
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.leftMargin: Constants.sizeSm
-        Layout.rightMargin: Constants.sizeSm
-        Layout.preferredHeight: 30
-        radius: Chrome.radiusSm
-        color: secHover.hovered ? Theme.bgTertiary : "transparent"
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Constants.sizeSm
-            anchors.rightMargin: Constants.sizeSm
-            spacing: Constants.sizeXs
-
-            ThemedText {
-                text: "SHORTCUT GROUPS"
-                customSize: Constants.sizeXs
-                font.weight: Font.Bold
-                font.letterSpacing: 0.8
-                color: secHover.hovered ? Theme.fg : Theme.muted
-                Layout.fillWidth: true
-            }
-
-            SvgIcon {
-                icon: "chevron-down"
-                iconSize: 13
-                flat: true
-                iconColor: secHover.hovered ? Theme.fg : Theme.muted
-                rotation: sidebarRoot.groupsExpanded ? 0 : -90
-
-                Behavior on rotation {
-                    NumberAnimation {
-                        duration: Constants.animNormal
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-        }
-
-        HoverHandler {
-            id: secHover
-            cursorShape: Qt.PointingHandCursor
-        }
-
-        TapHandler {
-            onTapped: sidebarRoot.groupsExpanded = !sidebarRoot.groupsExpanded
-        }
-
-        Behavior on color { ColorAnimation { duration: Constants.animFast } }
+    function categoryBlurb(sectionName) {
+        if (sectionName === "All")
+            return "Every configured shortcut";
+        if (sectionName === "Applications")
+            return "Launchers & desktop apps";
+        if (sectionName === "Windows")
+            return "Tiling, focus & sizing";
+        if (sectionName === "Workspaces")
+            return "Switching & scratchpads";
+        if (sectionName === "System")
+            return "Audio, power & captures";
+        if (sectionName === "Quickshell")
+            return "Panels, overlays & shell";
+        if (sectionName === "My Shortcuts")
+            return "User-created commands";
+        return "Shortcut group";
     }
 
-    Item {
-        Layout.fillWidth: true
-        Layout.preferredHeight: sidebarRoot.groupsExpanded ? groupsCol.implicitHeight : 0
-        clip: true
-        opacity: sidebarRoot.groupsExpanded ? 1 : 0
+    Layout.preferredWidth: 248
+    Layout.minimumWidth: 228
+    Layout.maximumWidth: 264
+    Layout.fillHeight: true
+    color: Theme.bgSecondary
 
-        Behavior on Layout.preferredHeight {
-            NumberAnimation {
-                duration: Constants.animNormal
-                easing.type: Easing.OutCubic
+    Divider {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        vertical: true
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // Top brand header
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Constants.sizeMd
+            Layout.rightMargin: Constants.sizeMd
+            Layout.topMargin: Constants.sizeMd + 2
+            Layout.bottomMargin: Constants.sizeSm
+            spacing: Constants.sizeSm
+
+            Rectangle {
+                Layout.preferredWidth: 36
+                Layout.preferredHeight: 36
+                Layout.alignment: Qt.AlignVCenter
+                radius: Chrome.radiusMd
+                color: Chrome.accentTint
+                border.width: Chrome.borderWidth
+                border.color: Chrome.accentTintStrong
+
+                SvgIcon {
+                    anchors.centerIn: parent
+                    icon: "keybinds-icon"
+                    iconSize: 18
+                    flat: true
+                    iconColor: Theme.accent
+                }
             }
-        }
 
-        Behavior on opacity {
-            NumberAnimation { duration: Constants.animFast }
-        }
-
-        ColumnLayout {
-            id: groupsCol
-            width: parent.width
-            spacing: 2
-
-            // All Keybinds (Tab)
-            Item {
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: Constants.sizeSm
-                Layout.rightMargin: Constants.sizeSm
-                Layout.preferredHeight: 38
+                Layout.minimumWidth: 0
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 1
 
-                SidebarNavRow {
-                    anchors.fill: parent
-                    iconName: "keyboard"
-                    labelText: "All Shortcuts"
-                    statusText: keybindsRoot.totalKeybinds > 0 ? (keybindsRoot.totalKeybinds + "") : ""
-                    isActive: keybindsRoot.selectedCategory === "All"
-                    onRowClicked: keybindsRoot.selectCategory("All")
+                ThemedText {
+                    text: "VEYRA SHELL"
+                    customSize: Constants.sizeXs
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 0.9
+                    color: Theme.muted
+                    opacity: 0.78
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
 
+                ThemedText {
+                    text: "Keybinds"
+                    customSize: Constants.sizeLg + 1
+                    font.weight: Font.Bold
+                    color: Theme.fg
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
             }
+
+            Rectangle {
+                implicitHeight: 20
+                implicitWidth: Math.max(24, totalCntLbl.implicitWidth + 12)
+                radius: height / 2
+                color: Theme.bgTertiary
+                border.width: Chrome.borderWidth
+                border.color: Chrome.borderColor
+                Layout.alignment: Qt.AlignVCenter
+
+                ThemedText {
+                    id: totalCntLbl
+                    anchors.centerIn: parent
+                    text: String(keybindsRoot.totalKeybinds)
+                    customSize: Constants.sizeXs
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
+                    color: Theme.muted
+                }
+            }
+        }
+
+        // Embedded search
+        ThemedSearchBar {
+            id: searchField
+
+            Layout.fillWidth: true
+            Layout.leftMargin: Constants.sizeSm + 2
+            Layout.rightMargin: Constants.sizeSm + 2
+            Layout.bottomMargin: Constants.sizeSm
+            preferredHeight: 36
+            backgroundColor: Theme.bgTertiary
+            backgroundRadius: Chrome.radiusMd
+            autoFocus: false
+            customSize: Constants.sizeXs + 2
+            placeholderText: "Search…  Ctrl+K"
+            text: keybindsRoot.searchText
+            onSearchRequested: (text) => {
+                keybindsRoot.searchText = text;
+            }
+            textField.Keys.onEscapePressed: (event) => {
+                if (keybindsRoot.searchText !== "") {
+                    keybindsRoot.searchText = "";
+                    event.accepted = true;
+                }
+            }
+        }
+
+        // 2x2 quick filter pills
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Constants.sizeSm + 2
+            Layout.rightMargin: Constants.sizeSm + 2
+            Layout.bottomMargin: Constants.sizeSm
+            columns: 2
+            columnSpacing: Constants.sizeXs
+            rowSpacing: Constants.sizeXs
 
             Repeater {
-                model: keybindsRoot.hyprlandData
+                model: [
+                    { id: "all", label: "All", count: keybindsRoot.totalKeybinds, isAtt: false },
+                    { id: "custom", label: "Custom", count: keybindsRoot.customKeybinds, isAtt: false },
+                    { id: "modified", label: "Modified", count: keybindsRoot.modifiedKeybinds, isAtt: false },
+                    { id: "disabled", label: "Disabled", count: keybindsRoot.disabledKeybinds, isAtt: true }
+                ]
 
-                Item {
+                delegate: Rectangle {
+                    id: filterPill
+
+                    required property var modelData
+                    readonly property bool isActive: keybindsRoot.filterMode === modelData.id
+                    readonly property bool useAttention: isActive && modelData.isAtt && modelData.count > 0
+
                     Layout.fillWidth: true
-                    Layout.leftMargin: Constants.sizeSm
-                    Layout.rightMargin: Constants.sizeSm
-                    Layout.preferredHeight: 38
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    implicitHeight: 28
+                    radius: Chrome.radiusSm
+                    color: useAttention
+                        ? Chrome.attentionTint
+                        : (isActive ? Chrome.accentTint : (pillHover.hovered ? Theme.bgSecondary : Theme.bgTertiary))
+                    border.width: Chrome.borderWidth
+                    border.color: useAttention
+                        ? Chrome.attention
+                        : (isActive ? Chrome.accentTintStrong : (pillHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor))
+                    scale: pillTap.pressed ? 0.97 : 1
 
-                    SidebarNavRow {
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
+
+                    RowLayout {
                         anchors.fill: parent
-                        iconName: keybindsRoot.categoryIcon(modelData.section)
-                        labelText: modelData.section
-                        statusText: modelData.bindCount > 0 ? (modelData.bindCount + "") : ""
-                        isActive: keybindsRoot.selectedCategory === modelData.section
-                        onRowClicked: keybindsRoot.selectCategory(modelData.section)
+                        anchors.leftMargin: Constants.sizeXs + 2
+                        anchors.rightMargin: Constants.sizeXs + 2
+                        spacing: Constants.size2Xs
+
+                        ThemedText {
+                            text: filterPill.modelData.label
+                            customSize: Constants.sizeXs
+                            font.weight: filterPill.isActive ? Font.DemiBold : Font.Normal
+                            color: filterPill.useAttention
+                                ? Chrome.attention
+                                : (filterPill.isActive ? Theme.accent : (pillHover.hovered ? Theme.fg : Theme.muted))
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+
+                        ThemedText {
+                            text: String(filterPill.modelData.count)
+                            customSize: Constants.sizeXs
+                            font.weight: Font.DemiBold
+                            font.features: ({ "tnum": 1 })
+                            color: filterPill.useAttention
+                                ? Chrome.attention
+                                : (filterPill.isActive ? Theme.accent : Theme.muted)
+                        }
                     }
 
+                    HoverHandler { id: pillHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        id: pillTap
+                        onTapped: keybindsRoot.filterMode = filterPill.modelData.id
+                    }
+                }
+            }
+        }
+
+        Divider {
+            Layout.leftMargin: Constants.sizeMd
+            Layout.rightMargin: Constants.sizeMd
+            opacity: 0.6
+        }
+
+        // Scrollable category nav cards
+        Flickable {
+            id: navFlickable
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: width
+            contentHeight: navCol.implicitHeight + Constants.sizeMd
+
+            ColumnLayout {
+                id: navCol
+
+                width: navFlickable.width
+                spacing: Constants.size2Xs
+
+                Item {
+                    Layout.preferredHeight: Constants.sizeXs
                 }
 
+                Repeater {
+                    model: keybindsRoot.categories
+
+                    delegate: Rectangle {
+                        id: catCard
+
+                        required property string modelData
+                        readonly property bool isActive: keybindsRoot.selectedCategory === modelData
+                        readonly property int count: modelData === "All"
+                            ? keybindsRoot.totalKeybinds
+                            : keybindsRoot.categoryBindCount(modelData)
+
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Constants.sizeSm
+                        Layout.rightMargin: Constants.sizeSm
+                        implicitHeight: Math.max(52, catRow.implicitHeight + 14)
+                        radius: Chrome.radiusMd
+                        scale: catTap.pressed ? 0.985 : 1
+                        color: isActive ? Chrome.accentTint : (catHover.hovered ? Theme.bgTertiary : "transparent")
+                        border.width: Chrome.borderWidth
+                        border.color: isActive ? Chrome.accentTintStrong : (catHover.hovered ? Chrome.borderColor : "transparent")
+
+                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                        Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                        Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 3
+                            height: catCard.isActive ? 20 : 0
+                            radius: 2
+                            color: Theme.accent
+                            opacity: catCard.isActive ? 1 : 0
+
+                            Behavior on height { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: Constants.animFast } }
+                        }
+
+                        RowLayout {
+                            id: catRow
+
+                            anchors.fill: parent
+                            anchors.leftMargin: Constants.sizeSm + 4
+                            anchors.rightMargin: Constants.sizeSm
+                            anchors.topMargin: 7
+                            anchors.bottomMargin: 7
+                            spacing: Constants.sizeSm
+
+                            Rectangle {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Chrome.radiusSm
+                                color: catCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary
+                                border.width: Chrome.borderWidth
+                                border.color: catCard.isActive ? Chrome.accentTintStrong : Chrome.borderColor
+
+                                SvgIcon {
+                                    anchors.centerIn: parent
+                                    icon: catCard.modelData === "All" ? "keyboard" : keybindsRoot.categoryIcon(catCard.modelData)
+                                    iconSize: 15
+                                    flat: true
+                                    iconColor: catCard.isActive ? Theme.accent : (catHover.hovered ? Theme.fg : Theme.muted)
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.alignment: Qt.AlignVCenter
+                                spacing: 1
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Constants.size2Xs
+
+                                    ThemedText {
+                                        text: catCard.modelData === "All" ? "All Shortcuts" : catCard.modelData
+                                        customSize: Constants.sizeSm
+                                        font.weight: catCard.isActive ? Font.DemiBold : Font.Normal
+                                        color: catCard.isActive ? Theme.fg : (catHover.hovered ? Theme.fg : Theme.muted)
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+
+                                    Rectangle {
+                                        visible: catCard.count > 0
+                                        implicitHeight: 18
+                                        implicitWidth: Math.max(catCntLbl.implicitWidth + 10, 20)
+                                        radius: height / 2
+                                        color: catCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary
+
+                                        ThemedText {
+                                            id: catCntLbl
+                                            anchors.centerIn: parent
+                                            text: String(catCard.count)
+                                            customSize: Constants.sizeXs
+                                            font.weight: catCard.isActive ? Font.DemiBold : Font.Normal
+                                            font.features: ({ "tnum": 1 })
+                                            color: catCard.isActive ? Theme.accent : Theme.muted
+                                        }
+                                    }
+                                }
+
+                                ThemedText {
+                                    text: sidebarRoot.categoryBlurb(catCard.modelData)
+                                    customSize: Constants.sizeXs
+                                    color: Theme.muted
+                                    opacity: catCard.isActive ? 0.9 : 0.78
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+
+                        HoverHandler { id: catHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { id: catTap; onTapped: keybindsRoot.selectCategory(catCard.modelData) }
+                    }
+                }
+            }
+
+            ScrollBar.vertical: ScrollBar {
+                parent: navFlickable
+                anchors.right: navFlickable.right
+                anchors.top: navFlickable.top
+                anchors.bottom: navFlickable.bottom
+                policy: ScrollBar.AsNeeded
+                width: Constants.size2Xs
+            }
+        }
+
+        // Bottom pinned footer
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.margins: Constants.sizeSm
+            implicitHeight: footerBody.implicitHeight + 14
+            radius: Chrome.radiusMd
+            color: Theme.bgTertiary
+            border.width: Chrome.borderWidth
+            border.color: Chrome.borderColor
+
+            Item {
+                id: footerBody
+
+                anchors.fill: parent
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                anchors.topMargin: 7
+                anchors.bottomMargin: 7
+                implicitHeight: keybindsRoot.modifiedKeybinds > 0 ? 30 : 22
+
+                ThemeButton {
+                    visible: keybindsRoot.modifiedKeybinds > 0
+                    anchors.fill: parent
+                    implicitHeight: 30
+                    text: "Reset all overrides (" + keybindsRoot.modifiedKeybinds + ")"
+                    onClicked: keybindsRoot.requestResetAll()
+                }
+
+                RowLayout {
+                    visible: keybindsRoot.modifiedKeybinds === 0
+                    anchors.fill: parent
+                    spacing: Constants.sizeXs
+
+                    Rectangle {
+                        Layout.preferredWidth: 8
+                        Layout.preferredHeight: 8
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 4
+                        color: Theme.accent
+                    }
+
+                    ThemedText {
+                        text: "Auto-reloads Hyprland"
+                        customSize: Constants.sizeXs
+                        font.weight: Font.DemiBold
+                        color: Theme.fg
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+
+                    ThemedText {
+                        text: "Ctrl+N"
+                        customSize: Constants.sizeXs
+                        font.features: ({ "tnum": 1 })
+                        color: Theme.muted
+                    }
+                }
             }
         }
     }
-
-    Item {
-        Layout.preferredHeight: Constants.sizeMd
-    }
-
 }

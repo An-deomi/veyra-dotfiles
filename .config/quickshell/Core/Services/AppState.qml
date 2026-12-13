@@ -30,7 +30,7 @@ Item {
     property real activeNotificationWidth: 0
     property real activeNotificationHeight: 0
     readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "screenshot", "powerMenu"]
-    readonly property var standaloneWindows: ["veyra_settings", "veyra_keybinds", "packagemanager"]
+    readonly property var standaloneWindows: ["veyra_settings", "veyra_keybinds"]
 
     signal toggleWidget(string widgetId)
     signal openWidget(string widgetId)
@@ -39,7 +39,7 @@ Item {
         if (!id)
             return false;
 
-        return id === "islandOverview" || id === "dashboard" || id === "controlCenter" || id === "notificationsCenter" || id === "music" || id === "sysmon" || id === "clock" || id.startsWith("systemTray_");
+        return id === "islandOverview" || id === "quicknote" || id === "controlCenter" || id === "notificationsCenter" || id === "music" || id === "sysmon" || id === "clock" || id.startsWith("systemTray_");
     }
 
     function isFocusWidget(id) {
@@ -73,7 +73,7 @@ Item {
             return "center";
 
         // convex
-        if (widgetId === "dashboard")
+        if (widgetId === "quicknote")
             return "left";
 
         // music, sysmon, and islandOverview share the convex center panel (ConvexCenterPanel);

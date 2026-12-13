@@ -34,7 +34,6 @@ PAGES = {
     "HotspotSettings": (18, "Hotspot"),
     "BluetoothSettings": (19, "Bluetooth"),
     "AudioSettings": (20, "Sound & Audio"),
-    "DesktopWidgetsSettings": (21, "Desktop & Widgets"),
 }
 
 LABEL_LINE = re.compile(r'^\s*label:\s*"([^"]{1,80})"')

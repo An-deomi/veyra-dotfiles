@@ -4,7 +4,6 @@ import qs.Modules.Clipboard
 import qs.Modules.KeybindsCheatSheet
 import qs.Modules.Launcher
 import qs.Modules.LockScreen
-import qs.Modules.PackageManager
 import qs.Modules.Settings
 import qs.Modules.WallpaperSelector
 
@@ -71,18 +70,6 @@ Item {
         sourceComponent: Component {
             Settings {
                 notificationService: root.notificationService
-            }
-
-        }
-
-    }
-
-    WidgetLoader {
-        widgetId: "packagemanager"
-        exclusive: false
-
-        sourceComponent: Component {
-            PackageManager {
             }
 
         }

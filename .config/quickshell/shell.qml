@@ -11,7 +11,6 @@ import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Bar.Styles.Gaming
 import qs.Modules.Polkit
 import qs.Modules.Music
-import qs.Modules.DesktopWidgets
 
 ShellRoot {
     id: root
@@ -66,52 +65,6 @@ ShellRoot {
         }
 
         target: "screenShader"
-    }
-
-    IpcHandler {
-        function toggleEdit() {
-            DesktopWidgetsService.editMode = !DesktopWidgetsService.editMode;
-            IslandEventService.showEvent(
-                "widgets",
-                "Desktop Widgets",
-                DesktopWidgetsService.editMode ? "Edit Mode On" : "Layout Saved",
-                "widgets",
-                -1,
-                1450
-            );
-        }
-
-        function addNote() {
-            SettingsService.desktopWidgetsEnabled = true;
-            SettingsService.desktopStickyNotesEnabled = true;
-            const added = DesktopWidgetsService.addStickyNote();
-            IslandEventService.showEvent(
-                "widgets",
-                "Sticky Note",
-                added ? "Added to desktop" : "Max notes reached",
-                "clipboard",
-                -1,
-                1450
-            );
-        }
-
-        function toggle() {
-            SettingsService.desktopWidgetsEnabled = !SettingsService.desktopWidgetsEnabled;
-            IslandEventService.showEvent(
-                "widgets",
-                "Desktop Widgets",
-                SettingsService.desktopWidgetsEnabled ? "Shown" : "Hidden",
-                "widgets",
-                -1,
-                1450
-            );
-        }
-
-        function cycleVisualizer() {
-            SettingsService.cycleDesktopVisualizerStyle();
-        }
-
-        target: "desktopWidgets"
     }
 
     NotificationService {
@@ -193,11 +146,6 @@ ShellRoot {
     }
 
     PolkitDialog {
-    }
-
-    DesktopWidgetsLayer {
-        gameMode: root.isGaming
-        onGamingWorkspace: root.onGamingWorkspace
     }
 
     DesktopCavaVisualizer {

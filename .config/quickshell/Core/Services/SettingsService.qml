@@ -69,26 +69,6 @@ Item {
     property bool desktopCavaAnyAudio: false
     property real desktopCavaOpacity: 0.9
     property int desktopCavaBottomMargin: 16
-
-    // Desktop widgets layer preferences (Clock, Calendar, Sticky Notes).
-    property bool desktopWidgetsEnabled: true
-    property bool desktopWidgetsLocked: false
-    property bool desktopWidgetsSnapGrid: true
-    property real desktopWidgetsOpacity: 0.82
-    property bool desktopClockEnabled: true
-    property string desktopClockStyle: "minimal"
-    property bool desktopClockShowSeconds: false
-    property bool desktopClockShowDate: true
-    property bool desktopClockShowWeather: true
-    property real desktopClockScale: 1.0
-    property int desktopClockX: 56
-    property int desktopClockY: 76
-    property bool desktopCalendarEnabled: true
-    property bool desktopCalendarMondayFirst: true
-    property bool desktopCalendarShowNotes: true
-    property int desktopCalendarX: 1580
-    property int desktopCalendarY: 76
-    property bool desktopStickyNotesEnabled: true
     property bool shadowGlowEnabled: true
     property string shadowGlowMode: "accent"
     property int shadowGlowOpacity: 80
@@ -118,18 +98,11 @@ Item {
     property bool autoBatteryEyeCandy: true
     property string autoBatteryEcoLevel: "balanced"
     property bool autoBatteryDim: true
-    property string packageManagerMode: "install"
     property int clipboardMaxItems: 100
     property var pinnedLauncherApps: []
     property var recentLauncherApps: []
     property var collapsedSettingsSections: []
     property var enabledKbLayouts: ["us"]
-    property string githubUsername: ""
-    property string githubToken: ""
-    property bool githubTokenReady: false
-    property bool legacyGithubTokenFound: false
-    property bool migratingGithubToken: false
-    property bool loadingGithubToken: false
     property string musicPlayer: "none"
     property string musicPlayerCommand: ""
 
@@ -265,10 +238,6 @@ Item {
         if (settingsService.settingsLoaded)
             settingsService.saveSettings();
     }
-    onPackageManagerModeChanged: {
-        if (settingsService.settingsLoaded)
-            settingsService.saveSettings();
-    }
     onCollapsedSettingsSectionsChanged: {
         if (settingsService.settingsLoaded)
             settingsService.saveSettings();
@@ -364,28 +333,6 @@ Item {
         recentLauncherApps = next;
         if (settingsLoaded)
             saveSettings();
-    }
-
-    function storeGithubToken(value) {
-        githubTokenStoreProc.running = false;
-        githubTokenStoreProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/github_token.py", value ? "set" : "clear"];
-        githubTokenStoreProc.running = true;
-        if (value)
-            githubTokenStoreProc.write(String(value).trim() + "\n");
-    }
-
-    function loadGithubToken() {
-        if (legacyGithubTokenFound && githubToken !== "") {
-            // Do not remove the legacy value from preferences until secure storage succeeds.
-            migratingGithubToken = true;
-            githubTokenStoreProc.running = false;
-            githubTokenStoreProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/github_token.py", "set"];
-            githubTokenStoreProc.running = true;
-            githubTokenStoreProc.write(String(githubToken).trim() + "\n");
-            return;
-        }
-        githubTokenLoadProc.running = false;
-        githubTokenLoadProc.running = true;
     }
 
     function load() {
@@ -498,16 +445,6 @@ Item {
             saveSettings();
             applyKeyboardLayouts();
         }
-    }
-    onGithubUsernameChanged: {
-        if (settingsLoaded)
-            saveSettings();
-
-    }
-
-    onGithubTokenChanged: {
-        if (settingsLoaded && githubTokenReady && !loadingGithubToken)
-            storeGithubToken(githubToken);
     }
     onMusicPlayerChanged: {
         if (settingsLoaded)
@@ -664,14 +601,10 @@ Item {
                 "schemaVersion": settingsService.supportedPrefsVersion,
                 "powerProfile": SystemInfoService.powerProfile,
                 "adaptivePowerEnabled": settingsService.adaptivePowerEnabled,
-                "packageManagerChecksEnabled": UpdateService.packageManagerChecksEnabled,
-                "packageManagerCheckInterval": UpdateService.packageManagerCheckInterval,
-                "packageManagerMode": settingsService.packageManagerMode,
                 "clipboardMaxItems": settingsService.clipboardMaxItems,
                 "enabledKbLayouts": settingsService.enabledKbLayouts,
                 "animationSpeedFactor": HyprlandService.animationSpeedFactor,
-                "githubUsername": settingsService.githubUsername,
-                                "musicPlayer": settingsService.musicPlayer,
+                "musicPlayer": settingsService.musicPlayer,
                 "musicPlayerCommand": settingsService.musicPlayerCommand,
                 "nightLightActive": DisplayProfileService.nightLightActive,
                 "caffeineActive": DisplayProfileService.caffeineActive,
@@ -801,24 +734,6 @@ Item {
                 "desktopCavaAnyAudio": settingsService.desktopCavaAnyAudio,
                 "desktopCavaOpacity": settingsService.desktopCavaOpacity,
                 "desktopCavaBottomMargin": settingsService.desktopCavaBottomMargin,
-                "desktopWidgetsEnabled": settingsService.desktopWidgetsEnabled,
-                "desktopWidgetsLocked": settingsService.desktopWidgetsLocked,
-                "desktopWidgetsSnapGrid": settingsService.desktopWidgetsSnapGrid,
-                "desktopWidgetsOpacity": settingsService.desktopWidgetsOpacity,
-                "desktopClockEnabled": settingsService.desktopClockEnabled,
-                "desktopClockStyle": settingsService.desktopClockStyle,
-                "desktopClockShowSeconds": settingsService.desktopClockShowSeconds,
-                "desktopClockShowDate": settingsService.desktopClockShowDate,
-                "desktopClockShowWeather": settingsService.desktopClockShowWeather,
-                "desktopClockScale": settingsService.desktopClockScale,
-                "desktopClockX": settingsService.desktopClockX,
-                "desktopClockY": settingsService.desktopClockY,
-                "desktopCalendarEnabled": settingsService.desktopCalendarEnabled,
-                "desktopCalendarMondayFirst": settingsService.desktopCalendarMondayFirst,
-                "desktopCalendarShowNotes": settingsService.desktopCalendarShowNotes,
-                "desktopCalendarX": settingsService.desktopCalendarX,
-                "desktopCalendarY": settingsService.desktopCalendarY,
-                "desktopStickyNotesEnabled": settingsService.desktopStickyNotesEnabled,
                 "pinnedLauncherApps": settingsService.pinnedLauncherApps,
                 "recentLauncherApps": settingsService.recentLauncherApps,
                 "collapsedSettingsSections": settingsService.collapsedSettingsSections,
@@ -864,8 +779,6 @@ Item {
                 "autoBatteryEcoLevel": settingsService.autoBatteryEcoLevel,
                 "autoBatteryDim": settingsService.autoBatteryDim,
             };
-            if (settingsService.legacyGithubTokenFound)
-                data.githubToken = settingsService.githubToken;
             settingsSaver.command = [
                 "python3",
                 Quickshell.shellDir + "/Scripts/system/write_text.py",
@@ -1212,24 +1125,6 @@ Item {
     onDesktopCavaAnyAudioChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
     onDesktopCavaOpacityChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
     onDesktopCavaBottomMarginChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopWidgetsEnabledChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopWidgetsLockedChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopWidgetsSnapGridChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopWidgetsOpacityChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockEnabledChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockStyleChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockShowSecondsChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockShowDateChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockShowWeatherChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockScaleChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockXChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopClockYChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopCalendarEnabledChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopCalendarMondayFirstChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopCalendarShowNotesChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopCalendarXChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopCalendarYChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
-    onDesktopStickyNotesEnabledChanged: { if (settingsService.settingsLoaded) settingsService.saveSettings(); }
     onAutoBatteryEyeCandyChanged: {
         if (settingsService.settingsLoaded) {
             settingsService.saveSettings();
@@ -1284,7 +1179,6 @@ Item {
                     SystemInfoService.applyProfile("balanced");
                 settingsService.settingsLoaded = true;
                 Qt.callLater(SystemInfoService.syncAdaptiveProfile);
-                settingsService.loadGithubToken();
                 settingsService.applyCursor(settingsService.cursorTheme, settingsService.cursorSize);
                 settingsService.applyFont(settingsService.fontFamily, Math.round(11 * settingsService.fontScale));
             }
@@ -1343,60 +1237,6 @@ Item {
 
                         if (prefs.desktopCavaBottomMargin !== undefined)
                             settingsService.desktopCavaBottomMargin = Math.max(0, Math.min(200, Math.round(Number(prefs.desktopCavaBottomMargin))));
-
-                        if (prefs.desktopWidgetsEnabled !== undefined)
-                            settingsService.desktopWidgetsEnabled = Boolean(prefs.desktopWidgetsEnabled);
-
-                        if (prefs.desktopWidgetsLocked !== undefined)
-                            settingsService.desktopWidgetsLocked = Boolean(prefs.desktopWidgetsLocked);
-
-                        if (prefs.desktopWidgetsSnapGrid !== undefined)
-                            settingsService.desktopWidgetsSnapGrid = Boolean(prefs.desktopWidgetsSnapGrid);
-
-                        if (prefs.desktopWidgetsOpacity !== undefined)
-                            settingsService.desktopWidgetsOpacity = Math.max(0.2, Math.min(1.0, Number(prefs.desktopWidgetsOpacity)));
-
-                        if (prefs.desktopClockEnabled !== undefined)
-                            settingsService.desktopClockEnabled = Boolean(prefs.desktopClockEnabled);
-
-                        if (["minimal", "stacked", "card"].indexOf(prefs.desktopClockStyle) !== -1)
-                            settingsService.desktopClockStyle = prefs.desktopClockStyle;
-
-                        if (prefs.desktopClockShowSeconds !== undefined)
-                            settingsService.desktopClockShowSeconds = Boolean(prefs.desktopClockShowSeconds);
-
-                        if (prefs.desktopClockShowDate !== undefined)
-                            settingsService.desktopClockShowDate = Boolean(prefs.desktopClockShowDate);
-
-                        if (prefs.desktopClockShowWeather !== undefined)
-                            settingsService.desktopClockShowWeather = Boolean(prefs.desktopClockShowWeather);
-
-                        if (prefs.desktopClockScale !== undefined)
-                            settingsService.desktopClockScale = Math.max(0.7, Math.min(1.5, Number(prefs.desktopClockScale)));
-
-                        if (prefs.desktopClockX !== undefined && Number.isFinite(Number(prefs.desktopClockX)))
-                            settingsService.desktopClockX = Math.max(0, Math.min(7680, Math.round(Number(prefs.desktopClockX))));
-
-                        if (prefs.desktopClockY !== undefined && Number.isFinite(Number(prefs.desktopClockY)))
-                            settingsService.desktopClockY = Math.max(0, Math.min(7680, Math.round(Number(prefs.desktopClockY))));
-
-                        if (prefs.desktopCalendarEnabled !== undefined)
-                            settingsService.desktopCalendarEnabled = Boolean(prefs.desktopCalendarEnabled);
-
-                        if (prefs.desktopCalendarMondayFirst !== undefined)
-                            settingsService.desktopCalendarMondayFirst = Boolean(prefs.desktopCalendarMondayFirst);
-
-                        if (prefs.desktopCalendarShowNotes !== undefined)
-                            settingsService.desktopCalendarShowNotes = Boolean(prefs.desktopCalendarShowNotes);
-
-                        if (prefs.desktopCalendarX !== undefined && Number.isFinite(Number(prefs.desktopCalendarX)))
-                            settingsService.desktopCalendarX = Math.max(0, Math.min(7680, Math.round(Number(prefs.desktopCalendarX))));
-
-                        if (prefs.desktopCalendarY !== undefined && Number.isFinite(Number(prefs.desktopCalendarY)))
-                            settingsService.desktopCalendarY = Math.max(0, Math.min(7680, Math.round(Number(prefs.desktopCalendarY))));
-
-                        if (prefs.desktopStickyNotesEnabled !== undefined)
-                            settingsService.desktopStickyNotesEnabled = Boolean(prefs.desktopStickyNotesEnabled);
 
                         if (prefs.shadowGlowEnabled !== undefined)
                             settingsService.shadowGlowEnabled = Boolean(prefs.shadowGlowEnabled);
@@ -1515,26 +1355,11 @@ Item {
                         } else if (!settingsService.adaptivePowerEnabled) {
                             SystemInfoService.applyProfile("balanced");
                         }
-                        if (prefs.packageManagerChecksEnabled !== undefined)
-                            UpdateService.packageManagerChecksEnabled = prefs.packageManagerChecksEnabled;
-
-                        if (prefs.packageManagerCheckInterval !== undefined)
-                            UpdateService.packageManagerCheckInterval = prefs.packageManagerCheckInterval;
-
                         if (prefs.clipboardMaxItems !== undefined)
                             settingsService.clipboardMaxItems = prefs.clipboardMaxItems;
 
                         if (prefs.animationSpeedFactor !== undefined)
                             HyprlandService.animationSpeedFactor = prefs.animationSpeedFactor;
-
-                        if (prefs.githubUsername !== undefined)
-                            settingsService.githubUsername = prefs.githubUsername;
-
-                        if (typeof prefs.githubToken === "string" && prefs.githubToken !== "") {
-                            // One-time migration from older plaintext settings files.
-                            settingsService.githubToken = prefs.githubToken;
-                            settingsService.legacyGithubTokenFound = true;
-                        }
 
                         if (prefs.musicPlayer !== undefined)
                             settingsService.musicPlayer = prefs.musicPlayer;
@@ -1614,8 +1439,6 @@ Item {
                         if (prefs.fontScale !== undefined)
                             settingsService.fontScale = prefs.fontScale;
 
-                        if (prefs.packageManagerMode === "install" || prefs.packageManagerMode === "update")
-                            settingsService.packageManagerMode = prefs.packageManagerMode;
                         if (prefs.clock24h !== undefined)
                             settingsService.clock24h = prefs.clock24h;
 
@@ -1904,7 +1727,6 @@ Item {
                 }
                 settingsService.settingsLoaded = true;
                 Qt.callLater(SystemInfoService.syncAdaptiveProfile);
-                settingsService.loadGithubToken();
             }
         }
 
@@ -2049,38 +1871,6 @@ Item {
     onDynamicThemeSvgAssetsEnabledChanged: {
         if (settingsLoaded)
             saveSettings();
-    }
-
-    Process {
-        id: githubTokenStoreProc
-        stdinEnabled: true
-        onExited: function(exitCode) {
-            if (!settingsService.migratingGithubToken)
-                return;
-            settingsService.migratingGithubToken = false;
-            if (exitCode === 0) {
-                settingsService.legacyGithubTokenFound = false;
-                settingsService.githubTokenReady = true;
-                settingsService.saveSettings();
-            } else {
-                // Preserve the legacy value in the preferences file for a later retry.
-                settingsService.githubTokenReady = true;
-                settingsService.saveSettings();
-                console.warn("Veyra: secure GitHub token migration failed; retaining the old preference for retry.");
-            }
-        }
-    }
-
-    Process {
-        id: githubTokenLoadProc
-        command: ["python3", Quickshell.shellDir + "/Scripts/system/github_token.py", "get"]
-        stdout: StdioCollector { id: githubTokenOutput }
-        onExited: function(exitCode) {
-            settingsService.loadingGithubToken = true;
-            settingsService.githubToken = exitCode === 0 ? githubTokenOutput.text.trim() : "";
-            settingsService.loadingGithubToken = false;
-            settingsService.githubTokenReady = true;
-        }
     }
 
     Process {

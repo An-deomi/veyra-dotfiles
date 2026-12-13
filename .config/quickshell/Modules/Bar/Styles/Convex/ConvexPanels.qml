@@ -5,7 +5,7 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar.Styles.Convex
-import qs.Modules.Dashboard
+import qs.Modules.QuickNote
 
 Item {
     id: root
@@ -13,11 +13,11 @@ Item {
     required property int barHeight
     required property int bezelSize
     required property var notificationService
-    property alias dashboardWidget: sidebarDashboard
+    property alias quickNoteWidget: sidebarQuickNote
     property alias controlCenterWidget: rightHost.controlCenterWidget
     property alias notificationsCenterWidget: rightHost.notificationsCenterWidget
     property alias activeTrayMenu: rightHost.activeTrayMenu
-    readonly property bool hasAnySidebarOpen: (sidebarDashboard && (sidebarDashboard.isOpen || sidebarDashboard._visible)) || (rightHost && (rightHost.isOpen || rightHost._visible))
+    readonly property bool hasAnySidebarOpen: (sidebarQuickNote && (sidebarQuickNote.isOpen || sidebarQuickNote._visible)) || (rightHost && (rightHost.isOpen || rightHost._visible))
     readonly property bool hasAnyDrawerOpen: bottomDrawer && (bottomDrawer.isOpen || bottomDrawer._visible)
     readonly property bool hasAnyPanelOpen: hasAnyDrawerOpen || hasAnySidebarOpen
     readonly property bool isConvexCenterOpen: SettingsService.barConvexMode && (AppState.isWidgetOpen("music") || AppState.isWidgetOpen("sysmon") || AppState.isWidgetOpen("islandOverview"))
@@ -33,12 +33,12 @@ Item {
         }
     }
 
-    // Left Sidebar: Dashboard
-    Dashboard {
-        id: sidebarDashboard
+    // Left Sidebar: Quick Note
+    QuickNote {
+        id: sidebarQuickNote
 
         anchors.fill: parent
-        isOpen: AppState.isWidgetOpen("dashboard")
+        isOpen: AppState.isWidgetOpen("quicknote")
     }
 
     // Unified Right Sidebar: Control Center, Notification Center & System Tray

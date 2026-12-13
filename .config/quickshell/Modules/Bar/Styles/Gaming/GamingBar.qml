@@ -98,7 +98,7 @@ Item {
         anchors.centerIn: parent
         height: Constants.size2Xl + 4
         width: Math.max(70, clockContent.implicitWidth + 24)
-        color: AppState.isWidgetOpen("dashboard") ? Theme.bgAccent : (clockMouse.containsMouse ? Theme.bgTertiary : Theme.bgSecondary)
+        color: AppState.isWidgetOpen("quicknote") ? Theme.bgAccent : (clockMouse.containsMouse ? Theme.bgTertiary : Theme.bgSecondary)
         radius: 0
         border.width: 1
         border.color: Theme.border
@@ -110,7 +110,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
             hoverEnabled: true
             onClicked: {
-                AppState.toggleWidget("dashboard");
+                AppState.toggleWidget("quicknote");
             }
         }
 

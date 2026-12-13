@@ -27,7 +27,6 @@ import qs.Modules.Settings.WifiSettings
 import qs.Modules.Settings.WindowSettings
 import qs.Modules.Settings.HyprlandTools
 import qs.Modules.Settings.ThemeStudio
-import qs.Modules.Settings.DesktopWidgetsSettings
 
 AppWindow {
     id: root
@@ -37,13 +36,13 @@ AppWindow {
 
     // Index 2 is the single Hyprland page. Index 3 remains an alias for older
     // internal tab references created by previous Veyra versions.
-    property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp, desktopWidgetsComp]
+    property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp]
     property int activeTab: 0
     property string activeCategoryId: "personalization"
     property var lastTabByCategory: ({})
     property bool allGroupsCollapsed: false
     readonly property var defaultExpandedTabs: [0, 1, 2, 17]
-    readonly property var navOrder: [0, 17, 8, 1, 21, 15, 18, 19, 2, 16, 5, 6, 9, 20, 11, 13, 14, 4, 12, 10, 7]
+    readonly property var navOrder: [0, 17, 8, 1, 15, 18, 19, 2, 16, 5, 6, 9, 20, 11, 13, 14, 4, 12, 10, 7]
 
     readonly property var sections: [
         {
@@ -61,8 +60,7 @@ AppWindow {
             label: "Veyra Shell",
             icon: "layers",
             items: [
-                { id: 1, label: "Shell", icon: "bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" },
-                { id: 21, label: "Desktop & Widgets", icon: "widgets", blurb: "Clock, notes & visualizer", keywords: "desktop widgets clock calendar sticky notes visualizer cava waveform edit layout" }
+                { id: 1, label: "Shell", icon: "bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" }
             ]
         },
         {
@@ -110,7 +108,7 @@ AppWindow {
             label: "Apps & Services",
             icon: "apps",
             items: [
-                { id: 4, label: "Integrations & Apps", icon: "apps", blurb: "Weather, GitHub & media", keywords: "weather github music services" },
+                { id: 4, label: "Integrations & Apps", icon: "apps", blurb: "Music player & quotes", keywords: "music player quotes services" },
                 { id: 12, label: "Default Apps", icon: "app-window", blurb: "Browser, terminal & editor", keywords: "browser terminal editor file manager" },
                 { id: 10, label: "Notifications", icon: "bell", blurb: "Popups, DND & history", keywords: "do not disturb popup history" }
             ]
@@ -153,7 +151,7 @@ AppWindow {
         },
         "4": {
             "title": "Integrations & Apps",
-            "subtitle": "Weather service, GitHub status, notifications, and launcher",
+            "subtitle": "Music player and quote integrations",
             "category": "APPS & SERVICES",
             "icon": "apps"
         },
@@ -252,12 +250,6 @@ AppWindow {
             "subtitle": "Output speakers, microphones, and per-application volume",
             "category": "SYSTEM",
             "icon": "volume"
-        },
-        "21": {
-            "title": "Desktop & Widgets",
-            "subtitle": "Clock, calendar, sticky notes, and desktop audio visualizer",
-            "category": "VEYRA SHELL",
-            "icon": "widgets"
         }
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]
@@ -676,14 +668,6 @@ AppWindow {
         AudioSettings {
             anchors.fill: parent
             windowOpen: root.isOpen
-        }
-    }
-
-    Component {
-        id: desktopWidgetsComp
-
-        DesktopWidgetsSettings {
-            anchors.fill: parent
         }
     }
 

@@ -103,8 +103,8 @@ local layersAnim = veyraPrefs.anim_layers
 if layersAnim == nil then layersAnim = true end
 
 -- Battery-aware eye candy: any `hyprctl reload` on battery (wallpaper change,
--- settings change) would otherwise undo Veyra's eco rules. Keep the spinning
--- border off and blur light while unplugged; full effects return on AC.
+-- settings change) would otherwise undo Veyra's eco rules. Respect Veyra's
+-- `autoBatteryEyeCandy` setting (defaults to true) when unplugged.
 local function onBattery()
     for _, name in ipairs({ "AC", "ACAD", "ADP0", "ADP1", "AC0" }) do
         local f = io.open("/sys/class/power_supply/" .. name .. "/online", "r")
@@ -116,7 +116,20 @@ local function onBattery()
     end
     return false
 end
-if onBattery() then
+local function ecoEyeCandyEnabled()
+    local stateHome = os.getenv("XDG_STATE_HOME")
+    if not stateHome or stateHome == "" then
+        stateHome = home .. "/.local/state"
+    end
+    local f = io.open(stateHome .. "/veyra/settings_prefs.json", "r")
+    if not f then
+        return true
+    end
+    local raw = f:read("*a") or ""
+    f:close()
+    return raw:match('"autoBatteryEyeCandy"%s*:%s*(%a+)') ~= "false"
+end
+if onBattery() and ecoEyeCandyEnabled() then
     borderSpin = false
     hl.config({ decoration = { blur = { passes = 1 } } })
 end

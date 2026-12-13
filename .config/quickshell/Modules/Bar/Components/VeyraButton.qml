@@ -10,7 +10,7 @@ BarButton {
     property int iconSize: Constants.size2Xl + 4
     property bool enableIntervalAnim: true
 
-    widgetId: "dashboard"
+    widgetId: "quicknote"
     implicitWidth: veyra.implicitWidth
     implicitHeight: veyra.implicitHeight
     height: implicitHeight

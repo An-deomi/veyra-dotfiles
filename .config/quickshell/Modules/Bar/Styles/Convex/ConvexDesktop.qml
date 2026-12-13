@@ -177,7 +177,7 @@ PanelWindow {
                     if (item) {
                         item.notificationService = root.notificationService;
                         item.mainPanelWidget = Qt.binding(() => {
-                            return root.convexPanels ? root.convexPanels.dashboardWidget : null;
+                            return root.convexPanels ? root.convexPanels.quickNoteWidget : null;
                         });
                         item.controlCenterWidget = Qt.binding(() => {
                             return root.convexPanels ? root.convexPanels.controlCenterWidget : null;

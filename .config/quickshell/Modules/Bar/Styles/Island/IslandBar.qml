@@ -10,7 +10,7 @@ Item {
     required property var notificationService
     property var mainPanelWidget: null
     readonly property string currentPanel: AppState.activeWidget
-    readonly property bool isHostPanel: SettingsService.barIslandMode && (currentPanel === "islandOverview" || currentPanel === "clock" || currentPanel === "dashboard" || currentPanel === "controlCenter" || currentPanel === "notificationsCenter" || currentPanel === "music" || currentPanel === "launcher" || currentPanel === "clipboard" || currentPanel === "wallpaper" || currentPanel === "screenshot" || currentPanel === "powerMenu" || currentPanel === "sysmon" || currentPanel.indexOf("systemTray_") === 0)
+    readonly property bool isHostPanel: SettingsService.barIslandMode && (currentPanel === "islandOverview" || currentPanel === "clock" || currentPanel === "quicknote" || currentPanel === "controlCenter" || currentPanel === "notificationsCenter" || currentPanel === "music" || currentPanel === "launcher" || currentPanel === "clipboard" || currentPanel === "wallpaper" || currentPanel === "screenshot" || currentPanel === "powerMenu" || currentPanel === "sysmon" || currentPanel.indexOf("systemTray_") === 0)
     // The capsule owns its displayed view while opening/open/closing. AppState
     // still chooses which view to show; activePanelName makes the transition
     // atomic instead of letting a transient AppState change reset the capsule.
@@ -86,7 +86,7 @@ Item {
     readonly property real totalIdleWidth: (leftPill && rightPill) ? Math.max(0, (rightPill.x + rightPill.width) - leftPill.x) : 260
 
     function getTargetPill(panel) {
-        // Left capsule: system monitor. Center capsule: clock, dashboard,
+        // Left capsule: system monitor. Center capsule: clock, quicknote,
         // calendar and other panels. Right capsule: media player.
         if (panel === "sysmon")
             return "left";
@@ -94,7 +94,7 @@ Item {
         if (panel === "music" || (panel === "controlCenter" && controlCenterOnRight))
             return "right";
 
-        if (panel === "dashboard" || (panel && panel.indexOf("systemTray_") === 0))
+        if (panel === "quicknote" || (panel && panel.indexOf("systemTray_") === 0))
             return "center";
 
         if (panel === "islandOverview" || panel === "controlCenter" || panel === "clock" || panel === "launcher" || panel === "clipboard" || panel === "wallpaper" || panel === "notificationsCenter" || panel === "screenshot" || panel === "powerMenu")
@@ -161,7 +161,7 @@ Item {
 
         // ChillPill-style main-capsule state change: if the destination is the
         // same capsule, swap its view in place. Keep its expansion progress and
-        // the other capsules untouched so dashboard -> calendar feels native.
+        // the other capsules untouched so quicknote -> calendar feels native.
         if (isOpen && !isRemoving && currentIslandTarget === target) {
             activePanelName = newPanel;
             AppState.isIslandOpen = true;

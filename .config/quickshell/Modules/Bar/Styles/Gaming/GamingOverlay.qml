@@ -10,7 +10,7 @@ import qs.Core.Services
 import qs.Modules.Bar.Widgets.SystemTray
 import qs.Modules.Clipboard
 import qs.Modules.ControlCenter
-import qs.Modules.Dashboard
+import qs.Modules.QuickNote
 import qs.Modules.Launcher
 import qs.Modules.Music
 import qs.Modules.NotificationCenter
@@ -27,7 +27,7 @@ PanelWindow {
     readonly property int edgeSpacing: 8
     readonly property bool isControlCenter: AppState.isWidgetOpen("controlCenter")
     readonly property bool isNotificationsCenter: AppState.isWidgetOpen("notificationsCenter")
-    readonly property bool isDashboard: AppState.isWidgetOpen("dashboard")
+    readonly property bool isQuickNote: AppState.isWidgetOpen("quicknote")
     readonly property bool isMusic: AppState.isWidgetOpen("music")
     readonly property bool isLauncher: AppState.isWidgetOpen("launcher")
     readonly property bool isClipboard: AppState.isWidgetOpen("clipboard")
@@ -35,8 +35,8 @@ PanelWindow {
     readonly property bool isPowerMenu: AppState.isWidgetOpen("powerMenu")
     readonly property bool isScreenshot: AppState.isWidgetOpen("screenshot")
     readonly property bool isTray: (AppState.activeWidget || "").startsWith("systemTray_")
-    readonly property bool hasAnyOpen: isControlCenter || isNotificationsCenter || isDashboard || isMusic || isLauncher || isClipboard || isWallpaper || isPowerMenu || isScreenshot || isTray
-    readonly property bool needsFocus: isLauncher || isClipboard || isWallpaper || isPowerMenu || isScreenshot
+    readonly property bool hasAnyOpen: isControlCenter || isNotificationsCenter || isQuickNote || isMusic || isLauncher || isClipboard || isWallpaper || isPowerMenu || isScreenshot || isTray
+    readonly property bool needsFocus: isLauncher || isClipboard || isWallpaper || isPowerMenu || isScreenshot || isQuickNote || AppState.textInputActive
     readonly property int activeTrayIndex: {
         let targetId = AppState.activeWidget && AppState.activeWidget.startsWith("systemTray_") ? AppState.activeWidget : "";
         if (targetId && targetId.startsWith("systemTray_")) {
@@ -263,15 +263,15 @@ PanelWindow {
     }
 
     Rectangle {
-        id: dashboardContainer
+        id: quickNoteContainer
 
-        visible: root.isDashboard
+        visible: root.isQuickNote
         enabled: visible
         anchors.top: parent.top
         anchors.topMargin: root.widgetOffset
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(dashboardContent.implicitWidth + 24, root.width - 24)
-        height: Math.min(dashboardContent.implicitHeight + 24, root.height - 48)
+        width: Math.min(quickNoteContent.implicitWidth + 24, root.width - 24)
+        height: Math.min(quickNoteContent.implicitHeight + 24, root.height - 48)
         color: Theme.bg
         radius: 0
         border.width: 1
@@ -282,12 +282,11 @@ PanelWindow {
             acceptedButtons: Qt.AllButtons
         }
 
-        DashboardContent {
-            id: dashboardContent
+        QuickNoteWidget {
+            id: quickNoteContent
 
             anchors.fill: parent
             anchors.margins: 12
-            widget: widgetProxy
         }
 
     }

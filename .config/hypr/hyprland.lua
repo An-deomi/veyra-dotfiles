@@ -6,6 +6,7 @@ require("modules.envs")
 require("modules.keybinds")
 
 -- Optional user shortcuts created by Veyra Keybinds Manager (generated at the root).
+package.loaded["keybinds_custom"] = nil
 local keybindsOk, keybindsErr = pcall(require, "keybinds_custom")
 if not keybindsOk and not tostring(keybindsErr):match("not found") then
     print("[Veyra] keybinds_custom.lua failed to load: " .. tostring(keybindsErr) .. " (ignoring)")
