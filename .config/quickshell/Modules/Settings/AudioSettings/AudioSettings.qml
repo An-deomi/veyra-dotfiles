@@ -63,7 +63,7 @@ Item {
                 icon: "volume"
 
                 headerActions: [
-                    ThemeButton {
+                    VeyraButton {
                         text: "Refresh"
                         implicitHeight: 30
                         onClicked: {

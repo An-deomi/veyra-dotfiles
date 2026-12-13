@@ -1,5 +1,5 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -31,12 +31,13 @@ Item {
         radius: Constants.sizeLg
         color: Theme.bgSecondary
 
-        Item {
+        ClippingRectangle {
             id: imageMaskContainer
 
             anchors.fill: parent
             anchors.margins: cardBorder.border.width
-            layer.enabled: true
+            radius: Math.max(0, Constants.sizeLg - cardBorder.border.width)
+            color: "transparent"
 
             Image {
                 id: thumbImg
@@ -82,16 +83,6 @@ Item {
                         color: Qt.rgba(0, 0, 0, 0.85)
                     }
 
-                }
-
-            }
-
-            layer.effect: OpacityMask {
-
-                maskSource: Rectangle {
-                    width: imageMaskContainer.width
-                    height: imageMaskContainer.height
-                    radius: Math.max(0, Constants.sizeLg - cardBorder.border.width)
                 }
 
             }

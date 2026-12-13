@@ -47,12 +47,12 @@ AppContainer {
             + "  ·  " + (HyprlandService.enableAnimations ? "Animations on" : "Animations off")
 
         headerActions: [
-            ThemeButton {
+            VeyraButton {
                 text: "Reload Hyprland"
                 enabled: HyprlandService.hyprPrefsLoaded
                 onClicked: HyprlandService.reloadCompositor()
             },
-            ThemeButton {
+            VeyraButton {
                 text: "Refresh"
                 enabled: HyprlandService.hyprPrefsLoaded
                 onClicked: HyprlandService.reloadHyprPrefs()

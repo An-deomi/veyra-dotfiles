@@ -196,7 +196,7 @@ ColumnLayout {
             icon: "keyboard"
 
             headerActions: [
-                ThemeButton {
+                VeyraButton {
                     visible: keybindsRoot.searchText.trim() !== "" || keybindsRoot.filterMode !== "all"
                     text: "Clear filters"
                     onClicked: {
@@ -204,8 +204,8 @@ ColumnLayout {
                         keybindsRoot.filterMode = "all";
                     }
                 },
-                ThemeButton {
-                    primary: true
+                VeyraButton {
+                    variant: "primary"
                     text: "+ Add Shortcut"
                     onClicked: keybindsRoot.openNewShortcut()
                 }

@@ -132,7 +132,7 @@ AppContainer {
                 wrapMode: Text.WordWrap
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: "Refresh"
                 enabled: !root.busy && !listProcess.running
                 onClicked: root.reloadEntries()
@@ -251,7 +251,7 @@ AppContainer {
                             }
                         }
 
-                        ThemeButton {
+                        VeyraButton {
                             Layout.alignment: Qt.AlignVCenter
                             text: entryRoot.appEnabled ? "Disable" : "Enable"
                             enabled: !root.busy

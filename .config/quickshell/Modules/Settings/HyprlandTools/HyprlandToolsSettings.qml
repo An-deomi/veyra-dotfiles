@@ -205,7 +205,7 @@ AppContainer {
                 customSize: Constants.sizeXs + 1
                 elide: Text.ElideRight
             }
-            ThemeButton {
+            VeyraButton {
                 text: "Refresh"
                 onClicked: root.refreshMonitors()
             }
@@ -221,10 +221,12 @@ AppContainer {
             onActivated: (index) => root.selectedMonitorIndex = index
         }
 
-        ThemedTextField {
+        VeyraTextField {
             id: monitorPositionField
+            Layout.fillWidth: true
             label: "Position"
             placeholderText: "auto or 0x0"
+            showSubmitHint: true
             enabled: !!root.selectedMonitor
             Component.onCompleted: root.syncMonitorPositionField()
             onEditingFinished: root.updateSelectedMonitor("position", text.trim() || "auto")
@@ -284,7 +286,7 @@ AppContainer {
             icon: "move"
         }
 
-        ThemeButton {
+        VeyraButton {
             text: "Apply Display Settings"
             enabled: root.pendingMonitors.length > 0
             Layout.alignment: Qt.AlignRight
@@ -348,12 +350,12 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
 
-            ThemeButton {
+            VeyraButton {
                 text: "Refresh Windows"
                 onClicked: root.refreshOpenClients()
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: "Also Fill Title"
                 visible: root.selectedClientIndex >= 0
                     && root.selectedClientIndex < root.openClients.length
@@ -374,13 +376,15 @@ AppContainer {
             }
         }
 
-        ThemedTextField {
+        VeyraTextField {
             id: ruleClassField
+            Layout.fillWidth: true
             label: "Application class / app ID"
             placeholderText: "firefox, kitty, org.kde.dolphin"
         }
-        ThemedTextField {
+        VeyraTextField {
             id: ruleTitleField
+            Layout.fillWidth: true
             label: "Window title (optional)"
             placeholderText: "Settings, Picture-in-Picture"
         }
@@ -412,13 +416,15 @@ AppContainer {
             suffix: "%"
             onMoved: (value) => root.ruleOpacity = value / 100
         }
-        ThemedTextField {
+        VeyraTextField {
             id: ruleWorkspaceField
+            Layout.fillWidth: true
             label: "Workspace (optional)"
             placeholderText: "e.g. 3 or name:work"
         }
-        ThemedTextField {
+        VeyraTextField {
             id: ruleMonitorField
+            Layout.fillWidth: true
             label: "Target monitor (optional)"
             placeholderText: "e.g. DP-1 or eDP-1"
         }
@@ -473,11 +479,11 @@ AppContainer {
 
         RowLayout {
             Layout.fillWidth: true
-            ThemeButton {
+            VeyraButton {
                 text: root.editingRuleIndex >= 0 ? "Update Rule" : "Add Rule"
                 onClicked: root.addWindowRule()
             }
-            ThemeButton {
+            VeyraButton {
                 text: "Cancel Edit"
                 visible: root.editingRuleIndex >= 0
                 onClicked: {
@@ -500,7 +506,7 @@ AppContainer {
                     ruleMonitorField.text = "";
                 }
             }
-            ThemeButton {
+            VeyraButton {
                 text: "Save Rules"
                 enabled: root.customRules.length >= 0
                 onClicked: root.saveWindowRules()
@@ -545,11 +551,11 @@ AppContainer {
                             elide: Text.ElideRight
                         }
                     }
-                    ThemeButton {
+                    VeyraButton {
                         text: "Edit"
                         onClicked: root.editWindowRule(index)
                     }
-                    ThemeButton {
+                    VeyraButton {
                         text: "Remove"
                         onClicked: root.removeWindowRule(index)
                     }

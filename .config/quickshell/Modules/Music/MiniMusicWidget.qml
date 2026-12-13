@@ -1,10 +1,10 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -46,30 +46,21 @@ Item {
                 Layout.preferredHeight: root.artSize
                 Layout.alignment: Qt.AlignHCenter
 
-                Image {
-                    id: artImage
-
-                    anchors.fill: parent
-                    source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
-                    fillMode: Image.PreserveAspectCrop
-                    mipmap: true
-                    asynchronous: true
-                    visible: false
-                }
-
-                Rectangle {
-                    id: artMask
-
+                ClippingRectangle {
                     anchors.fill: parent
                     radius: Constants.sizeLg
-                    visible: false
-                }
+                    color: "transparent"
 
-                OpacityMask {
-                    anchors.fill: parent
-                    source: artImage
-                    maskSource: artMask
-                    visible: artImage.status === Image.Ready && MprisService.activePlayer !== null
+                    Image {
+                        id: artImage
+
+                        anchors.fill: parent
+                        source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
+                        fillMode: Image.PreserveAspectCrop
+                        mipmap: true
+                        asynchronous: true
+                        visible: status === Image.Ready && MprisService.activePlayer !== null
+                    }
                 }
 
                 Rectangle {
@@ -215,8 +206,17 @@ Item {
                 }
 
                 // CAVA VISUALIZER BOTTOM
-                MusicCavaBars {
+                CavaBars {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 18
+                    Layout.topMargin: Tokens.space3Xs
                     cavaData: root.cavaData
+                    barCount: 28
+                    barWidth: 3
+                    spacing: Tokens.space3Xs
+                    maxBarHeight: 18
+                    minBarHeight: Tokens.space3Xs
+                    useGradient: true
                 }
 
             }

@@ -1,4 +1,3 @@
-import Qt5Compat.GraphicalEffects as GE
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -146,6 +145,22 @@ Item {
         readonly property real cy: height / 2
         readonly property real dx: Math.cos(root.borderAngle) * cx
         readonly property real dy: Math.sin(root.borderAngle) * cy
+        readonly property LinearGradient borderGrad: LinearGradient {
+            x1: borderShape.cx - borderShape.dx
+            y1: borderShape.cy - borderShape.dy
+            x2: borderShape.cx + borderShape.dx
+            y2: borderShape.cy + borderShape.dy
+
+            GradientStop {
+                position: 0.0
+                color: Theme.accent
+            }
+
+            GradientStop {
+                position: 1.0
+                color: Theme.accentComplementary
+            }
+        }
 
         anchors.top: parent.top
         anchors.left: parent.left
@@ -153,35 +168,17 @@ Item {
         height: parent.height + 6
         visible: root.borderWidth > 0
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: root.useGradientBorder && root.borderWidth > 0
-        layer.smooth: true
-        layer.samples: 4
 
         ShapePath {
             strokeWidth: root.borderWidth
             strokeColor: root.borderColor
+            strokeGradient: root.useGradientBorder ? borderShape.borderGrad : null
             fillColor: "transparent"
             capStyle: ShapePath.FlatCap
             joinStyle: ShapePath.RoundJoin
 
             PathSvg {
                 path: root.getBorderPath(root.width, root.height, root.leftW, root.centerX, root.centerW, root.rightW, root.topBezel, root.flareWidth, root.flareHeight, root.bottomRadius, root.centerHeight, root.baseHeight, root.centerBottomRadius)
-            }
-        }
-
-        layer.effect: GE.LinearGradient {
-            start: Qt.point(borderShape.cx - borderShape.dx, borderShape.cy - borderShape.dy)
-            end: Qt.point(borderShape.cx + borderShape.dx, borderShape.cy + borderShape.dy)
-            gradient: Gradient {
-                GradientStop {
-                    position: 0.0
-                    color: Theme.accent
-                }
-
-                GradientStop {
-                    position: 1.0
-                    color: Theme.accentComplementary
-                }
             }
         }
     }

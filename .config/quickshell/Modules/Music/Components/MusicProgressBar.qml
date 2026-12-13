@@ -1,6 +1,6 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
 import qs.Core
@@ -110,7 +110,15 @@ ColumnLayout {
             color: Theme.accent
             visible: MprisService.activePlayer !== null
             scale: progressArea.currentProgress > 0.001 ? 1 : 0
-            layer.enabled: progressArea.isInteractive
+
+            RectangularShadow {
+                z: -1
+                anchors.fill: parent
+                visible: progressArea.isInteractive
+                radius: parent.radius
+                blur: Constants.size2Xs + 2
+                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.4)
+            }
 
             Behavior on width {
                 NumberAnimation {
@@ -136,14 +144,6 @@ ColumnLayout {
                     easing.type: Easing.Linear
                 }
 
-            }
-
-            layer.effect: DropShadow {
-                transparentBorder: true
-                color: Theme.accent
-                radius: Constants.size2Xs + 2
-                samples: 13
-                opacity: 0.4
             }
 
         }

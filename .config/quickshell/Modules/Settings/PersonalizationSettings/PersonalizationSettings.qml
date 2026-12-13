@@ -357,8 +357,8 @@ AppContainer {
             icon: "font"
 
             headerActions: [
-                ThemeButton {
-                    primary: true
+                VeyraButton {
+                    variant: "primary"
                     text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
                     enabled: !appThemeRefreshProcess.running
                     onClicked: appearanceRoot.refreshAppThemes()
@@ -548,7 +548,7 @@ AppContainer {
                     wrapMode: Text.WordWrap
                 }
 
-                ThemeButton {
+                VeyraButton {
                     text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
                     enabled: !appThemeRefreshProcess.running
                     onClicked: appearanceRoot.refreshAppThemes()
@@ -857,7 +857,7 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeXs
 
-            ThemedTextField {
+            VeyraTextField {
                 id: customTemplateSourceField
                 Layout.fillWidth: true
                 enabled: !customTemplateActionProcess.running
@@ -865,13 +865,13 @@ AppContainer {
                 showSubmitHint: false
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: "File"
                 enabled: !customTemplateActionProcess.running
                 onClicked: customTemplateFileDialog.open()
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: "Folder"
                 enabled: !customTemplateActionProcess.running
                 onClicked: customTemplateFolderDialog.open()
@@ -882,7 +882,7 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeXs
 
-            ThemedTextField {
+            VeyraTextField {
                 id: customTemplateNameField
                 Layout.fillWidth: true
                 enabled: !customTemplateActionProcess.running
@@ -890,7 +890,7 @@ AppContainer {
                 showSubmitHint: false
             }
 
-            ThemedTextField {
+            VeyraTextField {
                 id: customTemplateOutputField
                 Layout.fillWidth: true
                 enabled: !customTemplateActionProcess.running
@@ -912,8 +912,8 @@ AppContainer {
                 Accessible.name: "Importing custom template"
             }
 
-            ThemeButton {
-                primary: true
+            VeyraButton {
+                variant: "primary"
                 text: customTemplateActionProcess.running && appearanceRoot.customTemplateActionMode === "import"
                     ? (customTemplateSourceField.text.trim().startsWith("http") ? "Downloading…" : "Importing…")
                     : "Import Template"
@@ -964,19 +964,19 @@ AppContainer {
                             onToggled: (checked) => appearanceRoot.setCustomTemplateEnabled(templateId, checked)
                         }
 
-                        ThemeButton {
+                        VeyraButton {
                             text: "Preview"
                             enabled: !customTemplateActionProcess.running
                             onClicked: appearanceRoot.previewCustomTemplate(templateId)
                         }
 
-                        ThemeButton {
+                        VeyraButton {
                             text: "Restore"
                             enabled: !customTemplateActionProcess.running
                             onClicked: appearanceRoot.restoreCustomTemplate(templateId)
                         }
 
-                        ThemeButton {
+                        VeyraButton {
                             text: "Remove"
                             enabled: !customTemplateActionProcess.running
                             onClicked: appearanceRoot.removeCustomTemplate(templateId)

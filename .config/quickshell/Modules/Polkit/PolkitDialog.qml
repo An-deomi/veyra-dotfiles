@@ -1,7 +1,7 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Services.Polkit
 import qs.Core
@@ -399,7 +399,7 @@ Scope {
                         color: Theme.opaqueBg
                     }
 
-                    Rectangle {
+                    ClippingRectangle {
                         id: avatarInner
 
                         anchors.centerIn: parent
@@ -407,7 +407,6 @@ Scope {
                         height: 78
                         radius: width / 2
                         color: Theme.bgAccent
-                        clip: true
 
                         Image {
                             id: faceImage
@@ -418,15 +417,6 @@ Scope {
                             mipmap: true
                             visible: status === Image.Ready
                             asynchronous: true
-                            layer.enabled: true
-
-                            layer.effect: OpacityMask {
-                                maskSource: Rectangle {
-                                    width: avatarInner.width
-                                    height: avatarInner.height
-                                    radius: avatarInner.radius
-                                }
-                            }
                         }
 
                         ThemedText {

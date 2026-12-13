@@ -898,7 +898,7 @@ AppContainer {
             onToggled: (checked) => SettingsService.clockWeatherEnabled = checked
         }
 
-        ThemedTextField {
+        VeyraTextField {
             id: weatherLocationField
             visible: SettingsService.clockWeatherEnabled
             Layout.fillWidth: true

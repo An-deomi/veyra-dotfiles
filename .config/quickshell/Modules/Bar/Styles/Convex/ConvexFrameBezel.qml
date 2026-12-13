@@ -1,4 +1,3 @@
-import Qt5Compat.GraphicalEffects as GE
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -207,38 +206,36 @@ Item {
         readonly property real cy: height / 2
         readonly property real dx: Math.cos(root.borderAngle) * cx
         readonly property real dy: Math.sin(root.borderAngle) * cy
+        readonly property LinearGradient borderGrad: LinearGradient {
+            x1: unifiedBorderShape.cx - unifiedBorderShape.dx
+            y1: unifiedBorderShape.cy - unifiedBorderShape.dy
+            x2: unifiedBorderShape.cx + unifiedBorderShape.dx
+            y2: unifiedBorderShape.cy + unifiedBorderShape.dy
+
+            GradientStop {
+                position: 0.0
+                color: Theme.accent
+            }
+
+            GradientStop {
+                position: 1.0
+                color: Theme.accentComplementary
+            }
+        }
 
         anchors.fill: parent
         visible: root.borderActive && SettingsService.convexBorderWidth > 0
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: root.useGradientBorder && visible
-        layer.smooth: true
-        layer.samples: 4
 
         ShapePath {
             strokeWidth: root.borderActive ? SettingsService.convexBorderWidth : 0
             strokeColor: root.borderStrokeColor
+            strokeGradient: root.useGradientBorder ? unifiedBorderShape.borderGrad : null
             fillColor: "transparent"
             joinStyle: ShapePath.RoundJoin
 
             PathSvg {
                 path: root.getUnifiedBorderPath()
-            }
-        }
-
-        layer.effect: GE.LinearGradient {
-            start: Qt.point(unifiedBorderShape.cx - unifiedBorderShape.dx, unifiedBorderShape.cy - unifiedBorderShape.dy)
-            end: Qt.point(unifiedBorderShape.cx + unifiedBorderShape.dx, unifiedBorderShape.cy + unifiedBorderShape.dy)
-            gradient: Gradient {
-                GradientStop {
-                    position: 0.0
-                    color: Theme.accent
-                }
-
-                GradientStop {
-                    position: 1.0
-                    color: Theme.accentComplementary
-                }
             }
         }
     }

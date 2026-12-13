@@ -1,6 +1,6 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 
@@ -60,7 +60,7 @@ Item {
         isCircle: false
     }
 
-    Rectangle {
+    ClippingRectangle {
         id: imageBg
 
         anchors.fill: parent
@@ -80,18 +80,6 @@ Item {
                     root.primaryImageFailed = true;
             }
             sourceSize: Qt.size(root.width > 0 ? root.width : root.iconSize, root.height > 0 ? root.height : root.iconSize)
-            layer.enabled: true
-
-            layer.effect: OpacityMask {
-
-                maskSource: Rectangle {
-                    width: root.width > 0 ? root.width : root.iconSize
-                    height: root.height > 0 ? root.height : root.iconSize
-                    radius: Constants.sizeXs
-                }
-
-            }
-
         }
 
     }

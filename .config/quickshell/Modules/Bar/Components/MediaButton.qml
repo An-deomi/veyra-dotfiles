@@ -89,7 +89,7 @@ Rectangle {
         anchors.centerIn: parent
         spacing: Constants.size2Xs
 
-        MiniCavaBars {
+        CavaBars {
             id: visualizerRow
 
             visible: SettingsService.barMediaVisualizerEnabled && root.hasMedia

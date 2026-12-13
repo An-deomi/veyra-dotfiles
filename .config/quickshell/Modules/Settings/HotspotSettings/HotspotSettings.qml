@@ -40,7 +40,7 @@ Item {
                 icon: "network"
 
                 headerActions: [
-                    ThemeButton {
+                    VeyraButton {
                         text: "Refresh"
                         implicitHeight: 30
                         onClicked: hotspotPage.refreshSnapshot(true)

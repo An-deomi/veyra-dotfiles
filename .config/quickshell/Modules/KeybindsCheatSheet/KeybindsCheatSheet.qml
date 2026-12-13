@@ -7,7 +7,6 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Windows
 import qs.Modules.KeybindsCheatSheet.Components
-import qs.Modules.Settings.Components
 
 AppWindow {
     id: root
@@ -713,14 +712,14 @@ AppWindow {
 
                 Item { Layout.fillWidth: true }
 
-                ThemeButton {
+                VeyraButton {
                     text: "Cancel"
                     onClicked: deleteDialog.reject()
                 }
 
-                ThemeButton {
+                VeyraButton {
                     text: "Remove"
-                    primary: true
+                    variant: "primary"
                     onClicked: root.deleteShortcut(root.pendingDeleteId)
                 }
             }
@@ -769,14 +768,14 @@ AppWindow {
 
                 Item { Layout.fillWidth: true }
 
-                ThemeButton {
+                VeyraButton {
                     text: "Cancel"
                     onClicked: resetAllDialog.reject()
                 }
 
-                ThemeButton {
+                VeyraButton {
                     text: "Reset Overrides"
-                    primary: true
+                    variant: "primary"
                     onClicked: root.resetAllOverrides()
                 }
             }

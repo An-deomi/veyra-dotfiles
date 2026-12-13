@@ -323,14 +323,14 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
 
-            ThemeButton {
+            VeyraButton {
                 Layout.fillWidth: true
                 text: root.hypridleBusy ? "Applying…" : "Apply & Restart Hypridle"
                 enabled: !root.hypridleBusy && (root.hypridleHasLock || root.hypridleHasScreenOff || root.hypridleHasSuspend)
                 onClicked: root.applyHypridleConfig()
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: "Rescan"
                 enabled: !root.hypridleBusy && !hypridleStatusProcess.running && !hypridleApplyProcess.running
                 onClicked: root.loadHypridleConfig()

@@ -1,10 +1,11 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Shapes
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
-import qs.Modules.Bar.Components
 
 ColumnLayout {
     id: root
@@ -23,13 +24,80 @@ ColumnLayout {
 
     spacing: clockStyle === "minimal" ? Constants.sizeSm : Constants.sizeMd
 
+    component GradientClockText: Item {
+        id: gRoot
+
+        property string text: ""
+        property int customSize: 48
+        property int fontWeight: Font.DemiBold
+        property color startColor: Theme.fg
+        property color endColor: Theme.accent
+
+        implicitWidth: gText.implicitWidth
+        implicitHeight: gText.implicitHeight
+        baselineOffset: gText.baselineOffset
+
+        ThemedText {
+            id: gText
+
+            text: gRoot.text
+            customSize: gRoot.customSize
+            font.weight: gRoot.fontWeight
+            color: "#ffffff"
+            visible: false
+            layer.enabled: gRoot.visible
+        }
+
+        Shape {
+            id: gFill
+
+            anchors.fill: parent
+            visible: false
+            layer.enabled: gRoot.visible
+
+            ShapePath {
+                strokeWidth: -1
+
+                fillGradient: LinearGradient {
+                    x1: 0
+                    y1: 0
+                    x2: gRoot.width
+                    y2: gRoot.height
+
+                    GradientStop {
+                        position: 0.0
+                        color: gRoot.startColor
+                    }
+
+                    GradientStop {
+                        position: 1.0
+                        color: gRoot.endColor
+                    }
+                }
+
+                PathMove { x: 0; y: 0 }
+                PathLine { x: gRoot.width; y: 0 }
+                PathLine { x: gRoot.width; y: gRoot.height }
+                PathLine { x: 0; y: gRoot.height }
+                PathLine { x: 0; y: 0 }
+            }
+        }
+
+        MultiEffect {
+            anchors.fill: parent
+            source: gFill
+            maskEnabled: true
+            maskSource: gText
+        }
+    }
+
     // Main Clock Display with contrast styling and settings respect
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
         visible: SettingsService.lockScreenShowClock && !root.isStackedClock
         spacing: Constants.sizeXs
 
-        ThemedText {
+        GradientClockText {
             id: hoursText
 
             text: {
@@ -41,17 +109,9 @@ ColumnLayout {
                 return h.toString().padStart(2, "0");
             }
             customSize: root.mainClockSize
-            font.weight: root.clockFontWeight
-            color: root.contrastText
-            layer.enabled: true
-            layer.effect: LinearGradient {
-                start: Qt.point(0, 0)
-                end: Qt.point(hoursText.width, hoursText.height)
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: root.contrastText }
-                    GradientStop { position: 1.0; color: Theme.accent }
-                }
-            }
+            fontWeight: root.clockFontWeight
+            startColor: root.contrastText
+            endColor: Theme.accent
         }
 
         ThemedText {
@@ -83,22 +143,14 @@ ColumnLayout {
 
         }
 
-        ThemedText {
+        GradientClockText {
             id: minutesText
 
             text: Qt.formatTime(SystemInfoService.currentTime, "mm")
             customSize: root.mainClockSize
-            font.weight: root.clockFontWeight
-            color: Theme.accent
-            layer.enabled: true
-            layer.effect: LinearGradient {
-                start: Qt.point(0, 0)
-                end: Qt.point(minutesText.width, minutesText.height)
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Theme.accent }
-                    GradientStop { position: 1.0; color: Theme.accentComplementary }
-                }
-            }
+            fontWeight: root.clockFontWeight
+            startColor: Theme.accent
+            endColor: Theme.accentComplementary
         }
 
         ThemedText {
@@ -128,7 +180,7 @@ ColumnLayout {
         visible: SettingsService.lockScreenShowClock && root.isStackedClock
         spacing: -Constants.sizeSm
 
-        ThemedText {
+        GradientClockText {
             id: stackedHoursText
 
             Layout.alignment: Qt.AlignHCenter
@@ -141,36 +193,20 @@ ColumnLayout {
                 return h.toString().padStart(2, "0");
             }
             customSize: root.mainClockSize
-            font.weight: root.clockFontWeight
-            color: root.contrastText
-            layer.enabled: true
-            layer.effect: LinearGradient {
-                start: Qt.point(0, 0)
-                end: Qt.point(stackedHoursText.width, stackedHoursText.height)
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: root.contrastText }
-                    GradientStop { position: 1.0; color: Theme.accent }
-                }
-            }
+            fontWeight: root.clockFontWeight
+            startColor: root.contrastText
+            endColor: Theme.accent
         }
 
-        ThemedText {
+        GradientClockText {
             id: stackedMinutesText
 
             Layout.alignment: Qt.AlignHCenter
             text: Qt.formatTime(SystemInfoService.currentTime, "mm")
             customSize: root.mainClockSize
-            font.weight: root.clockFontWeight
-            color: Theme.accent
-            layer.enabled: true
-            layer.effect: LinearGradient {
-                start: Qt.point(0, 0)
-                end: Qt.point(stackedMinutesText.width, stackedMinutesText.height)
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Theme.accent }
-                    GradientStop { position: 1.0; color: Theme.accentComplementary }
-                }
-            }
+            fontWeight: root.clockFontWeight
+            startColor: Theme.accent
+            endColor: Theme.accentComplementary
         }
 
         RowLayout {
@@ -311,10 +347,12 @@ ColumnLayout {
                 anchors.centerIn: parent
                 spacing: Constants.sizeSm
 
-                Item {
+                ClippingRectangle {
                     Layout.preferredWidth: 22
                     Layout.preferredHeight: 22
                     Layout.alignment: Qt.AlignVCenter
+                    radius: width / 2
+                    color: "transparent"
                     visible: lockArtImg.status === Image.Ready && (lockArtImg.source + "").trim() !== ""
 
                     Image {
@@ -325,26 +363,11 @@ ColumnLayout {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         mipmap: true
-                        visible: false
-                    }
-
-                    Rectangle {
-                        id: lockArtMask
-
-                        anchors.fill: parent
-                        radius: width / 2
-                        visible: false
-                    }
-
-                    OpacityMask {
-                        anchors.fill: parent
-                        source: lockArtImg
-                        maskSource: lockArtMask
                     }
 
                 }
 
-                MiniCavaBars {
+                CavaBars {
                     Layout.alignment: Qt.AlignVCenter
                     barColor: Theme.accent
                     maxBarHeight: Constants.sizeSm

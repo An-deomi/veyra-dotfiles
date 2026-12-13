@@ -1,44 +1,117 @@
 import QtQuick
 import QtQuick.Controls
 import qs.Core
+import qs.Core.Components
 import qs.Core.Services
 
-// Shared Veyra input styling. Callers can still override background, sizing,
-// padding, font, and echoMode when a specialized layout needs it.
+// Shared Veyra input primitive. Supports optional label, password visibility
+// toggle, submit check button, and full background/sizing customization.
 TextField {
     id: control
 
-    property real cornerRadius: Constants.sizeSm
+    property string label: ""
+    property int customSize: 0
+    property real cornerRadius: Tokens.radiusMd
+    property bool isPassword: false
+    property bool revealPassword: false
+    property bool showSubmitHint: false
+    property string _savedText: ""
+    readonly property TextField textField: control
+    readonly property bool _showCheck: showSubmitHint && activeFocus && text !== _savedText
+    readonly property int _trailingCount: (isPassword ? 1 : 0) + (_showCheck ? 1 : 0)
 
-    font.family: Constants.fontFamily
-    font.pixelSize: Math.round(Constants.sizeMd * SettingsService.fontScale)
-    color: Theme.fg
-    placeholderTextColor: Theme.muted
-    selectionColor: Theme.accent
-    selectedTextColor: Theme.isDark ? Theme.opaqueBg : Theme.fg
+    font.family: Tokens.fontFamily
+    font.pixelSize: customSize > 0 ? Math.round(customSize * SettingsService.fontScale) : Tokens.fontBody
+    color: Tokens.textPrimary
+    placeholderTextColor: Tokens.textMuted
+    selectionColor: Tokens.accent
+    selectedTextColor: Theme.isDark ? Tokens.surface0 : Tokens.textPrimary
     selectByMouse: true
+    verticalAlignment: TextInput.AlignVCenter
+    echoMode: (isPassword && !revealPassword) ? TextInput.Password : TextInput.Normal
 
-    leftPadding: Constants.sizeMd
-    rightPadding: Constants.sizeMd
-    topPadding: Constants.size2Xs
-    bottomPadding: Constants.size2Xs
-    implicitHeight: Constants.size4Xl + 2
+    topInset: label !== "" ? labelText.implicitHeight + Tokens.spaceXs : 0
+    leftPadding: Tokens.spaceMd
+    rightPadding: _trailingCount > 0
+        ? (Tokens.spaceSm + _trailingCount * 28 + (_trailingCount - 1) * Tokens.space2Xs)
+        : Tokens.spaceMd
+    topPadding: topInset + Tokens.space2Xs
+    bottomPadding: Tokens.space2Xs
+    implicitHeight: topInset + 38
+
+    onActiveFocusChanged: {
+        if (activeFocus)
+            _savedText = text;
+    }
+    onEditingFinished: {
+        _savedText = text;
+    }
+
+    ThemedText {
+        id: labelText
+
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        text: control.label
+        font.weight: Font.DemiBold
+        color: Tokens.textPrimary
+        visible: control.label !== ""
+        customSize: control.customSize > 0 ? control.customSize : Constants.sizeSm
+        elide: Text.ElideRight
+    }
+
+    Row {
+        id: trailingRow
+
+        anchors.right: parent.right
+        anchors.rightMargin: Tokens.spaceXs
+        y: control.topInset + Math.round((control.height - control.topInset - height) / 2)
+        spacing: Tokens.space2Xs
+        visible: control._trailingCount > 0
+
+        SvgIconButton {
+            icon: control.revealPassword ? "eye-off" : "eye"
+            iconColor: control.revealPassword ? Tokens.accent : Tokens.textMuted
+            hoverColor: Tokens.accent
+            flat: true
+            iconSize: Constants.sizeMd
+            padding: Tokens.space2Xs
+            visible: control.isPassword
+            onClicked: control.revealPassword = !control.revealPassword
+        }
+
+        SvgIconButton {
+            icon: "check"
+            iconColor: Tokens.accent
+            hoverColor: Tokens.textPrimary
+            flat: true
+            iconSize: Constants.sizeMd
+            padding: Tokens.space2Xs
+            visible: control._showCheck
+            onClicked: {
+                control.focus = false;
+                control.editingFinished();
+            }
+        }
+    }
 
     background: Rectangle {
         radius: control.cornerRadius
         color: !control.enabled
-            ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.34)
-            : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b,
-                control.activeFocus ? (Theme.isDark ? 0.84 : 0.92) : (Theme.isDark ? 0.68 : 0.82))
-        border.width: control.activeFocus ? 1.6 : 1
-        border.color: control.activeFocus ? Theme.accent : (control.hovered ? Theme.muted : Theme.border)
+            ? Qt.rgba(Tokens.surface2.r, Tokens.surface2.g, Tokens.surface2.b, 0.5)
+            : (control.activeFocus ? Tokens.surface1 : Tokens.surface2)
+        border.width: control.activeFocus ? Chrome.focusRingWidth : Chrome.borderWidth
+        border.color: control.activeFocus
+            ? Tokens.focusRing
+            : (control.hovered ? Tokens.textMuted : Tokens.borderSubtle)
 
         Behavior on border.color {
-            ColorAnimation { duration: Constants.animFast }
+            ColorAnimation { duration: Tokens.animFast }
         }
 
         Behavior on color {
-            ColorAnimation { duration: Constants.animFast }
+            ColorAnimation { duration: Tokens.animFast }
         }
     }
 }

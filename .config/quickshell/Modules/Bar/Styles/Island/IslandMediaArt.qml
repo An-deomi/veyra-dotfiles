@@ -1,9 +1,8 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
-import qs.Modules.Bar.Components
 
 Item {
     id: root
@@ -28,30 +27,21 @@ Item {
         // The idle shortcut icon is centered on the full capsule below.
         visible: root.showMedia && root.hasPlayingMedia
 
-        Image {
-            id: artImage
-
-            anchors.fill: parent
-            source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
-            fillMode: Image.PreserveAspectCrop
-            mipmap: true
-            asynchronous: true
-            visible: false
-        }
-
-        Rectangle {
-            id: artMask
-
+        ClippingRectangle {
             anchors.fill: parent
             radius: width / 2
-            visible: false
-        }
+            color: "transparent"
 
-        OpacityMask {
-            anchors.fill: parent
-            source: artImage
-            maskSource: artMask
-            visible: artImage.status === Image.Ready && (artImage.source + "").trim() !== ""
+            Image {
+                id: artImage
+
+                anchors.fill: parent
+                source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
+                fillMode: Image.PreserveAspectCrop
+                mipmap: true
+                asynchronous: true
+                visible: status === Image.Ready && (source + "").trim() !== ""
+            }
         }
 
         SvgIcon {
@@ -77,7 +67,7 @@ Item {
     }
 
     // Mini Equalizer Bars (Dynamic Island style)
-    MiniCavaBars {
+    CavaBars {
         id: visualizerRow
 
         anchors.left: mediaArtBox.right

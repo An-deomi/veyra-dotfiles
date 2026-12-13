@@ -18,7 +18,7 @@ RowLayout {
 
     spacing: 6
 
-    VeyraButton {
+    VeyraLogoButton {
         enableIntervalAnim: root.animateTransitions
         Layout.alignment: Qt.AlignVCenter
     }

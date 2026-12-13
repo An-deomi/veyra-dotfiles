@@ -446,7 +446,7 @@ AppContainer {
         icon: "palette"
 
         headerActions: [
-            ThemeButton {
+            VeyraButton {
                 text: "Regenerate"
                 enabled: WallpaperManager.currentWallpaperPath !== ""
                 onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
@@ -677,7 +677,7 @@ AppContainer {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
 
-            ThemedTextField {
+            VeyraTextField {
                 id: riceProfileNameField
                 Layout.fillWidth: true
                 placeholderText: "Name current rice setup…"
@@ -697,8 +697,8 @@ AppContainer {
                 }
             }
 
-            ThemeButton {
-                primary: true
+            VeyraButton {
+                variant: "primary"
                 text: "Save Profile"
                 enabled: root.riceProfileName.trim() !== "" && !riceProfileActionProcess.running
                 onClicked: root.saveRiceProfile()
@@ -780,13 +780,13 @@ AppContainer {
 
                             Item { Layout.fillWidth: true }
 
-                            ThemeButton {
+                            VeyraButton {
                                 implicitHeight: 30
                                 text: "Apply"
                                 onClicked: root.applyRiceProfile(modelData)
                             }
 
-                            ThemeButton {
+                            VeyraButton {
                                 implicitHeight: 30
                                 visible: !modelData.builtin
                                 text: "Delete"
@@ -896,7 +896,7 @@ AppContainer {
                             }
                         }
 
-                        ThemeButton {
+                        VeyraButton {
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 68
                             implicitHeight: 32
@@ -1001,8 +1001,8 @@ AppContainer {
         RowLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
-            ThemeButton { primary: true; text: "Apply Palette"; onClicked: root.applyDraft() }
-            ThemeButton { text: "Discard Changes"; onClicked: root.syncDraft() }
+            VeyraButton { variant: "primary"; text: "Apply Palette"; onClicked: root.applyDraft() }
+            VeyraButton { text: "Discard Changes"; onClicked: root.syncDraft() }
             Item { Layout.fillWidth: true }
         }
     }
@@ -1016,8 +1016,8 @@ AppContainer {
         RowLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
-            ThemeButton { text: "Import JSON"; onClicked: importPaletteDialog.open() }
-            ThemeButton { text: "Export Current"; onClicked: exportPaletteDialog.open() }
+            VeyraButton { text: "Import JSON"; onClicked: importPaletteDialog.open() }
+            VeyraButton { text: "Export Current"; onClicked: exportPaletteDialog.open() }
             Item { Layout.fillWidth: true }
             ThemedText {
                 text: root.savedPresets.length + " saved"
@@ -1029,7 +1029,7 @@ AppContainer {
         RowLayout {
             Layout.fillWidth: true
             spacing: Constants.sizeSm
-            ThemedTextField {
+            VeyraTextField {
                 id: presetNameField
                 Layout.fillWidth: true
                 placeholderText: "Name this palette…"
@@ -1048,7 +1048,7 @@ AppContainer {
                     }
                 }
             }
-            ThemeButton { primary: true; text: "Save Palette"; enabled: root.presetName.trim() !== "" && !presetActionProcess.running; onClicked: root.savePreset() }
+            VeyraButton { variant: "primary"; text: "Save Palette"; enabled: root.presetName.trim() !== "" && !presetActionProcess.running; onClicked: root.savePreset() }
         }
         GridLayout {
             Layout.fillWidth: true
@@ -1116,13 +1116,13 @@ AppContainer {
                                 elide: Text.ElideRight
                             }
 
-                            ThemeButton {
+                            VeyraButton {
                                 implicitHeight: 30
                                 text: "Apply"
                                 onClicked: root.loadPreset(modelData)
                             }
 
-                            ThemeButton {
+                            VeyraButton {
                                 implicitHeight: 30
                                 text: "Delete"
                                 onClicked: {

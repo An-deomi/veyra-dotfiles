@@ -88,7 +88,7 @@ Item {
                 icon: "wifi"
 
                 headerActions: [
-                    ThemeButton {
+                    VeyraButton {
                         text: "Advanced"
                         implicitHeight: 30
                         onClicked: nmEditorProc.running = true

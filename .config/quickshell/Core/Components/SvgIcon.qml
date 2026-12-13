@@ -1,5 +1,5 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
+import QtQuick.Controls.impl
 import Quickshell
 import qs.Core
 import qs.Core.Services
@@ -35,7 +35,7 @@ Rectangle {
     implicitHeight: flat ? scaledIconSize : scaledIconSize + Constants.sizeLg
     radius: isCircle ? implicitWidth / 2 : Constants.sizeXs
 
-    Image {
+    ColorImage {
         id: iconImage
 
         anchors.centerIn: parent
@@ -67,15 +67,9 @@ Rectangle {
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: true
-        visible: root.useOriginalColors
-    }
-
-    ColorOverlay {
-        anchors.fill: iconImage
-        source: iconImage
-        color: Qt.rgba(root.iconColor.r, root.iconColor.g, root.iconColor.b, 1)
-        opacity: root.iconColor.a
-        visible: !root.useOriginalColors
+        defaultColor: "transparent"
+        color: root.useOriginalColors ? "transparent" : Qt.rgba(root.iconColor.r, root.iconColor.g, root.iconColor.b, 1)
+        opacity: root.useOriginalColors ? 1.0 : root.iconColor.a
     }
 
 }

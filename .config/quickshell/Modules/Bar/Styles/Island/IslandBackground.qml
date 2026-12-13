@@ -1,6 +1,6 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -48,9 +48,6 @@ Item {
         border.width: (SettingsService.islandBorderEnabled && !root.useGradientBorder) ? SettingsService.islandBorderWidth : 0
         border.color: SettingsService.islandBorderColorMode === "subtle" ? Theme.border : Theme.accent
         antialiasing: true
-        layer.enabled: true
-        layer.smooth: true
-        layer.samples: 4
 
         Behavior on color {
             ColorAnimation {
@@ -82,28 +79,31 @@ Item {
 
     }
 
-    Rectangle {
-        id: gradientBorderRect
+    Shape {
+        id: gradientBorderShape
 
+        readonly property real bw: root.useGradientBorder ? SettingsService.islandBorderWidth : 0
         readonly property real cx: width / 2
         readonly property real cy: height / 2
         readonly property real dx: Math.cos(root.borderAngle) * cx
         readonly property real dy: Math.sin(root.borderAngle) * cy
 
         anchors.fill: parent
-        radius: root.radius
-        color: "transparent"
-        border.width: root.useGradientBorder ? SettingsService.islandBorderWidth : 0
-        border.color: Theme.accent
-        antialiasing: true
-        visible: root.useGradientBorder
-        layer.enabled: visible
-        layer.smooth: true
-        layer.samples: 4
-        layer.effect: LinearGradient {
-            start: Qt.point(gradientBorderRect.cx - gradientBorderRect.dx, gradientBorderRect.cy - gradientBorderRect.dy)
-            end: Qt.point(gradientBorderRect.cx + gradientBorderRect.dx, gradientBorderRect.cy + gradientBorderRect.dy)
-            gradient: Gradient {
+        visible: root.useGradientBorder && bw > 0
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: gradientBorderShape.bw
+            strokeColor: "transparent"
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+
+            strokeGradient: LinearGradient {
+                x1: gradientBorderShape.cx - gradientBorderShape.dx
+                y1: gradientBorderShape.cy - gradientBorderShape.dy
+                x2: gradientBorderShape.cx + gradientBorderShape.dx
+                y2: gradientBorderShape.cy + gradientBorderShape.dy
+
                 GradientStop {
                     position: 0.0
                     color: Theme.accent
@@ -112,6 +112,27 @@ Item {
                 GradientStop {
                     position: 1.0
                     color: Theme.accentComplementary
+                }
+            }
+
+            PathSvg {
+                path: {
+                    const w = gradientBorderShape.width;
+                    const h = gradientBorderShape.height;
+                    const bw = gradientBorderShape.bw;
+                    const inset = bw / 2;
+                    const innerW = w - bw;
+                    const innerH = h - bw;
+                    if (bw <= 0 || innerW <= 0 || innerH <= 0)
+                        return "";
+                    const x0 = inset;
+                    const y0 = inset;
+                    const x1 = inset + innerW;
+                    const y1 = inset + innerH;
+                    const r = Math.max(0, Math.min(root.radius - inset, innerW / 2, innerH / 2));
+                    if (r <= 0.1)
+                        return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${y1} L ${x0} ${y1} Z`;
+                    return `M ${x0 + r} ${y0} L ${x1 - r} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y0 + r} L ${x1} ${y1 - r} A ${r} ${r} 0 0 1 ${x1 - r} ${y1} L ${x0 + r} ${y1} A ${r} ${r} 0 0 1 ${x0} ${y1 - r} L ${x0} ${y0 + r} A ${r} ${r} 0 0 1 ${x0 + r} ${y0} Z`;
                 }
             }
         }

@@ -28,7 +28,7 @@ Rectangle {
         anchors.leftMargin: root.contentMargin
         spacing: Constants.sizeXs
 
-        VeyraButton {
+        VeyraLogoButton {
             id: veyraBtn
 
             Layout.alignment: Qt.AlignVCenter

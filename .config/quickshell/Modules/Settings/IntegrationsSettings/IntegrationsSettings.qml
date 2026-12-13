@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
-import qs.Modules.Settings.Components
 
 AppContainer {
     id: root
@@ -110,10 +109,11 @@ AppContainer {
             spacing: Constants.sizeMd
             visible: SettingsService.musicPlayer === "custom"
 
-            ThemedTextField {
+            VeyraTextField {
                 Layout.fillWidth: true
                 placeholderText: "Command to launch music player..."
                 text: SettingsService.musicPlayerCommand
+                showSubmitHint: true
                 onEditingFinished: {
                     SettingsService.musicPlayerCommand = text;
                 }

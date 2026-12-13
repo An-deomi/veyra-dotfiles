@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
-import qs.Modules.Settings.Components
 
 ColumnLayout {
     id: headerRoot
@@ -202,9 +201,9 @@ ColumnLayout {
                 TapHandler { onTapped: keybindsRoot.toggleAllGroups() }
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: "+ Add Shortcut"
-                primary: true
+                variant: "primary"
                 implicitHeight: 32
                 Layout.alignment: Qt.AlignVCenter
                 onClicked: keybindsRoot.openNewShortcut()

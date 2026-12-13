@@ -1,7 +1,7 @@
-import Qt5Compat.GraphicalEffects
 import QtQml
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -554,7 +554,6 @@ Item {
 
             Layout.fillWidth: true
             Layout.preferredHeight: root.categoryBarHeight
-            layer.enabled: true
 
             Flickable {
                 id: categoryFlickable
@@ -566,6 +565,11 @@ Item {
                 interactive: contentWidth > width
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: categoryFadeMask
+                }
 
                 Behavior on contentX {
                     NumberAnimation {
@@ -634,6 +638,38 @@ Item {
                 }
             }
 
+            Rectangle {
+                id: categoryFadeMask
+
+                anchors.fill: parent
+                visible: false
+                layer.enabled: true
+
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+
+                    GradientStop {
+                        position: 0.0
+                        color: categoryFlickable.contentX > 2 ? "#00ffffff" : "#ffffffff"
+                    }
+
+                    GradientStop {
+                        position: 0.06
+                        color: "#ffffffff"
+                    }
+
+                    GradientStop {
+                        position: 0.94
+                        color: "#ffffffff"
+                    }
+
+                    GradientStop {
+                        position: 1.0
+                        color: (categoryFlickable.contentX + categoryFlickable.width < categoryFlickable.contentWidth - 2) ? "#00ffffff" : "#ffffffff"
+                    }
+                }
+            }
+
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 onWheel: (event) => {
@@ -643,37 +679,6 @@ Item {
                     let delta = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? -event.angleDelta.x : -event.angleDelta.y;
                     categoryFlickable.contentX = Math.max(0, Math.min(maxScroll, categoryFlickable.contentX + delta * 0.6));
                     event.accepted = true;
-                }
-            }
-
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: categoryContainer.width
-                    height: categoryContainer.height
-
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-
-                        GradientStop {
-                            position: 0.0
-                            color: categoryFlickable.contentX > 2 ? "#00ffffff" : "#ffffffff"
-                        }
-
-                        GradientStop {
-                            position: 0.06
-                            color: "#ffffffff"
-                        }
-
-                        GradientStop {
-                            position: 0.94
-                            color: "#ffffffff"
-                        }
-
-                        GradientStop {
-                            position: 1.0
-                            color: (categoryFlickable.contentX + categoryFlickable.width < categoryFlickable.contentWidth - 2) ? "#00ffffff" : "#ffffffff"
-                        }
-                    }
                 }
             }
         }

@@ -1,6 +1,6 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -52,12 +52,14 @@ Item {
         anchors.verticalCenterOffset: root.hasPercent ? -2 : 0
         spacing: 7
 
-        Item {
+        ClippingRectangle {
             id: toastArtBox
 
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
+            radius: width / 2
+            color: "transparent"
             visible: IslandEventService.eventType === "media" && toastArt.status === Image.Ready && (IslandEventService.eventArtUrl || "") !== ""
 
             Image {
@@ -68,21 +70,6 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 mipmap: true
-                visible: false
-            }
-
-            Rectangle {
-                id: toastArtMask
-
-                anchors.fill: parent
-                radius: width / 2
-                visible: false
-            }
-
-            OpacityMask {
-                anchors.fill: parent
-                source: toastArt
-                maskSource: toastArtMask
             }
         }
 

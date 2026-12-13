@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
-import qs.Modules.Settings.Components
 
 Rectangle {
     id: sidebarRoot
@@ -406,7 +405,7 @@ Rectangle {
                 anchors.bottomMargin: 7
                 implicitHeight: keybindsRoot.modifiedKeybinds > 0 ? 30 : 22
 
-                ThemeButton {
+                VeyraButton {
                     visible: keybindsRoot.modifiedKeybinds > 0
                     anchors.fill: parent
                     implicitHeight: 30

@@ -1,5 +1,5 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 import qs.Core
 import qs.Core.Services
@@ -225,14 +225,16 @@ Item {
 
     }
 
-    layer.effect: DropShadow {
+    layer.effect: MultiEffect {
         id: shadowEffect
 
-        transparentBorder: true
-        color: root.iconColor
-        radius: Constants.sizeXs
-        samples: 17
-        spread: 0.1
+        autoPaddingEnabled: true
+        shadowEnabled: true
+        shadowColor: root.iconColor
+        shadowBlur: 0.45
+        shadowOpacity: 0.85
+        shadowHorizontalOffset: 0
+        shadowVerticalOffset: 0
     }
 
 }

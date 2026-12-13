@@ -1,6 +1,6 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.Core
 import qs.Core.Services
 import qs.Core.Utils
@@ -127,48 +127,96 @@ Rectangle {
 
     }
 
-    RadialGradient {
-        anchors.fill: parent
-        horizontalOffset: (parent.width / 3) + (bgRect.driftPhase * 48)
-        verticalOffset: (-parent.height / 3.5) + (bgRect.driftPhase * 28)
-        horizontalRadius: parent.width / 3
-        verticalRadius: parent.height / 3
+    Shape {
+        id: topRadialGlow
 
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Theme.bgAccentComplementary
-            }
+        readonly property real hOff: (parent.width / 3) + (bgRect.driftPhase * 48)
+        readonly property real vOff: (-parent.height / 3.5) + (bgRect.driftPhase * 28)
 
-            GradientStop {
-                position: 1
-                color: "transparent"
-            }
-
+        width: parent.height * 2 / 3
+        height: parent.height * 2 / 3
+        x: (parent.width / 2 + hOff) - width / 2
+        y: (parent.height / 2 + vOff) - height / 2
+        transform: Scale {
+            origin.x: topRadialGlow.width / 2
+            origin.y: topRadialGlow.height / 2
+            xScale: bgRect.height > 0 ? bgRect.width / bgRect.height : 1
+            yScale: 1
         }
 
+        ShapePath {
+            strokeWidth: -1
+
+            fillGradient: RadialGradient {
+                centerX: topRadialGlow.width / 2
+                centerY: topRadialGlow.height / 2
+                focalX: topRadialGlow.width / 2
+                focalY: topRadialGlow.height / 2
+                centerRadius: topRadialGlow.width / 2
+
+                GradientStop {
+                    position: 0
+                    color: Theme.bgAccentComplementary
+                }
+
+                GradientStop {
+                    position: 1
+                    color: "transparent"
+                }
+            }
+
+            PathMove { x: 0; y: 0 }
+            PathLine { x: topRadialGlow.width; y: 0 }
+            PathLine { x: topRadialGlow.width; y: topRadialGlow.height }
+            PathLine { x: 0; y: topRadialGlow.height }
+            PathLine { x: 0; y: 0 }
+        }
     }
 
-    RadialGradient {
-        anchors.fill: parent
-        horizontalOffset: (-parent.width / 3) - (bgRect.driftPhase * 48)
-        verticalOffset: (parent.height / 3.5) - (bgRect.driftPhase * 28)
-        horizontalRadius: parent.width / 3
-        verticalRadius: parent.height / 3
+    Shape {
+        id: bottomRadialGlow
 
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Theme.bgAccent
-            }
+        readonly property real hOff: (-parent.width / 3) - (bgRect.driftPhase * 48)
+        readonly property real vOff: (parent.height / 3.5) - (bgRect.driftPhase * 28)
 
-            GradientStop {
-                position: 1
-                color: "transparent"
-            }
-
+        width: parent.height * 2 / 3
+        height: parent.height * 2 / 3
+        x: (parent.width / 2 + hOff) - width / 2
+        y: (parent.height / 2 + vOff) - height / 2
+        transform: Scale {
+            origin.x: bottomRadialGlow.width / 2
+            origin.y: bottomRadialGlow.height / 2
+            xScale: bgRect.height > 0 ? bgRect.width / bgRect.height : 1
+            yScale: 1
         }
 
+        ShapePath {
+            strokeWidth: -1
+
+            fillGradient: RadialGradient {
+                centerX: bottomRadialGlow.width / 2
+                centerY: bottomRadialGlow.height / 2
+                focalX: bottomRadialGlow.width / 2
+                focalY: bottomRadialGlow.height / 2
+                centerRadius: bottomRadialGlow.width / 2
+
+                GradientStop {
+                    position: 0
+                    color: Theme.bgAccent
+                }
+
+                GradientStop {
+                    position: 1
+                    color: "transparent"
+                }
+            }
+
+            PathMove { x: 0; y: 0 }
+            PathLine { x: bottomRadialGlow.width; y: 0 }
+            PathLine { x: bottomRadialGlow.width; y: bottomRadialGlow.height }
+            PathLine { x: 0; y: bottomRadialGlow.height }
+            PathLine { x: 0; y: 0 }
+        }
     }
 
     // Gentle floating ambient sparkles matching SDDM's veyra-glass look.

@@ -366,8 +366,9 @@ Dialog {
         }
 
         // Custom shortcut name + category
-        ThemedTextField {
+        VeyraTextField {
             id: nameField
+            Layout.fillWidth: true
             visible: root.mode !== "edit-builtin"
             label: "Shortcut name"
             placeholderText: "Open browser"
@@ -527,9 +528,9 @@ Dialog {
                             }
                         }
 
-                        ThemeButton {
+                        VeyraButton {
                             implicitHeight: 32
-                            primary: root.recording
+                            variant: root.recording ? "primary" : "secondary"
                             text: root.recording ? "Stop" : "Record"
                             onClicked: {
                                 root.recording = !root.recording;
@@ -541,8 +542,9 @@ Dialog {
                 }
             }
 
-            ThemedTextField {
+            VeyraTextField {
                 id: comboField
+                Layout.fillWidth: true
                 placeholderText: "SUPER + SHIFT + B"
                 customSize: Constants.sizeSm
                 showSubmitHint: false
@@ -566,7 +568,7 @@ Dialog {
                 Layout.fillWidth: true
                 spacing: Constants.sizeSm
 
-                ThemedTextField {
+                VeyraTextField {
                     id: commandField
                     Layout.fillWidth: true
                     label: root.mode === "edit-builtin" ? "Command override (optional)" : "Command"
@@ -577,7 +579,7 @@ Dialog {
                     showSubmitHint: false
                 }
 
-                ThemeButton {
+                VeyraButton {
                     visible: root.mode === "edit-builtin" && commandField.text.trim() !== ""
                     Layout.alignment: Qt.AlignBottom
                     implicitHeight: 38
@@ -650,13 +652,13 @@ Dialog {
             Layout.topMargin: Constants.sizeXs
             spacing: Constants.sizeSm
 
-            ThemeButton {
+            VeyraButton {
                 visible: root.mode === "edit-builtin" && root.builtinModified
                 text: "Reset to Default"
                 onClicked: root.resetBuiltinRequested(root.defaultCombo)
             }
 
-            ThemeButton {
+            VeyraButton {
                 visible: root.mode === "edit-custom"
                 text: "Delete"
                 onClicked: {
@@ -667,14 +669,14 @@ Dialog {
 
             Item { Layout.fillWidth: true }
 
-            ThemeButton {
+            VeyraButton {
                 text: "Cancel"
                 onClicked: root.reject()
             }
 
-            ThemeButton {
+            VeyraButton {
                 text: root.mode === "new" ? "Add Shortcut" : "Save Changes"
-                primary: true
+                variant: "primary"
                 enabled: {
                     if (root.liveConflict)
                         return false;

@@ -1,5 +1,5 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import Quickshell
 import qs.Core
@@ -56,20 +56,10 @@ Rectangle {
             implicitHeight: root.scaledIconSize
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
 
-            Image {
+            ColorImage {
                 id: iconImage
 
-                anchors.fill: parent
-                source: root.icon ? `${Quickshell.shellDir}/assets/${root.icon}.svg` : ""
-                sourceSize.width: root.scaledIconSize
-                sourceSize.height: root.scaledIconSize
-                visible: root.useOriginalColors
-            }
-
-            ColorOverlay {
-                id: colorOverlay
-
-                property color targetColor: {
+                readonly property color targetColor: {
                     if (disabled)
                         return Theme.muted;
 
@@ -80,23 +70,18 @@ Rectangle {
                 }
 
                 anchors.fill: parent
-                source: iconImage
-                color: Qt.rgba(targetColor.r, targetColor.g, targetColor.b, 1)
-                opacity: targetColor.a
-                visible: !root.useOriginalColors
+                source: root.icon ? `${Quickshell.shellDir}/assets/${root.icon}.svg` : ""
+                sourceSize.width: root.scaledIconSize
+                sourceSize.height: root.scaledIconSize
+                defaultColor: "transparent"
+                color: root.useOriginalColors ? "transparent" : Qt.rgba(targetColor.r, targetColor.g, targetColor.b, 1)
+                opacity: root.useOriginalColors ? 1.0 : targetColor.a
                 scale: disabled ? 1 : mouseArea.containsMouse ? 1.15 : 1
 
                 Behavior on scale {
                     NumberAnimation {
                         duration: Constants.animFast
                         easing.type: Easing.OutQuint
-                    }
-
-                }
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Constants.animNormal
                     }
 
                 }

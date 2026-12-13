@@ -1,6 +1,6 @@
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
 import qs.Core
@@ -56,7 +56,14 @@ RowLayout {
         radius: Constants.size2Xl
         color: Theme.accent
         scale: playHover.hovered ? 1.07 : 1
-        layer.enabled: true
+
+        RectangularShadow {
+            z: -1
+            anchors.fill: parent
+            radius: Math.min(parent.radius, parent.width / 2)
+            blur: Constants.sizeMd
+            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.5)
+        }
 
         SvgIcon {
             anchors.centerIn: parent
@@ -90,14 +97,6 @@ RowLayout {
                 easing.type: Easing.OutBack
             }
 
-        }
-
-        layer.effect: DropShadow {
-            transparentBorder: true
-            color: Theme.accent
-            radius: Constants.sizeMd
-            samples: 25
-            opacity: 0.5
         }
 
     }

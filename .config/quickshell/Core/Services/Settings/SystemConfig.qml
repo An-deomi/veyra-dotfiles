@@ -1,0 +1,374 @@
+import QtQuick
+import Quickshell
+import qs.Core
+import qs.Core.Services
+
+// Power, LockScreen, Notifications, Clipboard, Launcher, Default Apps, Audio/UI sounds, and Capture domain.
+QtObject {
+    id: cfg
+
+    property bool loaded: false
+
+    signal dirty()
+
+    // Power & battery
+    property bool adaptivePowerEnabled: true
+    property bool autoBatteryEyeCandy: true
+    property string autoBatteryEcoLevel: "balanced"
+    property bool autoBatteryDim: true
+
+    // Lock screen appearance preferences
+    property bool lockScreenShowClock: true
+    property bool lockScreenShowDate: true
+    property bool lockScreenShowSeconds: false
+    property bool lockScreen24h: true
+    property bool lockScreenShowMedia: true
+    property bool lockScreenShowMediaState: true
+    property bool lockScreenShowBattery: true
+    property string lockScreenClockStyle: "classic"
+    property bool lockScreenAdaptiveContrast: true
+    property real lockScreenBackgroundBlur: 1.0
+    property real lockScreenBackgroundDim: 0.7
+    property string lockScreenClockLayout: "horizontal"
+    property string lockScreenClockWeight: "bold"
+
+    // Notification preferences
+    property bool notificationsPopupsEnabled: true
+    property bool notificationsDndEnabled: false
+    property bool notificationsCriticalDuringDnd: true
+    property bool notificationGroupingEnabled: true
+    property int notificationPopupDuration: 5
+    property int notificationHistoryLimit: 50
+    property bool notificationQuietHoursEnabled: false
+    property bool notificationDndWhileMediaPlaying: false
+    property int notificationQuietHoursStartHour: 22
+    property int notificationQuietHoursEndHour: 7
+    // Only explicit per-app mutes are stored; apps are allowed by default.
+    // Keys are normalized lower-case app names, values are false for muted popups.
+    property var notificationAppPopupRules: ({})
+
+    // Audio feedback, clipboard, launcher, settings UI, integrations
+    property bool uiSoundsEnabled: true
+    property int clipboardMaxItems: 100
+    property var pinnedLauncherApps: []
+    property var recentLauncherApps: []
+    property var collapsedSettingsSections: []
+    property string musicPlayer: "none"
+    property string musicPlayerCommand: ""
+    property string quoteCategory: "All"
+
+    // Default application preferences used by Veyra and Linux MIME associations.
+    property string defaultTerminalCommand: "kitty"
+    property string defaultBrowserAppId: ""
+    property string defaultCodingAppId: "codium.desktop"
+    property string defaultFileManagerAppId: ""
+    property string defaultTextEditorAppId: ""
+    property string defaultImageViewerAppId: ""
+    property string defaultVideoPlayerAppId: ""
+    property string defaultMusicPlayerAppId: ""
+    property string defaultPdfViewerAppId: ""
+
+    // Screen Capture recording defaults (v35)
+    property string screenRecordAudioSource: "output"
+    property string screenRecordResolution: "source"
+    property bool screenCaptureIncludeCursor: false
+
+    function notificationAppKey(appName) {
+        return String(appName || "").trim().toLowerCase();
+    }
+
+    function isNotificationAppEnabled(appName) {
+        const key = notificationAppKey(appName);
+        if (key === "")
+            return true;
+        return notificationAppPopupRules[key] !== false;
+    }
+
+    function setNotificationAppEnabled(appName, enabled) {
+        const key = notificationAppKey(appName);
+        if (key === "")
+            return;
+        const next = Object.assign({}, notificationAppPopupRules || {});
+        if (enabled)
+            delete next[key];
+        else
+            next[key] = false;
+        notificationAppPopupRules = next;
+    }
+
+    function toggleLauncherPin(appId) {
+        if (!appId)
+            return;
+        let next = (pinnedLauncherApps || []).slice();
+        let index = next.indexOf(appId);
+        if (index >= 0)
+            next.splice(index, 1);
+        else
+            next.push(appId);
+        pinnedLauncherApps = next;
+        if (loaded)
+            dirty();
+    }
+
+    function recordLauncherLaunch(appId) {
+        if (!appId)
+            return;
+        let next = (recentLauncherApps || []).slice();
+        const index = next.indexOf(appId);
+        if (index >= 0)
+            next.splice(index, 1);
+        next.unshift(appId);
+        if (next.length > 12)
+            next = next.slice(0, 12);
+        recentLauncherApps = next;
+        if (loaded)
+            dirty();
+    }
+
+    function playUiSound(kind) {
+        if (!loaded || !uiSoundsEnabled || XdgPaths.safeTestMode)
+            return;
+        const userSoundBase = XdgPaths.dataDir + "/sounds/" + kind;
+        const sounds = {
+            "power-plug":   [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/power-plug.oga", "/usr/share/sounds/freedesktop/stereo/power-plug.oga"],
+            "power-unplug": [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/power-unplug.oga", "/usr/share/sounds/freedesktop/stereo/power-unplug.oga"],
+            "record-start": [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/device-added.oga"],
+            "record-stop":  [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/outcome-success.oga", "/usr/share/sounds/freedesktop/stereo/complete.oga"],
+            "lock":         [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/service-logout.oga"],
+            "unlock":       [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/service-login.oga"],
+            "timer-done":   [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"]
+        };
+        const candidates = sounds[kind];
+        if (!candidates || candidates.length === 0)
+            return;
+        Quickshell.execDetached([
+            "sh", "-c",
+            'for f in "$@"; do if [ -r "$f" ]; then (if command -v pw-play >/dev/null 2>&1; then exec pw-play "$f"; elif command -v paplay >/dev/null 2>&1; then exec paplay "$f"; fi) >/dev/null 2>&1; exit 0; fi; done',
+            "veyra-sound"
+        ].concat(candidates));
+    }
+
+    function writeToPrefs(data) {
+        data.adaptivePowerEnabled = cfg.adaptivePowerEnabled;
+        data.clipboardMaxItems = cfg.clipboardMaxItems;
+        data.musicPlayer = cfg.musicPlayer;
+        data.musicPlayerCommand = cfg.musicPlayerCommand;
+        data.quoteCategory = cfg.quoteCategory;
+        data.lockScreenShowClock = cfg.lockScreenShowClock;
+        data.lockScreenShowDate = cfg.lockScreenShowDate;
+        data.lockScreenShowSeconds = cfg.lockScreenShowSeconds;
+        data.lockScreen24h = cfg.lockScreen24h;
+        data.lockScreenShowMedia = cfg.lockScreenShowMedia;
+        data.lockScreenShowMediaState = cfg.lockScreenShowMediaState;
+        data.lockScreenShowBattery = cfg.lockScreenShowBattery;
+        data.lockScreenClockStyle = cfg.lockScreenClockStyle;
+        data.lockScreenAdaptiveContrast = cfg.lockScreenAdaptiveContrast;
+        data.lockScreenBackgroundBlur = cfg.lockScreenBackgroundBlur;
+        data.lockScreenBackgroundDim = cfg.lockScreenBackgroundDim;
+        data.notificationsPopupsEnabled = cfg.notificationsPopupsEnabled;
+        data.notificationsDndEnabled = cfg.notificationsDndEnabled;
+        data.notificationsCriticalDuringDnd = cfg.notificationsCriticalDuringDnd;
+        data.notificationGroupingEnabled = cfg.notificationGroupingEnabled;
+        data.notificationPopupDuration = cfg.notificationPopupDuration;
+        data.notificationHistoryLimit = cfg.notificationHistoryLimit;
+        data.notificationQuietHoursEnabled = cfg.notificationQuietHoursEnabled;
+        data.notificationDndWhileMediaPlaying = cfg.notificationDndWhileMediaPlaying;
+        data.notificationQuietHoursStartHour = cfg.notificationQuietHoursStartHour;
+        data.notificationQuietHoursEndHour = cfg.notificationQuietHoursEndHour;
+        data.notificationAppPopupRules = cfg.notificationAppPopupRules;
+        data.pinnedLauncherApps = cfg.pinnedLauncherApps;
+        data.recentLauncherApps = cfg.recentLauncherApps;
+        data.collapsedSettingsSections = cfg.collapsedSettingsSections;
+        data.screenRecordAudioSource = cfg.screenRecordAudioSource;
+        data.screenRecordResolution = cfg.screenRecordResolution;
+        data.defaultTerminalCommand = cfg.defaultTerminalCommand;
+        data.defaultBrowserAppId = cfg.defaultBrowserAppId;
+        data.defaultCodingAppId = cfg.defaultCodingAppId;
+        data.defaultFileManagerAppId = cfg.defaultFileManagerAppId;
+        data.defaultTextEditorAppId = cfg.defaultTextEditorAppId;
+        data.defaultImageViewerAppId = cfg.defaultImageViewerAppId;
+        data.defaultVideoPlayerAppId = cfg.defaultVideoPlayerAppId;
+        data.defaultMusicPlayerAppId = cfg.defaultMusicPlayerAppId;
+        data.defaultPdfViewerAppId = cfg.defaultPdfViewerAppId;
+        data.screenCaptureIncludeCursor = cfg.screenCaptureIncludeCursor;
+        data.uiSoundsEnabled = cfg.uiSoundsEnabled;
+        data.lockScreenClockLayout = cfg.lockScreenClockLayout;
+        data.lockScreenClockWeight = cfg.lockScreenClockWeight;
+        data.autoBatteryEyeCandy = cfg.autoBatteryEyeCandy;
+        data.autoBatteryEcoLevel = cfg.autoBatteryEcoLevel;
+        data.autoBatteryDim = cfg.autoBatteryDim;
+    }
+
+    function loadFromPrefs(prefs) {
+        if (prefs.uiSoundsEnabled !== undefined)
+            cfg.uiSoundsEnabled = Boolean(prefs.uiSoundsEnabled);
+        if (["horizontal", "stacked"].indexOf(prefs.lockScreenClockLayout) !== -1)
+            cfg.lockScreenClockLayout = prefs.lockScreenClockLayout;
+        if (["thin", "regular", "bold"].indexOf(prefs.lockScreenClockWeight) !== -1)
+            cfg.lockScreenClockWeight = prefs.lockScreenClockWeight;
+        if (prefs.autoBatteryEyeCandy !== undefined)
+            cfg.autoBatteryEyeCandy = Boolean(prefs.autoBatteryEyeCandy);
+        if (["light", "balanced", "max"].indexOf(prefs.autoBatteryEcoLevel) !== -1)
+            cfg.autoBatteryEcoLevel = prefs.autoBatteryEcoLevel;
+        if (prefs.autoBatteryDim !== undefined)
+            cfg.autoBatteryDim = Boolean(prefs.autoBatteryDim);
+
+        if (prefs.pinnedLauncherApps !== undefined)
+            cfg.pinnedLauncherApps = prefs.pinnedLauncherApps;
+        if (prefs.recentLauncherApps !== undefined)
+            cfg.recentLauncherApps = prefs.recentLauncherApps;
+        if (Array.isArray(prefs.collapsedSettingsSections))
+            cfg.collapsedSettingsSections = prefs.collapsedSettingsSections;
+        if (["none", "output", "input", "both"].indexOf(prefs.screenRecordAudioSource) !== -1)
+            cfg.screenRecordAudioSource = prefs.screenRecordAudioSource;
+        if (["source", "1080p", "720p", "480p"].indexOf(prefs.screenRecordResolution) !== -1)
+            cfg.screenRecordResolution = prefs.screenRecordResolution;
+        if (prefs.screenCaptureIncludeCursor !== undefined)
+            cfg.screenCaptureIncludeCursor = Boolean(prefs.screenCaptureIncludeCursor);
+        if (typeof prefs.defaultTerminalCommand === "string" && prefs.defaultTerminalCommand !== "")
+            cfg.defaultTerminalCommand = prefs.defaultTerminalCommand;
+        if (typeof prefs.defaultBrowserAppId === "string")
+            cfg.defaultBrowserAppId = prefs.defaultBrowserAppId;
+        if (typeof prefs.defaultCodingAppId === "string")
+            cfg.defaultCodingAppId = prefs.defaultCodingAppId;
+        if (typeof prefs.defaultFileManagerAppId === "string")
+            cfg.defaultFileManagerAppId = prefs.defaultFileManagerAppId;
+        if (typeof prefs.defaultTextEditorAppId === "string")
+            cfg.defaultTextEditorAppId = prefs.defaultTextEditorAppId;
+        if (typeof prefs.defaultImageViewerAppId === "string")
+            cfg.defaultImageViewerAppId = prefs.defaultImageViewerAppId;
+        if (typeof prefs.defaultVideoPlayerAppId === "string")
+            cfg.defaultVideoPlayerAppId = prefs.defaultVideoPlayerAppId;
+        if (typeof prefs.defaultMusicPlayerAppId === "string")
+            cfg.defaultMusicPlayerAppId = prefs.defaultMusicPlayerAppId;
+        if (typeof prefs.defaultPdfViewerAppId === "string")
+            cfg.defaultPdfViewerAppId = prefs.defaultPdfViewerAppId;
+
+        if (typeof prefs.adaptivePowerEnabled === "boolean")
+            cfg.adaptivePowerEnabled = prefs.adaptivePowerEnabled;
+        if (prefs.clipboardMaxItems !== undefined)
+            cfg.clipboardMaxItems = prefs.clipboardMaxItems;
+        if (prefs.musicPlayer !== undefined)
+            cfg.musicPlayer = prefs.musicPlayer;
+        if (prefs.musicPlayerCommand !== undefined)
+            cfg.musicPlayerCommand = prefs.musicPlayerCommand;
+        if (prefs.quoteCategory !== undefined)
+            cfg.quoteCategory = prefs.quoteCategory;
+
+        if (prefs.lockScreenShowClock !== undefined)
+            cfg.lockScreenShowClock = Boolean(prefs.lockScreenShowClock);
+        if (prefs.lockScreenShowDate !== undefined)
+            cfg.lockScreenShowDate = Boolean(prefs.lockScreenShowDate);
+        if (prefs.lockScreenShowSeconds !== undefined)
+            cfg.lockScreenShowSeconds = Boolean(prefs.lockScreenShowSeconds);
+        if (prefs.lockScreen24h !== undefined)
+            cfg.lockScreen24h = Boolean(prefs.lockScreen24h);
+        if (prefs.lockScreenShowMedia !== undefined)
+            cfg.lockScreenShowMedia = Boolean(prefs.lockScreenShowMedia);
+        if (prefs.lockScreenShowMediaState !== undefined)
+            cfg.lockScreenShowMediaState = Boolean(prefs.lockScreenShowMediaState);
+        if (prefs.lockScreenShowBattery !== undefined)
+            cfg.lockScreenShowBattery = Boolean(prefs.lockScreenShowBattery);
+        if (prefs.lockScreenClockStyle !== undefined) {
+            const style = String(prefs.lockScreenClockStyle);
+            cfg.lockScreenClockStyle = ["classic", "compact", "minimal"].includes(style) ? style : "classic";
+        }
+        if (prefs.lockScreenAdaptiveContrast !== undefined)
+            cfg.lockScreenAdaptiveContrast = Boolean(prefs.lockScreenAdaptiveContrast);
+        if (prefs.lockScreenBackgroundBlur !== undefined)
+            cfg.lockScreenBackgroundBlur = Math.max(0, Math.min(1, Number(prefs.lockScreenBackgroundBlur)));
+        if (prefs.lockScreenBackgroundDim !== undefined)
+            cfg.lockScreenBackgroundDim = Math.max(0, Math.min(0.95, Number(prefs.lockScreenBackgroundDim)));
+
+        if (prefs.notificationsPopupsEnabled !== undefined)
+            cfg.notificationsPopupsEnabled = Boolean(prefs.notificationsPopupsEnabled);
+        if (prefs.notificationsDndEnabled !== undefined)
+            cfg.notificationsDndEnabled = Boolean(prefs.notificationsDndEnabled);
+        if (prefs.notificationsCriticalDuringDnd !== undefined)
+            cfg.notificationsCriticalDuringDnd = Boolean(prefs.notificationsCriticalDuringDnd);
+        if (prefs.notificationGroupingEnabled !== undefined)
+            cfg.notificationGroupingEnabled = Boolean(prefs.notificationGroupingEnabled);
+        if (prefs.notificationPopupDuration !== undefined)
+            cfg.notificationPopupDuration = Math.max(2, Math.min(15, Math.round(Number(prefs.notificationPopupDuration))));
+        if (prefs.notificationHistoryLimit !== undefined)
+            cfg.notificationHistoryLimit = Math.max(10, Math.min(100, Math.round(Number(prefs.notificationHistoryLimit))));
+        if (prefs.notificationQuietHoursEnabled !== undefined)
+            cfg.notificationQuietHoursEnabled = Boolean(prefs.notificationQuietHoursEnabled);
+        if (prefs.notificationDndWhileMediaPlaying !== undefined)
+            cfg.notificationDndWhileMediaPlaying = Boolean(prefs.notificationDndWhileMediaPlaying);
+        if (prefs.notificationQuietHoursStartHour !== undefined)
+            cfg.notificationQuietHoursStartHour = Math.max(0, Math.min(23, Math.round(Number(prefs.notificationQuietHoursStartHour))));
+        if (prefs.notificationQuietHoursEndHour !== undefined)
+            cfg.notificationQuietHoursEndHour = Math.max(0, Math.min(23, Math.round(Number(prefs.notificationQuietHoursEndHour))));
+        if (prefs.notificationAppPopupRules !== undefined && prefs.notificationAppPopupRules !== null && typeof prefs.notificationAppPopupRules === "object" && !Array.isArray(prefs.notificationAppPopupRules)) {
+            const validRules = {};
+            for (const appKey in prefs.notificationAppPopupRules) {
+                if (Object.prototype.hasOwnProperty.call(prefs.notificationAppPopupRules, appKey) && prefs.notificationAppPopupRules[appKey] === false)
+                    validRules[String(appKey).trim().toLowerCase()] = false;
+            }
+            cfg.notificationAppPopupRules = validRules;
+        }
+    }
+
+    onAdaptivePowerEnabledChanged: {
+        if (loaded) {
+            dirty();
+            Qt.callLater(SystemInfoService.syncAdaptiveProfile);
+        }
+    }
+    onAutoBatteryEcoLevelChanged: { if (loaded) dirty(); }
+    onAutoBatteryEyeCandyChanged: {
+        if (loaded) {
+            dirty();
+            SystemInfoService.applyBatteryEcoRules(SystemInfoService.lastOnBatteryState, false);
+        }
+    }
+    onAutoBatteryDimChanged: {
+        if (loaded) {
+            dirty();
+            SystemInfoService.applyBatteryEcoRules(SystemInfoService.lastOnBatteryState, false);
+        }
+    }
+    onScreenRecordAudioSourceChanged: { if (loaded) dirty(); }
+    onScreenRecordResolutionChanged: { if (loaded) dirty(); }
+    onScreenCaptureIncludeCursorChanged: { if (loaded) dirty(); }
+    onCollapsedSettingsSectionsChanged: { if (loaded) dirty(); }
+    onDefaultTerminalCommandChanged: { if (loaded) dirty(); }
+    onDefaultBrowserAppIdChanged: { if (loaded) dirty(); }
+    onDefaultCodingAppIdChanged: { if (loaded) dirty(); }
+    onDefaultFileManagerAppIdChanged: { if (loaded) dirty(); }
+    onDefaultTextEditorAppIdChanged: { if (loaded) dirty(); }
+    onDefaultImageViewerAppIdChanged: { if (loaded) dirty(); }
+    onDefaultVideoPlayerAppIdChanged: { if (loaded) dirty(); }
+    onDefaultMusicPlayerAppIdChanged: { if (loaded) dirty(); }
+    onDefaultPdfViewerAppIdChanged: { if (loaded) dirty(); }
+    onClipboardMaxItemsChanged: { if (loaded) dirty(); }
+    onMusicPlayerChanged: { if (loaded) dirty(); }
+    onMusicPlayerCommandChanged: { if (loaded) dirty(); }
+    onQuoteCategoryChanged: { if (loaded) dirty(); }
+    onUiSoundsEnabledChanged: { if (loaded) dirty(); }
+    onLockScreenShowClockChanged: { if (loaded) dirty(); }
+    onLockScreenShowDateChanged: { if (loaded) dirty(); }
+    onLockScreenShowSecondsChanged: { if (loaded) dirty(); }
+    onLockScreen24hChanged: { if (loaded) dirty(); }
+    onLockScreenShowMediaChanged: { if (loaded) dirty(); }
+    onLockScreenShowMediaStateChanged: { if (loaded) dirty(); }
+    onLockScreenShowBatteryChanged: { if (loaded) dirty(); }
+    onLockScreenClockStyleChanged: { if (loaded) dirty(); }
+    onLockScreenAdaptiveContrastChanged: { if (loaded) dirty(); }
+    onLockScreenBackgroundBlurChanged: { if (loaded) dirty(); }
+    onLockScreenBackgroundDimChanged: { if (loaded) dirty(); }
+    onLockScreenClockLayoutChanged: { if (loaded) dirty(); }
+    onLockScreenClockWeightChanged: { if (loaded) dirty(); }
+    onNotificationsPopupsEnabledChanged: { if (loaded) dirty(); }
+    onNotificationsDndEnabledChanged: { if (loaded) dirty(); }
+    onNotificationsCriticalDuringDndChanged: { if (loaded) dirty(); }
+    onNotificationGroupingEnabledChanged: { if (loaded) dirty(); }
+    onNotificationPopupDurationChanged: { if (loaded) dirty(); }
+    onNotificationHistoryLimitChanged: { if (loaded) dirty(); }
+    onNotificationQuietHoursEnabledChanged: { if (loaded) dirty(); }
+    onNotificationDndWhileMediaPlayingChanged: { if (loaded) dirty(); }
+    onNotificationQuietHoursStartHourChanged: { if (loaded) dirty(); }
+    onNotificationQuietHoursEndHourChanged: { if (loaded) dirty(); }
+    onNotificationAppPopupRulesChanged: { if (loaded) dirty(); }
+}
