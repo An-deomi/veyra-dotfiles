@@ -274,7 +274,7 @@ def _apply_theme_locked(home):
     }
 
     # Add Matugen dark + light palettes once (cached in memory & on disk) so
-    # app_theme_manager and custom_template_manager never re-invoke matugen.
+    # template_engine never re-invokes matugen per template.
     scheme_type = settings_prefs.get("matugenSchemeType", "auto")
     contrast = settings_prefs.get("matugenContrast", 0.0)
     colors["matugen_scheme_type"] = scheme_type
@@ -392,21 +392,14 @@ def _apply_theme_locked(home):
         except Exception as exc:
             print(f"Veyra live theme refresh failed: {exc}")
 
+    # Apply all enabled built-in and community app templates through the unified
+    # declarative engine. Community shell hooks are never executed.
     try:
-        from app_theme_manager import apply as apply_app_theme_manager
-        apply_app_theme_manager(home, colors, report=report)
+        from template_engine import apply_all as apply_app_templates
+        apply_app_templates(home, colors, report=report)
     except Exception as e:
-        print(f"Veyra app theme manager failed: {e}")
-        report.record("app", "App Theme Manager", "failed", str(e))
-
-    # Apply user-imported custom templates after Veyra's built-in integrations.
-    # The renderer never executes template shell hooks.
-    try:
-        from custom_template_manager import apply_enabled as apply_custom_templates
-        apply_custom_templates(home, colors, report=report)
-    except Exception as e:
-        print(f"Veyra custom templates failed: {e}")
-        report.record("custom", "Custom Templates", "failed", str(e))
+        print(f"Veyra template engine failed: {e}")
+        report.record("app", "Template Engine", "failed", str(e))
 
     report.save()
 

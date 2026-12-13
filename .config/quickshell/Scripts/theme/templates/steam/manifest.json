@@ -1,0 +1,31 @@
+{
+  "id": "steam",
+  "name": "Steam",
+  "category": "gaming",
+  "description": "Sync Steam UI colors live over CEF to match the Veyra palette.",
+  "enabledByDefault": false,
+  "settingKey": "appThemeSteamEnabled",
+  "mappings": {
+    "primary": "primary",
+    "secondary": "secondary",
+    "tertiary": "tertiary",
+    "surface": "surface",
+    "on_surface": "on_surface",
+    "outline": "outline",
+    "error": "error"
+  },
+  "outputs": [
+    {
+      "source": "steam_matugen.css",
+      "target": "$XDG_CACHE_HOME/quickshell/app-themes/steam_matugen.css",
+      "mode": "replace"
+    },
+    {
+      "source": "steam_matugen.css",
+      "target": "$XDG_DATA_HOME/Lumen/themes/Material-Theme/css/main/colors/matugen.css",
+      "requiresParent": "$XDG_DATA_HOME/Lumen/themes/Material-Theme/css/main/colors",
+      "mode": "replace"
+    }
+  ],
+  "applyScript": "builtin:steam"
+}

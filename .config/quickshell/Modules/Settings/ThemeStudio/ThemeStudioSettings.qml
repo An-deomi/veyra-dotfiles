@@ -26,6 +26,26 @@ AppContainer {
     property string riceProfileName: ""
     property string riceProfileStatus: ""
     property string riceProfileActionMode: ""
+    property var appTemplates: []
+    property var paletteTokens: [
+        "accent", "accentComplementary", "bg", "opaqueBg", "bgSecondary", "bgTertiary",
+        "bgAccent", "bgAccentComplementary", "fg", "muted", "border", "shadow", "overlayBase",
+        "source_color", "primary", "primary_container", "on_primary", "secondary",
+        "secondary_container", "tertiary", "tertiary_container", "surface", "surface_variant",
+        "surface_bright", "surface_dim", "surface_container_lowest", "surface_container_low",
+        "surface_container", "surface_container_high", "surface_container_highest",
+        "on_surface", "on_surface_variant", "background", "on_background",
+        "outline", "outline_variant", "error", "error_container"
+    ]
+    property string appTemplateStatus: ""
+    readonly property int enabledAppTemplateCount: {
+        let count = 0;
+        for (let i = 0; i < appTemplates.length; i++) {
+            if (appTemplates[i] && appTemplates[i].enabled)
+                count++;
+        }
+        return count;
+    }
 
     readonly property var schemeTypeChoices: [
         "auto",
@@ -181,6 +201,126 @@ AppContainer {
             riceProfileListProcess.running = true;
     }
 
+    function reloadAppTemplates() {
+        if (!appTemplateListProcess.running)
+            appTemplateListProcess.running = true;
+    }
+
+    function openTemplatesFolder() {
+        openTemplatesFolderProc.running = false;
+        openTemplatesFolderProc.running = true;
+    }
+
+    function runAppTemplateAction(argsList, pendingStatus) {
+        if (appTemplateActionProcess.running) {
+            appTemplateStatus = "Another template action is already running…";
+            return;
+        }
+        appTemplateStatus = pendingStatus || "Updating template…";
+        appTemplateActionProcess.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/theme/template_engine.py"
+        ].concat(argsList);
+        appTemplateActionProcess.running = true;
+    }
+
+    function toggleAppTemplate(tpl, checked) {
+        if (!tpl || !tpl.id)
+            return;
+        if (tpl.settingKey && SettingsService[tpl.settingKey] !== undefined)
+            SettingsService[tpl.settingKey] = checked;
+        if (checked) {
+            runAppTemplateAction(["set-enabled", tpl.id, "true"], "Enabling " + tpl.name + "…");
+        } else {
+            runAppTemplateAction(["restore", tpl.id], "Disabling " + tpl.name + "…");
+        }
+    }
+
+    function applyAppTemplateNow(tpl) {
+        if (!tpl || !tpl.id)
+            return;
+        runAppTemplateAction(["apply", "--id", tpl.id, "--force"], "Applying " + tpl.name + "…");
+    }
+
+    function setAppTemplateMapping(tpl, slot, tokenKey) {
+        if (!tpl || !tpl.id || !slot)
+            return;
+        runAppTemplateAction(["set-override", tpl.id, slot, tokenKey], "Updating " + tpl.name + " mapping…");
+    }
+
+    function resetAppTemplateMappings(tpl) {
+        if (!tpl || !tpl.id)
+            return;
+        runAppTemplateAction(["reset-overrides", tpl.id], "Resetting " + tpl.name + " mappings…");
+    }
+
+    function previewColorForToken(tokenKey) {
+        switch (tokenKey) {
+        case "accent":
+        case "source_color":
+        case "primary":
+            return Theme.accent;
+        case "accentComplementary":
+        case "secondary":
+        case "inverse_primary":
+            return Theme.accentComplementary;
+        case "error":
+        case "on_error":
+        case "error_container":
+        case "on_error_container":
+            return Theme.accentComplementary;
+        case "bg":
+        case "background":
+            return Theme.bg;
+        case "opaqueBg":
+        case "surface":
+        case "surface_dim":
+        case "surface_container_lowest":
+            return Theme.opaqueBg;
+        case "bgSecondary":
+        case "surface_variant":
+        case "surface_container":
+        case "surface_container_low":
+            return Theme.bgSecondary;
+        case "bgTertiary":
+        case "surface_bright":
+        case "surface_container_high":
+        case "surface_container_highest":
+            return Theme.bgTertiary;
+        case "bgAccent":
+        case "primary_container":
+        case "tertiary_container":
+            return Theme.bgAccent;
+        case "bgAccentComplementary":
+        case "secondary_container":
+            return Theme.bgAccentComplementary;
+        case "fg":
+        case "on_surface":
+        case "on_background":
+        case "on_primary":
+        case "on_primary_container":
+        case "on_secondary":
+        case "on_secondary_container":
+        case "on_tertiary":
+        case "on_tertiary_container":
+            return Theme.fg;
+        case "muted":
+        case "on_surface_variant":
+            return Theme.muted;
+        case "border":
+        case "outline":
+        case "outline_variant":
+            return Theme.border;
+        case "shadow":
+            return Theme.shadow;
+        case "overlayBase":
+        case "tertiary":
+            return Theme.overlayBase;
+        default:
+            return Theme.accent;
+        }
+    }
+
     function snapshotCurrentRiceProfile() {
         return {
             barStyle: SettingsService.barStyle,
@@ -325,6 +465,8 @@ AppContainer {
         syncDraft();
         reloadPresets();
         reloadRiceProfiles();
+        reloadAppTemplates();
+        paletteTokensProcess.running = true;
     }
 
     Connections {
@@ -411,6 +553,82 @@ AppContainer {
                 root.riceProfileStatus = riceProfileActionError.text.trim() || "Rice profile update failed.";
             }
         }
+    }
+
+    Process {
+        id: appTemplateListProcess
+        command: ["python3", Quickshell.shellDir + "/Scripts/theme/template_engine.py", "list"]
+        stdout: StdioCollector { id: appTemplateListOutput }
+        stderr: StdioCollector { id: appTemplateListError }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                try {
+                    const parsed = JSON.parse(appTemplateListOutput.text || "[]");
+                    root.appTemplates = Array.isArray(parsed) ? parsed : [];
+                } catch (err) {
+                    root.appTemplateStatus = "Could not parse dynamic app templates.";
+                }
+            } else {
+                root.appTemplateStatus = appTemplateListError.text.trim() || "Could not load app templates.";
+            }
+        }
+    }
+
+    Process {
+        id: paletteTokensProcess
+        command: ["python3", Quickshell.shellDir + "/Scripts/theme/template_engine.py", "palette-tokens"]
+        stdout: StdioCollector { id: paletteTokensOutput }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                try {
+                    const parsed = JSON.parse(paletteTokensOutput.text || "[]");
+                    if (Array.isArray(parsed) && parsed.length > 0)
+                        root.paletteTokens = parsed;
+                } catch (err) {}
+            }
+        }
+    }
+
+    Process {
+        id: appTemplateActionProcess
+        command: []
+        stdout: StdioCollector { id: appTemplateActionOutput }
+        stderr: StdioCollector { id: appTemplateActionError }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                const rawOut = appTemplateActionOutput.text.trim();
+                try {
+                    const parsed = JSON.parse(rawOut);
+                    if (parsed && parsed.results) {
+                        const keys = Object.keys(parsed.results);
+                        if (keys.length === 1) {
+                            const info = parsed.results[keys[0]];
+                            root.appTemplateStatus = keys[0] + ": " + (info.detail || info.status);
+                        } else {
+                            root.appTemplateStatus = "Applied app templates.";
+                        }
+                    } else {
+                        root.appTemplateStatus = rawOut || "Updated.";
+                    }
+                } catch (e) {
+                    root.appTemplateStatus = rawOut || "Updated.";
+                }
+                root.reloadAppTemplates();
+            } else {
+                root.appTemplateStatus = appTemplateActionError.text.trim() || "Template action failed.";
+            }
+        }
+    }
+
+    Process {
+        id: openTemplatesFolderProc
+        command: [
+            "bash",
+            "-c",
+            "mkdir -p \"$1\" && xdg-open \"$1\" >/dev/null 2>&1 &",
+            "veyra-open-templates",
+            XdgPaths.dataDir + "/templates"
+        ]
     }
 
     ColorDialog { id: bgDialog; title: "Background color"; selectedColor: root.draftBg; onAccepted: root.draftBg = selectedColor }
@@ -804,6 +1022,303 @@ AppContainer {
 
         ThemedText {
             text: root.riceProfileStatus
+            visible: text !== ""
+            customSize: Constants.sizeXs + 1
+            color: Theme.accent
+            wrapMode: Text.WordWrap
+            Layout.fillWidth: true
+        }
+    }
+
+    AppGroup {
+        id: dynamicAppThemesGroup
+        title: "Dynamic App Themes"
+        icon: "color-palette"
+        summary: root.enabledAppTemplateCount + " / " + root.appTemplates.length + " active"
+        expanded: true
+        showDividers: false
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Constants.sizeSm
+
+            ThemedText {
+                Layout.fillWidth: true
+                text: "Built-in and community templates rendered from the active Veyra/Matugen palette. Customize which palette token feeds each slot."
+                customSize: Constants.sizeXs + 1
+                color: Theme.muted
+                wrapMode: Text.WordWrap
+            }
+
+            VeyraButton {
+                implicitHeight: 32
+                text: "Open Templates Folder"
+                onClicked: root.openTemplatesFolder()
+            }
+
+            VeyraButton {
+                variant: "ghost"
+                implicitHeight: 32
+                text: "Refresh"
+                enabled: !appTemplateListProcess.running
+                onClicked: root.reloadAppTemplates()
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spaceSm
+
+            Repeater {
+                model: root.appTemplates
+
+                delegate: Rectangle {
+                    id: appTplCard
+
+                    required property var modelData
+                    readonly property var mappingSlots: Object.keys(modelData.defaultMappings || {}).sort()
+                    readonly property int overrideCount: Object.keys(modelData.overrides || {}).length
+                    property bool mappingsOpen: false
+
+                    Layout.fillWidth: true
+                    implicitHeight: appTplCol.implicitHeight + Tokens.spaceMd * 2
+                    radius: Chrome.radiusMd
+                    color: Theme.bgTertiary
+                    border.width: Chrome.borderWidth
+                    border.color: modelData.enabled ? Chrome.accentTintStrong : Chrome.borderColor
+
+                    ColumnLayout {
+                        id: appTplCol
+                        anchors.fill: parent
+                        anchors.margins: Tokens.spaceMd
+                        spacing: Tokens.spaceSm
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Tokens.spaceSm
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 2
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spaceXs
+
+                                    ThemedText {
+                                        text: appTplCard.modelData.name || appTplCard.modelData.id
+                                        customSize: Constants.sizeSm
+                                        font.weight: Font.DemiBold
+                                        color: Theme.fg
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: srcBadgeLbl.implicitWidth + Tokens.spaceSm * 2
+                                        implicitHeight: 18
+                                        radius: height / 2
+                                        color: appTplCard.modelData.builtin ? Chrome.accentTint : Theme.bgSecondary
+                                        border.width: Chrome.borderWidth
+                                        border.color: appTplCard.modelData.builtin ? Chrome.accentTintStrong : Chrome.borderColor
+
+                                        ThemedText {
+                                            id: srcBadgeLbl
+                                            anchors.centerIn: parent
+                                            text: appTplCard.modelData.builtin ? "Built-in" : "Community"
+                                            customSize: Constants.sizeXs
+                                            font.weight: Font.DemiBold
+                                            color: appTplCard.modelData.builtin ? Theme.accent : Theme.muted
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: appTplCard.overrideCount > 0
+                                        implicitWidth: ovBadgeLbl.implicitWidth + Tokens.spaceSm * 2
+                                        implicitHeight: 18
+                                        radius: height / 2
+                                        color: Chrome.accentTint
+                                        border.width: Chrome.borderWidth
+                                        border.color: Chrome.accentTintStrong
+
+                                        ThemedText {
+                                            id: ovBadgeLbl
+                                            anchors.centerIn: parent
+                                            text: appTplCard.overrideCount + " custom"
+                                            customSize: Constants.sizeXs
+                                            font.weight: Font.DemiBold
+                                            color: Theme.accent
+                                        }
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+                                }
+
+                                ThemedText {
+                                    Layout.fillWidth: true
+                                    visible: (appTplCard.modelData.description || "") !== ""
+                                    text: appTplCard.modelData.description || ""
+                                    customSize: Constants.sizeXs + 1
+                                    color: Theme.muted
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            VeyraButton {
+                                visible: appTplCard.mappingSlots.length > 0
+                                variant: "ghost"
+                                implicitHeight: 30
+                                text: appTplCard.mappingsOpen ? "Hide Mappings" : "Mappings (" + appTplCard.mappingSlots.length + ")"
+                                onClicked: appTplCard.mappingsOpen = !appTplCard.mappingsOpen
+                            }
+
+                            VeyraButton {
+                                implicitHeight: 30
+                                text: "Apply Now"
+                                enabled: !appTemplateActionProcess.running
+                                onClicked: root.applyAppTemplateNow(appTplCard.modelData)
+                            }
+
+                            Switch {
+                                id: tplSwitch
+                                checked: Boolean(appTplCard.modelData.enabled)
+                                onToggled: root.toggleAppTemplate(appTplCard.modelData, checked)
+                                implicitWidth: 46
+                                implicitHeight: 26
+
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                indicator: Rectangle {
+                                    implicitWidth: 46
+                                    implicitHeight: 26
+                                    radius: height / 2
+                                    color: tplSwitch.checked ? Theme.accent : Theme.bgSecondary
+                                    border.width: tplSwitch.checked ? 0 : Chrome.borderWidth
+                                    border.color: Chrome.borderColor
+
+                                    Rectangle {
+                                        x: tplSwitch.checked ? parent.width - width - 3 : 3
+                                        y: (parent.height - height) / 2
+                                        width: tplSwitch.pressed ? 23 : 20
+                                        height: 20
+                                        radius: height / 2
+                                        color: tplSwitch.checked ? Theme.opaqueBg : Theme.muted
+
+                                        Behavior on x { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
+                                    }
+
+                                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                }
+                            }
+                        }
+
+                        // Per-template configurable color mapping override panel
+                        Rectangle {
+                            visible: appTplCard.mappingsOpen && appTplCard.mappingSlots.length > 0
+                            Layout.fillWidth: true
+                            implicitHeight: mappingCol.implicitHeight + Tokens.spaceSm * 2
+                            radius: Chrome.radiusSm
+                            color: Theme.bgSecondary
+                            border.width: Chrome.borderWidth
+                            border.color: Chrome.borderColor
+
+                            ColumnLayout {
+                                id: mappingCol
+                                anchors.fill: parent
+                                anchors.margins: Tokens.spaceSm
+                                spacing: Tokens.spaceXs
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spaceXs
+
+                                    ThemedText {
+                                        Layout.fillWidth: true
+                                        text: "Color Token Overrides"
+                                        customSize: Constants.sizeXs + 1
+                                        font.weight: Font.DemiBold
+                                        color: Theme.fg
+                                    }
+
+                                    VeyraButton {
+                                        visible: appTplCard.overrideCount > 0
+                                        variant: "danger"
+                                        implicitHeight: 26
+                                        text: "Reset Overrides"
+                                        enabled: !appTemplateActionProcess.running
+                                        onClicked: root.resetAppTemplateMappings(appTplCard.modelData)
+                                    }
+                                }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: width >= 540 ? 2 : 1
+                                    columnSpacing: Tokens.spaceSm
+                                    rowSpacing: Tokens.spaceXs
+
+                                    Repeater {
+                                        model: appTplCard.mappingSlots
+
+                                        delegate: RowLayout {
+                                            id: slotRow
+                                            required property string modelData
+                                            readonly property string effectiveToken: (appTplCard.modelData.effectiveMappings && appTplCard.modelData.effectiveMappings[modelData])
+                                                ? appTplCard.modelData.effectiveMappings[modelData]
+                                                : ((appTplCard.modelData.defaultMappings && appTplCard.modelData.defaultMappings[modelData]) || modelData)
+
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
+                                            Layout.preferredWidth: 1
+                                            spacing: Tokens.spaceXs
+
+                                            Rectangle {
+                                                Layout.preferredWidth: 12
+                                                Layout.preferredHeight: 12
+                                                radius: 6
+                                                color: root.previewColorForToken(slotRow.effectiveToken)
+                                                border.width: Chrome.borderWidth
+                                                border.color: Chrome.borderColor
+                                            }
+
+                                            ThemedText {
+                                                Layout.preferredWidth: 120
+                                                text: slotRow.modelData
+                                                customSize: Constants.sizeXs + 1
+                                                color: Theme.fg
+                                                elide: Text.ElideRight
+                                            }
+
+                                            ComboBox {
+                                                id: tokenCombo
+                                                Layout.fillWidth: true
+                                                implicitHeight: 28
+                                                model: root.paletteTokens
+                                                currentIndex: Math.max(0, root.paletteTokens.indexOf(slotRow.effectiveToken))
+                                                onActivated: (idx) => {
+                                                    const chosen = root.paletteTokens[idx];
+                                                    if (chosen && chosen !== slotRow.effectiveToken)
+                                                        root.setAppTemplateMapping(appTplCard.modelData, slotRow.modelData, chosen);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ThemedText {
+            visible: root.appTemplates.length === 0
+            text: "No app templates found. Place community templates under ~/.local/share/veyra/templates/<id>/."
+            customSize: Constants.sizeXs + 1
+            color: Theme.muted
+        }
+
+        ThemedText {
+            text: root.appTemplateStatus
             visible: text !== ""
             customSize: Constants.sizeXs + 1
             color: Theme.accent

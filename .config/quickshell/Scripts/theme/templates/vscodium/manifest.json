@@ -1,0 +1,26 @@
+{
+  "id": "vscodium",
+  "name": "VSCodium",
+  "category": "editor",
+  "description": "Match NoctaliaTheme workbench UI colors to the Veyra wallpaper palette.",
+  "enabledByDefault": false,
+  "settingKey": "appThemeVSCodiumEnabled",
+  "templateFile": "vscode-community.json",
+  "mappings": {
+    "primary": "primary",
+    "primary_container": "primary_container",
+    "on_primary": "on_primary",
+    "secondary": "secondary",
+    "tertiary": "tertiary",
+    "background": "background",
+    "surface": "surface",
+    "surface_container": "surface_container",
+    "surface_variant": "surface_variant",
+    "on_surface": "on_surface",
+    "on_surface_variant": "on_surface_variant",
+    "outline": "outline",
+    "error": "error"
+  },
+  "outputs": [],
+  "applyScript": "builtin:vscodium"
+}

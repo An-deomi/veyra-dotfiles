@@ -1,0 +1,20 @@
+{
+  "id": "papirus-icons",
+  "name": "Papirus Icons",
+  "category": "icons",
+  "description": "Match Papirus folder colors and dark/light icon variant to the palette.",
+  "enabledByDefault": false,
+  "settingKey": "appThemePapirusEnabled",
+  "mappings": {
+    "source_color": "accent",
+    "surface": "surface"
+  },
+  "outputs": [
+    {
+      "source": "colors",
+      "target": "$XDG_CACHE_HOME/quickshell/app-themes/papirus-icons/colors-final",
+      "mode": "replace"
+    }
+  ],
+  "applyScript": "builtin:papirus-icons"
+}

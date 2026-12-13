@@ -1,0 +1,38 @@
+{
+  "id": "telegram",
+  "name": "Telegram Desktop",
+  "category": "messaging",
+  "description": "Generate veyra.tdesktop-theme for Telegram Desktop.",
+  "enabledByDefault": false,
+  "settingKey": "appThemeTelegramEnabled",
+  "mappings": {
+    "primary": "primary",
+    "primary_container": "primary_container",
+    "on_primary": "on_primary",
+    "on_primary_container": "on_primary_container",
+    "secondary_container": "secondary_container",
+    "background": "background",
+    "on_background": "on_background",
+    "surface": "surface",
+    "surface_variant": "surface_variant",
+    "surface_container_lowest": "surface_container_lowest",
+    "surface_container_low": "surface_container_low",
+    "surface_container": "surface_container",
+    "surface_container_high": "surface_container_high",
+    "on_surface": "on_surface",
+    "on_surface_variant": "on_surface_variant",
+    "outline": "outline",
+    "error": "error",
+    "on_error": "on_error",
+    "error_container": "error_container",
+    "on_error_container": "on_error_container",
+    "shadow": "shadow"
+  },
+  "outputs": [
+    {
+      "source": "telegram.tdesktop-theme",
+      "target": "$XDG_CONFIG_HOME/telegram-desktop/themes/veyra.tdesktop-theme",
+      "mode": "replace"
+    }
+  ]
+}

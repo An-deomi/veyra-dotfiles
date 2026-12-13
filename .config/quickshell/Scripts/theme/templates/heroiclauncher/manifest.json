@@ -1,0 +1,40 @@
+{
+  "id": "heroiclauncher",
+  "name": "Heroic Launcher",
+  "category": "gaming",
+  "description": "Generate Matugen CSS for native and Flatpak Heroic Launcher.",
+  "enabledByDefault": false,
+  "settingKey": "appThemeHeroicEnabled",
+  "mappings": {
+    "primary": "primary",
+    "primary_container": "primary_container",
+    "inverse_primary": "inverse_primary",
+    "secondary": "secondary",
+    "tertiary": "tertiary",
+    "tertiary_container": "tertiary_container",
+    "background": "background",
+    "surface": "surface",
+    "surface_variant": "surface_variant",
+    "surface_container": "surface_container",
+    "surface_container_high": "surface_container_high",
+    "on_surface": "on_surface",
+    "on_surface_variant": "on_surface_variant",
+    "outline": "outline",
+    "error": "error",
+    "error_container": "error_container"
+  },
+  "outputs": [
+    {
+      "source": "heroic.css",
+      "target": "$XDG_CONFIG_HOME/heroic/themes/matugen.css",
+      "requiresParent": "$XDG_CONFIG_HOME/heroic",
+      "mode": "replace"
+    },
+    {
+      "source": "heroic.css",
+      "target": "~/.var/app/com.heroicgameslauncher.hgl/config/heroic/themes/matugen.css",
+      "requiresParent": "~/.var/app/com.heroicgameslauncher.hgl/config",
+      "mode": "replace"
+    }
+  ]
+}

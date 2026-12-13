@@ -1,0 +1,37 @@
+{
+  "id": "zen-browser",
+  "name": "Zen Browser",
+  "category": "browser",
+  "description": "Apply Material You CSS to detected Zen Browser profiles.",
+  "enabledByDefault": false,
+  "settingKey": "appThemeZenBrowserEnabled",
+  "mappings": {
+    "primary": "primary",
+    "secondary": "secondary",
+    "tertiary": "tertiary",
+    "background": "background",
+    "surface_bright": "surface_bright",
+    "surface_container": "surface_container",
+    "surface_container_high": "surface_container_high",
+    "surface_container_highest": "surface_container_highest",
+    "surface_container_low": "surface_container_low",
+    "on_surface": "on_surface",
+    "on_surface_variant": "on_surface_variant",
+    "outline": "outline",
+    "outline_variant": "outline_variant",
+    "error": "error"
+  },
+  "outputs": [
+    {
+      "source": "zen-userChrome.css",
+      "target": "$XDG_CACHE_HOME/quickshell/app-themes/zen-browser/zen-userChrome.css",
+      "mode": "replace"
+    },
+    {
+      "source": "zen-userContent.css",
+      "target": "$XDG_CACHE_HOME/quickshell/app-themes/zen-browser/zen-userContent.css",
+      "mode": "replace"
+    }
+  ],
+  "applyScript": "builtin:zen-browser"
+}
