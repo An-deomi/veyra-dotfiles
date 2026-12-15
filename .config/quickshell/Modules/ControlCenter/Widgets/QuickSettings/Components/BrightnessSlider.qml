@@ -24,7 +24,9 @@ ThemedSlider {
     visible: root.hasBacklight
     label: "Screen brightness"
     value: root.brightness
-    icon: "sun"
+    icon: "pixel-sun"
+    crispIcon: true
+    iconTooltip: "Toggle dim / full brightness"
     onMoved: (val) => {
         return root.setBrightness(val);
     }

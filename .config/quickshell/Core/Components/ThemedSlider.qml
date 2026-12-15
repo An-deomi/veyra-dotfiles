@@ -19,13 +19,16 @@ Item {
     property real value: 0
     property bool enabled: true
     property bool showValue: true
+    property bool crispIcon: false
+    property bool iconButtonStyle: false
+    property string iconTooltip: ""
     readonly property bool pressed: internalSlider.pressed
 
     signal moved(real val)
     signal iconClicked()
 
     Layout.fillWidth: true
-    implicitHeight: root.label !== "" ? (labelRow.implicitHeight + mainRow.implicitHeight + 4) : Constants.size2Xl + 2
+    implicitHeight: root.label !== "" ? (labelRow.implicitHeight + mainRow.implicitHeight + 4) : mainRow.implicitHeight
 
     ColumnLayout {
         anchors.fill: parent
@@ -53,41 +56,94 @@ Item {
                 color: Theme.muted
                 visible: root.showValue && root.icon === ""
             }
-
         }
 
         RowLayout {
             id: mainRow
 
             Layout.fillWidth: true
-            Layout.preferredHeight: Constants.size2Xl + 2
+            Layout.preferredHeight: root.iconButtonStyle ? 34 : (Constants.size2Xl + 6)
             spacing: Constants.sizeSm
 
-            // Left Icon
-            SvgIcon {
-                id: sliderIcon
+            // Left Icon / Optional Neo-Cartoon Icon Chip
+            Rectangle {
+                id: iconChip
 
-                icon: root.icon
-                iconSize: 18
-                flat: true
-                iconColor: root.enabled ? Theme.fg : Theme.muted
-                bgColor: "transparent"
                 visible: root.icon !== ""
                 Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: root.iconButtonStyle ? 34 : 22
+                Layout.preferredHeight: root.iconButtonStyle ? 34 : 22
+                radius: root.iconButtonStyle ? Tokens.radiusSm : 0
+                color: {
+                    if (!root.iconButtonStyle)
+                        return "transparent";
+                    if (!root.enabled)
+                        return Tokens.surface1;
+                    if (iconMouse.pressed)
+                        return Chrome.accentTintStrong;
+                    if (iconMouse.containsMouse)
+                        return Tokens.surfaceAccentWarm;
+                    return Tokens.surface0;
+                }
+                border.width: root.iconButtonStyle ? Tokens.outlineWidth : 0
+                border.color: root.iconButtonStyle
+                    ? (iconMouse.containsMouse && root.enabled ? Tokens.outlineActive : Tokens.outlineSubtle)
+                    : "transparent"
+                scale: root.iconButtonStyle && iconMouse.pressed && root.enabled ? Tokens.pressScale : 1.0
 
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: parent.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.iconClicked()
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Tokens.pressDuration
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
-                Behavior on iconColor {
+                Behavior on color {
                     ColorAnimation {
                         duration: Constants.animFast
                     }
-
                 }
 
+                Behavior on border.color {
+                    ColorAnimation {
+                        duration: Constants.animFast
+                    }
+                }
+
+                SvgIcon {
+                    id: sliderIcon
+
+                    anchors.centerIn: parent
+                    icon: root.icon
+                    crisp: root.crispIcon
+                    iconSize: root.iconButtonStyle ? 20 : 18
+                    flat: true
+                    iconColor: root.enabled
+                        ? (iconMouse.containsMouse ? root.accentColor : Tokens.textPrimary)
+                        : Tokens.textMuted
+                    bgColor: "transparent"
+
+                    Behavior on iconColor {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: iconMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: root.enabled
+                    cursorShape: parent.visible && root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.iconClicked()
+                }
+
+                ThemedTooltip {
+                    visible: root.iconTooltip !== "" && iconMouse.containsMouse
+                    text: root.iconTooltip
+                }
             }
 
             // Center Slider
@@ -96,7 +152,7 @@ Item {
 
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                implicitHeight: Constants.size2Xl + 2
+                implicitHeight: 28
                 from: root.from
                 to: root.to
                 stepSize: root.stepSize
@@ -127,7 +183,6 @@ Item {
                         let newVal = Math.max(root.from, Math.min(root.to, root.value + delta));
                         if (newVal !== root.value)
                             root.moved(newVal);
-
                     }
                 }
 
@@ -137,13 +192,18 @@ Item {
                     x: internalSlider.leftPadding
                     y: Math.round(internalSlider.topPadding + (internalSlider.availableHeight - height) / 2)
                     width: internalSlider.availableWidth
-                    height: Constants.size2Xs + 2
+                    height: 12
                     radius: height / 2
-                    color: Theme.bgSecondary
+                    color: Theme.isDark
+                        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+                        : Tokens.surface1
+                    border.width: 0
 
                     Rectangle {
                         id: progressRect
 
+                        x: 0
+                        y: 0
                         width: {
                             if (internalSlider.value <= internalSlider.from)
                                 return 0;
@@ -155,7 +215,7 @@ Item {
                         }
                         height: parent.height
                         radius: height / 2
-                        color: root.enabled ? root.accentColor : Theme.muted
+                        color: root.enabled ? root.accentColor : Tokens.textMuted
 
                         Behavior on width {
                             enabled: HyprlandService.enableAnimations && !internalSlider.pressed && !sliderHover.hovered
@@ -164,11 +224,26 @@ Item {
                                 duration: Constants.animFast
                                 easing.type: Easing.OutQuad
                             }
-
                         }
-
                     }
 
+                    // Crisp 2px track outline painted over the fill bar
+                    Rectangle {
+                        z: 2
+                        anchors.fill: parent
+                        radius: parent.radius
+                        color: "transparent"
+                        border.width: Tokens.outlineWidth
+                        border.color: (sliderHover.hovered || internalSlider.pressed) && root.enabled
+                            ? Tokens.outlineActive
+                            : Tokens.outlineSubtle
+
+                        Behavior on border.color {
+                            ColorAnimation {
+                                duration: Constants.animFast
+                            }
+                        }
+                    }
                 }
 
                 handle: Rectangle {
@@ -178,19 +253,28 @@ Item {
 
                     x: Math.round(internalSlider.leftPadding + internalSlider.visualPosition * trackWidth)
                     y: Math.round(internalSlider.topPadding + (internalSlider.availableHeight - height) / 2)
-                    width: 5
-                    height: Constants.size2Xl
-                    radius: height / 2
-                    color: root.enabled ? root.accentColor : Theme.muted
-                    scale: internalSlider.pressed ? 1.15 : (sliderHover.hovered ? 1.08 : 1)
+                    width: 22
+                    height: 22
+                    radius: Tokens.radiusSm
+                    color: Tokens.surface0
+                    border.width: Tokens.outlineWidth
+                    border.color: root.enabled ? root.accentColor : Tokens.textMuted
+                    scale: internalSlider.pressed ? 1.14 : (sliderHover.hovered ? 1.08 : 1.0)
                     transformOrigin: Item.Center
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: root.enabled ? root.accentColor : Tokens.textMuted
+                    }
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: Constants.animFast
+                            duration: Tokens.pressDuration
                             easing.type: Easing.OutBack
                         }
-
                     }
 
                     Behavior on x {
@@ -200,11 +284,8 @@ Item {
                             duration: Constants.animFast
                             easing.type: Easing.OutQuad
                         }
-
                     }
-
                 }
-
             }
 
             // Right Value
@@ -216,15 +297,14 @@ Item {
                     return v + (root.suffix !== "" ? root.suffix : "");
                 }
                 font.bold: true
-                color: root.enabled ? Theme.fg : Theme.muted
+                color: (sliderHover.hovered || internalSlider.pressed) && root.enabled
+                    ? root.accentColor
+                    : (root.enabled ? Tokens.textPrimary : Tokens.textMuted)
                 visible: root.showValue
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: 38
+                Layout.preferredWidth: 42
                 horizontalAlignment: Text.AlignRight
             }
-
         }
-
     }
-
 }

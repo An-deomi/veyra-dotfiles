@@ -15,6 +15,7 @@ Rectangle {
     property int iconSize: Constants.sizeLg
     property bool isCircle: false
     property bool useOriginalColors: false
+    property bool crisp: false
     property bool useShippedFallback: false
     readonly property int scaledIconSize: Math.round(iconSize * SettingsService.fontScale)
     readonly property int status: iconImage.status
@@ -65,8 +66,8 @@ Rectangle {
         sourceSize.width: root.scaledIconSize
         sourceSize.height: root.scaledIconSize
         fillMode: Image.PreserveAspectFit
-        smooth: true
-        mipmap: true
+        smooth: !root.crisp
+        mipmap: !root.crisp
         defaultColor: "transparent"
         color: root.useOriginalColors ? "transparent" : Qt.rgba(root.iconColor.r, root.iconColor.g, root.iconColor.b, 1)
         opacity: root.useOriginalColors ? 1.0 : root.iconColor.a

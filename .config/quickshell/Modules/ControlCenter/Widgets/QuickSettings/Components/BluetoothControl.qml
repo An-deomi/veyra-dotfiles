@@ -87,7 +87,8 @@ QuickSettingsTile {
     }
 
     hasMenu: true
-    icon: root.isActive ? "bluetooth" : "bluetooth-off"
+    icon: root.isActive ? "pixel-bluetooth" : "pixel-bluetooth-off"
+    crispIcon: true
     label: "Bluetooth"
     subtitle: {
         if (root.powerBusy)

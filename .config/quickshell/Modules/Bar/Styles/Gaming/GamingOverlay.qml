@@ -10,6 +10,7 @@ import qs.Core.Services
 import qs.Modules.Bar.Widgets.SystemTray
 import qs.Modules.Clipboard
 import qs.Modules.ControlCenter
+import qs.Modules.Emoji
 import qs.Modules.QuickNote
 import qs.Modules.Launcher
 import qs.Modules.Music
@@ -32,11 +33,12 @@ PanelWindow {
     readonly property bool isLauncher: AppState.isWidgetOpen("launcher")
     readonly property bool isClipboard: AppState.isWidgetOpen("clipboard")
     readonly property bool isWallpaper: AppState.isWidgetOpen("wallpaper")
+    readonly property bool isEmoji: AppState.isWidgetOpen("emoji")
     readonly property bool isPowerMenu: AppState.isWidgetOpen("powerMenu")
     readonly property bool isScreenshot: AppState.isWidgetOpen("screenshot")
     readonly property bool isTray: (AppState.activeWidget || "").startsWith("systemTray_")
-    readonly property bool hasAnyOpen: isControlCenter || isNotificationsCenter || isQuickNote || isMusic || isLauncher || isClipboard || isWallpaper || isPowerMenu || isScreenshot || isTray
-    readonly property bool needsFocus: isLauncher || isClipboard || isWallpaper || isPowerMenu || isScreenshot || isQuickNote || AppState.textInputActive
+    readonly property bool hasAnyOpen: isControlCenter || isNotificationsCenter || isQuickNote || isMusic || isLauncher || isClipboard || isWallpaper || isEmoji || isPowerMenu || isScreenshot || isTray
+    readonly property bool needsFocus: isLauncher || isClipboard || isWallpaper || isEmoji || isPowerMenu || isScreenshot || isQuickNote || AppState.textInputActive
     readonly property int activeTrayIndex: {
         let targetId = AppState.activeWidget && AppState.activeWidget.startsWith("systemTray_") ? AppState.activeWidget : "";
         if (targetId && targetId.startsWith("systemTray_")) {
@@ -128,6 +130,16 @@ PanelWindow {
 
             if (wallpaperContent && wallpaperContent.initialFocusItem)
                 wallpaperContent.initialFocusItem.forceActiveFocus();
+
+        }
+    }
+    onIsEmojiChanged: {
+        if (isEmoji) {
+            if (emojiContent && typeof emojiContent.resetEmoji === "function")
+                emojiContent.resetEmoji();
+
+            if (emojiContent && emojiContent.initialFocusItem)
+                emojiContent.initialFocusItem.forceActiveFocus();
 
         }
     }
@@ -440,6 +452,34 @@ PanelWindow {
 
         WallpaperSelectorContent {
             id: wallpaperContent
+
+            anchors.fill: parent
+            anchors.margins: Constants.sizeLg
+            widget: widgetProxy
+        }
+
+    }
+
+    Rectangle {
+        id: emojiContainer
+
+        visible: root.isEmoji
+        enabled: visible
+        anchors.centerIn: parent
+        width: Math.min(emojiContent.implicitWidth + 32, root.width - 40)
+        height: Math.min(emojiContent.implicitHeight + 32, root.height - 40)
+        color: Theme.bg
+        radius: 0
+        border.width: 1
+        border.color: Theme.border
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+        }
+
+        EmojiContent {
+            id: emojiContent
 
             anchors.fill: parent
             anchors.margins: Constants.sizeLg

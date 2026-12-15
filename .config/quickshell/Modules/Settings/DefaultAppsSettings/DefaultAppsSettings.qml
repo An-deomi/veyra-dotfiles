@@ -118,7 +118,7 @@ AppContainer {
         }
         SettingsService.saveSettings();
 
-        if (role === "terminal" || role === "coding") {
+        if (role === "coding") {
             statusMessage = "Saved Veyra preference. It will be used by the shell shortcuts and launcher.";
             return;
         }

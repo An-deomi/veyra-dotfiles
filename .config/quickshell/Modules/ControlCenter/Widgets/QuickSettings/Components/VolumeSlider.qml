@@ -10,12 +10,16 @@ ThemedSlider {
     property var sink: Pipewire.defaultAudioSink
     property int volume: (sink && sink.audio) ? Math.round(sink.audio.volume * 100) : 0
     property bool muted: (sink && sink.audio) ? sink.audio.muted : false
+    property bool openAudioOnIconClick: false
+
+    signal audioPageRequested()
 
     enabled: !!(root.sink && root.sink.audio)
     label: "Output volume"
     value: root.volume
     to: 150
-    icon: (root.muted || root.volume === 0) ? "volume-off" : "volume"
+    icon: (root.muted || root.volume === 0) ? "pixel-volume-off" : "pixel-volume"
+    crispIcon: true
     onMoved: (val) => {
         if (sink && sink.audio) {
             if (sink.name)
@@ -25,14 +29,15 @@ ThemedSlider {
         }
     }
     onIconClicked: {
-        if (sink && sink.audio) {
-            sink.audio.muted = !sink.audio.muted;
+        if (root.openAudioOnIconClick) {
+            root.audioPageRequested();
+            return;
         }
-
+        if (sink && sink.audio)
+            sink.audio.muted = !sink.audio.muted;
     }
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
     }
-
 }

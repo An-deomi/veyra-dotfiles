@@ -10,7 +10,7 @@ Item {
     required property var notificationService
     property var mainPanelWidget: null
     readonly property string currentPanel: AppState.activeWidget
-    readonly property bool isHostPanel: SettingsService.barIslandMode && (currentPanel === "islandOverview" || currentPanel === "clock" || currentPanel === "quicknote" || currentPanel === "controlCenter" || currentPanel === "notificationsCenter" || currentPanel === "music" || currentPanel === "launcher" || currentPanel === "clipboard" || currentPanel === "wallpaper" || currentPanel === "screenshot" || currentPanel === "powerMenu" || currentPanel === "sysmon" || currentPanel.indexOf("systemTray_") === 0)
+    readonly property bool isHostPanel: SettingsService.barIslandMode && (currentPanel === "islandOverview" || currentPanel === "clock" || currentPanel === "quicknote" || currentPanel === "controlCenter" || currentPanel === "notificationsCenter" || currentPanel === "music" || currentPanel === "launcher" || currentPanel === "clipboard" || currentPanel === "wallpaper" || currentPanel === "emoji" || currentPanel === "screenshot" || currentPanel === "powerMenu" || currentPanel === "sysmon" || currentPanel.indexOf("systemTray_") === 0)
     // The capsule owns its displayed view while opening/open/closing. AppState
     // still chooses which view to show; activePanelName makes the transition
     // atomic instead of letting a transient AppState change reset the capsule.
@@ -97,7 +97,7 @@ Item {
         if (panel === "quicknote" || (panel && panel.indexOf("systemTray_") === 0))
             return "center";
 
-        if (panel === "islandOverview" || panel === "controlCenter" || panel === "clock" || panel === "launcher" || panel === "clipboard" || panel === "wallpaper" || panel === "notificationsCenter" || panel === "screenshot" || panel === "powerMenu")
+        if (panel === "islandOverview" || panel === "controlCenter" || panel === "clock" || panel === "launcher" || panel === "clipboard" || panel === "wallpaper" || panel === "emoji" || panel === "notificationsCenter" || panel === "screenshot" || panel === "powerMenu")
             return "center";
 
         return "";
@@ -124,6 +124,8 @@ Item {
                 it.resetClipboard();
             else if (it.resetWallpaperSelector)
                 it.resetWallpaperSelector();
+            else if (it.resetEmoji)
+                it.resetEmoji();
             else if (it.resetPowerMenu)
                 it.resetPowerMenu();
             else if (it.resetScreenCapture)

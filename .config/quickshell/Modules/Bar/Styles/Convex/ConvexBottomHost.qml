@@ -7,6 +7,7 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Clipboard
+import qs.Modules.Emoji
 import qs.Modules.Launcher
 import qs.Modules.PowerMenu
 import qs.Modules.ScreenCapture
@@ -26,6 +27,9 @@ Item {
 
         if (AppState.isWidgetOpen("wallpaper"))
             return "wallpaper";
+
+        if (AppState.isWidgetOpen("emoji"))
+            return "emoji";
 
         if (AppState.isWidgetOpen("powerMenu"))
             return "powerMenu";
@@ -61,6 +65,8 @@ Item {
             return clipboardComp;
         case "wallpaper":
             return wallpaperComp;
+        case "emoji":
+            return emojiComp;
         case "powerMenu":
             return powerMenuComp;
         case "screenshot":
@@ -109,6 +115,9 @@ Item {
 
         if (typeof loader.item.resetWallpaperSelector === "function")
             loader.item.resetWallpaperSelector();
+
+        if (typeof loader.item.resetEmoji === "function")
+            loader.item.resetEmoji();
 
         if (typeof loader.item.resetPowerMenu === "function")
             loader.item.resetPowerMenu();
@@ -306,6 +315,15 @@ Item {
         id: wallpaperComp
 
         WallpaperSelectorContent {
+            widget: widgetProxy
+        }
+
+    }
+
+    Component {
+        id: emojiComp
+
+        EmojiContent {
             widget: widgetProxy
         }
 

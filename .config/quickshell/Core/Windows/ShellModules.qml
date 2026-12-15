@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Core.Components
 import qs.Modules.Clipboard
+import qs.Modules.Emoji
 import qs.Modules.KeybindsCheatSheet
 import qs.Modules.Launcher
 import qs.Modules.LockScreen
@@ -44,6 +45,17 @@ Item {
 
         sourceComponent: Component {
             WallpaperSelector {
+            }
+
+        }
+
+    }
+
+    WidgetLoader {
+        widgetId: "emoji"
+
+        sourceComponent: Component {
+            EmojiPicker {
             }
 
         }

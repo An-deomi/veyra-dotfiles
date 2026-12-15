@@ -137,7 +137,8 @@ QuickSettingsTile {
 
     hasMenu: true
     prominent: false
-    icon: root.isActive ? "wifi" : "wifi-off"
+    icon: root.isActive ? "pixel-wifi" : "pixel-wifi-off"
+    crispIcon: true
     label: "Wi-Fi"
     subtitle: root.currentSsid
     onClicked: root.toggle()

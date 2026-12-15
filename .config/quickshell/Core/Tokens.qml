@@ -64,4 +64,24 @@ QtObject {
     readonly property real springStiffness: 260
     readonly property real springDamping: 0.85
     readonly property real springMass: 1.0
+
+    // Neo-Cartoon styling (100% Matugen / Theme driven)
+    readonly property int outlineWidth: 2
+    readonly property color outlineActive: Theme.accent
+    readonly property color outlineSubtle: Theme.isDark
+        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.16)
+        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.24)
+    readonly property color outlineStrong: Theme.isDark
+        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
+        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.36)
+    readonly property int cardShadowOffset: 3
+    readonly property color cardShadowColor: Theme.isDark
+        ? Qt.rgba(0, 0, 0, 0.65)
+        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.22)
+    readonly property color surfaceAccentWarm: Qt.rgba(
+        Theme.accent.r, Theme.accent.g, Theme.accent.b,
+        Theme.isDark ? 0.22 : 0.18
+    )
+    readonly property real pressScale: 0.96
+    readonly property int pressDuration: Math.round(90 * durationFactor)
 }

@@ -10,6 +10,7 @@ QuickSettingsTile {
     isActive: DisplayProfileService.gameModeActive
     icon: isActive ? "gamepad-filled" : "gamepad"
     label: "Game Mode"
+    pillLabel: "Game"
     subtitle: DisplayProfileService.gameModeSubtitle
     onMenuClicked: clicked()
     onClicked: {

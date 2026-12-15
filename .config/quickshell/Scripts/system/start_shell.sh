@@ -46,6 +46,7 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
         QT_QPA_PLATFORMTHEME QT_QPA_PLATFORMTHEME_QT5 QT_QPA_PLATFORMTHEME_QT6 \
         GTK_MODULES GIO_EXTRA_MODULES >/dev/null 2>&1 || true
 fi
+python3 "$CONFIG_DIR/Scripts/system/default_apps.py" sync-terminal >/dev/null 2>&1 || true
 setsid qs -p "$CONFIG_DIR" >>"$LOG" 2>&1 &
 
 for _ in $(seq 1 "$ATTEMPTS"); do

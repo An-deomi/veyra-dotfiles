@@ -13,6 +13,7 @@ QuickSettingsTile {
     isActive: SettingsService.notificationsDndEnabled
     icon: isActive ? "moon-filled" : "moon"
     label: "Do Not Disturb"
+    pillLabel: "DND"
     subtitle: {
         if (enforcedByGameMode)
             return "Managed by Game Mode";

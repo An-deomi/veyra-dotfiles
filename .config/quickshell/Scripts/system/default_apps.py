@@ -9,9 +9,12 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HOME = Path.home()
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME / ".config")).expanduser()
+CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME") or (HOME / ".cache")).expanduser()
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or (HOME / ".local/state")).expanduser()
 PREFS_PATH = STATE_HOME / "veyra/settings_prefs.json"
 
@@ -36,6 +39,16 @@ ROLE_MIMES = {
     "pdfViewer": ["application/pdf"],
 }
 
+ROLE_PROBE_MIMES = {
+    "browser": "x-scheme-handler/https",
+    "fileManager": "inode/directory",
+    "textEditor": "text/plain",
+    "imageViewer": "image/png",
+    "videoPlayer": "video/mp4",
+    "musicPlayer": "audio/mpeg",
+    "pdfViewer": "application/pdf",
+}
+
 TERMINALS = {
     "kitty": ("Kitty", ["-e"]),
     "foot": ("foot", ["-e"]),
@@ -49,6 +62,21 @@ TERMINALS = {
     "kgx": ("GNOME Console", ["--"]),
     "tilix": ("Tilix", ["-e"]),
     "terminator": ("Terminator", ["-x"]),
+}
+
+TERMINAL_DESKTOP_IDS = {
+    "kitty": ("kitty.desktop",),
+    "foot": ("foot.desktop", "org.codeberg.dnkl.foot.desktop"),
+    "alacritty": ("Alacritty.desktop", "alacritty.desktop"),
+    "konsole": ("org.kde.konsole.desktop", "konsole.desktop"),
+    "ghostty": ("com.mitchellh.ghostty.desktop", "ghostty.desktop"),
+    "wezterm": ("org.wezfurlong.wezterm.desktop", "wezterm.desktop"),
+    "gnome-terminal": ("org.gnome.Terminal.desktop", "gnome-terminal.desktop"),
+    "xfce4-terminal": ("xfce4-terminal.desktop",),
+    "xterm": ("xterm.desktop",),
+    "kgx": ("org.gnome.Console.desktop", "kgx.desktop"),
+    "tilix": ("com.gexperts.Tilix.desktop", "tilix.desktop"),
+    "terminator": ("terminator.desktop",),
 }
 
 
@@ -131,6 +159,22 @@ def read_desktop(path: Path) -> dict | None:
     }
 
 
+def find_desktop_record(desktop_id: str) -> dict | None:
+    if not desktop_id or "/" in desktop_id or "\\" in desktop_id or desktop_id in (".", ".."):
+        return None
+    for directory in desktop_dirs():
+        candidate = directory / desktop_id
+        try:
+            if not candidate.is_file():
+                continue
+        except OSError:
+            continue
+        record = read_desktop(candidate)
+        if record:
+            return record
+    return None
+
+
 def collect_apps() -> list[dict]:
     by_id: dict[str, dict] = {}
     for directory in desktop_dirs():
@@ -160,16 +204,7 @@ def query_default(mime: str) -> str:
 
 
 def defaults_for_roles() -> dict[str, str]:
-    probe = {
-        "browser": "x-scheme-handler/https",
-        "fileManager": "inode/directory",
-        "textEditor": "text/plain",
-        "imageViewer": "image/png",
-        "videoPlayer": "video/mp4",
-        "musicPlayer": "audio/mpeg",
-        "pdfViewer": "application/pdf",
-    }
-    return {role: query_default(mime) for role, mime in probe.items()}
+    return {role: query_default(mime) for role, mime in ROLE_PROBE_MIMES.items()}
 
 
 def role_choices(apps: list[dict]) -> dict[str, list[str]]:
@@ -384,6 +419,22 @@ def selected_app_id(role: str, prefs: dict, apps: list[dict]) -> str:
     return choices[0] if choices else ""
 
 
+def fast_selected_app_id(role: str, prefs: dict) -> str:
+    setting = ROLE_SETTINGS.get(role, "")
+    chosen = str(prefs.get(setting, "") or "").strip() if setting else ""
+    if chosen and find_desktop_record(chosen) is not None:
+        return chosen
+
+    probe_mime = ROLE_PROBE_MIMES.get(role, "")
+    if probe_mime:
+        current = query_default(probe_mime)
+        if current and find_desktop_record(current) is not None:
+            return current
+
+    apps = collect_apps()
+    return selected_app_id(role, prefs, apps)
+
+
 def launch_desktop_id(desktop_id: str) -> int:
     if not desktop_id:
         print("No compatible desktop application was found. Choose one in Veyra Settings → Default Apps.", file=sys.stderr)
@@ -403,6 +454,48 @@ def terminal_command(prefs: dict) -> str:
         if shutil.which(candidate):
             return candidate
     return ""
+
+
+def terminal_desktop_id(command: str) -> str:
+    """Resolve the primary .desktop entry ID for a terminal command."""
+    for candidate_id in TERMINAL_DESKTOP_IDS.get(command, ()):
+        if find_desktop_record(candidate_id) is not None:
+            return candidate_id
+
+    excluded = {"kitty-open.desktop", "foot-server.desktop", "footclient.desktop", "org.kde.yakuake.desktop"}
+    for app in collect_apps():
+        if (
+            app["id"] not in excluded
+            and "TerminalEmulator" in (app.get("categories") or [])
+            and app.get("program") == command
+        ):
+            return app["id"]
+    return ""
+
+
+def _write_text_atomic(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+    try:
+        os.fchmod(fd, 0o644)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _run_quiet(cmd: list[str]) -> None:
+    if not shutil.which(cmd[0]):
+        return
+    try:
+        subprocess.run(cmd, capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def wrap_in_terminal(command: list[str], prefs: dict, floating: bool = False) -> int:
@@ -439,11 +532,48 @@ def wrap_in_terminal(command: list[str], prefs: dict, floating: bool = False) ->
     return spawn([terminal, *flags, *command])
 
 
+def set_default_terminal(command: str) -> int:
+    """Sync the selected Veyra terminal to xdg-terminal-exec, desktop settings, and session env."""
+    command = command.strip()
+    if not command or not shutil.which(command):
+        print(f"Terminal command is not installed or available: {command or '(empty)'}", file=sys.stderr)
+        return 2
+
+    desktop_id = terminal_desktop_id(command)
+    if desktop_id:
+        targets = [CONFIG_HOME / "xdg-terminals.list"]
+        hypr_list = CONFIG_HOME / "hyprland-xdg-terminals.list"
+        if hypr_list.exists():
+            targets.append(hypr_list)
+        try:
+            for target in targets:
+                _write_text_atomic(target, f"{desktop_id}\n")
+            (CACHE_HOME / "xdg-terminal-exec").unlink(missing_ok=True)
+        except OSError as exc:
+            print(f"Could not write terminal configuration: {exc}", file=sys.stderr)
+            return 1
+
+    term_exec = "xdg-terminal-exec" if shutil.which("xdg-terminal-exec") else command
+    for cmd in (
+        ["gsettings", "set", "org.gnome.desktop.default-applications.terminal", "exec", term_exec],
+        ["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "TerminalApplication", command],
+        ["dbus-update-activation-environment", "--systemd", f"TERMINAL={command}"],
+        ["systemctl", "--user", "set-environment", f"TERMINAL={command}"],
+    ):
+        _run_quiet(cmd)
+
+    suffix = f" ({desktop_id})" if desktop_id else ""
+    print(f"Updated terminal default to {command}{suffix}")
+    return 0
+
+
 def set_default(role: str, desktop_id: str) -> int:
+    if role == "terminal":
+        return set_default_terminal(desktop_id)
     if role not in ROLE_MIMES:
         print(f"Unsupported system-default role: {role}", file=sys.stderr)
         return 2
-    if not any(app["id"] == desktop_id for app in collect_apps()):
+    if find_desktop_record(desktop_id) is None:
         print(f"Desktop app is not installed or available: {desktop_id}", file=sys.stderr)
         return 2
     if not shutil.which("xdg-mime"):
@@ -467,7 +597,7 @@ def set_default(role: str, desktop_id: str) -> int:
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
-        print("Usage: default_apps.py list | set-default ROLE APP.desktop | launch ROLE | run-in-terminal ARGV... | run-shell-in-terminal COMMAND")
+        print("Usage: default_apps.py list | set-default ROLE APP.desktop | sync-terminal | launch ROLE | run-in-terminal ARGV... | run-shell-in-terminal COMMAND")
         return 0 if argv else 2
 
     action = argv[0]
@@ -477,6 +607,8 @@ def main(argv: list[str]) -> int:
         return set_default(argv[1], argv[2])
 
     prefs = read_preferences()
+    if action == "sync-terminal":
+        return set_default_terminal(terminal_command(prefs))
     if action == "run-in-terminal":
         return wrap_in_terminal(argv[1:], prefs)
     if action == "run-shell-in-terminal" and len(argv) >= 2:
@@ -494,8 +626,7 @@ def main(argv: list[str]) -> int:
         if role not in ROLE_SETTINGS:
             print(f"Unsupported launch role: {role}", file=sys.stderr)
             return 2
-        apps = collect_apps()
-        selected = selected_app_id(role, prefs, apps)
+        selected = fast_selected_app_id(role, prefs)
         return launch_desktop_id(selected)
 
     print("Invalid arguments. Run default_apps.py --help for usage.", file=sys.stderr)

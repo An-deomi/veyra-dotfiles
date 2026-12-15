@@ -11,6 +11,7 @@ QuickSettingsTile {
     isActive: DisplayProfileService.nightLightActive
     icon: isActive ? "moon-filled" : "moon"
     label: "Night Light"
+    pillLabel: "Night"
     subtitle: isActive ? "On" : "Off"
     onMenuClicked: clicked()
     onClicked: {

@@ -9,12 +9,13 @@ Item {
 
     property string activeWidget: ""
     property var activeWidgetsList: []
-    readonly property bool isFocusWidgetOpen: isWidgetOpen("launcher") || isWidgetOpen("clipboard") || isWidgetOpen("wallpaper") || isWidgetOpen("powerMenu") || isWidgetOpen("screenshot")
+    readonly property bool isFocusWidgetOpen: isWidgetOpen("launcher") || isWidgetOpen("clipboard") || isWidgetOpen("wallpaper") || isWidgetOpen("emoji") || isWidgetOpen("powerMenu") || isWidgetOpen("screenshot")
     property int pendingSettingsTab: -1
     // Set by the settings search; the matching page jumps to and highlights it.
     property string pendingSettingLabel: ""
     property string pendingSettingGroup: ""
     property var launcherApps: []
+    property var emojiList: []
     property bool socketsCleaned: true
     property real islandWidth: 180
     property real islandHeight: Constants.size3Xl
@@ -29,7 +30,7 @@ Item {
     property bool polkitAuthActive: false
     property real activeNotificationWidth: 0
     property real activeNotificationHeight: 0
-    readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "screenshot", "powerMenu"]
+    readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "emoji", "screenshot", "powerMenu"]
     readonly property var standaloneWindows: ["veyra_settings", "veyra_keybinds"]
 
     signal toggleWidget(string widgetId)

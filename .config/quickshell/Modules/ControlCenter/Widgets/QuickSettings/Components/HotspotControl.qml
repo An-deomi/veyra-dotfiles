@@ -20,7 +20,8 @@ QuickSettingsTile {
     readonly property string script: Quickshell.shellDir + "/Modules/ControlCenter/scripts/hotspot.py"
 
     hasMenu: true
-    icon: "wifi"
+    icon: "pixel-hotspot"
+    crispIcon: true
     label: "Hotspot"
     subtitle: {
         if (root.busy)

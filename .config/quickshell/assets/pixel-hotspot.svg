@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Center emitter & stand -->
+  <rect x="10" y="10" width="4" height="4"/>
+  <rect x="11" y="14" width="2" height="6"/>
+  <rect x="8" y="20" width="8" height="2"/>
+  <!-- Inner broadcast arcs -->
+  <rect x="7" y="8" width="2" height="2"/>
+  <rect x="6" y="10" width="2" height="4"/>
+  <rect x="7" y="14" width="2" height="2"/>
+  <rect x="15" y="8" width="2" height="2"/>
+  <rect x="16" y="10" width="2" height="4"/>
+  <rect x="15" y="14" width="2" height="2"/>
+  <!-- Outer broadcast arcs -->
+  <rect x="4" y="5" width="2" height="2"/>
+  <rect x="3" y="7" width="2" height="2"/>
+  <rect x="2" y="9" width="2" height="6"/>
+  <rect x="3" y="15" width="2" height="2"/>
+  <rect x="4" y="17" width="2" height="2"/>
+  <rect x="18" y="5" width="2" height="2"/>
+  <rect x="19" y="7" width="2" height="2"/>
+  <rect x="20" y="9" width="2" height="6"/>
+  <rect x="19" y="15" width="2" height="2"/>
+  <rect x="18" y="17" width="2" height="2"/>
+</svg>

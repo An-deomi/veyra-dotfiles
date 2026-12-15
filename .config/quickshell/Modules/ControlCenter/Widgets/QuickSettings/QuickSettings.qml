@@ -38,8 +38,10 @@ Item {
             Qt.callLater(batteryPage.refreshHardwareDetails);
     }
 
-    implicitWidth: mainPage.implicitWidth
-    implicitHeight: mainPage.implicitHeight + (activePageIndex !== 0 ? extraExpandedHeight : 0)
+    implicitWidth: Math.max(588, mainPage.implicitWidth)
+    implicitHeight: root.activePageIndex === 0
+        ? mainPage.implicitHeight
+        : Math.max(mainPage.implicitHeight + extraExpandedHeight, 440)
 
     Timer {
         id: resetPageTimer
@@ -63,283 +65,162 @@ Item {
             id: mainPage
 
             width: parent.width
-            spacing: Constants.sizeMd
+            spacing: 10
             x: root.activePageIndex === 0 ? 0 : -parent.width
 
-            ColumnLayout {
+            // Row 1: 4 Chunky Hero Tiles side-by-side
+            RowLayout {
+                id: heroTilesRow
+
                 Layout.fillWidth: true
-                spacing: Constants.sizeMd
+                spacing: 8
 
-                ThemedText {
-                    text: "CONNECTIVITY"
-                    customSize: Constants.sizeXs + 1
-                    font.bold: true
-                    font.letterSpacing: 0.8
-                    color: Theme.muted
-                    Layout.leftMargin: Constants.size2Xs
-                    Layout.topMargin: Constants.size2Xs
+                WifiControl {
+                    id: wifiControl
+
+                    tileStyle: "hero"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 88
+                    isVisible: root.quickSettingsOpen
+                    expanded: root.activePageIndex === 1
+                    onMenuClicked: {
+                        root.activePageIndex = 1;
+                    }
                 }
 
-                GridLayout {
-                    id: topControlsGrid
+                BluetoothControl {
+                    id: btControl
 
+                    tileStyle: "hero"
                     Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: Constants.sizeXs
-                    columnSpacing: Constants.sizeXs
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 88
+                    isVisible: root.quickSettingsOpen
+                    expanded: root.activePageIndex === 2
+                    onMenuClicked: {
+                        root.activePageIndex = 2;
+                    }
+                }
 
-                    WifiControl {
-                        id: wifiControl
+                HotspotControl {
+                    id: hotspotBtn
 
+                    tileStyle: "hero"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 88
+                    isVisible: root.quickSettingsOpen
+                    onMenuClicked: {
+                        root.activePageIndex = 4;
+                    }
+                }
+
+                PowerSaverControl {
+                    id: powerSaverBtn
+
+                    tileStyle: "hero"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 88
+                }
+            }
+
+            // Row 2: Compact Quick-Toggle Pill Strip (5 pills)
+            RowLayout {
+                id: quickTogglesRow
+
+                Layout.fillWidth: true
+                spacing: 6
+
+                NightLightControl {
+                    id: nightLightBtn
+
+                    tileStyle: "pill"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 38
+                }
+
+                CaffeineControl {
+                    id: caffeineBtn
+
+                    tileStyle: "pill"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 38
+                }
+
+                GameModeControl {
+                    id: gamepadBtn
+
+                    tileStyle: "pill"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 38
+                }
+
+                DoNotDisturbControl {
+                    id: dndBtn
+
+                    tileStyle: "pill"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 38
+                }
+
+                BatteryLimitControl {
+                    id: batteryLimitBtn
+
+                    tileStyle: "pill"
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 38
+                    isVisible: root.quickSettingsOpen
+                    onMenuClicked: root.activePageIndex = 3
+                }
+            }
+
+            // Row 3: Chunky Sliders
+            Rectangle {
+                id: sliderPanel
+
+                Layout.fillWidth: true
+                implicitHeight: sliderCol.implicitHeight + 20
+                radius: Tokens.radiusMd
+                color: Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
+
+                ColumnLayout {
+                    id: sliderCol
+
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
+                    spacing: 8
+
+                    BrightnessSlider {
                         Layout.fillWidth: true
-                        prominent: true
+                        label: ""
+                        iconButtonStyle: true
                         isVisible: root.quickSettingsOpen
-                        expanded: root.activePageIndex === 1
-                        onMenuClicked: {
-                            root.activePageIndex = 1;
-                        }
                     }
 
-                    BluetoothControl {
-                        id: btControl
-
+                    VolumeSlider {
                         Layout.fillWidth: true
-                        prominent: true
-                        isVisible: root.quickSettingsOpen
-                        expanded: root.activePageIndex === 2
-                        onMenuClicked: {
-                            root.activePageIndex = 2;
-                        }
-                    }
-
-                }
-
-                Card {
-                    id: networkOverviewCard
-                    Layout.fillWidth: true
-                    cardRadius: Constants.sizeMd
-                    useBorder: true
-                    borderColor: Theme.border
-                    backgroundColor: Theme.bgSecondary
-                    contentPadding: Constants.sizeSm
-
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: Constants.sizeXs
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Constants.sizeXs
-
-                            ThemedText {
-                                text: "NETWORK STATUS"
-                                customSize: Constants.sizeXs + 1
-                                font.bold: true
-                                color: Theme.muted
-                            }
-
-                            Item { Layout.fillWidth: true; implicitWidth: 1; implicitHeight: 1 }
-
-                            ThemedText {
-                                text: wifiControl.vpnActive ? "VPN active" : "VPN off"
-                                customSize: Constants.sizeXs + 1
-                                color: wifiControl.vpnActive ? Theme.accent : Theme.muted
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Constants.sizeSm
-
-                            NetworkStatusItem {
-                                icon: wifiControl.wifiConnected ? "wifi" : "wifi-off"
-                                label: "Wi-Fi"
-                                value: wifiControl.wifiConnected
-                                    ? (wifiControl.wifiConnection || "Connected")
-                                    : (wifiControl.isActive ? "On · not connected" : "Off")
-                                active: wifiControl.wifiConnected
-                                onClicked: root.activePageIndex = 1
-                            }
-
-                            NetworkStatusItem {
-                                icon: "ethernet"
-                                label: "Ethernet"
-                                value: wifiControl.ethernetConnected
-                                    ? (wifiControl.ethernetConnection || wifiControl.ethernetDevice || "Connected")
-                                    : "Disconnected"
-                                active: wifiControl.ethernetConnected
-                                onClicked: root.activePageIndex = 1
-                            }
-
-                            NetworkStatusItem {
-                                icon: wifiControl.vpnActive ? "vpn" : "shield-off"
-                                label: "VPN"
-                                value: wifiControl.vpnActive
-                                    ? ((wifiControl.vpnConnection && wifiControl.vpnConnection !== wifiControl.vpnDevice)
-                                        ? wifiControl.vpnConnection : "Connected")
-                                    : "Disconnected"
-                                active: wifiControl.vpnActive
-                                onClicked: root.activePageIndex = 4
-                            }
+                        label: ""
+                        iconButtonStyle: true
+                        openAudioOnIconClick: true
+                        iconTooltip: "Open Audio Center"
+                        onAudioPageRequested: {
+                            root.audioMode = "out";
+                            root.activePageIndex = 5;
                         }
                     }
                 }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Constants.size2Xs
-                    Layout.leftMargin: Constants.size2Xs
-
-                    ThemedText {
-                        text: "QUICK TOGGLES"
-                        customSize: Constants.sizeXs + 1
-                        font.bold: true
-                        font.letterSpacing: 0.8
-                        color: Theme.muted
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    ThemedText {
-                        text: "6 SHORTCUTS"
-                        customSize: Constants.size2Xs
-                        color: Theme.muted
-                    }
-                }
-
-                GridLayout {
-                    id: middleControlsGrid
-
-                    Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: Constants.sizeSm
-                    columnSpacing: Constants.sizeSm
-
-                    NightLightControl {
-                        id: nightLightBtn
-
-                        Layout.fillWidth: true
-                    }
-
-                    CaffeineControl {
-                        id: caffeineBtn
-
-                        Layout.fillWidth: true
-                    }
-
-                    GameModeControl {
-                        id: gamepadBtn
-
-                        Layout.fillWidth: true
-                    }
-
-                    BatteryLimitControl {
-                        id: batteryLimitBtn
-
-                        Layout.fillWidth: true
-                        isVisible: root.quickSettingsOpen
-                        onMenuClicked: root.activePageIndex = 3
-                    }
-
-                    HotspotControl {
-                        id: hotspotBtn
-
-                        Layout.fillWidth: true
-                        isVisible: root.quickSettingsOpen
-                        onMenuClicked: root.activePageIndex = 4
-                    }
-
-                    DoNotDisturbControl {
-                        Layout.fillWidth: true
-                    }
-
-                }
-
-                ThemedText {
-                    text: "DISPLAY & AUDIO"
-                    customSize: Constants.sizeXs + 1
-                    font.bold: true
-                    font.letterSpacing: 0.8
-                    color: Theme.muted
-                    Layout.leftMargin: Constants.size2Xs
-                    Layout.topMargin: Constants.size2Xs
-                }
-
-                Card {
-                    Layout.fillWidth: true
-                    cardRadius: Chrome.radiusLg
-                    useBorder: true
-                    borderColor: Chrome.borderColor
-                    backgroundColor: Theme.bgSecondary
-                    contentPadding: Constants.sizeSm
-
-                    ColumnLayout {
-                        id: sliderCol
-
-                        anchors.fill: parent
-                        spacing: Constants.sizeXs
-
-                        BrightnessSlider {
-                            Layout.fillWidth: true
-                            isVisible: root.quickSettingsOpen
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Constants.sizeXs
-
-                            SvgIconButton {
-                                icon: "tune"
-                                iconSize: Constants.sizeMd
-                                flat: true
-                                onClicked: {
-                                    root.audioMode = "out";
-                                    root.activePageIndex = 5;
-                                }
-                            }
-
-                            VolumeSlider {
-                                Layout.fillWidth: true
-                            }
-
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Constants.sizeXs
-
-                            SvgIconButton {
-                                icon: "tune"
-                                iconSize: Constants.sizeMd
-                                flat: true
-                                onClicked: {
-                                    root.audioMode = "in";
-                                    root.activePageIndex = 5;
-                                }
-                            }
-
-                        ThemedSlider {
-                            id: micSlider
-
-                            label: "Microphone input"
-                            Layout.fillWidth: true
-                            enabled: AudioService.hasPhysicalMic
-                            value: AudioService.micVolume
-                            icon: AudioService.micMuted ? "microphone-off" : "microphone"
-                            onMoved: (val) => {
-                                AudioService.setMicVolume(val);
-                                                }
-                            onIconClicked: {
-                                AudioService.setMicMuted(!AudioService.micMuted);
-                                            }
-                        }
-
-                        }
-
-                    }
-
-                }
-
             }
 
             Behavior on x {

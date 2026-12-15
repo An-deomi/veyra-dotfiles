@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Outer arc -->
+  <rect x="5" y="3" width="14" height="2"/>
+  <rect x="3" y="5" width="2" height="2"/>
+  <rect x="19" y="5" width="2" height="2"/>
+  <rect x="1" y="7" width="2" height="2"/>
+  <rect x="21" y="7" width="2" height="2"/>
+  <!-- Middle arc -->
+  <rect x="7" y="8" width="10" height="2"/>
+  <rect x="5" y="10" width="2" height="2"/>
+  <rect x="17" y="10" width="2" height="2"/>
+  <rect x="4" y="12" width="2" height="2"/>
+  <rect x="18" y="12" width="2" height="2"/>
+  <!-- Inner arc -->
+  <rect x="9" y="13" width="6" height="2"/>
+  <rect x="7" y="15" width="2" height="2"/>
+  <rect x="15" y="15" width="2" height="2"/>
+  <!-- Center dot -->
+  <rect x="10" y="18" width="4" height="4"/>
+</svg>

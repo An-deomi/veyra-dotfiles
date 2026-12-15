@@ -8,6 +8,7 @@ import qs.Modules.Bar.Widgets.SystemTray as TrayModule
 import qs.Modules.Bar.Components as BarComponents
 import qs.Modules.Clipboard as ClipboardModule
 import qs.Modules.ControlCenter as ControlCenterModule
+import qs.Modules.Emoji as EmojiModule
 import qs.Modules.QuickNote as QuickNoteModule
 import qs.Modules.Launcher as LauncherModule
 import qs.Modules.Music as MusicModule
@@ -93,6 +94,8 @@ Item {
             return clipboardComp;
         case "wallpaper":
             return wallpaperComp;
+        case "emoji":
+            return emojiComp;
         case "screenshot":
             return screenshotComp;
         case "powerMenu":
@@ -204,6 +207,15 @@ Item {
         id: wallpaperComp
 
         WallpaperModule.WallpaperSelectorContent {
+            widget: root.islandBar
+        }
+
+    }
+
+    Component {
+        id: emojiComp
+
+        EmojiModule.EmojiContent {
             widget: root.islandBar
         }
 

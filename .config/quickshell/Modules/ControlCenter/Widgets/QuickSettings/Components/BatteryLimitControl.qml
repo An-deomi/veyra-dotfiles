@@ -25,6 +25,12 @@ QuickSettingsTile {
     isActive: root.isLimitActive
     icon: (SystemInfoService.batteryStatus === "Charging" || root.isActive) ? "charger-filled" : "charger"
     label: "Battery"
+    pillLabel: root.isLimitActive ? "80% On" : "Battery"
+    tileDisabled: root.disabled
+    tooltipText: (root.disabled
+        ? "Battery Limit unavailable"
+        : (root.isLimitActive ? "Battery Limit 80% active" : "Battery Limit off"))
+        + " · " + root.batteryStateText + " (› for details)"
     subtitle: root.batteryStateText
     hasMenu: true
     onClicked: {
@@ -37,7 +43,7 @@ QuickSettingsTile {
     Rectangle {
         id: chargeRing
 
-        visible: SystemInfoService.batteryStatus === "Charging"
+        visible: root.tileStyle === "tile" && SystemInfoService.batteryStatus === "Charging"
         x: Constants.sizeXs - (width - Constants.size3Xl) / 2
         anchors.verticalCenter: parent.verticalCenter
         width: Constants.size3Xl + 6
