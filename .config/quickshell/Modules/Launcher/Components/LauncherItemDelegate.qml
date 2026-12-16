@@ -26,7 +26,7 @@ Item {
 
     }
     width: ListView.view ? ListView.view.width : 400
-    height: 44 + (isExpanded ? actionsColumn.implicitHeight + Constants.sizeXs : 0)
+    height: 46 + (isExpanded ? actionsColumn.implicitHeight + Constants.sizeXs : 0)
     z: 2
     clip: true
 
@@ -34,22 +34,54 @@ Item {
         id: mainContent
 
         width: parent.width
-        height: 44
+        height: 46
 
         Rectangle {
-            anchors.fill: parent
-            radius: Chrome.radiusMd
-            color: Theme.bgSecondary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            x: 0
+            y: Tokens.buttonShadowOffset
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.hardShadowColor
             visible: hoverHandler.hovered && !isCurrent
         }
 
+        Rectangle {
+            x: 0
+            y: cardMouseArea.pressed ? Tokens.pressShiftY : 0
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineStrong
+            visible: hoverHandler.hovered && !isCurrent
+
+            Behavior on y {
+                NumberAnimation {
+                    duration: Tokens.pressDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+
         RowLayout {
+            readonly property int _rowPressShift: (hoverHandler.hovered && !isCurrent && cardMouseArea.pressed) ? Tokens.pressShiftY : 0
+
             anchors.fill: parent
             anchors.leftMargin: Constants.sizeLg
             anchors.rightMargin: Constants.size4Xl + Constants.sizeXl
+            anchors.topMargin: _rowPressShift
+            anchors.bottomMargin: Tokens.buttonShadowOffset - _rowPressShift
             spacing: Constants.sizeLg
+
+            Behavior on anchors.topMargin {
+                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+            }
+
+            Behavior on anchors.bottomMargin {
+                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+            }
 
             Item {
                 Layout.preferredWidth: Constants.size2Xl
@@ -81,7 +113,7 @@ Item {
 
                 SvgIcon {
                     anchors.fill: parent
-                    icon: "rocket"
+                    icon: "pixel-rocket"
                     iconSize: Constants.size2Xl
                     flat: true
                     iconColor: isCurrent ? Theme.accent : Theme.muted
@@ -142,7 +174,10 @@ Item {
         }
 
         MouseArea {
+            id: cardMouseArea
+
             anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: function(mouse) {
                 if (mouse.button === Qt.RightButton) {
@@ -155,18 +190,27 @@ Item {
 
         SvgIconButton {
             id: pinButton
-            icon: delegateRoot.isPinned ? "star-filled" : "star"
+            icon: delegateRoot.isPinned ? "pixel-star-filled" : "pixel-star"
+            crisp: true
             iconSize: Constants.sizeMd
             padding: Constants.size2Xs
             flat: true
-            iconColor: delegateRoot.isPinned ? Theme.accent : Theme.muted
-            hoverColor: Theme.accent
-            opacity: (delegateRoot.isPinned || delegateRoot.isCurrent || hoverHandler.hovered) ? 1.0 : 0.25
+            iconColor: delegateRoot.isPinned ? Tokens.accent : Tokens.textMuted
+            hoverColor: Tokens.accent
+            opacity: (delegateRoot.isPinned || delegateRoot.isCurrent || hoverHandler.hovered) ? 1.0 : 0.35
             anchors.right: parent.right
             anchors.rightMargin: delegateRoot.hasActions ? Constants.size4Xl : Constants.sizeXs
             anchors.verticalCenter: mainContent.verticalCenter
+            anchors.verticalCenterOffset: -Math.floor(Tokens.buttonShadowOffset / 2) + ((hoverHandler.hovered && !isCurrent && cardMouseArea.pressed) ? Tokens.pressShiftY : 0)
             z: 5
             onClicked: delegateRoot.pinToggleRequested(modelData.id)
+
+            Behavior on anchors.verticalCenterOffset {
+                NumberAnimation {
+                    duration: Tokens.pressDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
 
             Behavior on opacity {
                 NumberAnimation {
@@ -176,17 +220,26 @@ Item {
         }
 
         SvgIconButton {
-            icon: "chevron-right"
+            icon: "pixel-chevron-right"
+            crisp: true
             iconSize: Constants.sizeMd
             visible: delegateRoot.hasActions
-            iconColor: delegateRoot.isExpanded ? Theme.fg : Theme.muted
+            iconColor: delegateRoot.isExpanded ? Tokens.textPrimary : Tokens.textMuted
             anchors.right: parent.right
             anchors.rightMargin: Constants.sizeXs
             anchors.verticalCenter: mainContent.verticalCenter
+            anchors.verticalCenterOffset: -Math.floor(Tokens.buttonShadowOffset / 2) + ((hoverHandler.hovered && !isCurrent && cardMouseArea.pressed) ? Tokens.pressShiftY : 0)
             rotation: delegateRoot.isExpanded ? 90 : 0
             flat: true
             onClicked: {
                 delegateRoot.toggleExpanded();
+            }
+
+            Behavior on anchors.verticalCenterOffset {
+                NumberAnimation {
+                    duration: Tokens.pressDuration
+                    easing.type: Easing.OutCubic
+                }
             }
 
             Behavior on rotation {
@@ -214,7 +267,7 @@ Item {
             y: -Constants.sizeXs / 2
             width: Constants.size3Xs
             height: parent.height - 12
-            color: Chrome.borderColor
+            color: Tokens.outlineSubtle
             radius: width / 2
         }
 
@@ -226,7 +279,7 @@ Item {
                 y: index * (34 + actionsColumn.spacing) + 16
                 width: Constants.sizeLg
                 height: Constants.size3Xs
-                color: Chrome.borderColor
+                color: Tokens.outlineSubtle
                 radius: height / 2
             }
 
@@ -246,11 +299,15 @@ Item {
             model: modelData.actions || []
 
             delegate: Rectangle {
+                readonly property bool actionHighlighted: (delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse
+
                 Layout.fillWidth: true
                 Layout.preferredHeight: 34
                 Layout.leftMargin: Constants.size4Xl
-                color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Chrome.accentTint : "transparent"
-                radius: Chrome.radiusSm
+                color: actionHighlighted ? Tokens.surfaceAccentWarm : "transparent"
+                border.width: actionHighlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
+                radius: Tokens.radiusSm
 
                 RowLayout {
                     anchors.fill: parent
@@ -268,7 +325,7 @@ Item {
                             width: 6
                             height: 6
                             radius: width / 2
-                            color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Theme.accent : Theme.muted
+                            color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Tokens.accent : Tokens.textMuted
                             scale: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? 1.5 : 1
 
                             Behavior on color {
@@ -293,7 +350,7 @@ Item {
                     ThemedText {
                         Layout.fillWidth: true
                         text: modelData.name
-                        color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Theme.accent : Theme.fg
+                        color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Tokens.accent : Tokens.textPrimary
                         customSize: Constants.sizeMd
                         Layout.alignment: Qt.AlignVCenter
 
@@ -339,8 +396,11 @@ Item {
 
     Menu {
         id: appContextMenu
-        width: 232
-        padding: Constants.sizeXs
+        width: 236
+        leftPadding: Constants.sizeXs
+        topPadding: Constants.sizeXs
+        rightPadding: Constants.sizeXs + Tokens.cardShadowOffset
+        bottomPadding: Constants.sizeXs + Tokens.cardShadowOffset
         modal: false
         focus: true
 
@@ -355,57 +415,85 @@ Item {
                 anchors.leftMargin: Constants.sizeMd
                 anchors.rightMargin: Constants.sizeMd
                 text: contextMenuItem.text
-                color: !contextMenuItem.enabled ? Theme.muted
+                color: !contextMenuItem.enabled ? Tokens.textMuted
                      : (contextMenuItem.hovered || contextMenuItem.highlighted
-                        ? Theme.accent : Theme.fg)
+                        ? Tokens.accent : Tokens.textPrimary)
                 font.family: Constants.fontFamily
                 font.pixelSize: 13
+                font.bold: contextMenuItem.hovered || contextMenuItem.highlighted
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
 
             background: Rectangle {
-                radius: Chrome.radiusSm
-                color: contextMenuItem.down ? Chrome.accentTintStrong
+                radius: Tokens.radiusSm
+                color: contextMenuItem.down ? Tokens.surfaceAccentStrong
                      : (contextMenuItem.hovered || contextMenuItem.highlighted
-                        ? Chrome.accentTint : Theme.bgSecondary)
-                border.width: contextMenuItem.hovered || contextMenuItem.highlighted ? Chrome.borderWidth : 0
-                border.color: Chrome.accentTintStrong
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: contextMenuItem.hovered || contextMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
             }
         }
 
-        background: Rectangle {
-            color: Theme.opaqueBg
-            radius: Chrome.radiusMd
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+        background: Item {
+            Rectangle {
+                x: Tokens.cardShadowOffset
+                y: Tokens.cardShadowOffset
+                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                radius: Tokens.radiusMd
+                color: Tokens.hardShadowColor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.rightMargin: Tokens.cardShadowOffset
+                anchors.bottomMargin: Tokens.cardShadowOffset
+                color: Tokens.surface0
+                radius: Tokens.radiusMd
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
+            }
         }
 
         MenuItem {
             id: launchMenuItem
             hoverEnabled: true
+            implicitHeight: 34
             text: "Launch"
 
-            contentItem: Text {
+            contentItem: RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Constants.sizeMd
-                anchors.rightMargin: Constants.sizeMd
-                text: launchMenuItem.text
-                font: launchMenuItem.font
-                color: !launchMenuItem.enabled ? Theme.muted
-                     : (launchMenuItem.hovered || launchMenuItem.highlighted
-                        ? Theme.accent : Theme.fg)
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                SvgIcon {
+                    icon: "pixel-rocket"
+                    crisp: true
+                    iconSize: 14
+                    flat: true
+                    iconColor: (launchMenuItem.hovered || launchMenuItem.highlighted) ? Tokens.accent : Tokens.textMuted
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: launchMenuItem.text
+                    customSize: Constants.sizeSm
+                    font.bold: launchMenuItem.hovered || launchMenuItem.highlighted
+                    color: !launchMenuItem.enabled ? Tokens.textMuted
+                         : (launchMenuItem.hovered || launchMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
+                    elide: Text.ElideRight
+                }
             }
 
             background: Rectangle {
-                radius: Constants.sizeSm
-                color: launchMenuItem.down ? Theme.bgAccent
+                radius: Tokens.radiusSm
+                color: launchMenuItem.down ? Tokens.surfaceAccentStrong
                      : (launchMenuItem.hovered || launchMenuItem.highlighted
-                        ? Theme.bgTertiary : Theme.bgSecondary)
-                border.width: launchMenuItem.hovered || launchMenuItem.highlighted ? 1 : 0
-                border.color: Theme.accent
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: launchMenuItem.hovered || launchMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
             }
 
             onTriggered: delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id)
@@ -414,28 +502,41 @@ Item {
         MenuItem {
             id: terminalMenuItem
             hoverEnabled: true
+            implicitHeight: 34
             text: "Launch in Terminal"
 
-            contentItem: Text {
+            contentItem: RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Constants.sizeMd
-                anchors.rightMargin: Constants.sizeMd
-                text: terminalMenuItem.text
-                font: terminalMenuItem.font
-                color: !terminalMenuItem.enabled ? Theme.muted
-                     : (terminalMenuItem.hovered || terminalMenuItem.highlighted
-                        ? Theme.accent : Theme.fg)
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                SvgIcon {
+                    icon: "pixel-terminal"
+                    crisp: true
+                    iconSize: 14
+                    flat: true
+                    iconColor: (terminalMenuItem.hovered || terminalMenuItem.highlighted) ? Tokens.accent : Tokens.textMuted
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: terminalMenuItem.text
+                    customSize: Constants.sizeSm
+                    font.bold: terminalMenuItem.hovered || terminalMenuItem.highlighted
+                    color: !terminalMenuItem.enabled ? Tokens.textMuted
+                         : (terminalMenuItem.hovered || terminalMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
+                    elide: Text.ElideRight
+                }
             }
 
             background: Rectangle {
-                radius: Constants.sizeSm
-                color: terminalMenuItem.down ? Theme.bgAccent
+                radius: Tokens.radiusSm
+                color: terminalMenuItem.down ? Tokens.surfaceAccentStrong
                      : (terminalMenuItem.hovered || terminalMenuItem.highlighted
-                        ? Theme.bgTertiary : Theme.bgSecondary)
-                border.width: terminalMenuItem.hovered || terminalMenuItem.highlighted ? 1 : 0
-                border.color: Theme.accent
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: terminalMenuItem.hovered || terminalMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
             }
 
             onTriggered: delegateRoot.launchRequested(delegateRoot.modelData.exec, true, delegateRoot.modelData.id)
@@ -443,36 +544,49 @@ Item {
 
         MenuSeparator {
             contentItem: Rectangle {
-                implicitHeight: 1
-                color: Theme.border
+                implicitHeight: Tokens.outlineWidth
+                color: Tokens.outlineSubtle
             }
         }
 
         MenuItem {
             id: pinMenuItem
             hoverEnabled: true
+            implicitHeight: 34
             text: delegateRoot.isPinned ? "Unpin from Favorites" : "Pin to Favorites"
 
-            contentItem: Text {
+            contentItem: RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Constants.sizeMd
-                anchors.rightMargin: Constants.sizeMd
-                text: pinMenuItem.text
-                font: pinMenuItem.font
-                color: !pinMenuItem.enabled ? Theme.muted
-                     : (pinMenuItem.hovered || pinMenuItem.highlighted
-                        ? Theme.accent : Theme.fg)
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                SvgIcon {
+                    icon: delegateRoot.isPinned ? "pixel-star-filled" : "pixel-star"
+                    crisp: true
+                    iconSize: 14
+                    flat: true
+                    iconColor: delegateRoot.isPinned || pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.accent : Tokens.textMuted
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: pinMenuItem.text
+                    customSize: Constants.sizeSm
+                    font.bold: pinMenuItem.hovered || pinMenuItem.highlighted
+                    color: !pinMenuItem.enabled ? Tokens.textMuted
+                         : (pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
+                    elide: Text.ElideRight
+                }
             }
 
             background: Rectangle {
-                radius: Constants.sizeSm
-                color: pinMenuItem.down ? Theme.bgAccent
+                radius: Tokens.radiusSm
+                color: pinMenuItem.down ? Tokens.surfaceAccentStrong
                      : (pinMenuItem.hovered || pinMenuItem.highlighted
-                        ? Theme.bgTertiary : Theme.bgSecondary)
-                border.width: pinMenuItem.hovered || pinMenuItem.highlighted ? 1 : 0
-                border.color: Theme.accent
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
             }
 
             onTriggered: delegateRoot.pinToggleRequested(delegateRoot.modelData.id)
@@ -481,8 +595,8 @@ Item {
         MenuSeparator {
             visible: delegateRoot.hasActions
             contentItem: Rectangle {
-                implicitHeight: 1
-                color: Theme.border
+                implicitHeight: Tokens.outlineWidth
+                color: Tokens.outlineSubtle
             }
         }
 

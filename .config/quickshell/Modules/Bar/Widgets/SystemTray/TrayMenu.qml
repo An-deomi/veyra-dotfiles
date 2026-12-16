@@ -134,53 +134,79 @@ ColumnLayout {
         id: headerRow
 
         Layout.fillWidth: true
+        Layout.fillHeight: false
         spacing: Constants.sizeSm
 
-        SvgIcon {
-            id: backIcon
-
-            icon: "chevron-left"
-            iconColor: backHover.hovered ? Theme.accent : Theme.muted
-            iconSize: Constants.sizeLg
-            flat: true
+        Item {
             visible: menuRoot.menuStack.length > 1
-            scale: backHover.hovered ? 1.15 : 1
+            Layout.preferredWidth: 28
+            Layout.preferredHeight: 30
+            Layout.alignment: Qt.AlignVCenter
 
             HoverHandler {
                 id: backHover
+                cursorShape: Qt.PointingHandCursor
             }
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
+            TapHandler {
+                id: backTap
+                onTapped: {
                     let s = menuRoot.menuStack.slice();
                     s.pop();
                     menuRoot.menuStack = s;
                 }
             }
 
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Constants.animFast
-                    easing.type: Easing.OutQuad
-                }
-
+            Rectangle {
+                x: 0
+                y: 2
+                width: 28
+                height: 28
+                radius: Tokens.radiusSm
+                color: Tokens.hardShadowColor
             }
 
-            Behavior on iconColor {
-                ColorAnimation {
-                    duration: Constants.animFast
+            Rectangle {
+                x: 0
+                y: backTap.pressed ? Tokens.pressShiftY : 0
+                width: 28
+                height: 28
+                radius: Tokens.radiusSm
+                color: backHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: backHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Tokens.pressDuration
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
-            }
+                SvgIcon {
+                    id: backIcon
 
+                    anchors.centerIn: parent
+                    icon: "pixel-chevron-left"
+                    crisp: true
+                    iconColor: backHover.hovered ? Tokens.accent : Tokens.textPrimary
+                    iconSize: 14
+                    flat: true
+
+                    Behavior on iconColor {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+                }
+            }
         }
 
         ThemedText {
             text: menuRoot.menuStack.length > 1 ? (menuRoot.menuStack[menuRoot.menuStack.length - 1].text || "Back") : menuRoot.title
             customSize: Constants.sizeLg
             font.bold: true
+            color: Tokens.textPrimary
             Layout.fillWidth: true
             elide: Text.ElideRight
         }

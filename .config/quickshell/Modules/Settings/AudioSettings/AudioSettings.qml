@@ -29,7 +29,7 @@ Item {
                 rowSpacing: Constants.sizeMd
 
                 BentoStatTile {
-                    icon: audioPage.outMuted ? "volume-off" : "volume"
+                    icon: audioPage.outMuted ? "pixel-volume-off" : "pixel-volume"
                     label: "OUTPUT VOLUME"
                     value: audioPage.outMuted ? "Muted" : audioPage.outVolume + "%"
                     detail: (audioPage.isOut && audioPage.currentDeviceDesc !== "") ? audioPage.currentDeviceDesc : "Default output sink"
@@ -38,7 +38,7 @@ Item {
                 }
 
                 BentoStatTile {
-                    icon: (AudioService.micMuted || !AudioService.hasPhysicalMic) ? "microphone-off" : "microphone"
+                    icon: (AudioService.micMuted || !AudioService.hasPhysicalMic) ? "pixel-mic-off" : "pixel-mic"
                     label: "MICROPHONE"
                     value: AudioService.hasPhysicalMic ? (AudioService.micMuted ? "Muted" : AudioService.micVolume + "%") : "Unavailable"
                     detail: AudioService.hasPhysicalMic ? "Default input source" : "No physical input"
@@ -46,7 +46,7 @@ Item {
                 }
 
                 BentoStatTile {
-                    icon: "music"
+                    icon: "pixel-music"
                     label: "STREAMS & DEVICES"
                     value: audioPage.trackedPipewireStreams.length + (audioPage.trackedPipewireStreams.length === 1 ? " stream" : " streams")
                     detail: (audioPage.isOut ? "Outputs view" : "Inputs view") + " · " + audioPage.devices.length + " devices"
@@ -60,7 +60,7 @@ Item {
                 showHeaderDivider: true
                 eyebrow: "AUDIO ROUTING"
                 title: "Outputs, Inputs & Streams"
-                icon: "volume"
+                icon: "pixel-volume"
 
                 headerActions: [
                     VeyraButton {

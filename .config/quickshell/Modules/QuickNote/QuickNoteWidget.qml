@@ -3,17 +3,19 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 
-Card {
+Item {
     id: root
 
     property bool noteLoading: false
     property bool copied: false
     property bool ownsInputFocus: false
     readonly property string notePath: XdgPaths.stateDir + "/quick_note.txt"
+    property bool frameless: SettingsService.barIslandMode && !DisplayProfileService.gameModeActive
 
     function saveNote() {
         if (XdgPaths.safeTestMode || saveProc.running)
@@ -44,13 +46,8 @@ Card {
         copiedTimer.restart();
     }
 
-    contentPadding: Constants.sizeMd
-    cardRadius: Chrome.radiusLg
-    useBorder: true
-    backgroundColor: Theme.bgSecondary
-    borderColor: Chrome.borderColor
-    implicitWidth: 350
-    implicitHeight: noteCol.implicitHeight + root.contentPadding * 2
+    implicitWidth: root.frameless ? 360 : 380
+    implicitHeight: noteCol.implicitHeight + (root.frameless ? 0 : (24 + Tokens.cardShadowOffset))
 
     Component.onDestruction: {
         if (root.ownsInputFocus) {
@@ -98,156 +95,331 @@ Card {
         id: copyProc
     }
 
-    ColumnLayout {
-        id: noteCol
+    // Hard-offset Neo-Cartoon shadow (zero shader/VRAM overhead)
+    Rectangle {
+        visible: !root.frameless
+        x: 0
+        y: Tokens.cardShadowOffset
+        width: cardFrame.width
+        height: cardFrame.height
+        radius: cardFrame.radius
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
+        id: cardFrame
 
         anchors.fill: parent
-        spacing: Constants.sizeXs
+        anchors.rightMargin: 0
+        anchors.bottomMargin: root.frameless ? 0 : Tokens.cardShadowOffset
+        radius: root.frameless ? 0 : Tokens.radiusLg
+        color: root.frameless ? "transparent" : Tokens.surface0
+        border.width: root.frameless ? 0 : Tokens.outlineWidth
+        border.color: noteArea.activeFocus ? Tokens.outlineActive : Tokens.outlineSubtle
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-
-            SvgIcon {
-                icon: "code"
-                iconSize: 13
-                iconColor: Theme.accent
-                flat: true
-            }
-
-            ThemedText {
-                text: "QUICK NOTE"
-                customSize: Constants.sizeXs
-                font.weight: Font.Bold
-                font.letterSpacing: 0.8
-                color: Theme.muted
-                Layout.fillWidth: true
-            }
-
-            Rectangle {
-                visible: noteArea.text.length > 0
-                Layout.preferredHeight: 24
-                Layout.preferredWidth: copyLabel.implicitWidth + 14
-                radius: height / 2
-                color: root.copied ? Chrome.accentTintStrong : (copyHover.hovered ? Chrome.accentTint : Theme.bgTertiary)
-                border.width: Chrome.borderWidth
-                border.color: root.copied ? Theme.accent : (copyHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor)
-
-                ThemedText {
-                    id: copyLabel
-
-                    anchors.centerIn: parent
-                    text: root.copied ? "Copied!" : "Copy"
-                    customSize: Constants.sizeXs
-                    font.weight: Font.DemiBold
-                    color: root.copied ? Theme.accent : (copyHover.hovered ? Theme.accent : Theme.fg)
-                }
-
-                TapHandler {
-                    onTapped: root.copyNote()
-                }
-
-                HoverHandler {
-                    id: copyHover
-                    cursorShape: Qt.PointingHandCursor
-                }
-            }
-
-            Rectangle {
-                visible: noteArea.text.length > 0
-                Layout.preferredHeight: 24
-                Layout.preferredWidth: clearLabel.implicitWidth + 14
-                radius: height / 2
-                color: clearHover.hovered ? Chrome.accentTint : Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: clearHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
-
-                ThemedText {
-                    id: clearLabel
-
-                    anchors.centerIn: parent
-                    text: "Clear"
-                    customSize: Constants.sizeXs
-                    color: clearHover.hovered ? Theme.accent : Theme.muted
-                }
-
-                TapHandler {
-                    onTapped: {
-                        saveTimer.stop();
-                        noteArea.text = "";
-                        root.saveNote();
-                    }
-                }
-
-                HoverHandler {
-                    id: clearHover
-                    cursorShape: Qt.PointingHandCursor
-                }
-            }
+        Behavior on border.color {
+            ColorAnimation { duration: Constants.animFast }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 96
-            radius: Chrome.radiusMd
-            color: Theme.bgTertiary
-            border.width: noteArea.activeFocus ? Chrome.focusRingWidth : Chrome.borderWidth
-            border.color: noteArea.activeFocus ? Chrome.focusRingColor : Chrome.borderColor
-            clip: true
+        ColumnLayout {
+            id: noteCol
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.IBeamCursor
-                onClicked: {
-                    root.ownsInputFocus = true;
-                    AppState.textInputActive = true;
-                    noteArea.forceActiveFocus();
+            anchors.fill: parent
+            anchors.margins: root.frameless ? 0 : 12
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                spacing: 8
+
+                Rectangle {
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 26
+                    radius: Tokens.radiusSm
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: "pixel-note"
+                        crisp: true
+                        iconSize: 15
+                        iconColor: Tokens.accent
+                        flat: true
+                    }
+                }
+
+                ThemedText {
+                    text: "QUICK NOTE"
+                    customSize: Constants.sizeXs + 1
+                    font.weight: Font.Bold
+                    font.letterSpacing: 0.8
+                    color: Tokens.textPrimary
+                }
+
+                Rectangle {
+                    implicitWidth: mdBadge.implicitWidth + 10
+                    implicitHeight: 18
+                    radius: Tokens.radiusPill
+                    color: Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
+
+                    ThemedText {
+                        id: mdBadge
+
+                        anchors.centerIn: parent
+                        text: ".md"
+                        customSize: 9
+                        font.bold: true
+                        color: Tokens.textMuted
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                // Copy pill
+                Item {
+                    visible: noteArea.text.length > 0
+                    Layout.preferredHeight: 28
+                    Layout.preferredWidth: copyRow.implicitWidth + 14
+
+                    Rectangle {
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        x: 0
+                        y: copyMouse.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusSm
+                        color: root.copied
+                            ? Tokens.accent
+                            : (copyMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                        border.width: Tokens.outlineWidth
+                        border.color: root.copied
+                            ? Tokens.outlineContrast
+                            : (copyMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                        Behavior on y {
+                            NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                        }
+
+                        RowLayout {
+                            id: copyRow
+
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            SvgIcon {
+                                icon: root.copied ? "pixel-check" : "pixel-copy"
+                                crisp: true
+                                iconSize: 12
+                                flat: true
+                                iconColor: root.copied ? Tokens.surface0 : (copyMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
+                            }
+
+                            ThemedText {
+                                text: root.copied ? "Copied" : "Copy"
+                                customSize: Constants.sizeXs
+                                font.bold: true
+                                color: root.copied ? Tokens.surface0 : Tokens.textPrimary
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: copyMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.copyNote()
+                    }
+                }
+
+                // Clear pill
+                Item {
+                    visible: noteArea.text.length > 0
+                    Layout.preferredHeight: 28
+                    Layout.preferredWidth: clearRow.implicitWidth + 14
+
+                    Rectangle {
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        x: 0
+                        y: clearMouse.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusSm
+                        color: clearMouse.pressed
+                            ? Tokens.surfaceDangerStrong
+                            : (clearMouse.containsMouse ? Tokens.dangerTint : Tokens.surface1)
+                        border.width: Tokens.outlineWidth
+                        border.color: clearMouse.containsMouse ? Tokens.danger : Tokens.outlineSubtle
+
+                        Behavior on y {
+                            NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                        }
+
+                        RowLayout {
+                            id: clearRow
+
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            SvgIcon {
+                                icon: "pixel-trash"
+                                crisp: true
+                                iconSize: 12
+                                flat: true
+                                iconColor: clearMouse.containsMouse ? Tokens.danger : Tokens.textMuted
+                            }
+
+                            ThemedText {
+                                text: "Clear"
+                                customSize: Constants.sizeXs
+                                font.bold: true
+                                color: clearMouse.containsMouse ? Tokens.danger : Tokens.textMuted
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: clearMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            saveTimer.stop();
+                            noteArea.text = "";
+                            root.saveNote();
+                        }
+                    }
                 }
             }
 
-            ScrollView {
-                anchors.fill: parent
-                anchors.margins: Constants.sizeXs
-                contentWidth: availableWidth
-                clip: true
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 112
 
-                TextArea {
-                    id: noteArea
+                ClippingRectangle {
+                    anchors.fill: parent
+                    anchors.margins: Tokens.outlineWidth
+                    radius: Math.max(0, Tokens.radiusMd - Tokens.outlineWidth)
+                    color: noteArea.activeFocus ? Tokens.surface0 : Tokens.surface1
 
-                    width: parent.width
-                    font.family: Constants.fontFamily
-                    font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
-                    color: Theme.fg
-                    placeholderText: "Jot down a quick note, command, or snippet…"
-                    placeholderTextColor: Theme.muted
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.isDark ? Theme.opaqueBg : Theme.fg
-                    wrapMode: TextEdit.Wrap
-                    selectByMouse: true
-                    background: null
-                    padding: 2
-
-                    onTextChanged: {
-                        if (!root.noteLoading)
-                            saveTimer.restart();
+                    // Recessed inner top shadow clipped to rounded interior corners
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 3
+                        color: Qt.rgba(0, 0, 0, Theme.isDark ? 0.34 : 0.13)
                     }
 
-                    onActiveFocusChanged: {
-                        root.ownsInputFocus = activeFocus;
-                        AppState.textInputActive = activeFocus;
+                    Behavior on color {
+                        ColorAnimation { duration: Constants.animFast }
                     }
 
-                    Keys.onEscapePressed: {
-                        noteArea.focus = false;
-                        root.ownsInputFocus = false;
-                        AppState.textInputActive = false;
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        onClicked: {
+                            root.ownsInputFocus = true;
+                            AppState.textInputActive = true;
+                            noteArea.forceActiveFocus();
+                        }
+                    }
+
+                    ScrollView {
+                        anchors.fill: parent
+                        anchors.margins: Math.max(2, Constants.sizeXs - Tokens.outlineWidth)
+                        contentWidth: availableWidth
+                        clip: true
+
+                        TextArea {
+                            id: noteArea
+
+                            width: parent.width
+                            font.family: Tokens.fontFamily
+                            font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
+                            color: Tokens.textPrimary
+                            placeholderText: "# Scratchpad\nJot down markdown notes, commands, or snippets…"
+                            placeholderTextColor: Tokens.textMuted
+                            selectionColor: Tokens.accent
+                            selectedTextColor: Theme.isDark ? Tokens.surface0 : Tokens.textPrimary
+                            wrapMode: TextEdit.Wrap
+                            selectByMouse: true
+                            background: null
+                            padding: 2
+
+                            onTextChanged: {
+                                if (!root.noteLoading)
+                                    saveTimer.restart();
+                            }
+
+                            onActiveFocusChanged: {
+                                root.ownsInputFocus = activeFocus;
+                                AppState.textInputActive = activeFocus;
+                            }
+
+                            Keys.onEscapePressed: {
+                                noteArea.focus = false;
+                                root.ownsInputFocus = false;
+                                AppState.textInputActive = false;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Tokens.radiusMd
+                    color: "transparent"
+                    border.width: Tokens.outlineWidth
+                    border.color: noteArea.activeFocus ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                    Behavior on border.color {
+                        ColorAnimation { duration: Constants.animFast }
                     }
                 }
             }
 
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: Constants.animFast
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+
+                ThemedText {
+                    text: noteArea.text.length === 0
+                        ? "Auto-saved markdown scratchpad"
+                        : (noteArea.lineCount + (noteArea.lineCount === 1 ? " line" : " lines") + " · " + noteArea.text.length + " chars")
+                    customSize: 10
+                    color: Tokens.textMuted
+                    Layout.fillWidth: true
+                }
+
+                ThemedText {
+                    text: "Esc to unfocus"
+                    customSize: 10
+                    color: Tokens.textMuted
+                    visible: noteArea.activeFocus
                 }
             }
         }

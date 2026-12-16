@@ -18,6 +18,7 @@ Item {
     property int pomoModeMinutes: 25
     property int pomoRemainingSec: 25 * 60
     property bool pomoRunning: false
+    property bool calendarExpanded: false
     readonly property string pomoFormatted: {
         const m = Math.floor(pomoRemainingSec / 60);
         const s = pomoRemainingSec % 60;
@@ -29,6 +30,23 @@ Item {
         pomoModeMinutes = mins;
         pomoRemainingSec = mins * 60;
     }
+
+    function weatherIconName(data) {
+        if (!data)
+            return "pixel-cloud";
+        const code = Number(data.code);
+        const isDay = data.isDay !== false;
+        if (code === 0 || code === 1)
+            return isDay ? "pixel-sun" : "pixel-moon";
+        if (code === 2)
+            return isDay ? "pixel-partly-cloudy" : "pixel-cloud";
+        if (code === 3 || code === 45 || code === 48)
+            return "pixel-cloud";
+        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99))
+            return "pixel-rain";
+        return "pixel-cloud";
+    }
+
     property int viewYear: new Date().getFullYear()
     property int viewMonth: new Date().getMonth()
     // 0 = Sunday, 1 = Monday, 6 = Saturday
@@ -37,8 +55,8 @@ Item {
     readonly property int todayM: now.getMonth()
     readonly property int todayD: now.getDate()
     readonly property var cells: buildCells(viewYear, viewMonth, weekStart)
+    readonly property var weekCells: buildWeekCells(selectedDate, weekStart)
     readonly property var dayNames: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
-    readonly property real cellW: Math.floor((width - Constants.size2Xs * 2 - 12) / 7)
     property var tasks: []
     property bool adding: false
 
@@ -116,7 +134,6 @@ Item {
         for (let i = 0; i < tasks.length; i++) {
             if (tasks[i].done)
                 n++;
-
         }
         return n;
     }
@@ -137,10 +154,34 @@ Item {
         return out;
     }
 
+    function buildWeekCells(d, ws) {
+        const base = d instanceof Date && !isNaN(d.getTime()) ? d : new Date();
+        const diff = (base.getDay() - ws + 7) % 7;
+        const start = new Date(base.getFullYear(), base.getMonth(), base.getDate() - diff);
+        const out = [];
+        for (let i = 0; i < 7; i++) {
+            const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+            out.push({
+                "day": cur.getDate(),
+                "m": cur.getMonth(),
+                "y": cur.getFullYear(),
+                "inMonth": cur.getMonth() === root.viewMonth
+            });
+        }
+        return out;
+    }
+
     function shiftMonth(delta) {
         let d = new Date(viewYear, viewMonth + delta, 1);
         viewYear = d.getFullYear();
         viewMonth = d.getMonth();
+    }
+
+    function shiftWeek(delta) {
+        const d = new Date(root.selectedDate.getFullYear(), root.selectedDate.getMonth(), root.selectedDate.getDate() + delta * 7);
+        root.selectedDate = d;
+        root.viewYear = d.getFullYear();
+        root.viewMonth = d.getMonth();
     }
 
     function goToday() {
@@ -158,7 +199,7 @@ Item {
         if (on)
             focusTimer.restart();
         else
-            taskField.text = "";
+            taskPlanner.clearTaskField();
     }
 
     // VEYRA_PLANNER_V1
@@ -363,7 +404,7 @@ Item {
     function save() {
         if (saveProc.running) {
             savePending = true;
-            return ;
+            return;
         }
         saveProc.stdinEnabled = true;
         saveProc.command = ["python3", todoScript, "save"];
@@ -376,7 +417,6 @@ Item {
     Component.onDestruction: {
         if (adding)
             AppState.textInputActive = false;
-
     }
 
     Timer {
@@ -384,7 +424,7 @@ Item {
 
         interval: 150
         repeat: false
-        onTriggered: taskField.forceActiveFocus()
+        onTriggered: taskPlanner.focusTaskField()
     }
 
     Process {
@@ -395,18 +435,16 @@ Item {
         stdout: SplitParser {
             onRead: (data) => {
                 if (!data)
-                    return ;
+                    return;
 
                 try {
                     let l = JSON.parse(data.trim());
                     if (Array.isArray(l))
                         root.tasks = l;
-
                 } catch (e) {
                 }
             }
         }
-
     }
 
     Process {
@@ -492,8 +530,8 @@ Item {
         onTriggered: root.refreshWeather()
     }
 
-    implicitWidth: 300
-    implicitHeight: mainCol.implicitHeight + Constants.size2Xs * 2
+    implicitWidth: 620
+    implicitHeight: Math.max(mainRow.implicitHeight + 8, 280)
     width: implicitWidth
     height: implicitHeight
 
@@ -517,446 +555,662 @@ Item {
         }
     }
 
-    ColumnLayout {
-        id: mainCol
+    RowLayout {
+        id: mainRow
 
         anchors.fill: parent
-        anchors.margins: Constants.size2Xs
-        spacing: Constants.sizeXs
+        anchors.margins: 4
+        spacing: 12
 
-        // Header: Big Time & Format Controls
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
+        // LEFT COLUMN: Clock + Weather + Focus Timer
+        ColumnLayout {
+            id: leftCol
 
-            ThemedText {
-                text: {
-                    if (SettingsService.clock24h)
-                        return Qt.formatDateTime(root.now, "HH:mm");
+            Layout.preferredWidth: 258
+            Layout.alignment: Qt.AlignTop
+            spacing: 10
 
-                    let h = root.now.getHours() % 12 || 12;
-                    let m = root.now.getMinutes().toString().padStart(2, "0");
-                    return h + ":" + m;
-                }
-                font.bold: true
-                customSize: Constants.size4Xl - 4
-                color: Theme.fg
-            }
-
-            ColumnLayout {
-                spacing: Constants.size3Xs
-                Layout.alignment: Qt.AlignVCenter
-
-                Rectangle {
-                    visible: !SettingsService.clock24h
-                    color: Theme.bgSecondary
-                    radius: Constants.sizeXs - 2
-                    Layout.preferredWidth: apText.implicitWidth + 10
-                    Layout.preferredHeight: Constants.sizeLg + 2
-
-                    ThemedText {
-                        id: apText
-
-                        anchors.centerIn: parent
-                        text: root.now.getHours() >= 12 ? "PM" : "AM"
-                        font.bold: true
-                        customSize: Constants.sizeXs - 2
-                        color: Theme.accent
-                    }
-
-                }
-
-                ThemedText {
-                    text: Qt.formatDateTime(root.now, ":ss")
-                    customSize: Constants.sizeMd
-                    font.bold: true
-                    color: Theme.muted
-                }
-
-            }
-
+            // Clock Hero Card
             Item {
                 Layout.fillWidth: true
-            }
+                implicitHeight: clockCardCol.implicitHeight + 20 + Tokens.cardShadowOffset
 
-            // Dynamic Day / Night Large Icon
-            SvgIcon {
-                readonly property int currentHour: root.now.getHours()
-                readonly property bool isDay: currentHour >= 6 && currentHour < 18
-
-                Layout.alignment: Qt.AlignVCenter
-                Layout.rightMargin: Constants.size2Xs
-                icon: isDay ? "sun" : "moon-filled"
-                iconSize: 38
-                iconColor: Theme.accent
-                flat: true
-            }
-
-        }
-
-        // Subtitle: Date & Day
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-
-            SvgIcon {
-                icon: "calendar"
-                iconSize: 15
-                iconColor: Theme.accent
-                flat: true
-            }
-
-            ThemedText {
-                text: Qt.formatDateTime(root.now, "dddd, MMMM d")
-                customSize: Constants.sizeSm
-                color: Theme.muted
-                font.bold: true
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-            }
-
-        }
-
-        Rectangle {
-            visible: SettingsService.clockWeatherEnabled
-            Layout.fillWidth: true
-            Layout.preferredHeight: 66
-            radius: Constants.sizeMd
-            color: Theme.bgSecondary
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: Constants.sizeSm
-                spacing: Constants.sizeSm
-
-                ThemedText {
-                    text: root.weatherData ? root.weatherData.emoji :
-                          (root.weatherError !== "" ? "⚠️" : "…")
-                    customSize: Constants.size2Xl
-                    Layout.alignment: Qt.AlignVCenter
+                Rectangle {
+                    x: 0
+                    y: Tokens.cardShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
                 }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Constants.size3Xs
+                Rectangle {
+                    x: 0
+                    y: 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
 
-                    ThemedText {
-                        text: root.weatherData ? root.weatherData.description :
-                              (root.weatherError !== "" ? "Weather unavailable" : "Loading weather…")
-                        font.bold: true
-                        customSize: Constants.sizeSm
-                        color: Theme.fg
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                    }
+                    ColumnLayout {
+                        id: clockCardCol
 
-                    ThemedText {
-                        text: root.weatherData ? root.weatherData.location :
-                              SettingsService.clockWeatherLocation
-                        customSize: Constants.sizeXs
-                        color: Theme.muted
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                    }
-                }
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
 
-                ColumnLayout {
-                    spacing: Constants.size3Xs
-                    Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
-
-                    ThemedText {
-                        text: root.weatherData ?
-                              Math.round(root.weatherData.temperature) + "°C" : "--"
-                        font.bold: true
-                        customSize: Constants.sizeXl
-                        color: Theme.fg
-                        Layout.alignment: Qt.AlignRight
-                    }
-
-                    ThemedText {
-                        text: root.weatherData ?
-                              "H " + Math.round(root.weatherData.high) + "°  L " +
-                              Math.round(root.weatherData.low) + "°" : ""
-                        customSize: Constants.sizeXs
-                        color: Theme.muted
-                        Layout.alignment: Qt.AlignRight
-                    }
-                }
-
-                SvgIconButton {
-                    icon: "refresh-cw"
-                    iconSize: Constants.sizeMd
-                    flat: true
-                    onClicked: root.refreshWeather(true)
-                }
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 74
-            radius: Constants.sizeMd
-            color: Theme.bgSecondary
-            clip: true
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: Constants.sizeSm
-                spacing: Constants.sizeXs
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Constants.size2Xs
-
-                    Repeater {
-                        model: [
-                            { "label": "25m Focus", "mins": 25 },
-                            { "label": "5m Break", "mins": 5 },
-                            { "label": "15m Long", "mins": 15 }
-                        ]
-
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property bool selected: root.pomoModeMinutes === modelData.mins
-
-                            Layout.preferredHeight: 20
-                            Layout.preferredWidth: modeLabel.implicitWidth + 12
-                            radius: height / 2
-                            color: selected ? Chrome.accentTintStrong : Theme.bgTertiary
-                            border.width: 1
-                            border.color: selected ? Theme.accent : Theme.border
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
 
                             ThemedText {
-                                id: modeLabel
-                                anchors.centerIn: parent
-                                text: parent.modelData.label
-                                customSize: 10
-                                font.weight: parent.selected ? Font.DemiBold : Font.Normal
-                                color: parent.selected ? Theme.accent : Theme.muted
+                                text: {
+                                    if (SettingsService.clock24h)
+                                        return Qt.formatDateTime(root.now, "HH:mm");
+
+                                    let h = root.now.getHours() % 12 || 12;
+                                    let m = root.now.getMinutes().toString().padStart(2, "0");
+                                    return h + ":" + m;
+                                }
+                                font.bold: true
+                                font.features: ({ "tnum": 1 })
+                                customSize: Constants.size4Xl - 6
+                                color: Tokens.textPrimary
                             }
 
-                            TapHandler {
-                                onTapped: root.selectPomoMode(modelData.mins)
+                            ColumnLayout {
+                                spacing: 2
+                                Layout.alignment: Qt.AlignVCenter
+
+                                Rectangle {
+                                    visible: !SettingsService.clock24h
+                                    color: Tokens.surfaceAccentWarm
+                                    border.width: Tokens.outlineWidth
+                                    border.color: Tokens.outlineActive
+                                    radius: Tokens.radiusSm
+                                    Layout.preferredWidth: apText.implicitWidth + 10
+                                    Layout.preferredHeight: 18
+
+                                    ThemedText {
+                                        id: apText
+
+                                        anchors.centerIn: parent
+                                        text: root.now.getHours() >= 12 ? "PM" : "AM"
+                                        font.bold: true
+                                        customSize: 9
+                                        color: Tokens.accent
+                                    }
+                                }
+
+                                ThemedText {
+                                    text: Qt.formatDateTime(root.now, ":ss")
+                                    customSize: Constants.sizeMd
+                                    font.bold: true
+                                    font.features: ({ "tnum": 1 })
+                                    color: Tokens.textMuted
+                                }
                             }
 
-                            HoverHandler {
-                                cursorShape: Qt.PointingHandCursor
-                            }
-                        }
-                    }
+                            Item { Layout.fillWidth: true }
 
-                    Item { Layout.fillWidth: true }
-                }
+                            Rectangle {
+                                readonly property int currentHour: root.now.getHours()
+                                readonly property bool isDay: currentHour >= 6 && currentHour < 18
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Constants.sizeXs
+                                Layout.preferredWidth: 38
+                                Layout.preferredHeight: 38
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Tokens.radiusSm
+                                color: Tokens.surfaceAccentWarm
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineActive
 
-                    ThemedText {
-                        text: root.pomoFormatted
-                        customSize: Constants.sizeXl
-                        font.bold: true
-                        font.features: ({ "tnum": 1 })
-                        color: root.pomoRunning ? Theme.accent : Theme.fg
-                        Layout.fillWidth: true
-                    }
-
-                    Rectangle {
-                        Layout.preferredHeight: 26
-                        Layout.preferredWidth: startLabel.implicitWidth + 18
-                        radius: height / 2
-                        color: root.pomoRunning ? Theme.bgAccent : Theme.accent
-
-                        ThemedText {
-                            id: startLabel
-                            anchors.centerIn: parent
-                            text: root.pomoRunning ? "Pause" : (root.pomoRemainingSec === 0 ? "Restart" : "Start")
-                            customSize: 11
-                            font.bold: true
-                            color: root.pomoRunning ? Theme.accent : root.onAccentColor
-                        }
-
-                        TapHandler {
-                            onTapped: {
-                                if (root.pomoRemainingSec === 0)
-                                    root.pomoRemainingSec = root.pomoModeMinutes * 60;
-                                root.pomoRunning = !root.pomoRunning;
+                                SvgIcon {
+                                    anchors.centerIn: parent
+                                    icon: parent.isDay ? "pixel-sun" : "pixel-moon"
+                                    crisp: true
+                                    iconSize: 24
+                                    iconColor: Tokens.accent
+                                    flat: true
+                                }
                             }
                         }
 
-                        HoverHandler {
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                    }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
 
-                    SvgIconButton {
-                        icon: "refresh-cw"
-                        iconSize: Constants.sizeSm
-                        flat: true
-                        onClicked: root.selectPomoMode(root.pomoModeMinutes)
+                            SvgIcon {
+                                icon: "pixel-calendar"
+                                crisp: true
+                                iconSize: 14
+                                iconColor: Tokens.accent
+                                flat: true
+                            }
+
+                            ThemedText {
+                                text: Qt.formatDateTime(root.now, "dddd, MMMM d")
+                                customSize: Constants.sizeSm
+                                color: Tokens.textMuted
+                                font.bold: true
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+                        }
                     }
                 }
             }
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 2
-                color: Theme.border
-
-                Rectangle {
-                    height: parent.height
-                    width: parent.width * Math.max(0, Math.min(1, 1 - (root.pomoRemainingSec / Math.max(1, root.pomoModeMinutes * 60))))
-                    color: Theme.accent
-                }
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: Constants.sizeXs
-            Layout.preferredHeight: 1
-            color: Theme.bgSecondary
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-
-            ThemedText {
-                text: Qt.formatDate(new Date(root.viewYear, root.viewMonth, 1), "MMMM yyyy")
-                font.bold: true
-                customSize: Constants.sizeMd
-                color: Theme.fg
+            // Weather Card
+            Item {
+                visible: SettingsService.clockWeatherEnabled
                 Layout.fillWidth: true
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.goToday()
-                }
-
-            }
-
-            SvgIconButton {
-                icon: "chevron-left"
-                iconSize: Constants.sizeMd
-                flat: true
-                onClicked: root.shiftMonth(-1)
-            }
-
-            SvgIconButton {
-                icon: "chevron-left"
-                rotation: 180
-                iconSize: Constants.sizeMd
-                flat: true
-                onClicked: root.shiftMonth(1)
-            }
-
-        }
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 7
-            columnSpacing: 2
-            rowSpacing: 2
-
-            Repeater {
-                model: 7
-
-                Item {
-                    Layout.preferredWidth: root.cellW
-                    Layout.preferredHeight: 16
-
-                    ThemedText {
-                        anchors.centerIn: parent
-                        text: root.dayNames[(root.weekStart + index) % 7]
-                        customSize: 10
-                        font.bold: true
-                        color: Theme.muted
-                    }
-
-                }
-
-            }
-
-        }
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 7
-            columnSpacing: 2
-            rowSpacing: 2
-
-            Repeater {
-                model: root.cells
+                Layout.preferredHeight: 68 + Tokens.cardShadowOffset
 
                 Rectangle {
-                    readonly property bool isToday:
-                        modelData.day === root.todayD &&
-                        modelData.m === root.todayM &&
-                        modelData.y === root.todayY
-                    readonly property bool isSelected:
-                        modelData.day === root.selectedDate.getDate() &&
-                        modelData.m === root.selectedDate.getMonth() &&
-                        modelData.y === root.selectedDate.getFullYear()
-                    readonly property bool hasTasks:
-                        root.taskCountForDate(
-                            modelData.y, modelData.m, modelData.day
-                        ) > 0
-
-                    Layout.preferredWidth: root.cellW
-                    Layout.preferredHeight: 30
-                    radius: height / 2
-                    color: isSelected ? Theme.accent : "transparent"
-                    border.width: isToday && !isSelected ? 1 : 0
-                    border.color: Theme.accent
-
-                    ThemedText {
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: parent.hasTasks ? -2 : 0
-                        text: String(modelData.day)
-                        customSize: Constants.sizeSm
-                        font.bold: parent.isToday || parent.isSelected
-                        color: parent.isSelected ? root.onAccentColor : Theme.fg
-                        opacity: modelData.inMonth ? 1 : 0.3
-                    }
-
-                    Rectangle {
-                        visible: parent.hasTasks
-                        width: 3
-                        height: 3
-                        radius: 2
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 3
-                        color: parent.isSelected ? root.onAccentColor : Theme.accent
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        z: 5
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectCalendarDate(modelData)
-                    }
+                    x: 0
+                    y: Tokens.cardShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
                 }
 
+                Rectangle {
+                    x: 0
+                    y: 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+
+                        Rectangle {
+                            readonly property bool isError: !root.weatherData && root.weatherError !== ""
+
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Tokens.radiusSm
+                            color: isError ? Tokens.dangerTint : Tokens.surfaceAccentWarm
+                            border.width: Tokens.outlineWidth
+                            border.color: isError ? Tokens.danger : Tokens.outlineActive
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                icon: root.weatherIconName(root.weatherData)
+                                crisp: true
+                                iconSize: 22
+                                iconColor: parent.isError ? Tokens.danger : Tokens.accent
+                                flat: true
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            ThemedText {
+                                text: root.weatherData ? root.weatherData.description :
+                                      (root.weatherError !== "" ? "Weather unavailable" : "Loading weather…")
+                                font.bold: true
+                                customSize: Constants.sizeSm
+                                color: Tokens.textPrimary
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+
+                            ThemedText {
+                                text: root.weatherData ? root.weatherData.location :
+                                      SettingsService.clockWeatherLocation
+                                customSize: Constants.sizeXs
+                                color: Tokens.textMuted
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        ColumnLayout {
+                            spacing: 1
+                            Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+
+                            ThemedText {
+                                text: root.weatherData ?
+                                      Math.round(root.weatherData.temperature) + "°C" : "--"
+                                font.bold: true
+                                customSize: Constants.sizeLg
+                                color: Tokens.textPrimary
+                                Layout.alignment: Qt.AlignRight
+                            }
+
+                            ThemedText {
+                                text: root.weatherData ?
+                                      "H " + Math.round(root.weatherData.high) + "° L " +
+                                      Math.round(root.weatherData.low) + "°" : ""
+                                customSize: 10
+                                color: Tokens.textMuted
+                                Layout.alignment: Qt.AlignRight
+                            }
+                        }
+
+                        SvgIconButton {
+                            icon: "pixel-refresh"
+                            crisp: true
+                            iconSize: 14
+                            flat: true
+                            onClicked: root.refreshWeather(true)
+                        }
+                    }
+                }
             }
 
+            // Focus / Pomodoro Card
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: pomoCol.implicitHeight + 20 + Tokens.cardShadowOffset
+
+                Rectangle {
+                    x: 0
+                    y: Tokens.cardShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0
+                    y: 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: root.pomoRunning ? Tokens.outlineActive : Tokens.outlineSubtle
+                    clip: true
+
+                    ColumnLayout {
+                        id: pomoCol
+
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            Repeater {
+                                model: [
+                                    { "label": "25m", "mins": 25 },
+                                    { "label": "5m", "mins": 5 },
+                                    { "label": "15m", "mins": 15 }
+                                ]
+
+                                delegate: Item {
+                                    id: pomoModePill
+                                    required property var modelData
+                                    readonly property bool selected: root.pomoModeMinutes === modelData.mins
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 27
+
+                                    Rectangle {
+                                        visible: pomoModePill.selected || pomoModeHover.hovered
+                                        x: 0
+                                        y: 2
+                                        width: parent.width
+                                        height: 25
+                                        radius: Tokens.radiusSm
+                                        color: Tokens.hardShadowColor
+                                    }
+
+                                    Rectangle {
+                                        x: 0
+                                        y: pomoModeTap.pressed ? 2 : 0
+                                        width: parent.width
+                                        height: 25
+                                        radius: Tokens.radiusSm
+                                        color: pomoModePill.selected
+                                            ? Tokens.accent
+                                            : (pomoModeHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface0)
+                                        border.width: Tokens.outlineWidth
+                                        border.color: pomoModePill.selected
+                                            ? Tokens.outlineContrast
+                                            : (pomoModeHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                        Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                                        ThemedText {
+                                            anchors.centerIn: parent
+                                            text: pomoModePill.modelData.label
+                                            customSize: Constants.sizeXs + 1
+                                            font.bold: true
+                                            color: pomoModePill.selected ? Tokens.surface0 : Tokens.textMuted
+                                        }
+                                    }
+
+                                    TapHandler {
+                                        id: pomoModeTap
+                                        onTapped: root.selectPomoMode(pomoModePill.modelData.mins)
+                                    }
+
+                                    HoverHandler {
+                                        id: pomoModeHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            ThemedText {
+                                text: root.pomoFormatted
+                                customSize: Constants.size2Xl
+                                font.bold: true
+                                font.features: ({ "tnum": 1 })
+                                color: root.pomoRunning ? Tokens.accent : Tokens.textPrimary
+                                Layout.fillWidth: true
+                            }
+
+                            VeyraButton {
+                                text: root.pomoRunning ? "Pause" : (root.pomoRemainingSec === 0 ? "Restart" : "Start")
+                                variant: root.pomoRunning ? "secondary" : "primary"
+                                implicitHeight: 32
+                                onClicked: {
+                                    if (root.pomoRemainingSec === 0)
+                                        root.pomoRemainingSec = root.pomoModeMinutes * 60;
+                                    root.pomoRunning = !root.pomoRunning;
+                                }
+                            }
+
+                            SvgIconButton {
+                                icon: "pixel-refresh"
+                                crisp: true
+                                iconSize: 15
+                                flat: true
+                                onClicked: root.selectPomoMode(root.pomoModeMinutes)
+                            }
+                        }
+
+                        // Chunky 6px focus progress bar
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 6
+                            radius: 3
+                            color: Tokens.surface0
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
+
+                            Rectangle {
+                                height: parent.height
+                                radius: parent.radius
+                                width: parent.width * Math.max(0, Math.min(1, 1 - (root.pomoRemainingSec / Math.max(1, root.pomoModeMinutes * 60))))
+                                color: Tokens.accent
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: Constants.sizeXs
-            Layout.preferredHeight: 1
-            color: Theme.bgSecondary
-        }
+        // RIGHT COLUMN: Compact 7-Day Week / Expandable Calendar + TaskPlanner
+        ColumnLayout {
+            id: rightCol
 
-        TaskPlanner {
             Layout.fillWidth: true
-            controller: root
+            Layout.fillHeight: true
+            Layout.alignment: Qt.AlignTop
+            spacing: 10
+
+            // Calendar Strip Card
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: calCol.implicitHeight + 18 + Tokens.cardShadowOffset
+
+                Rectangle {
+                    x: 0
+                    y: Tokens.cardShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0
+                    y: 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
+
+                    ColumnLayout {
+                        id: calCol
+
+                        anchors.fill: parent
+                        anchors.margins: 9
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            ThemedText {
+                                text: Qt.formatDate(new Date(root.viewYear, root.viewMonth, 1), "MMMM yyyy")
+                                font.bold: true
+                                customSize: Constants.sizeMd
+                                color: Tokens.textPrimary
+                                Layout.fillWidth: true
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.goToday()
+                                }
+                            }
+
+                            Item {
+                                Layout.preferredWidth: calModeLbl.implicitWidth + 14
+                                Layout.preferredHeight: 25
+
+                                Rectangle {
+                                    x: 0
+                                    y: 2
+                                    width: parent.width
+                                    height: 23
+                                    radius: Tokens.radiusPill
+                                    color: Tokens.hardShadowColor
+                                }
+
+                                Rectangle {
+                                    x: 0
+                                    y: calModeTap.pressed ? 2 : 0
+                                    width: parent.width
+                                    height: 23
+                                    radius: Tokens.radiusPill
+                                    color: root.calendarExpanded
+                                        ? Tokens.accent
+                                        : (calModeHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface0)
+                                    border.width: Tokens.outlineWidth
+                                    border.color: root.calendarExpanded
+                                        ? Tokens.outlineContrast
+                                        : (calModeHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                                    ThemedText {
+                                        id: calModeLbl
+
+                                        anchors.centerIn: parent
+                                        text: root.calendarExpanded ? "Month" : "Week"
+                                        customSize: 10
+                                        font.bold: true
+                                        color: root.calendarExpanded ? Tokens.surface0 : Tokens.textMuted
+                                    }
+                                }
+
+                                HoverHandler { id: calModeHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { id: calModeTap; onTapped: root.calendarExpanded = !root.calendarExpanded }
+                            }
+
+                            SvgIconButton {
+                                icon: "pixel-chevron-left"
+                                crisp: true
+                                iconSize: 14
+                                padding: 4
+                                flat: true
+                                onClicked: root.calendarExpanded ? root.shiftMonth(-1) : root.shiftWeek(-1)
+                            }
+
+                            SvgIconButton {
+                                icon: "pixel-chevron-right"
+                                crisp: true
+                                iconSize: 14
+                                padding: 4
+                                flat: true
+                                onClicked: root.calendarExpanded ? root.shiftMonth(1) : root.shiftWeek(1)
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 7
+                            columnSpacing: 4
+
+                            Repeater {
+                                model: 7
+
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.preferredHeight: 14
+
+                                    ThemedText {
+                                        anchors.centerIn: parent
+                                        text: root.dayNames[(root.weekStart + index) % 7]
+                                        customSize: 10
+                                        font.bold: true
+                                        color: Tokens.textMuted
+                                    }
+                                }
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 7
+                            columnSpacing: 4
+                            rowSpacing: 4
+
+                            Repeater {
+                                model: root.calendarExpanded ? root.cells : root.weekCells
+
+                                Item {
+                                    id: dayCell
+                                    required property var modelData
+                                    readonly property bool isToday:
+                                        modelData.day === root.todayD &&
+                                        modelData.m === root.todayM &&
+                                        modelData.y === root.todayY
+                                    readonly property bool isSelected:
+                                        modelData.day === root.selectedDate.getDate() &&
+                                        modelData.m === root.selectedDate.getMonth() &&
+                                        modelData.y === root.selectedDate.getFullYear()
+                                    readonly property bool hasTasks:
+                                        root.taskCountForDate(
+                                            modelData.y, modelData.m, modelData.day
+                                        ) > 0
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.preferredHeight: 31
+
+                                    Rectangle {
+                                        visible: dayCell.isSelected || dayMouse.containsMouse
+                                        x: 0
+                                        y: Tokens.buttonShadowOffset
+                                        width: parent.width
+                                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                        radius: Tokens.radiusSm
+                                        color: Tokens.hardShadowColor
+                                    }
+
+                                    Rectangle {
+                                        x: 0
+                                        y: dayMouse.pressed ? Tokens.pressShiftY : 0
+                                        width: parent.width
+                                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                        radius: Tokens.radiusSm
+                                        color: dayCell.isSelected
+                                            ? Tokens.accent
+                                            : (dayMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface0)
+                                        border.width: Tokens.outlineWidth
+                                        border.color: dayCell.isSelected
+                                            ? Tokens.outlineContrast
+                                            : (dayCell.isToday ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                        Behavior on y {
+                                            NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                                        }
+
+                                        ThemedText {
+                                            anchors.centerIn: parent
+                                            anchors.verticalCenterOffset: dayCell.hasTasks ? -2 : 0
+                                            text: String(dayCell.modelData.day)
+                                            customSize: Constants.sizeXs + 2
+                                            font.bold: dayCell.isToday || dayCell.isSelected
+                                            color: dayCell.isSelected ? Tokens.surface0 : Tokens.textPrimary
+                                            opacity: (!root.calendarExpanded || dayCell.modelData.inMonth || dayCell.isSelected) ? 1 : 0.35
+                                        }
+
+                                        Rectangle {
+                                            visible: dayCell.hasTasks
+                                            width: 4
+                                            height: 4
+                                            radius: 2
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.bottom: parent.bottom
+                                            anchors.bottomMargin: 2
+                                            color: dayCell.isSelected ? Tokens.surface0 : Tokens.accent
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: dayMouse
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.selectCalendarDate(dayCell.modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            TaskPlanner {
+                id: taskPlanner
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                controller: root
+            }
         }
     }
-
 }

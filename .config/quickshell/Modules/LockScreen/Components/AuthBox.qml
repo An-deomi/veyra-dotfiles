@@ -63,7 +63,7 @@ FocusScope {
         }
     }
     implicitWidth: 392
-    implicitHeight: cardBg.height + 44
+    implicitHeight: cardBg.height + 49
     width: implicitWidth
     height: implicitHeight
     states: [
@@ -164,23 +164,14 @@ FocusScope {
         }
     }
 
-    ThemedShadow {
-        anchors.fill: cardBg
-        radius: cardBg.radius
-        active: true
-        opacity: Theme.isDark ? 0.6 : 0.3
-    }
-
-    // Soft pastel outer halo matching SDDM's veyra-glass card
+    // Solid Neo-Cartoon hard-offset shadow (zero shader overhead)
     Rectangle {
-        anchors.fill: cardBg
-        anchors.margins: -3
-        radius: cardBg.radius + 3
-        color: "transparent"
-        border.width: 3
-        border.color: rootBox.authFailed
-            ? Qt.rgba(Theme.accentComplementary.r, Theme.accentComplementary.g, Theme.accentComplementary.b, 0.35)
-            : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, passwordInput.activeFocus ? 0.24 : 0.10)
+        x: cardBg.x
+        y: cardBg.y + Tokens.cardShadowOffset + 1
+        width: cardBg.width
+        height: cardBg.height
+        radius: cardBg.radius
+        color: Tokens.hardShadowColor
     }
 
     Rectangle {
@@ -189,30 +180,12 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
         height: contentLayout.implicitHeight + 70
-        radius: 30
-        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.isDark ? 0.72 : 0.84)
-        border.color: rootBox.authFailed ? rootBox.compBright : (passwordInput.activeFocus ? rootBox.accentBright : Theme.border)
-        border.width: 1
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: Math.max(0, parent.radius - 1)
-            color: Qt.rgba(Theme.bgSecondary.r, Theme.bgSecondary.g, Theme.bgSecondary.b, Theme.isDark ? 0.45 : 0.55)
-        }
-
-        // Subtle top-rim glass sheen
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: 36
-            anchors.rightMargin: 36
-            anchors.topMargin: 1
-            height: 1
-            color: Qt.rgba(1, 1, 1, Theme.isDark ? 0.18 : 0.45)
-        }
+        radius: Tokens.radiusXl
+        color: Tokens.surface0
+        border.color: rootBox.authFailed ? Tokens.danger : (passwordInput.activeFocus ? Tokens.outlineActive : Tokens.outlineStrong)
+        border.width: Tokens.outlineWidth
 
         Behavior on border.color {
             ColorAnimation {
@@ -230,7 +203,7 @@ FocusScope {
         property real floatY: 0
 
         width: 88
-        height: 88
+        height: 91
         anchors.horizontalCenter: cardBg.horizontalCenter
         anchors.verticalCenter: cardBg.top
         z: 10
@@ -257,32 +230,36 @@ FocusScope {
             }
         }
 
-        // Pastel gradient halo ring
+        // Hard-offset avatar shadow
         Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: rootBox.accentBright }
-                GradientStop { position: 1.0; color: rootBox.compBright }
-            }
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: 2
+            width: 84
+            height: 84
+            radius: 42
+            color: Tokens.hardShadowColor
         }
 
+        // Chunky Neo-Cartoon avatar frame
         Rectangle {
             anchors.centerIn: parent
-            width: 82
-            height: 82
-            radius: width / 2
-            color: Theme.opaqueBg
+            width: 84
+            height: 84
+            radius: 42
+            color: Tokens.surface0
+            border.width: Tokens.outlineWidth
+            border.color: rootBox.authFailed ? Tokens.danger : Tokens.outlineActive
         }
 
         ClippingRectangle {
             id: avatarInner
 
             anchors.centerIn: parent
-            width: 78
-            height: 78
+            width: 76
+            height: 76
             radius: width / 2
-            color: Theme.bgAccent
+            color: Tokens.surface1
 
             Image {
                 id: faceImage
@@ -300,30 +277,31 @@ FocusScope {
                 text: (SystemStats.username ? SystemStats.username.charAt(0).toUpperCase() : "U")
                 customSize: Constants.size2Xl
                 font.bold: true
-                color: Theme.fg
+                color: Tokens.textPrimary
                 visible: !faceImage.visible
             }
 
         }
 
-        // Cute mini sparkle badge
+        // Crisp pixel-art sparkle badge
         Rectangle {
-            width: 24
-            height: 24
-            radius: 12
+            width: 26
+            height: 26
+            radius: Tokens.radiusSm
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.rightMargin: 2
-            anchors.bottomMargin: 2
-            color: Theme.accentComplementary
-            border.width: 2
-            border.color: Theme.opaqueBg
+            anchors.bottomMargin: 4
+            color: rootBox.authFailed ? Tokens.danger : Tokens.accent
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.surface0
 
-            ThemedText {
+            SvgIcon {
                 anchors.centerIn: parent
-                text: "✦"
-                customSize: 11
-                color: "#ffffff"
+                icon: "pixel-sparkles"
+                iconSize: 14
+                flat: true
+                iconColor: Tokens.surface0
             }
         }
     }
@@ -381,7 +359,7 @@ FocusScope {
         anchors.bottomMargin: 22
         spacing: 12
 
-        // Centered User Name + Cute Greeting Pill
+        // Centered User Name + Neo-Cartoon Greeting Pill
         ColumnLayout {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter
@@ -392,18 +370,18 @@ FocusScope {
                 text: SystemStats.username || "User"
                 customSize: 18
                 font.bold: true
-                color: Theme.fg
+                color: Tokens.textPrimary
                 elide: Text.ElideRight
             }
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                height: 24
-                width: greetingLbl.implicitWidth + 20
-                radius: 12
-                color: Theme.bgAccentComplementary
-                border.width: 1
-                border.color: Qt.rgba(Theme.accentComplementary.r, Theme.accentComplementary.g, Theme.accentComplementary.b, 0.35)
+                height: 26
+                width: greetingLbl.implicitWidth + 22
+                radius: Tokens.radiusPill
+                color: Tokens.surfaceAccentWarm
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
                 ThemedText {
                     id: greetingLbl
@@ -411,23 +389,23 @@ FocusScope {
                     anchors.centerIn: parent
                     text: rootBox.greetingText()
                     customSize: 11
-                    font.weight: Font.Medium
-                    color: Theme.fg
+                    font.weight: Font.Bold
+                    color: Tokens.accent
                 }
             }
         }
 
-        // Cute Springy Pill Password Input Box
+        // Neo-Cartoon Pill Password Input Box
         Rectangle {
             id: inputContainer
 
             Layout.fillWidth: true
             Layout.topMargin: 2
-            Layout.preferredHeight: 48
-            radius: 24
-            color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, passwordInput.activeFocus ? 0.09 : 0.05)
-            border.color: rootBox.authFailed ? rootBox.compBright : (passwordInput.activeFocus ? rootBox.accentBright : Theme.border)
-            border.width: passwordInput.activeFocus ? 1.5 : 1
+            Layout.preferredHeight: 50
+            radius: Tokens.radiusPill
+            color: Tokens.surface1
+            border.color: rootBox.authFailed ? Tokens.danger : (passwordInput.activeFocus ? Tokens.outlineActive : Tokens.outlineSubtle)
+            border.width: Tokens.outlineWidth
 
             RowLayout {
                 anchors.fill: parent
@@ -553,14 +531,14 @@ FocusScope {
                 // Action button (submit ♥ / arrow or spinner)
                 Item {
                     Layout.preferredWidth: 34
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: 36
                     Layout.alignment: Qt.AlignVCenter
 
                     SvgIcon {
                         anchors.centerIn: parent
-                        icon: "reload"
+                        icon: "pixel-refresh"
                         iconSize: Constants.sizeLg
-                        iconColor: rootBox.accentBright
+                        iconColor: Tokens.accent
                         flat: true
                         visible: rootBox.authenticating
 
@@ -574,30 +552,9 @@ FocusScope {
 
                     }
 
-                    Rectangle {
+                    Item {
                         anchors.fill: parent
-                        radius: width / 2
-                        color: passwordInput.text.length > 0 ? Theme.accent : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
-                        scale: submitHover.containsMouse && passwordInput.text.length > 0 ? 1.08 : 1.0
                         visible: !rootBox.authenticating
-
-                        ThemedText {
-                            anchors.centerIn: parent
-                            visible: passwordInput.text.length > 0
-                            text: "♥"
-                            customSize: 13
-                            font.bold: true
-                            color: "#ffffff"
-                        }
-
-                        SvgIcon {
-                            anchors.centerIn: parent
-                            visible: passwordInput.text.length === 0
-                            icon: "chevron-right"
-                            iconSize: 15
-                            iconColor: Theme.muted
-                            flat: true
-                        }
 
                         MouseArea {
                             id: submitHover
@@ -613,20 +570,56 @@ FocusScope {
                             }
                         }
 
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: Constants.animFast
-                                easing.type: Easing.OutBack
-                            }
+                        Rectangle {
+                            x: 0
+                            y: 2
+                            width: 34
+                            height: 34
+                            radius: 17
+                            color: Tokens.hardShadowColor
                         }
 
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Constants.animFast
+                        Rectangle {
+                            x: 0
+                            y: submitHover.pressed ? Tokens.pressShiftY : 0
+                            width: 34
+                            height: 34
+                            radius: 17
+                            color: passwordInput.text.length > 0 ? Tokens.accent : Tokens.surface2
+                            border.width: Tokens.outlineWidth
+                            border.color: passwordInput.text.length > 0 ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                            Behavior on y {
+                                NumberAnimation {
+                                    duration: Tokens.pressDuration
+                                    easing.type: Easing.OutCubic
+                                }
                             }
 
-                        }
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Constants.animFast
+                                }
+                            }
 
+                            ThemedText {
+                                anchors.centerIn: parent
+                                visible: passwordInput.text.length > 0
+                                text: "♥"
+                                customSize: 13
+                                font.bold: true
+                                color: Tokens.surface0
+                            }
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                visible: passwordInput.text.length === 0
+                                icon: "pixel-chevron-right"
+                                iconSize: 15
+                                iconColor: Tokens.textMuted
+                                flat: true
+                            }
+                        }
                     }
 
                 }
@@ -635,13 +628,6 @@ FocusScope {
 
             Behavior on border.color {
                 ColorAnimation {
-                    duration: Constants.animFast
-                }
-
-            }
-
-            Behavior on border.width {
-                NumberAnimation {
                     duration: Constants.animFast
                 }
 
@@ -657,20 +643,40 @@ FocusScope {
         }
 
         // Cute status text / hint
-        ThemedText {
+        Item {
             Layout.alignment: Qt.AlignHCenter
-            text: rootBox.authFailed ? "oops, wrong password (╥﹏╥)" : (rootBox.authenticating ? "unlocking… ✦" : "press enter to unlock ✦ esc to clear")
-            customSize: 11
-            color: rootBox.authFailed ? rootBox.compBright : Theme.muted
-            font.bold: rootBox.authFailed
+            implicitWidth: (rootBox.authFailed || rootBox.authenticating) ? statusHintLbl.implicitWidth : idleHintRow.implicitWidth
+            implicitHeight: 22
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: Constants.animFast
+            ThemedText {
+                id: statusHintLbl
+
+                visible: rootBox.authFailed || rootBox.authenticating
+                anchors.centerIn: parent
+                text: rootBox.authFailed ? "oops, wrong password (╥﹏╥)" : "unlocking… ✦"
+                customSize: 11
+                color: rootBox.authFailed ? Tokens.danger : Tokens.textMuted
+                font.bold: rootBox.authFailed
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Constants.animFast
+                    }
                 }
-
             }
 
+            Row {
+                id: idleHintRow
+
+                visible: !rootBox.authFailed && !rootBox.authenticating
+                anchors.centerIn: parent
+                spacing: 5
+
+                KeycapBadge { compact: true; accent: true; text: "Enter"; anchors.verticalCenter: parent.verticalCenter }
+                ThemedText { text: "unlock ✦"; customSize: 11; color: Tokens.textMuted; anchors.verticalCenter: parent.verticalCenter }
+                KeycapBadge { compact: true; text: "Esc"; anchors.verticalCenter: parent.verticalCenter }
+                ThemedText { text: "clear"; customSize: 11; color: Tokens.textMuted; anchors.verticalCenter: parent.verticalCenter }
+            }
         }
 
     }

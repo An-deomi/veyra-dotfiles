@@ -24,7 +24,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: Math.max(headerRow.implicitHeight + Constants.sizeMd * 2, 74)
-        color: Theme.bgTertiary
+        color: Tokens.surface1
 
         RowLayout {
             id: headerRow
@@ -40,17 +40,18 @@ ColumnLayout {
                 Layout.preferredWidth: 40
                 Layout.preferredHeight: 40
                 Layout.alignment: Qt.AlignVCenter
-                radius: Chrome.radiusMd
-                color: Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
+                radius: Tokens.radiusMd
+                color: Tokens.surfaceAccentWarm
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    icon: keybindsRoot.selectedCategory === "All" ? "keyboard" : keybindsRoot.categoryIcon(keybindsRoot.selectedCategory)
-                    iconSize: 18
+                    icon: keybindsRoot.selectedCategory === "All" ? "pixel-keyboard" : keybindsRoot.categoryIcon(keybindsRoot.selectedCategory)
+                    crisp: keybindsRoot.selectedCategory === "All"
+                    iconSize: 20
                     flat: true
-                    iconColor: Theme.accent
+                    iconColor: Tokens.accent
                 }
             }
 
@@ -76,9 +77,9 @@ ColumnLayout {
                         implicitHeight: 22
                         implicitWidth: catLbl.implicitWidth + Constants.sizeSm * 2
                         radius: height / 2
-                        color: Theme.bgSecondary
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.borderColor
+                        color: Tokens.surface1
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineSubtle
                         Layout.alignment: Qt.AlignVCenter
 
                         ThemedText {
@@ -86,9 +87,9 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: "KEYBINDS" + headerRoot.filterBadgeSuffix
                             customSize: Constants.sizeXs
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Bold
                             font.letterSpacing: 0.7
-                            color: Theme.muted
+                            color: Tokens.textMuted
                         }
                     }
 
@@ -113,36 +114,56 @@ ColumnLayout {
             }
 
             // Manual Hyprland reload pill button
-            Rectangle {
-                implicitWidth: reloadRow.implicitWidth + Constants.sizeMd * 2
-                implicitHeight: 32
-                radius: height / 2
-                color: reloadHover.hovered ? Chrome.accentTint : Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: reloadHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+            Item {
+                implicitWidth: reloadRow.implicitWidth + Constants.sizeMd * 2 + 2
+                implicitHeight: 34
                 Layout.alignment: Qt.AlignVCenter
+                scale: reloadTap.pressed ? Tokens.pressScale : 1.0
 
-                Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                Behavior on scale { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
 
-                RowLayout {
-                    id: reloadRow
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: Math.max(0, parent.width - 2)
+                    height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: Tokens.cardShadowColor
+                }
 
-                    anchors.centerIn: parent
-                    spacing: 6
+                Rectangle {
+                    x: reloadTap.pressed ? 2 : 0
+                    y: reloadTap.pressed ? 2 : 0
+                    width: Math.max(0, parent.width - 2)
+                    height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: reloadHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: reloadHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
 
-                    SvgIcon {
-                        icon: "refresh-cw"
-                        iconSize: 13
-                        flat: true
-                        iconColor: reloadHover.hovered ? Theme.accent : Theme.muted
-                    }
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
-                    ThemedText {
-                        text: "Reload"
-                        customSize: Constants.sizeXs + 1
-                        font.weight: Font.DemiBold
-                        color: reloadHover.hovered ? Theme.accent : Theme.fg
+                    RowLayout {
+                        id: reloadRow
+
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        SvgIcon {
+                            icon: "pixel-reboot"
+                            crisp: true
+                            iconSize: 13
+                            flat: true
+                            iconColor: reloadHover.hovered ? Tokens.accent : Tokens.textMuted
+                        }
+
+                        ThemedText {
+                            text: "Reload"
+                            customSize: Constants.sizeXs + 1
+                            font.weight: Font.Bold
+                            color: reloadHover.hovered ? Tokens.accent : Tokens.textPrimary
+                        }
                     }
                 }
 
@@ -152,53 +173,73 @@ ColumnLayout {
                 }
 
                 HoverHandler { id: reloadHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: keybindsRoot.reloadHyprland() }
+                TapHandler { id: reloadTap; onTapped: keybindsRoot.reloadHyprland() }
             }
 
             // Fold / unfold all groups pill
-            Rectangle {
-                implicitWidth: foldRow.implicitWidth + Constants.sizeMd * 2
-                implicitHeight: 32
-                radius: height / 2
-                color: foldHover.hovered ? Chrome.accentTint : Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: foldHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+            Item {
+                implicitWidth: foldRow.implicitWidth + Constants.sizeMd * 2 + 2
+                implicitHeight: 34
                 Layout.alignment: Qt.AlignVCenter
+                scale: foldTap.pressed ? Tokens.pressScale : 1.0
 
-                Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                Behavior on scale { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
 
-                RowLayout {
-                    id: foldRow
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: Math.max(0, parent.width - 2)
+                    height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: Tokens.cardShadowColor
+                }
 
-                    anchors.centerIn: parent
-                    spacing: 6
+                Rectangle {
+                    x: foldTap.pressed ? 2 : 0
+                    y: foldTap.pressed ? 2 : 0
+                    width: Math.max(0, parent.width - 2)
+                    height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: foldHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: foldHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
 
-                    SvgIcon {
-                        icon: "chevron-down"
-                        iconSize: 13
-                        flat: true
-                        iconColor: foldHover.hovered ? Theme.accent : Theme.muted
-                        rotation: keybindsRoot.allCollapsed ? 0 : 180
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
-                        Behavior on rotation {
-                            NumberAnimation {
-                                duration: Constants.animFast
-                                easing.type: Easing.OutCubic
+                    RowLayout {
+                        id: foldRow
+
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        SvgIcon {
+                            icon: "pixel-chevron-down"
+                            crisp: true
+                            iconSize: 13
+                            flat: true
+                            iconColor: foldHover.hovered ? Tokens.accent : Tokens.textMuted
+                            rotation: keybindsRoot.allCollapsed ? 0 : 180
+
+                            Behavior on rotation {
+                                NumberAnimation {
+                                    duration: Constants.animFast
+                                    easing.type: Easing.OutCubic
+                                }
                             }
                         }
-                    }
 
-                    ThemedText {
-                        text: keybindsRoot.allCollapsed ? "Expand all" : "Collapse all"
-                        customSize: Constants.sizeXs + 1
-                        font.weight: Font.DemiBold
-                        color: foldHover.hovered ? Theme.accent : Theme.fg
+                        ThemedText {
+                            text: keybindsRoot.allCollapsed ? "Expand all" : "Collapse all"
+                            customSize: Constants.sizeXs + 1
+                            font.weight: Font.Bold
+                            color: foldHover.hovered ? Tokens.accent : Tokens.textPrimary
+                        }
                     }
                 }
 
                 HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: keybindsRoot.toggleAllGroups() }
+                TapHandler { id: foldTap; onTapped: keybindsRoot.toggleAllGroups() }
             }
 
             VeyraButton {

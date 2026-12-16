@@ -301,25 +301,12 @@ Singleton {
         function onRawEvent(event) {
             if (!event || !event.name)
                 return;
-            if (event.name === "workspace" || event.name === "workspacev2")
-                workspaceDebounce.restart();
-            else if (event.name === "activelayout") {
+            if (event.name === "activelayout") {
                 const parts = String(event.data || "").split(",");
                 const layoutName = (parts.length > 1 ? parts.slice(1).join(",") : parts[0]).trim();
                 if (layoutName !== "")
-                    root.showEvent("kb_layout", "Keyboard", layoutName, "keyboard", -1, 1300);
+                    root.showEvent("kb_layout", "Keyboard", layoutName, "pixel-keyboard", -1, 1300);
             }
-        }
-    }
-
-    Timer {
-        id: workspaceDebounce
-        interval: 70
-        repeat: false
-        onTriggered: {
-            const workspace = Hyprland.focusedWorkspace;
-            const id = workspace ? workspace.id : 1;
-            root.showEvent("workspace", "Workspace", String(id), "layout-filled", -1, 1250);
         }
     }
 

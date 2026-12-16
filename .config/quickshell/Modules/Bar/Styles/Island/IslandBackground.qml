@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Shapes
 import qs.Core
 import qs.Core.Components
@@ -9,10 +8,38 @@ Item {
     id: root
 
     property bool enableShadow: true
+    property bool activeOutline: false
+    property bool attachedTop: SettingsService.barIslandMode && SettingsService.islandAttachment === "attached"
     // Lets IslandBar draw one continuous surface while the island is idle.
     property real surfaceOpacity: SettingsService.islandBackdropBlur ? SettingsService.islandBackgroundOpacity : 1
     property real radius: height / 2
+    readonly property int shadowOffset: Tokens.buttonShadowOffset
     readonly property bool useGradientBorder: SettingsService.islandBorderEnabled && SettingsService.islandBorderColorMode === "gradient"
+    readonly property real effectiveBorderWidth: SettingsService.islandBorderEnabled
+        ? Math.max(Tokens.outlineWidth, SettingsService.islandBorderWidth)
+        : Tokens.outlineWidth
+    readonly property color effectiveBorderColor: root.activeOutline
+        ? Tokens.outlineActive
+        : (SettingsService.islandBorderEnabled
+            ? (SettingsService.islandBorderColorMode === "subtle" ? Tokens.outlineSubtle : Tokens.outlineActive)
+            : Tokens.outlineSubtle)
+    readonly property bool showHardShadow: root.enableShadow
+        && SettingsService.islandShadowEnabled
+        && !DisplayProfileService.gameModeActive
+        && (SystemInfoService.effectivePowerProfile !== "power-saver")
+    readonly property string attachedBorderPath: {
+        const w = root.width;
+        const h = root.height;
+        const bw = root.effectiveBorderWidth;
+        if (bw <= 0 || w <= bw || h <= bw)
+            return "";
+        const inset = bw / 2;
+        const r = Math.max(0, Math.min(root.radius, w / 2, h));
+        const rb = Math.max(0, r - inset);
+        if (rb <= 0.1)
+            return `M ${inset} 0 L ${inset} ${h - inset} L ${w - inset} ${h - inset} L ${w - inset} 0`;
+        return `M ${inset} 0 L ${inset} ${h - r} A ${rb} ${rb} 0 0 0 ${r} ${h - inset} L ${w - r} ${h - inset} A ${rb} ${rb} 0 0 0 ${w - inset} ${h - r} L ${w - inset} 0`;
+    }
     property real borderAngle: 0.785398
     default property alias content: contentSlot.data
 
@@ -28,32 +55,56 @@ Item {
             && (SystemInfoService.effectivePowerProfile !== "power-saver")
     }
 
-    ThemedShadow {
-        anchors.fill: parent
-        radius: root.radius
-        respectHyprland: false
-        active: root.enableShadow && SettingsService.islandShadowEnabled && !DisplayProfileService.gameModeActive && (SystemInfoService.effectivePowerProfile !== "power-saver")
-        opacity: SettingsService.islandShadowStrength / 100
-        visible: active && opacity > 0.001
+    // Solid Neo-Cartoon hard-offset crescent below the pill (zero blur shader, zero bleed-through)
+    Shape {
+        id: hardShadowShape
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: parent.height + root.shadowOffset
+        visible: root.showHardShadow
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillColor: Tokens.hardShadowColor
+
+            PathSvg {
+                path: {
+                    const w = root.width;
+                    const h = root.height;
+                    const dy = root.shadowOffset;
+                    if (w <= 0 || h <= 0 || dy <= 0)
+                        return "";
+                    const r = Math.max(0, Math.min(root.radius, w / 2, root.attachedTop ? h : h / 2));
+                    if (r <= 0.1)
+                        return `M 0 ${h} L 0 ${h + dy} L ${w} ${h + dy} L ${w} ${h} Z`;
+                    return `M 0 ${h - r} L 0 ${h - r + dy} A ${r} ${r} 0 0 0 ${r} ${h + dy} L ${w - r} ${h + dy} A ${r} ${r} 0 0 0 ${w} ${h - r + dy} L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                }
+            }
+        }
     }
 
+    // Floating capsule background & solid 2px outline
     Rectangle {
         id: shape
 
+        visible: !root.attachedTop
         anchors.fill: parent
         anchors.margins: root.useGradientBorder ? 1 : 0
         radius: Math.max(0, root.radius - anchors.margins)
         color: Theme.opaqueBg
         opacity: root.surfaceOpacity
-        border.width: (SettingsService.islandBorderEnabled && !root.useGradientBorder) ? SettingsService.islandBorderWidth : 0
-        border.color: SettingsService.islandBorderColorMode === "subtle" ? Theme.border : Theme.accent
+        border.width: root.useGradientBorder ? 0 : root.effectiveBorderWidth
+        border.color: root.effectiveBorderColor
         antialiasing: true
 
         Behavior on color {
             ColorAnimation {
                 duration: Constants.animNormal
             }
-
         }
 
         Behavior on opacity {
@@ -61,12 +112,11 @@ Item {
                 duration: Constants.animFast
                 easing.type: Easing.OutCubic
             }
-
         }
 
         Behavior on border.color {
             ColorAnimation {
-                duration: Constants.animNormal
+                duration: Constants.animFast
             }
         }
 
@@ -76,20 +126,20 @@ Item {
                 easing.type: Easing.OutCubic
             }
         }
-
     }
 
+    // Floating gradient border outline
     Shape {
         id: gradientBorderShape
 
-        readonly property real bw: root.useGradientBorder ? SettingsService.islandBorderWidth : 0
+        readonly property real bw: root.effectiveBorderWidth
         readonly property real cx: width / 2
         readonly property real cy: height / 2
         readonly property real dx: Math.cos(root.borderAngle) * cx
         readonly property real dy: Math.sin(root.borderAngle) * cy
 
         anchors.fill: parent
-        visible: root.useGradientBorder && bw > 0
+        visible: !root.attachedTop && root.useGradientBorder && bw > 0
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -138,10 +188,115 @@ Item {
         }
     }
 
+    // Attached top-edge flat-top background fill
+    Shape {
+        id: attachedFillShape
+
+        anchors.fill: parent
+        visible: root.attachedTop
+        opacity: root.surfaceOpacity
+        preferredRendererType: Shape.CurveRenderer
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Constants.animFast
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        ShapePath {
+            strokeWidth: 0
+            strokeColor: "transparent"
+            fillColor: Theme.opaqueBg
+
+            PathSvg {
+                path: {
+                    const w = attachedFillShape.width;
+                    const h = attachedFillShape.height;
+                    if (w <= 0 || h <= 0)
+                        return "";
+                    const r = Math.max(0, Math.min(root.radius, w / 2, h));
+                    if (r <= 0.1)
+                        return `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
+                    return `M 0 0 L ${w} 0 L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                }
+            }
+        }
+    }
+
+    // Attached top-edge solid U-shaped outline (left, bottom, right only)
+    Shape {
+        id: attachedSolidBorder
+
+        anchors.fill: parent
+        visible: root.attachedTop && !root.useGradientBorder && root.attachedBorderPath !== ""
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: root.effectiveBorderWidth
+            strokeColor: root.effectiveBorderColor
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+            capStyle: ShapePath.FlatCap
+
+            Behavior on strokeColor {
+                ColorAnimation {
+                    duration: Constants.animFast
+                }
+            }
+
+            PathSvg {
+                path: root.attachedBorderPath
+            }
+        }
+    }
+
+    // Attached top-edge gradient U-shaped outline
+    Shape {
+        id: attachedGradientBorder
+
+        readonly property real cx: width / 2
+        readonly property real cy: height / 2
+        readonly property real dx: Math.cos(root.borderAngle) * cx
+        readonly property real dy: Math.sin(root.borderAngle) * cy
+
+        anchors.fill: parent
+        visible: root.attachedTop && root.useGradientBorder && root.attachedBorderPath !== ""
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: root.effectiveBorderWidth
+            strokeColor: "transparent"
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+            capStyle: ShapePath.FlatCap
+
+            strokeGradient: LinearGradient {
+                x1: attachedGradientBorder.cx - attachedGradientBorder.dx
+                y1: attachedGradientBorder.cy - attachedGradientBorder.dy
+                x2: attachedGradientBorder.cx + attachedGradientBorder.dx
+                y2: attachedGradientBorder.cy + attachedGradientBorder.dy
+
+                GradientStop {
+                    position: 0.0
+                    color: Theme.accent
+                }
+
+                GradientStop {
+                    position: 1.0
+                    color: Theme.accentComplementary
+                }
+            }
+
+            PathSvg {
+                path: root.attachedBorderPath
+            }
+        }
+    }
+
     Item {
         id: contentSlot
 
         anchors.fill: parent
     }
-
 }

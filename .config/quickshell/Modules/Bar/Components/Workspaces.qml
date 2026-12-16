@@ -10,7 +10,7 @@ import qs.Core.Utils
 Item {
     id: root
 
-    property color bgColor: Theme.bgSecondary
+    property color bgColor: Tokens.surface1
     property bool compact: false
     property int customHeight: compact ? 20 : SettingsService.barWidgetHeight
     readonly property real containerPadding: compact ? 8 : 10
@@ -74,6 +74,8 @@ Item {
         anchors.fill: parent
         color: root.bgColor
         radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+        border.width: root.bgColor !== "transparent" ? Tokens.outlineWidth : 0
+        border.color: Tokens.outlineSubtle
         visible: root.bgColor !== "transparent"
 
         Behavior on color {
@@ -144,14 +146,16 @@ Item {
                     height: root.dotHeight
                     width: parent.width
                     radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+                    border.width: wsSlot.isActive ? 1 : 0
+                    border.color: Tokens.outlineContrast
                     color: {
                         if (wsSlot.isActive)
-                            return Theme.accent;
+                            return Tokens.accent;
 
                         if (wsSlot.hasWindows)
-                            return wsSlot.isHovered ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.95) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.65);
+                            return wsSlot.isHovered ? Qt.rgba(Tokens.textPrimary.r, Tokens.textPrimary.g, Tokens.textPrimary.b, 0.95) : Qt.rgba(Tokens.textPrimary.r, Tokens.textPrimary.g, Tokens.textPrimary.b, 0.65);
 
-                        return wsSlot.isHovered ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.45) : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.22);
+                        return wsSlot.isHovered ? Qt.rgba(Tokens.textPrimary.r, Tokens.textPrimary.g, Tokens.textPrimary.b, 0.45) : Qt.rgba(Tokens.textPrimary.r, Tokens.textPrimary.g, Tokens.textPrimary.b, 0.22);
                     }
                     scale: mouseAreaH.pressed ? 0.85 : (wsSlot.isHovered && !wsSlot.isActive ? 1.2 : 1)
 

@@ -9,7 +9,7 @@ QuickSettingsTile {
     id: root
 
     isActive: DisplayProfileService.caffeineActive
-    icon: !isActive ? "coffee" : "coffee-filled"
+    icon: "pixel-coffee"
     label: "Caffeine"
     pillLabel: "Caffeine"
     subtitle: isActive ? "Screen on" : "Off"

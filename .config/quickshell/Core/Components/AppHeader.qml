@@ -30,22 +30,36 @@ ColumnLayout {
             anchors.bottomMargin: Constants.sizeMd
             spacing: Constants.sizeMd
 
-            Rectangle {
+            Item {
                 visible: root.icon !== ""
                 Layout.preferredWidth: 42
-                Layout.preferredHeight: 42
+                Layout.preferredHeight: 44
                 Layout.alignment: Qt.AlignVCenter
-                radius: Chrome.radiusMd
-                color: Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
 
-                SvgIcon {
-                    anchors.centerIn: parent
-                    icon: root.icon
-                    iconSize: 19
-                    flat: true
-                    iconColor: Theme.accent
+                Rectangle {
+                    x: 0
+                    y: 2
+                    width: 42
+                    height: 42
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    width: 42
+                    height: 42
+                    radius: Tokens.radiusMd
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: root.icon
+                        iconSize: 19
+                        flat: true
+                        iconColor: Tokens.accent
+                    }
                 }
             }
 
@@ -72,9 +86,9 @@ ColumnLayout {
                         implicitHeight: 22
                         implicitWidth: categoryText.implicitWidth + Constants.sizeSm * 2 + 2
                         radius: height / 2
-                        color: Chrome.accentTint
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.accentTintStrong
+                        color: Tokens.surfaceAccentWarm
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineActive
                         Layout.alignment: Qt.AlignVCenter
 
                         ThemedText {
@@ -84,7 +98,7 @@ ColumnLayout {
                             customSize: Constants.sizeXs
                             font.weight: Font.Bold
                             font.letterSpacing: 0.7
-                            color: Theme.accent
+                            color: Tokens.accent
                         }
                     }
 

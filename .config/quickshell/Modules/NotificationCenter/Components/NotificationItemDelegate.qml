@@ -15,7 +15,7 @@ Rectangle {
     property var currentTime
     property bool expanded: false
     property bool isDeletingAnim: false
-    readonly property real targetHeight: isDeletingAnim ? 0 : (delegateLayout.implicitHeight + Constants.sizeLg * 2)
+    readonly property real targetHeight: isDeletingAnim ? 0 : (delegateLayout.implicitHeight + Constants.sizeLg * 2 + Tokens.buttonShadowOffset)
     readonly property var parsedNotif: {
         if (!notifData)
             return {
@@ -88,10 +88,8 @@ Rectangle {
 
     width: ListView.view ? ListView.view.width : 400
     height: targetHeight
-    color: delegateMouseArea.containsMouse && !delegateRoot.isDeletingAnim ? Theme.bgTertiary : Theme.bgSecondary
-    radius: Chrome.radiusLg
-    border.width: Chrome.borderWidth
-    border.color: delegateMouseArea.containsMouse && !delegateRoot.isDeletingAnim ? Chrome.accentTintStrong : Chrome.borderColor
+    color: "transparent"
+    radius: Tokens.radiusMd
     z: isDeletingAnim ? 1 : 2
     clip: true
     opacity: isDeletingAnim ? 0 : 1
@@ -103,6 +101,29 @@ Rectangle {
         x: delegateRoot.isDeletingAnim ? 36 : 0
         scale: delegateRoot.isDeletingAnim ? 0.94 : 1
         transformOrigin: Item.Center
+
+        Rectangle {
+            x: 0
+            y: Tokens.buttonShadowOffset
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.hardShadowColor
+        }
+
+        Rectangle {
+            x: 0
+            y: 0
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: delegateMouseArea.containsMouse && !delegateRoot.isDeletingAnim ? Tokens.surfaceAccentWarm : Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: delegateMouseArea.containsMouse && !delegateRoot.isDeletingAnim ? Tokens.outlineActive : Tokens.outlineSubtle
+
+            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+        }
 
         MouseArea {
             id: delegateMouseArea
@@ -181,7 +202,8 @@ Rectangle {
                         Layout.alignment: Qt.AlignVCenter
                         padding: Constants.size2Xs
                         iconSize: Constants.sizeXs + 2
-                        icon: "chevron-down"
+                        icon: "pixel-chevron-down"
+                        crisp: true
                         iconColor: Theme.muted
                         rotation: delegateRoot.expanded ? 180 : 0
                         visible: bodyText.truncated || summaryText.truncated || delegateRoot.expanded
@@ -204,11 +226,12 @@ Rectangle {
                     SvgIconButton {
                         Layout.alignment: Qt.AlignVCenter
                         padding: Constants.size2Xs
-                        iconSize: Constants.sizeXs + 2
-                        icon: "x"
-                        iconColor: Theme.muted
-                        hoverColor: Chrome.attention
-                        opacity: delegateMouseArea.containsMouse || hovered ? 1 : 0
+                        iconSize: Constants.sizeXs + 3
+                        icon: "pixel-close"
+                        crisp: true
+                        iconColor: Tokens.textMuted
+                        hoverColor: Tokens.danger
+                        opacity: delegateMouseArea.containsMouse || hovered ? 1 : 0.35
                         enabled: !delegateRoot.isDeletingAnim
                         flat: true
                         onClicked: delegateRoot.startDeleteAnimation()

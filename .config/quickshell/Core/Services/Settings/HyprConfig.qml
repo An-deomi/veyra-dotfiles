@@ -67,6 +67,12 @@ Item {
     function applyShadowGlow() {
         if (!loaded || XdgPaths.safeTestMode)
             return;
+        shadowGlowSyncTimer.restart();
+    }
+
+    function _applyShadowGlowNow() {
+        if (!loaded || XdgPaths.safeTestMode)
+            return;
         shadowGlowPersistProc.command = [
             "python3",
             Quickshell.shellDir + "/Core/Services/scripts/update_veyra_prefs.py",
@@ -81,6 +87,12 @@ Item {
     }
 
     function applyHyprAnimations() {
+        if (!loaded || XdgPaths.safeTestMode)
+            return;
+        hyprAnimSyncTimer.restart();
+    }
+
+    function _applyHyprAnimationsNow() {
         if (!loaded || XdgPaths.safeTestMode)
             return;
         hyprAnimPersistProc.command = [
@@ -286,9 +298,25 @@ Item {
     }
 
     Timer {
+        id: shadowGlowSyncTimer
+
+        interval: 65
+        repeat: false
+        onTriggered: cfg._applyShadowGlowNow()
+    }
+
+    Timer {
+        id: hyprAnimSyncTimer
+
+        interval: 65
+        repeat: false
+        onTriggered: cfg._applyHyprAnimationsNow()
+    }
+
+    Timer {
         id: terminalOpacitySyncTimer
 
-        interval: 150
+        interval: 75
         repeat: false
         onTriggered: {
             terminalOpacitySyncProc.command = [
@@ -308,7 +336,7 @@ Item {
     Timer {
         id: hyprRiceSyncTimer
 
-        interval: 150
+        interval: 75
         repeat: false
         onTriggered: {
             hyprRicePersistProc.command = [

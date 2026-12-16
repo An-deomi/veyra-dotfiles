@@ -22,6 +22,7 @@ Item {
     // Super+R waits for the latest successful settings write before restarting Quickshell.
     property bool settingsRestartAfterWrite: false
     property bool settingsRestartWriteStarted: false
+    property bool restartBlocked: false
     readonly property bool isSettingsLoading: settingsLoader.running
 
     signal collectPayload(var data)
@@ -85,6 +86,10 @@ Item {
         target: "veyraSettingsRestart"
 
         function restart() {
+            if (storage.restartBlocked) {
+                console.warn("Veyra restart canceled: screen is locked.");
+                return;
+            }
             if (!storage.settingsLoaded) {
                 console.error("Veyra restart canceled: settings have not finished loading.");
                 return;

@@ -322,9 +322,29 @@ PanelWindow {
         anchors.fill: parent
         layer.enabled: false
 
+        Rectangle {
+            id: backdropDim
+
+            z: 0
+            anchors.fill: parent
+            color: "#000000"
+            opacity: (root.hasExpandableHost && root.activeHost && root.activeHost.isOpen) ? 0.30 : 0.0
+            visible: opacity > 0.001
+
+            Behavior on opacity {
+                enabled: HyprlandService.enableAnimations
+
+                NumberAnimation {
+                    duration: Math.round(160 * Constants.durationFactor)
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+
         MouseArea {
             id: dismissArea
 
+            z: 1
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
             enabled: root.hasExpandableHost && root.activeHost && root.activeHost.isOpen

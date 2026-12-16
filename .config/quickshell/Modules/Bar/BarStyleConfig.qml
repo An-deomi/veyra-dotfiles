@@ -47,7 +47,7 @@ QtObject {
         if (style === "convex")
             return 0;
 
-        return 8; // island
+        return SettingsService.islandAttachment === "attached" ? 0 : 8; // island
     }
 
     function barMarginSide(style) {

@@ -1,9 +1,9 @@
 [SddmGreeterTheme]
 Name=Veyra Glass
-Description=Frosted dark glass SDDM login theme matching Veyra's Hyprland & Quickshell aesthetic.
+Description=Neo-Cartoon & Pixel Art SDDM login theme synced dynamically with Veyra's wallpaper palette.
 Author=Veyra
 Type=sddm-theme
-Version=1.0
+Version=1.1
 MainScript=Main.qml
 ConfigFile=theme.conf
 Theme-Id=veyra-glass

@@ -12,6 +12,7 @@ Card {
     property var controller
     property var profileData: ({})
     property bool showEditPassword: false
+    property int expandedSpan: 1
 
     readonly property string uuid: String(profileData.profile_uuid || "")
     readonly property bool isShowingPassword: controller.shownSavedPasswordUuid === uuid
@@ -20,34 +21,39 @@ Card {
     readonly property bool isCopied: controller.copiedProfileUuid === uuid
 
     Layout.fillWidth: true
-    cardRadius: Chrome.radiusLg
-    contentPadding: Constants.sizeMd
-    backgroundColor: Theme.bgSecondary
-    borderColor: isEditingPassword || isShowingPassword ? Chrome.accentTintStrong : Chrome.borderColor
+    Layout.minimumWidth: 0
+    Layout.preferredWidth: 1
+    Layout.alignment: Qt.AlignTop
+    Layout.columnSpan: (isShowingPassword || isEditingPassword) ? expandedSpan : 1
+    cardRadius: Tokens.radiusMd
+    contentPadding: 10
+    backgroundColor: Tokens.surface1
+    borderColor: isEditingPassword || isShowingPassword ? Tokens.outlineActive : Tokens.outlineSubtle
 
     ColumnLayout {
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Constants.sizeSm
+        spacing: Constants.sizeXs
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
+            spacing: 8
 
             Rectangle {
-                Layout.preferredWidth: 36
-                Layout.preferredHeight: 36
-                radius: Chrome.radiusMd
-                color: Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
+                Layout.preferredWidth: 30
+                Layout.preferredHeight: 30
+                radius: Tokens.radiusSm
+                color: Tokens.surface2
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    icon: savedProfileDelegate.profileData.has_password ? "lock" : "wifi"
-                    iconSize: 16
+                    icon: savedProfileDelegate.profileData.has_password ? "pixel-lock" : "pixel-wifi"
+                    crisp: true
+                    iconSize: 15
                     flat: true
-                    iconColor: Theme.accent
+                    iconColor: Tokens.accent
                 }
             }
 
@@ -58,8 +64,8 @@ Card {
 
                 ThemedText {
                     text: savedProfileDelegate.profileData.ssid || ""
-                    color: Theme.fg
-                    customSize: Constants.sizeSm + 1
+                    color: Tokens.textPrimary
+                    customSize: Constants.sizeSm
                     font.bold: true
                     Layout.fillWidth: true
                     elide: Text.ElideRight
@@ -73,64 +79,74 @@ Card {
                             return sec ? (name + " · " + sec) : name;
                         return sec || "Open network";
                     }
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     customSize: Constants.sizeXs + 1
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
             }
+        }
+
+        // Compact bottom action strip
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Item { Layout.fillWidth: true }
 
             // Reveal password icon button
-            Rectangle {
+            Item {
                 visible: Boolean(savedProfileDelegate.profileData.can_change_password)
                     && Boolean(savedProfileDelegate.profileData.has_password)
-                implicitWidth: 32
-                implicitHeight: 32
-                radius: Chrome.radiusSm
-                color: savedProfileDelegate.isShowingPassword ? Chrome.accentTint : Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: savedProfileDelegate.isShowingPassword ? Chrome.accentTintStrong : Chrome.borderColor
+                implicitWidth: 28
+                implicitHeight: 28
 
-                SvgIcon {
-                    anchors.centerIn: parent
-                    icon: savedProfileDelegate.isLoadingPassword
-                        ? "reload"
-                        : (savedProfileDelegate.isShowingPassword ? "eye-off" : "eye")
-                    iconSize: 15
-                    flat: true
-                    iconColor: savedProfileDelegate.isShowingPassword ? Theme.accent : Theme.fg
-                }
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
+                HoverHandler { id: revHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: revTap
                     enabled: controller.loadingSavedPasswordUuid === ""
                         || savedProfileDelegate.isLoadingPassword
                     onTapped: controller.toggleSavedPassword(savedProfileDelegate.profileData)
                 }
+
+                Rectangle {
+                    x: 0; y: 2
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusSm
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0; y: revTap.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusSm
+                    color: savedProfileDelegate.isShowingPassword || revHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: savedProfileDelegate.isShowingPassword || revHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: savedProfileDelegate.isLoadingPassword
+                            ? "pixel-refresh"
+                            : (savedProfileDelegate.isShowingPassword ? "pixel-eye-off" : "pixel-eye")
+                        crisp: true
+                        iconSize: 14
+                        flat: true
+                        iconColor: savedProfileDelegate.isShowingPassword || revHover.hovered ? Tokens.accent : Tokens.textPrimary
+                    }
+                }
             }
 
             // Edit password / Settings pill
-            Rectangle {
-                implicitWidth: savedEditLabel.implicitWidth + Constants.sizeSm * 2 + 4
-                implicitHeight: 32
-                radius: Chrome.radiusSm
-                color: savedProfileDelegate.isEditingPassword ? Chrome.accentTintStrong : Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
+            Item {
+                implicitWidth: savedEditLabel.implicitWidth + Constants.sizeSm * 2
+                implicitHeight: 28
 
-                ThemedText {
-                    id: savedEditLabel
-                    anchors.centerIn: parent
-                    text: savedProfileDelegate.profileData.can_change_password ? "Edit" : "Settings"
-                    color: Theme.accent
-                    customSize: Constants.sizeXs + 1
-                    font.bold: true
-                }
-
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
+                HoverHandler { id: editHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: editTap
                     onTapped: {
                         controller.savedActionMessage = "";
                         controller.savedActionSuccess = false;
@@ -149,35 +165,74 @@ Card {
                         }
                     }
                 }
+
+                Rectangle {
+                    x: 0; y: 2
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusSm
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0; y: editTap.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusSm
+                    color: savedProfileDelegate.isEditingPassword ? Tokens.surfaceAccentStrong : (editHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface2)
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
+
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                    ThemedText {
+                        id: savedEditLabel
+                        anchors.centerIn: parent
+                        text: savedProfileDelegate.profileData.can_change_password ? "Edit" : "Settings"
+                        color: Tokens.accent
+                        customSize: Constants.sizeXs + 1
+                        font.bold: true
+                    }
+                }
             }
 
             // Forget button
-            Rectangle {
-                implicitWidth: 32
-                implicitHeight: 32
-                radius: Chrome.radiusSm
-                color: delHover.hovered ? Chrome.attentionTint : Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: delHover.hovered ? Chrome.attention : Chrome.borderColor
+            Item {
+                implicitWidth: 28
+                implicitHeight: 28
 
-                SvgIcon {
-                    anchors.centerIn: parent
-                    icon: "trash"
-                    iconColor: delHover.hovered ? Chrome.attention : Theme.muted
-                    iconSize: 14
-                    flat: true
-                }
-
-                HoverHandler {
-                    id: delHover
-                    cursorShape: Qt.PointingHandCursor
-                }
-
+                HoverHandler { id: delHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: delTap
                     onTapped: controller.askForgetProfile(
                         savedProfileDelegate.profileData.ssid,
                         savedProfileDelegate.uuid
                     )
+                }
+
+                Rectangle {
+                    x: 0; y: 2
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusSm
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0; y: delTap.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusSm
+                    color: delHover.hovered ? Tokens.dangerTint : Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: delHover.hovered ? Tokens.danger : Tokens.outlineSubtle
+
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: "pixel-trash"
+                        crisp: true
+                        iconColor: delHover.hovered ? Tokens.danger : Tokens.textMuted
+                        iconSize: 13
+                        flat: true
+                    }
                 }
             }
         }
@@ -201,36 +256,50 @@ Card {
                     echoMode: TextInput.Normal
                 }
 
-                Rectangle {
+                Item {
                     implicitWidth: copyBtnRow.implicitWidth + Constants.sizeSm * 2 + 4
-                    implicitHeight: 38
-                    radius: Chrome.radiusSm
-                    color: savedProfileDelegate.isCopied ? Chrome.accentTint : Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: savedProfileDelegate.isCopied ? Theme.accent : Chrome.borderColor
+                    implicitHeight: 40
 
-                    RowLayout {
-                        id: copyBtnRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        SvgIcon {
-                            icon: savedProfileDelegate.isCopied ? "check" : "clipboard"
-                            iconSize: 14
-                            flat: true
-                            iconColor: savedProfileDelegate.isCopied ? Theme.accent : Theme.fg
-                        }
-                        ThemedText {
-                            text: savedProfileDelegate.isCopied ? "Copied" : "Copy"
-                            customSize: Constants.sizeXs + 1
-                            font.bold: savedProfileDelegate.isCopied
-                            color: savedProfileDelegate.isCopied ? Theme.accent : Theme.fg
-                        }
+                    HoverHandler { id: copyRowHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        id: copyRowTap
+                        onTapped: controller.copySecretText(controller.shownSavedPassword, savedProfileDelegate.uuid)
                     }
 
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    Rectangle {
+                        x: 0; y: 2
+                        width: parent.width; height: Math.max(0, parent.height - 2)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
 
-                    TapHandler {
-                        onTapped: controller.copySecretText(controller.shownSavedPassword, savedProfileDelegate.uuid)
+                    Rectangle {
+                        x: 0; y: copyRowTap.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width; height: Math.max(0, parent.height - 2)
+                        radius: Tokens.radiusSm
+                        color: savedProfileDelegate.isCopied || copyRowHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface2
+                        border.width: Tokens.outlineWidth
+                        border.color: savedProfileDelegate.isCopied || copyRowHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                        Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            id: copyBtnRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            SvgIcon {
+                                icon: savedProfileDelegate.isCopied ? "pixel-check" : "pixel-copy"
+                                iconSize: 14
+                                flat: true
+                                iconColor: savedProfileDelegate.isCopied || copyRowHover.hovered ? Tokens.accent : Tokens.textPrimary
+                            }
+                            ThemedText {
+                                text: savedProfileDelegate.isCopied ? "Copied" : "Copy"
+                                customSize: Constants.sizeXs + 1
+                                font.bold: true
+                                color: savedProfileDelegate.isCopied || copyRowHover.hovered ? Tokens.accent : Tokens.textPrimary
+                            }
+                        }
                     }
                 }
             }
@@ -244,7 +313,7 @@ Card {
 
             ThemedText {
                 text: "New Wi-Fi password"
-                color: Theme.muted
+                color: Tokens.textMuted
                 customSize: Constants.sizeXs + 1
                 Layout.fillWidth: true
             }
@@ -270,26 +339,37 @@ Card {
                     onAccepted: controller.saveSavedPassword(savedProfileDelegate.uuid)
                 }
 
-                Rectangle {
+                Item {
                     implicitWidth: 38
-                    implicitHeight: 38
-                    radius: Chrome.radiusSm
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
-
-                    SvgIcon {
-                        anchors.centerIn: parent
-                        icon: savedProfileDelegate.showEditPassword ? "eye-off" : "eye"
-                        iconSize: 16
-                        flat: true
-                        iconColor: savedProfileDelegate.showEditPassword ? Theme.accent : Theme.muted
-                    }
+                    implicitHeight: 40
 
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { id: showEditTap; onTapped: savedProfileDelegate.showEditPassword = !savedProfileDelegate.showEditPassword }
 
-                    TapHandler {
-                        onTapped: savedProfileDelegate.showEditPassword = !savedProfileDelegate.showEditPassword
+                    Rectangle {
+                        x: 0; y: 2
+                        width: parent.width; height: Math.max(0, parent.height - 2)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        x: 0; y: showEditTap.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width; height: Math.max(0, parent.height - 2)
+                        radius: Tokens.radiusSm
+                        color: savedProfileDelegate.showEditPassword ? Tokens.surfaceAccentWarm : Tokens.surface2
+                        border.width: Tokens.outlineWidth
+                        border.color: savedProfileDelegate.showEditPassword ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                        Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            icon: savedProfileDelegate.showEditPassword ? "pixel-eye-off" : "pixel-eye"
+                            iconSize: 16
+                            flat: true
+                            iconColor: savedProfileDelegate.showEditPassword ? Tokens.accent : Tokens.textMuted
+                        }
                     }
                 }
             }
@@ -324,58 +404,20 @@ Card {
                 spacing: Constants.sizeXs
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
-                    implicitWidth: cancelSavedLabel.implicitWidth + Constants.sizeMd * 2
-                    implicitHeight: 32
-                    radius: Chrome.radiusSm
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
-
-                    ThemedText {
-                        id: cancelSavedLabel
-                        anchors.centerIn: parent
-                        text: "Cancel"
-                        color: Theme.fg
-                        customSize: Constants.sizeXs + 1
-                    }
-
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                    TapHandler {
-                        onTapped: {
-                            controller.editingProfileUuid = "";
-                            controller.newSavedPassword = "";
-                        }
+                VeyraButton {
+                    text: "Cancel"
+                    variant: "secondary"
+                    onClicked: {
+                        controller.editingProfileUuid = "";
+                        controller.newSavedPassword = "";
                     }
                 }
 
-                Rectangle {
-                    implicitWidth: saveSavedRow.implicitWidth + Constants.sizeMd * 2
-                    implicitHeight: 32
-                    radius: Chrome.radiusSm
-                    color: Theme.accent
-                    opacity: controller.newSavedPassword !== "" && !controller.savedPasswordBusy ? 1 : 0.5
-
-                    RowLayout {
-                        id: saveSavedRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        SvgIcon { icon: "save"; iconSize: 13; flat: true; iconColor: Theme.bg }
-                        ThemedText {
-                            text: controller.savedPasswordBusy ? "Saving…" : "Save"
-                            color: Theme.bg
-                            customSize: Constants.sizeXs + 1
-                            font.bold: true
-                        }
-                    }
-
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                    TapHandler {
-                        enabled: controller.newSavedPassword !== "" && !controller.savedPasswordBusy
-                        onTapped: controller.saveSavedPassword(savedProfileDelegate.uuid)
-                    }
+                VeyraButton {
+                    text: controller.savedPasswordBusy ? "Saving…" : "Save"
+                    variant: "primary"
+                    enabled: controller.newSavedPassword !== "" && !controller.savedPasswordBusy
+                    onClicked: controller.saveSavedPassword(savedProfileDelegate.uuid)
                 }
             }
         }

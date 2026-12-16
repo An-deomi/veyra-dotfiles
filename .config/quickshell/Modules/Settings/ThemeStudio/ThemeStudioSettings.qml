@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -14,7 +15,9 @@ AppContainer {
 
     pageTitle: "Theme Studio"
     pageDescription: "Build, preview, and save Veyra color palettes."
-    pageIcon: "palette"
+    pageIcon: "pixel-sparkles"
+    activeSubTab: "palette"
+
     property color draftBg: Theme.opaqueBg
     property color draftFg: Theme.fg
     property color draftAccent: Theme.accent
@@ -107,6 +110,7 @@ AppContainer {
 
     Timer {
         id: schemeReapplyTimer
+
         interval: 450
         repeat: false
         onTriggered: Theme.reapplyExternalThemes()
@@ -479,6 +483,7 @@ AppContainer {
 
     Process {
         id: presetListProcess
+
         command: ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "list"]
         stdout: StdioCollector { id: presetListOutput }
         stderr: StdioCollector { id: presetListError }
@@ -493,6 +498,7 @@ AppContainer {
     property string presetActionMode: ""
     Process {
         id: presetActionProcess
+
         command: []
         stdout: StdioCollector { id: presetActionOutput }
         stderr: StdioCollector { id: presetActionError }
@@ -518,6 +524,7 @@ AppContainer {
 
     Process {
         id: riceProfileListProcess
+
         command: ["python3", Quickshell.shellDir + "/Scripts/system/rice_profile_manager.py", "list"]
         stdout: StdioCollector { id: riceProfileListOutput }
         stderr: StdioCollector { id: riceProfileListError }
@@ -537,6 +544,7 @@ AppContainer {
 
     Process {
         id: riceProfileActionProcess
+
         command: []
         stdout: StdioCollector { id: riceProfileActionOutput }
         stderr: StdioCollector { id: riceProfileActionError }
@@ -557,6 +565,7 @@ AppContainer {
 
     Process {
         id: appTemplateListProcess
+
         command: ["python3", Quickshell.shellDir + "/Scripts/theme/template_engine.py", "list"]
         stdout: StdioCollector { id: appTemplateListOutput }
         stderr: StdioCollector { id: appTemplateListError }
@@ -576,6 +585,7 @@ AppContainer {
 
     Process {
         id: paletteTokensProcess
+
         command: ["python3", Quickshell.shellDir + "/Scripts/theme/template_engine.py", "palette-tokens"]
         stdout: StdioCollector { id: paletteTokensOutput }
         onExited: function(exitCode) {
@@ -591,6 +601,7 @@ AppContainer {
 
     Process {
         id: appTemplateActionProcess
+
         command: []
         stdout: StdioCollector { id: appTemplateActionOutput }
         stderr: StdioCollector { id: appTemplateActionError }
@@ -622,6 +633,7 @@ AppContainer {
 
     Process {
         id: openTemplatesFolderProc
+
         command: [
             "bash",
             "-c",
@@ -638,6 +650,7 @@ AppContainer {
 
     FileDialog {
         id: importPaletteDialog
+
         title: "Import Veyra palette"
         fileMode: FileDialog.OpenFile
         nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
@@ -650,6 +663,7 @@ AppContainer {
 
     FileDialog {
         id: exportPaletteDialog
+
         title: "Export Veyra palette"
         fileMode: FileDialog.SaveFile
         defaultSuffix: "json"
@@ -657,647 +671,752 @@ AppContainer {
         onAccepted: root.exportCurrentPalette(selectedFile.toLocalFile())
     }
 
-    BentoCard {
-        eyebrow: Theme.generateFromWallpaper ? "DYNAMIC WALLPAPER PALETTE" : "MANUAL PALETTE"
-        title: Theme.currentScheme || "Custom"
-        subtitle: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast) + " contrast"
-        icon: "palette"
-
-        headerActions: [
-            VeyraButton {
-                text: "Regenerate"
-                enabled: WallpaperManager.currentWallpaperPath !== ""
-                onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
-            }
+    stickyHeader: SettingsSubTabBar {
+        currentTab: root.activeSubTab
+        tabs: [
+            { id: "palette", label: "Palette", icon: "pixel-palette" },
+            { id: "rice", label: "Rice Profiles", icon: "pixel-layers", badge: root.riceProfiles.length > 0 ? String(root.riceProfiles.length) : "" },
+            { id: "templates", label: "App Templates", icon: "pixel-apps", badge: root.appTemplates.length > 0 ? (root.enabledAppTemplateCount + "/" + root.appTemplates.length) : "" },
+            { id: "editor", label: "Custom & Saved", icon: "pixel-sliders", badge: root.savedPresets.length > 0 ? String(root.savedPresets.length) : "" }
         ]
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: width >= 560 ? 4 : 2
-            columnSpacing: Constants.sizeSm
-            rowSpacing: Constants.sizeSm
-
-            Repeater {
-                model: [
-                    { label: "Surface", swatch: Theme.opaqueBg },
-                    { label: "Text", swatch: Theme.fg },
-                    { label: "Primary", swatch: Theme.accent },
-                    { label: "Complementary", swatch: Theme.accentComplementary }
-                ]
-
-                delegate: Rectangle {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.preferredWidth: 1
-                    implicitHeight: swatchCardCol.implicitHeight + Constants.sizeSm * 2
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
-
-                    ColumnLayout {
-                        id: swatchCardCol
-
-                        anchors.fill: parent
-                        anchors.margins: Constants.sizeSm
-                        spacing: Constants.sizeXs
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 26
-                            radius: Chrome.radiusSm
-                            color: modelData.swatch
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.borderColor
-                        }
-
-                        ThemedText {
-                            Layout.fillWidth: true
-                            text: modelData.label
-                            customSize: Constants.sizeXs + 1
-                            font.weight: Font.DemiBold
-                            color: Theme.fg
-                            elide: Text.ElideRight
-                        }
-
-                        ThemedText {
-                            Layout.fillWidth: true
-                            text: String(modelData.swatch).toUpperCase()
-                            customSize: Constants.sizeXs
-                            font.features: ({ "tnum": 1 })
-                            color: Theme.muted
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
-            }
-        }
-
-        GridLayout {
-            visible: Boolean(Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light)
-            Layout.fillWidth: true
-            columns: width >= 520 ? 2 : 1
-            columnSpacing: Constants.sizeSm
-            rowSpacing: Constants.sizeSm
-
-            Repeater {
-                model: [
-                    { label: "Dark Palette", icon: "moon", isDarkVariant: true, data: Theme.wallpaperColors ? Theme.wallpaperColors.dark : null },
-                    { label: "Light Palette", icon: "sun", isDarkVariant: false, data: Theme.wallpaperColors ? Theme.wallpaperColors.light : null }
-                ]
-
-                delegate: Rectangle {
-                    id: variantCard
-
-                    required property var modelData
-                    readonly property bool isCurrent: Boolean(modelData.data) && (
-                        (Theme.generateFromWallpaper && Theme.isDark === modelData.isDarkVariant)
-                        || String(Theme.opaqueBg).toLowerCase() === String(modelData.data.bg || "").toLowerCase()
-                    )
-
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.preferredWidth: 1
-                    implicitHeight: 54
-                    radius: Chrome.radiusMd
-                    color: isCurrent ? Chrome.accentTint : (variantHover.hovered ? Theme.bgSecondary : Theme.bgTertiary)
-                    border.width: isCurrent ? 1.5 : Chrome.borderWidth
-                    border.color: isCurrent ? Theme.accent : (variantHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor)
-                    scale: variantTap.pressed ? 0.985 : 1
-
-                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
-                    Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Constants.sizeSm + 2
-                        anchors.rightMargin: Constants.sizeSm + 2
-                        spacing: Constants.sizeSm
-
-                        Rectangle {
-                            Layout.preferredWidth: 28
-                            Layout.preferredHeight: 28
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Chrome.radiusSm
-                            color: variantCard.isCurrent ? Chrome.accentTintStrong : Theme.bgSecondary
-                            border.width: Chrome.borderWidth
-                            border.color: variantCard.isCurrent ? Chrome.accentTintStrong : Chrome.borderColor
-
-                            SvgIcon {
-                                anchors.centerIn: parent
-                                icon: variantCard.modelData.icon
-                                iconSize: 14
-                                flat: true
-                                iconColor: variantCard.isCurrent ? Theme.accent : Theme.muted
-                            }
-                        }
-
-                        ThemedText {
-                            text: variantCard.modelData.label
-                            customSize: Constants.sizeSm
-                            font.weight: Font.DemiBold
-                            color: variantCard.isCurrent ? Theme.accent : Theme.fg
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-
-                        Row {
-                            spacing: 5
-                            Layout.alignment: Qt.AlignVCenter
-
-                            Repeater {
-                                model: variantCard.modelData.data ? [variantCard.modelData.data.bg, variantCard.modelData.data.fg, variantCard.modelData.data.accent, variantCard.modelData.data.accentComplementary] : []
-
-                                delegate: Rectangle {
-                                    required property string modelData
-                                    width: 18
-                                    height: 18
-                                    radius: 5
-                                    color: modelData
-                                    border.width: Chrome.borderWidth
-                                    border.color: Chrome.borderColor
-                                }
-                            }
-                        }
-                    }
-
-                    HoverHandler { id: variantHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { id: variantTap; onTapped: root.applyWallpaperVariant(variantCard.modelData.isDarkVariant) }
-                }
-            }
+        onTabSelected: (tabId) => {
+            root.activeSubTab = tabId;
+            root.resetScroll();
         }
     }
 
-    AppGroup {
-        title: "Wallpaper Palette"
-        icon: "picture"
-        summary: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
-        expanded: true
+    // ── Sub-Tab 1: Palette ──────────────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: paletteGrid
 
-        SettingToggle {
-            label: "Dynamic Colors"
-            description: "Regenerate the palette when the wallpaper changes."
-            checked: Theme.generateFromWallpaper
-            onToggled: (checked) => {
-                Theme.generateFromWallpaper = checked;
-                Theme.saveScheme();
-                if (checked && WallpaperManager.currentWallpaperPath !== "")
-                    Theme.generateTheme(WallpaperManager.currentWallpaperPath);
-            }
-        }
-        ThemedSelect {
-            label: "Material You Scheme Style"
-            description: "Changes how colors are derived across Quickshell, Hyprland, terminals, GTK/Qt, and apps."
-            model: root.schemeTypeChoices
-            textMap: root.schemeTypeNames
-            currentIndex: root.schemeTypeIndex(SettingsService.matugenSchemeType)
-            defaultIndex: 0
-            onActivated: (index) => {
-                const chosen = root.schemeTypeChoices[index] || "auto";
-                SettingsService.matugenSchemeType = chosen;
-                root.statusText = "Switched scheme style to " + (root.schemeTypeNames[chosen] || chosen) + ".";
-                schemeReapplyTimer.restart();
-            }
-        }
-        SettingSegmented {
-            label: "Palette Contrast"
-            description: "Adjust tonal contrast across Quickshell and all themed apps."
-            model: root.contrastOptions
-            currentValue: root.snappedContrast(SettingsService.matugenContrast)
-            defaultValue: 0.0
-            onActivated: (value) => {
-                SettingsService.matugenContrast = Number(value);
-                root.statusText = "Updated palette contrast to " + Number(value).toFixed(1) + ".";
-                schemeReapplyTimer.restart();
-            }
-        }
-    }
+        subTabKey: "palette"
+        visible: root.activeSubTab === "palette"
 
-    AppGroup {
-        title: "Rice Profiles"
-        icon: "layers"
-        summary: root.riceProfiles.length + " profiles"
-        expanded: true
-        showDividers: false
+        BentoCard {
+            Layout.columnSpan: paletteGrid.columns
+            eyebrow: Theme.generateFromWallpaper ? "DYNAMIC WALLPAPER PALETTE" : "MANUAL PALETTE"
+            title: Theme.currentScheme || "Custom"
+            subtitle: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast) + " contrast"
+            icon: "pixel-palette"
 
-        ThemedText {
-            Layout.fillWidth: true
-            text: "Switch your bar layout, borders, gaps, blur, opacity, terminal alpha, and scheme style together in one click."
-            customSize: Constants.sizeXs + 1
-            color: Theme.muted
-            wrapMode: Text.WordWrap
-        }
+            headerActions: [
+                VeyraButton {
+                    text: "Regenerate"
+                    enabled: WallpaperManager.currentWallpaperPath !== ""
+                    onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
+                }
+            ]
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-
-            VeyraTextField {
-                id: riceProfileNameField
+            GridLayout {
                 Layout.fillWidth: true
-                placeholderText: "Name current rice setup…"
-                showSubmitHint: false
-                Component.onCompleted: text = root.riceProfileName
-                onTextChanged: {
-                    if (root.riceProfileName !== text)
-                        root.riceProfileName = text;
-                }
+                columns: width >= 560 ? 4 : 2
+                columnSpacing: Constants.sizeSm
+                rowSpacing: Constants.sizeSm
 
-                Connections {
-                    target: root
-                    function onRiceProfileNameChanged() {
-                        if (riceProfileNameField.text !== root.riceProfileName)
-                            riceProfileNameField.text = root.riceProfileName;
-                    }
-                }
-            }
+                Repeater {
+                    model: [
+                        { label: "Surface", swatch: Theme.opaqueBg },
+                        { label: "Text", swatch: Theme.fg },
+                        { label: "Primary", swatch: Theme.accent },
+                        { label: "Complementary", swatch: Theme.accentComplementary }
+                    ]
 
-            VeyraButton {
-                variant: "primary"
-                text: "Save Profile"
-                enabled: root.riceProfileName.trim() !== "" && !riceProfileActionProcess.running
-                onClicked: root.saveRiceProfile()
-            }
-        }
+                    delegate: Card {
+                        required property var modelData
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: width >= 740 ? 2 : 1
-            columnSpacing: Constants.sizeSm
-            rowSpacing: Constants.sizeSm
-            visible: root.riceProfiles.length > 0
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 1
+                        implicitHeight: swatchCardCol.implicitHeight + Constants.sizeSm * 2 + Tokens.buttonShadowOffset
+                        contentPadding: Constants.sizeSm
+                        cardRadius: Tokens.radiusMd
+                        shadowOffset: Tokens.buttonShadowOffset
+                        backgroundColor: Tokens.surface2
+                        borderColor: Tokens.outlineSubtle
 
-            Repeater {
-                model: root.riceProfiles
-                delegate: Rectangle {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
-                    implicitHeight: riceCardCol.implicitHeight + Constants.sizeMd * 2
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                        ColumnLayout {
+                            id: swatchCardCol
 
-                    ColumnLayout {
-                        id: riceCardCol
-                        anchors.fill: parent
-                        anchors.margins: Constants.sizeMd
-                        spacing: Constants.sizeSm
-
-                        RowLayout {
-                            Layout.fillWidth: true
+                            anchors.fill: parent
                             spacing: Constants.sizeXs
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 28
+                                radius: Tokens.radiusSm
+                                color: modelData.swatch
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineContrast
+                            }
 
                             ThemedText {
                                 Layout.fillWidth: true
-                                text: modelData.name
-                                customSize: Constants.sizeSm
-                                font.weight: Font.DemiBold
-                                color: Theme.fg
+                                text: modelData.label
+                                customSize: Constants.sizeXs + 1
+                                font.weight: Font.Bold
+                                color: Tokens.textPrimary
                                 elide: Text.ElideRight
                             }
 
-                            Rectangle {
-                                implicitWidth: riceTypeLbl.implicitWidth + Constants.sizeSm * 2
-                                implicitHeight: 18
-                                radius: height / 2
-                                color: modelData.builtin ? Chrome.accentTint : Theme.bgSecondary
-                                border.width: Chrome.borderWidth
-                                border.color: modelData.builtin ? Chrome.accentTintStrong : Chrome.borderColor
+                            ThemedText {
+                                Layout.fillWidth: true
+                                text: String(modelData.swatch).toUpperCase()
+                                customSize: Constants.sizeXs
+                                font.features: ({ "tnum": 1 })
+                                color: Tokens.textMuted
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+            }
+
+            GridLayout {
+                visible: Boolean(Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light)
+                Layout.fillWidth: true
+                columns: width >= 520 ? 2 : 1
+                columnSpacing: Constants.sizeSm
+                rowSpacing: Constants.sizeSm
+
+                Repeater {
+                    model: [
+                        { label: "Dark Palette", icon: "pixel-moon", isDarkVariant: true, data: Theme.wallpaperColors ? Theme.wallpaperColors.dark : null },
+                        { label: "Light Palette", icon: "pixel-sun", isDarkVariant: false, data: Theme.wallpaperColors ? Theme.wallpaperColors.light : null }
+                    ]
+
+                    delegate: Item {
+                        id: variantCard
+
+                        required property var modelData
+                        readonly property bool isCurrent: Boolean(modelData.data) && (
+                            (Theme.generateFromWallpaper && Theme.isDark === modelData.isDarkVariant)
+                            || String(Theme.opaqueBg).toLowerCase() === String(modelData.data.bg || "").toLowerCase()
+                        )
+
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 1
+                        implicitHeight: 54 + Tokens.buttonShadowOffset
+
+                        Rectangle {
+                            z: 0
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            z: 1
+                            x: 0
+                            y: variantMouse.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: variantCard.isCurrent
+                                ? Tokens.surfaceAccentWarm
+                                : (variantMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface2)
+                            border.width: Tokens.outlineWidth
+                            border.color: variantCard.isCurrent || variantMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                            Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Constants.sizeSm + 2
+                                anchors.rightMargin: Constants.sizeSm + 2
+                                spacing: Constants.sizeSm
+
+                                Rectangle {
+                                    Layout.preferredWidth: 28
+                                    Layout.preferredHeight: 28
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: Tokens.radiusSm
+                                    color: variantCard.isCurrent ? Tokens.accent : Tokens.surface1
+                                    border.width: Tokens.outlineWidth
+                                    border.color: variantCard.isCurrent ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                                    SvgIcon {
+                                        anchors.centerIn: parent
+                                        icon: variantCard.modelData.icon
+                                        crisp: true
+                                        iconSize: 14
+                                        flat: true
+                                        iconColor: variantCard.isCurrent ? Tokens.surface0 : Tokens.textMuted
+                                    }
+                                }
 
                                 ThemedText {
-                                    id: riceTypeLbl
-                                    anchors.centerIn: parent
-                                    text: modelData.builtin ? "Built-in" : "Custom"
-                                    customSize: Constants.sizeXs
-                                    font.weight: Font.DemiBold
-                                    color: modelData.builtin ? Theme.accent : Theme.muted
+                                    text: variantCard.modelData.label
+                                    customSize: Constants.sizeSm
+                                    font.weight: Font.Bold
+                                    color: variantCard.isCurrent ? Tokens.accent : Tokens.textPrimary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+
+                                Row {
+                                    spacing: 5
+                                    Layout.alignment: Qt.AlignVCenter
+
+                                    Repeater {
+                                        model: variantCard.modelData.data ? [variantCard.modelData.data.bg, variantCard.modelData.data.fg, variantCard.modelData.data.accent, variantCard.modelData.data.accentComplementary] : []
+
+                                        delegate: Rectangle {
+                                            required property string modelData
+
+                                            width: 18
+                                            height: 18
+                                            radius: 5
+                                            color: modelData
+                                            border.width: Tokens.outlineWidth
+                                            border.color: Tokens.outlineContrast
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        ThemedText {
-                            Layout.fillWidth: true
-                            text: modelData.summary || ""
-                            customSize: Constants.sizeXs
-                            color: Theme.muted
-                            wrapMode: Text.WordWrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                        }
+                        MouseArea {
+                            id: variantMouse
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Constants.sizeXs
-
-                            Item { Layout.fillWidth: true }
-
-                            VeyraButton {
-                                implicitHeight: 30
-                                text: "Apply"
-                                onClicked: root.applyRiceProfile(modelData)
-                            }
-
-                            VeyraButton {
-                                implicitHeight: 30
-                                visible: !modelData.builtin
-                                text: "Delete"
-                                onClicked: {
-                                    deleteRiceProfileDialog.profileId = modelData.id;
-                                    deleteRiceProfileDialog.profileName = modelData.name;
-                                    deleteRiceProfileDialog.open();
-                                }
-                            }
+                            z: 2
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.applyWallpaperVariant(variantCard.modelData.isDarkVariant)
                         }
                     }
                 }
             }
         }
 
-        ThemedText {
-            text: root.riceProfileStatus
-            visible: text !== ""
-            customSize: Constants.sizeXs + 1
-            color: Theme.accent
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
+        AppGroup {
+            Layout.columnSpan: paletteGrid.columns
+            title: "Wallpaper Palette"
+            icon: "pixel-picture"
+            summary: (root.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + root.contrastName(SettingsService.matugenContrast)
+            collapsible: false
+            columns: paletteGrid.columns
+            showDividers: false
+
+            SettingToggle {
+                label: "Dynamic Colors"
+                description: "Regenerate the palette when the wallpaper changes."
+                checked: Theme.generateFromWallpaper
+                onToggled: (checked) => {
+                    Theme.generateFromWallpaper = checked;
+                    Theme.saveScheme();
+                    if (checked && WallpaperManager.currentWallpaperPath !== "")
+                        Theme.generateTheme(WallpaperManager.currentWallpaperPath);
+                }
+            }
+
+            ThemedSelect {
+                label: "Material You Scheme Style"
+                description: "Changes how colors are derived across Quickshell, Hyprland, terminals, GTK/Qt, and apps."
+                model: root.schemeTypeChoices
+                textMap: root.schemeTypeNames
+                currentIndex: root.schemeTypeIndex(SettingsService.matugenSchemeType)
+                defaultIndex: 0
+                onActivated: (index) => {
+                    const chosen = root.schemeTypeChoices[index] || "auto";
+                    SettingsService.matugenSchemeType = chosen;
+                    root.statusText = "Switched scheme style to " + (root.schemeTypeNames[chosen] || chosen) + ".";
+                    schemeReapplyTimer.restart();
+                }
+            }
+
+            SettingSegmented {
+                Layout.columnSpan: paletteGrid.columns
+                label: "Palette Contrast"
+                description: "Adjust tonal contrast across Quickshell and all themed apps."
+                model: root.contrastOptions
+                currentValue: root.snappedContrast(SettingsService.matugenContrast)
+                defaultValue: 0.0
+                onActivated: (value) => {
+                    SettingsService.matugenContrast = Number(value);
+                    root.statusText = "Updated palette contrast to " + Number(value).toFixed(1) + ".";
+                    schemeReapplyTimer.restart();
+                }
+            }
         }
     }
 
-    AppGroup {
-        id: dynamicAppThemesGroup
-        title: "Dynamic App Themes"
-        icon: "color-palette"
-        summary: root.enabledAppTemplateCount + " / " + root.appTemplates.length + " active"
-        expanded: true
-        showDividers: false
+    // ── Sub-Tab 2: Rice Profiles ────────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: riceGrid
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
+        subTabKey: "rice"
+        visible: root.activeSubTab === "rice"
+
+        AppGroup {
+            Layout.columnSpan: riceGrid.columns
+            title: "Rice Profiles"
+            icon: "pixel-layers"
+            summary: root.riceProfiles.length + " profiles"
+            collapsible: false
+            showDividers: false
 
             ThemedText {
                 Layout.fillWidth: true
-                text: "Built-in and community templates rendered from the active Veyra/Matugen palette. Customize which palette token feeds each slot."
+                text: "Switch your bar layout, borders, gaps, blur, opacity, terminal alpha, and scheme style together in one click."
                 customSize: Constants.sizeXs + 1
-                color: Theme.muted
+                color: Tokens.textMuted
                 wrapMode: Text.WordWrap
             }
 
-            VeyraButton {
-                implicitHeight: 32
-                text: "Open Templates Folder"
-                onClicked: root.openTemplatesFolder()
-            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
 
-            VeyraButton {
-                variant: "ghost"
-                implicitHeight: 32
-                text: "Refresh"
-                enabled: !appTemplateListProcess.running
-                onClicked: root.reloadAppTemplates()
-            }
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spaceSm
-
-            Repeater {
-                model: root.appTemplates
-
-                delegate: Rectangle {
-                    id: appTplCard
-
-                    required property var modelData
-                    readonly property var mappingSlots: Object.keys(modelData.defaultMappings || {}).sort()
-                    readonly property int overrideCount: Object.keys(modelData.overrides || {}).length
-                    property bool mappingsOpen: false
+                VeyraTextField {
+                    id: riceProfileNameField
 
                     Layout.fillWidth: true
-                    implicitHeight: appTplCol.implicitHeight + Tokens.spaceMd * 2
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: modelData.enabled ? Chrome.accentTintStrong : Chrome.borderColor
+                    placeholderText: "Name current rice setup…"
+                    showSubmitHint: false
+                    Component.onCompleted: text = root.riceProfileName
+                    onTextChanged: {
+                        if (root.riceProfileName !== text)
+                            root.riceProfileName = text;
+                    }
 
-                    ColumnLayout {
-                        id: appTplCol
-                        anchors.fill: parent
-                        anchors.margins: Tokens.spaceMd
-                        spacing: Tokens.spaceSm
+                    Connections {
+                        target: root
+                        function onRiceProfileNameChanged() {
+                            if (riceProfileNameField.text !== root.riceProfileName)
+                                riceProfileNameField.text = root.riceProfileName;
+                        }
+                    }
+                }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spaceSm
+                VeyraButton {
+                    variant: "primary"
+                    text: "Save Profile"
+                    enabled: root.riceProfileName.trim() !== "" && !riceProfileActionProcess.running
+                    onClicked: root.saveRiceProfile()
+                }
+            }
 
-                            ColumnLayout {
+            SettingsBentoGrid {
+                Layout.fillWidth: true
+                visible: root.riceProfiles.length > 0
+
+                Repeater {
+                    model: root.riceProfiles
+
+                    delegate: Card {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        implicitHeight: riceCardCol.implicitHeight + Constants.sizeMd * 2 + Tokens.buttonShadowOffset
+                        contentPadding: Constants.sizeMd
+                        cardRadius: Tokens.radiusMd
+                        shadowOffset: Tokens.buttonShadowOffset
+                        backgroundColor: Tokens.surface2
+                        borderColor: modelData.builtin ? Tokens.outlineStrong : Tokens.outlineSubtle
+
+                        ColumnLayout {
+                            id: riceCardCol
+
+                            anchors.fill: parent
+                            spacing: Constants.sizeSm
+
+                            RowLayout {
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 2
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Tokens.spaceXs
-
-                                    ThemedText {
-                                        text: appTplCard.modelData.name || appTplCard.modelData.id
-                                        customSize: Constants.sizeSm
-                                        font.weight: Font.DemiBold
-                                        color: Theme.fg
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Rectangle {
-                                        implicitWidth: srcBadgeLbl.implicitWidth + Tokens.spaceSm * 2
-                                        implicitHeight: 18
-                                        radius: height / 2
-                                        color: appTplCard.modelData.builtin ? Chrome.accentTint : Theme.bgSecondary
-                                        border.width: Chrome.borderWidth
-                                        border.color: appTplCard.modelData.builtin ? Chrome.accentTintStrong : Chrome.borderColor
-
-                                        ThemedText {
-                                            id: srcBadgeLbl
-                                            anchors.centerIn: parent
-                                            text: appTplCard.modelData.builtin ? "Built-in" : "Community"
-                                            customSize: Constants.sizeXs
-                                            font.weight: Font.DemiBold
-                                            color: appTplCard.modelData.builtin ? Theme.accent : Theme.muted
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        visible: appTplCard.overrideCount > 0
-                                        implicitWidth: ovBadgeLbl.implicitWidth + Tokens.spaceSm * 2
-                                        implicitHeight: 18
-                                        radius: height / 2
-                                        color: Chrome.accentTint
-                                        border.width: Chrome.borderWidth
-                                        border.color: Chrome.accentTintStrong
-
-                                        ThemedText {
-                                            id: ovBadgeLbl
-                                            anchors.centerIn: parent
-                                            text: appTplCard.overrideCount + " custom"
-                                            customSize: Constants.sizeXs
-                                            font.weight: Font.DemiBold
-                                            color: Theme.accent
-                                        }
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-                                }
+                                spacing: Constants.sizeXs
 
                                 ThemedText {
                                     Layout.fillWidth: true
-                                    visible: (appTplCard.modelData.description || "") !== ""
-                                    text: appTplCard.modelData.description || ""
-                                    customSize: Constants.sizeXs + 1
-                                    color: Theme.muted
+                                    text: modelData.name
+                                    customSize: Constants.sizeSm
+                                    font.weight: Font.Bold
+                                    color: Tokens.textPrimary
                                     elide: Text.ElideRight
+                                }
+
+                                Rectangle {
+                                    implicitWidth: riceTypeLbl.implicitWidth + Constants.sizeSm * 2
+                                    implicitHeight: 18
+                                    radius: Tokens.radiusSm
+                                    color: modelData.builtin ? Tokens.surfaceAccentWarm : Tokens.surface1
+                                    border.width: Tokens.outlineWidth
+                                    border.color: modelData.builtin ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                                    ThemedText {
+                                        id: riceTypeLbl
+
+                                        anchors.centerIn: parent
+                                        text: modelData.builtin ? "Built-in" : "Custom"
+                                        customSize: Constants.sizeXs
+                                        font.weight: Font.Bold
+                                        color: modelData.builtin ? Tokens.accent : Tokens.textMuted
+                                    }
                                 }
                             }
 
-                            VeyraButton {
-                                visible: appTplCard.mappingSlots.length > 0
-                                variant: "ghost"
-                                implicitHeight: 30
-                                text: appTplCard.mappingsOpen ? "Hide Mappings" : "Mappings (" + appTplCard.mappingSlots.length + ")"
-                                onClicked: appTplCard.mappingsOpen = !appTplCard.mappingsOpen
+                            ThemedText {
+                                Layout.fillWidth: true
+                                text: modelData.summary || ""
+                                customSize: Constants.sizeXs
+                                color: Tokens.textMuted
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
                             }
 
-                            VeyraButton {
-                                implicitHeight: 30
-                                text: "Apply Now"
-                                enabled: !appTemplateActionProcess.running
-                                onClicked: root.applyAppTemplateNow(appTplCard.modelData)
-                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Constants.sizeXs
 
-                            Switch {
-                                id: tplSwitch
-                                checked: Boolean(appTplCard.modelData.enabled)
-                                onToggled: root.toggleAppTemplate(appTplCard.modelData, checked)
-                                implicitWidth: 46
-                                implicitHeight: 26
+                                Item { Layout.fillWidth: true }
 
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                VeyraButton {
+                                    variant: "primary"
+                                    implicitHeight: 32
+                                    text: "Apply"
+                                    onClicked: root.applyRiceProfile(modelData)
+                                }
 
-                                indicator: Rectangle {
-                                    implicitWidth: 46
-                                    implicitHeight: 26
-                                    radius: height / 2
-                                    color: tplSwitch.checked ? Theme.accent : Theme.bgSecondary
-                                    border.width: tplSwitch.checked ? 0 : Chrome.borderWidth
-                                    border.color: Chrome.borderColor
-
-                                    Rectangle {
-                                        x: tplSwitch.checked ? parent.width - width - 3 : 3
-                                        y: (parent.height - height) / 2
-                                        width: tplSwitch.pressed ? 23 : 20
-                                        height: 20
-                                        radius: height / 2
-                                        color: tplSwitch.checked ? Theme.opaqueBg : Theme.muted
-
-                                        Behavior on x { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
+                                VeyraButton {
+                                    variant: "danger"
+                                    implicitHeight: 32
+                                    visible: !modelData.builtin
+                                    text: "Delete"
+                                    onClicked: {
+                                        deleteRiceProfileDialog.profileId = modelData.id;
+                                        deleteRiceProfileDialog.profileName = modelData.name;
+                                        deleteRiceProfileDialog.open();
                                     }
-
-                                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
                                 }
                             }
                         }
+                    }
+                }
+            }
 
-                        // Per-template configurable color mapping override panel
-                        Rectangle {
-                            visible: appTplCard.mappingsOpen && appTplCard.mappingSlots.length > 0
-                            Layout.fillWidth: true
-                            implicitHeight: mappingCol.implicitHeight + Tokens.spaceSm * 2
-                            radius: Chrome.radiusSm
-                            color: Theme.bgSecondary
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.borderColor
+            ThemedText {
+                text: root.riceProfileStatus
+                visible: text !== ""
+                customSize: Constants.sizeXs + 1
+                color: Tokens.accent
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
+    }
 
-                            ColumnLayout {
-                                id: mappingCol
-                                anchors.fill: parent
-                                anchors.margins: Tokens.spaceSm
-                                spacing: Tokens.spaceXs
+    // ── Sub-Tab 3: App Templates ────────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: templatesGrid
 
-                                RowLayout {
+        subTabKey: "templates"
+        visible: root.activeSubTab === "templates"
+
+        AppGroup {
+            id: dynamicAppThemesGroup
+
+            Layout.columnSpan: templatesGrid.columns
+            title: "Dynamic App Themes"
+            icon: "pixel-apps"
+            summary: root.enabledAppTemplateCount + " / " + root.appTemplates.length + " active"
+            collapsible: false
+            showDividers: false
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: "Built-in and community templates rendered from the active Veyra/Matugen palette. Customize which palette token feeds each slot."
+                    customSize: Constants.sizeXs + 1
+                    color: Tokens.textMuted
+                    wrapMode: Text.WordWrap
+                }
+
+                VeyraButton {
+                    implicitHeight: 34
+                    text: "Open Templates Folder"
+                    onClicked: root.openTemplatesFolder()
+                }
+
+                VeyraButton {
+                    variant: "ghost"
+                    implicitHeight: 34
+                    text: "Refresh"
+                    enabled: !appTemplateListProcess.running
+                    onClicked: root.reloadAppTemplates()
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spaceSm
+
+                Repeater {
+                    model: root.appTemplates
+
+                    delegate: Card {
+                        id: appTplCard
+
+                        required property var modelData
+                        readonly property var mappingSlots: Object.keys(modelData.defaultMappings || {}).sort()
+                        readonly property int overrideCount: Object.keys(modelData.overrides || {}).length
+                        property bool mappingsOpen: false
+
+                        Layout.fillWidth: true
+                        implicitHeight: appTplCol.implicitHeight + Tokens.spaceMd * 2 + Tokens.buttonShadowOffset
+                        contentPadding: Tokens.spaceMd
+                        cardRadius: Tokens.radiusMd
+                        shadowOffset: Tokens.buttonShadowOffset
+                        backgroundColor: Tokens.surface2
+                        borderColor: modelData.enabled ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                        ColumnLayout {
+                            id: appTplCol
+
+                            anchors.fill: parent
+                            spacing: Tokens.spaceSm
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Tokens.spaceSm
+
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: Tokens.spaceXs
+                                    Layout.minimumWidth: 0
+                                    spacing: 2
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Tokens.spaceXs
+
+                                        ThemedText {
+                                            text: appTplCard.modelData.name || appTplCard.modelData.id
+                                            customSize: Constants.sizeSm
+                                            font.weight: Font.Bold
+                                            color: Tokens.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Rectangle {
+                                            implicitWidth: srcBadgeLbl.implicitWidth + Tokens.spaceSm * 2
+                                            implicitHeight: 18
+                                            radius: Tokens.radiusSm
+                                            color: appTplCard.modelData.builtin ? Tokens.surfaceAccentWarm : Tokens.surface1
+                                            border.width: Tokens.outlineWidth
+                                            border.color: appTplCard.modelData.builtin ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                                            ThemedText {
+                                                id: srcBadgeLbl
+
+                                                anchors.centerIn: parent
+                                                text: appTplCard.modelData.builtin ? "Built-in" : "Community"
+                                                customSize: Constants.sizeXs
+                                                font.weight: Font.Bold
+                                                color: appTplCard.modelData.builtin ? Tokens.accent : Tokens.textMuted
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: appTplCard.overrideCount > 0
+                                            implicitWidth: ovBadgeLbl.implicitWidth + Tokens.spaceSm * 2
+                                            implicitHeight: 18
+                                            radius: Tokens.radiusSm
+                                            color: Tokens.surfaceAccentWarm
+                                            border.width: Tokens.outlineWidth
+                                            border.color: Tokens.outlineActive
+
+                                            ThemedText {
+                                                id: ovBadgeLbl
+
+                                                anchors.centerIn: parent
+                                                text: appTplCard.overrideCount + " custom"
+                                                customSize: Constants.sizeXs
+                                                font.weight: Font.Bold
+                                                color: Tokens.accent
+                                            }
+                                        }
+
+                                        Item { Layout.fillWidth: true }
+                                    }
 
                                     ThemedText {
                                         Layout.fillWidth: true
-                                        text: "Color Token Overrides"
+                                        visible: (appTplCard.modelData.description || "") !== ""
+                                        text: appTplCard.modelData.description || ""
                                         customSize: Constants.sizeXs + 1
-                                        font.weight: Font.DemiBold
-                                        color: Theme.fg
-                                    }
-
-                                    VeyraButton {
-                                        visible: appTplCard.overrideCount > 0
-                                        variant: "danger"
-                                        implicitHeight: 26
-                                        text: "Reset Overrides"
-                                        enabled: !appTemplateActionProcess.running
-                                        onClicked: root.resetAppTemplateMappings(appTplCard.modelData)
+                                        color: Tokens.textMuted
+                                        elide: Text.ElideRight
                                     }
                                 }
 
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    columns: width >= 540 ? 2 : 1
-                                    columnSpacing: Tokens.spaceSm
-                                    rowSpacing: Tokens.spaceXs
+                                VeyraButton {
+                                    visible: appTplCard.mappingSlots.length > 0
+                                    variant: "ghost"
+                                    implicitHeight: 32
+                                    text: appTplCard.mappingsOpen ? "Hide Mappings" : "Mappings (" + appTplCard.mappingSlots.length + ")"
+                                    onClicked: appTplCard.mappingsOpen = !appTplCard.mappingsOpen
+                                }
 
-                                    Repeater {
-                                        model: appTplCard.mappingSlots
+                                VeyraButton {
+                                    implicitHeight: 32
+                                    text: "Apply Now"
+                                    enabled: !appTemplateActionProcess.running
+                                    onClicked: root.applyAppTemplateNow(appTplCard.modelData)
+                                }
 
-                                        delegate: RowLayout {
-                                            id: slotRow
-                                            required property string modelData
-                                            readonly property string effectiveToken: (appTplCard.modelData.effectiveMappings && appTplCard.modelData.effectiveMappings[modelData])
-                                                ? appTplCard.modelData.effectiveMappings[modelData]
-                                                : ((appTplCard.modelData.defaultMappings && appTplCard.modelData.defaultMappings[modelData]) || modelData)
+                                Switch {
+                                    id: tplSwitch
 
-                                            Layout.fillWidth: true
-                                            Layout.minimumWidth: 0
-                                            Layout.preferredWidth: 1
-                                            spacing: Tokens.spaceXs
+                                    checked: Boolean(appTplCard.modelData.enabled)
+                                    onToggled: root.toggleAppTemplate(appTplCard.modelData, checked)
+                                    implicitWidth: 48
+                                    implicitHeight: 28
+
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                    indicator: Item {
+                                        implicitWidth: 48
+                                        implicitHeight: 28
+
+                                        Rectangle {
+                                            x: 0
+                                            y: 2
+                                            width: parent.width
+                                            height: 26
+                                            radius: 13
+                                            color: Tokens.hardShadowColor
+                                        }
+
+                                        Rectangle {
+                                            x: 0
+                                            y: tplSwitch.pressed ? 1 : 0
+                                            width: parent.width
+                                            height: 26
+                                            radius: 13
+                                            color: tplSwitch.checked ? Tokens.accent : Tokens.surface1
+                                            border.width: Tokens.outlineWidth
+                                            border.color: tplSwitch.checked ? Tokens.outlineContrast : Tokens.outlineStrong
 
                                             Rectangle {
-                                                Layout.preferredWidth: 12
-                                                Layout.preferredHeight: 12
-                                                radius: 6
-                                                color: root.previewColorForToken(slotRow.effectiveToken)
-                                                border.width: Chrome.borderWidth
-                                                border.color: Chrome.borderColor
+                                                x: tplSwitch.checked ? parent.width - width - 4 : 4
+                                                y: (parent.height - height) / 2
+                                                width: tplSwitch.pressed ? 21 : 18
+                                                height: 18
+                                                radius: 9
+                                                color: tplSwitch.checked ? Tokens.surface0 : Tokens.textPrimary
+                                                border.width: 2
+                                                border.color: Tokens.outlineContrast
+
+                                                Behavior on x { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
                                             }
 
-                                            ThemedText {
-                                                Layout.preferredWidth: 120
-                                                text: slotRow.modelData
-                                                customSize: Constants.sizeXs + 1
-                                                color: Theme.fg
-                                                elide: Text.ElideRight
-                                            }
+                                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                        }
+                                    }
+                                }
+                            }
 
-                                            ComboBox {
-                                                id: tokenCombo
+                            // Per-template configurable color mapping override panel
+                            Rectangle {
+                                visible: appTplCard.mappingsOpen && appTplCard.mappingSlots.length > 0
+                                Layout.fillWidth: true
+                                implicitHeight: mappingCol.implicitHeight + Tokens.spaceSm * 2
+                                radius: Tokens.radiusMd
+                                color: Tokens.surface1
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    id: mappingCol
+
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.spaceSm
+                                    spacing: Tokens.spaceXs
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Tokens.spaceXs
+
+                                        ThemedText {
+                                            Layout.fillWidth: true
+                                            text: "Color Token Overrides"
+                                            customSize: Constants.sizeXs + 1
+                                            font.weight: Font.Bold
+                                            color: Tokens.textPrimary
+                                        }
+
+                                        VeyraButton {
+                                            visible: appTplCard.overrideCount > 0
+                                            variant: "danger"
+                                            implicitHeight: 28
+                                            text: "Reset Overrides"
+                                            enabled: !appTemplateActionProcess.running
+                                            onClicked: root.resetAppTemplateMappings(appTplCard.modelData)
+                                        }
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: width >= 540 ? 2 : 1
+                                        columnSpacing: Tokens.spaceSm
+                                        rowSpacing: Tokens.spaceXs
+
+                                        Repeater {
+                                            model: appTplCard.mappingSlots
+
+                                            delegate: RowLayout {
+                                                id: slotRow
+
+                                                required property string modelData
+                                                readonly property string effectiveToken: (appTplCard.modelData.effectiveMappings && appTplCard.modelData.effectiveMappings[modelData])
+                                                    ? appTplCard.modelData.effectiveMappings[modelData]
+                                                    : ((appTplCard.modelData.defaultMappings && appTplCard.modelData.defaultMappings[modelData]) || modelData)
+
                                                 Layout.fillWidth: true
-                                                implicitHeight: 28
-                                                model: root.paletteTokens
-                                                currentIndex: Math.max(0, root.paletteTokens.indexOf(slotRow.effectiveToken))
-                                                onActivated: (idx) => {
-                                                    const chosen = root.paletteTokens[idx];
-                                                    if (chosen && chosen !== slotRow.effectiveToken)
-                                                        root.setAppTemplateMapping(appTplCard.modelData, slotRow.modelData, chosen);
+                                                Layout.minimumWidth: 0
+                                                Layout.preferredWidth: 1
+                                                spacing: Tokens.spaceXs
+
+                                                Rectangle {
+                                                    Layout.preferredWidth: 14
+                                                    Layout.preferredHeight: 14
+                                                    radius: 4
+                                                    color: root.previewColorForToken(slotRow.effectiveToken)
+                                                    border.width: Tokens.outlineWidth
+                                                    border.color: Tokens.outlineContrast
+                                                }
+
+                                                ThemedText {
+                                                    Layout.preferredWidth: 120
+                                                    text: slotRow.modelData
+                                                    customSize: Constants.sizeXs + 1
+                                                    color: Tokens.textPrimary
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                ComboBox {
+                                                    id: tokenCombo
+
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 28
+                                                    model: root.paletteTokens
+                                                    currentIndex: Math.max(0, root.paletteTokens.indexOf(slotRow.effectiveToken))
+                                                    onActivated: (idx) => {
+                                                        const chosen = root.paletteTokens[idx];
+                                                        if (chosen && chosen !== slotRow.effectiveToken)
+                                                            root.setAppTemplateMapping(appTplCard.modelData, slotRow.modelData, chosen);
+                                                    }
                                                 }
                                             }
                                         }
@@ -1308,362 +1427,469 @@ AppContainer {
                     }
                 }
             }
-        }
 
-        ThemedText {
-            visible: root.appTemplates.length === 0
-            text: "No app templates found. Place community templates under ~/.local/share/veyra/templates/<id>/."
-            customSize: Constants.sizeXs + 1
-            color: Theme.muted
-        }
+            ThemedText {
+                visible: root.appTemplates.length === 0
+                text: "No app templates found. Place community templates under ~/.local/share/veyra/templates/<id>/."
+                customSize: Constants.sizeXs + 1
+                color: Tokens.textMuted
+            }
 
-        ThemedText {
-            text: root.appTemplateStatus
-            visible: text !== ""
-            customSize: Constants.sizeXs + 1
-            color: Theme.accent
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
+            ThemedText {
+                text: root.appTemplateStatus
+                visible: text !== ""
+                customSize: Constants.sizeXs + 1
+                color: Tokens.accent
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
         }
     }
 
-    AppGroup {
-        title: "Custom Color Editor"
-        icon: "palette"
-        summary: Theme.currentScheme || "Custom"
-        expanded: false
-        showDividers: false
+    // ── Sub-Tab 4: Custom & Saved ───────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: editorGrid
 
-        GridLayout {
+        subTabKey: "editor"
+        visible: root.activeSubTab === "editor"
+
+        AppGroup {
             Layout.fillWidth: true
-            columns: width >= 540 ? 2 : 1
-            columnSpacing: Constants.sizeSm
-            rowSpacing: Constants.sizeSm
-            Repeater {
-                model: [
-                    {label: "Background", color: root.draftBg, dialog: 0},
-                    {label: "Foreground", color: root.draftFg, dialog: 1},
-                    {label: "Accent", color: root.draftAccent, dialog: 2},
-                    {label: "Complementary", color: root.draftComplementary, dialog: 3}
-                ]
-                delegate: Rectangle {
-                    id: editorSwatchCard
-                    required property var modelData
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Custom Color Editor"
+            icon: "pixel-palette"
+            summary: Theme.currentScheme || "Custom"
+            collapsible: false
+            showDividers: false
 
-                    function openPicker() {
-                        if (modelData.dialog === 0) bgDialog.open();
-                        else if (modelData.dialog === 1) fgDialog.open();
-                        else if (modelData.dialog === 2) accentDialog.open();
-                        else complementDialog.open();
-                    }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width >= 460 ? 2 : 1
+                columnSpacing: Constants.sizeSm
+                rowSpacing: Constants.sizeSm
 
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 58
-                    radius: Chrome.radiusMd
-                    color: swatchHover.hovered ? Theme.bgSecondary : Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: swatchHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+                Repeater {
+                    model: [
+                        { label: "Background", color: root.draftBg, dialog: 0 },
+                        { label: "Foreground", color: root.draftFg, dialog: 1 },
+                        { label: "Accent", color: root.draftAccent, dialog: 2 },
+                        { label: "Complementary", color: root.draftComplementary, dialog: 3 }
+                    ]
 
-                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                    delegate: Item {
+                        id: editorSwatchCard
 
-                    HoverHandler { id: swatchHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: editorSwatchCard.openPicker() }
+                        required property var modelData
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Constants.sizeMd
-                        anchors.rightMargin: Constants.sizeSm + 2
-                        spacing: Constants.sizeSm + 2
-
-                        Rectangle {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Chrome.radiusSm
-                            color: modelData.color
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.borderColor
+                        function openPicker() {
+                            if (modelData.dialog === 0) bgDialog.open();
+                            else if (modelData.dialog === 1) fgDialog.open();
+                            else if (modelData.dialog === 2) accentDialog.open();
+                            else complementDialog.open();
                         }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 2
-                            ThemedText {
-                                text: modelData.label
-                                customSize: Constants.sizeSm
-                                font.weight: Font.DemiBold
-                                color: Theme.fg
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            ThemedText {
-                                text: String(modelData.color).toUpperCase()
-                                customSize: Constants.sizeXs + 1
-                                font.features: ({ "tnum": 1 })
-                                color: Theme.muted
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-
-                        VeyraButton {
-                            Layout.alignment: Qt.AlignVCenter
-                            implicitWidth: 68
-                            implicitHeight: 32
-                            text: "Edit"
-                            onClicked: editorSwatchCard.openPicker()
-                        }
-                    }
-                }
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 108
-            radius: Chrome.radiusLg
-            color: root.draftBg
-            border.color: Qt.rgba(root.draftAccent.r, root.draftAccent.g, root.draftAccent.b, 0.85)
-            border.width: 2
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: Constants.sizeMd
-                spacing: Constants.sizeXs
-
-                // Tiny mock top capsule hint
-                Row {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 5
-                    opacity: 0.9
-
-                    Rectangle {
-                        width: 24
-                        height: 6
-                        radius: 3
-                        color: root.draftAccent
-                    }
-
-                    Rectangle {
-                        width: 44
-                        height: 6
-                        radius: 3
-                        color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.25)
-                    }
-
-                    Rectangle {
-                        width: 18
-                        height: 6
-                        radius: 3
-                        color: root.draftComplementary
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: Constants.sizeMd
-
-                    ColumnLayout {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 2
-                        ThemedText {
-                            text: "Veyra Preview"
-                            color: root.draftFg
-                            customSize: Constants.sizeMd + 1
-                            font.bold: true
-                            Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 58 + Tokens.buttonShadowOffset
+
+                        MouseArea {
+                            id: swatchMouse
+
+                            z: 0
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: editorSwatchCard.openPicker()
                         }
-                        ThemedText {
-                            text: "Your custom palette in action"
-                            color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.7)
-                            customSize: Constants.sizeXs + 2
-                            Layout.fillWidth: true
-                        }
-                    }
 
-                    Rectangle {
-                        Layout.preferredWidth: 82
-                        Layout.preferredHeight: 34
-                        Layout.alignment: Qt.AlignVCenter
-                        radius: Chrome.radiusMd
-                        color: root.draftAccent
-                        ThemedText {
-                            anchors.centerIn: parent
-                            text: "Accent"
-                            color: root.draftBg
-                            customSize: Constants.sizeXs + 2
-                            font.bold: true
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 28
-                        Layout.alignment: Qt.AlignVCenter
-                        radius: 14
-                        color: root.draftComplementary
-                    }
-                }
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-            VeyraButton { variant: "primary"; text: "Apply Palette"; onClicked: root.applyDraft() }
-            VeyraButton { text: "Discard Changes"; onClicked: root.syncDraft() }
-            Item { Layout.fillWidth: true }
-        }
-    }
-
-    AppGroup {
-        title: "Saved Palettes"
-        icon: "layers"
-        summary: root.savedPresets.length + " saved"
-        expanded: false
-        showDividers: false
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-            VeyraButton { text: "Import JSON"; onClicked: importPaletteDialog.open() }
-            VeyraButton { text: "Export Current"; onClicked: exportPaletteDialog.open() }
-            Item { Layout.fillWidth: true }
-            ThemedText {
-                text: root.savedPresets.length + " saved"
-                customSize: Constants.sizeXs + 1
-                font.features: ({ "tnum": 1 })
-                color: Theme.muted
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-            VeyraTextField {
-                id: presetNameField
-                Layout.fillWidth: true
-                placeholderText: "Name this palette…"
-                showSubmitHint: false
-                Component.onCompleted: text = root.presetName
-                onTextChanged: {
-                    if (root.presetName !== text)
-                        root.presetName = text;
-                }
-
-                Connections {
-                    target: root
-                    function onPresetNameChanged() {
-                        if (presetNameField.text !== root.presetName)
-                            presetNameField.text = root.presetName;
-                    }
-                }
-            }
-            VeyraButton { variant: "primary"; text: "Save Palette"; enabled: root.presetName.trim() !== "" && !presetActionProcess.running; onClicked: root.savePreset() }
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            columns: width >= 740 ? 2 : 1
-            columnSpacing: Constants.sizeSm
-            rowSpacing: Constants.sizeSm
-            visible: root.savedPresets.length > 0
-            Repeater {
-                model: root.savedPresets
-                delegate: Rectangle {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.preferredWidth: 1
-                    Layout.alignment: Qt.AlignTop
-                    implicitHeight: presetCardCol.implicitHeight + Constants.sizeMd * 2
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
-
-                    ColumnLayout {
-                        id: presetCardCol
-                        anchors.fill: parent
-                        anchors.margins: Constants.sizeMd
-                        spacing: Constants.sizeSm
-
-                        // 4-segment color ribbon
                         Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 20
-                            radius: Chrome.radiusSm
-                            clip: true
-                            color: "transparent"
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.borderColor
+                            z: 0
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            z: 1
+                            x: 0
+                            y: swatchMouse.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: swatchMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface2
+                            border.width: Tokens.outlineWidth
+                            border.color: swatchMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                            Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
                             RowLayout {
                                 anchors.fill: parent
-                                spacing: 0
+                                anchors.leftMargin: Constants.sizeSm + 2
+                                anchors.rightMargin: Constants.sizeSm
+                                spacing: Constants.sizeSm
 
-                                Repeater {
-                                    model: [modelData.bg, modelData.fg, modelData.accent, modelData.accentComplementary]
-                                    delegate: Rectangle {
-                                        required property string modelData
+                                Rectangle {
+                                    Layout.preferredWidth: 30
+                                    Layout.preferredHeight: 30
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: Tokens.radiusSm
+                                    color: modelData.color
+                                    border.width: Tokens.outlineWidth
+                                    border.color: Tokens.outlineContrast
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: 1
+
+                                    ThemedText {
+                                        text: modelData.label
+                                        customSize: Constants.sizeXs + 2
+                                        font.weight: Font.Bold
+                                        color: Tokens.textPrimary
+                                        elide: Text.ElideRight
                                         Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        color: modelData
+                                    }
+
+                                    ThemedText {
+                                        text: String(modelData.color).toUpperCase()
+                                        customSize: Constants.sizeXs
+                                        font.features: ({ "tnum": 1 })
+                                        color: Tokens.textMuted
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
                                     }
                                 }
+
+                                VeyraButton {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitWidth: 56
+                                    implicitHeight: 30
+                                    text: "Edit"
+                                    onClicked: editorSwatchCard.openPicker()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 108 + Tokens.buttonShadowOffset
+
+                Rectangle {
+                    z: 0
+                    x: 0
+                    y: Tokens.buttonShadowOffset
+                    width: parent.width
+                    height: 108
+                    radius: Tokens.radiusLg
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    z: 1
+                    x: 0
+                    y: 0
+                    width: parent.width
+                    height: 108
+                    radius: Tokens.radiusLg
+                    color: root.draftBg
+                    border.color: root.draftAccent
+                    border.width: Tokens.outlineWidth
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Constants.sizeMd
+                        spacing: Constants.sizeXs
+
+                        // Tiny mock top capsule hint
+                        Row {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 5
+                            opacity: 0.92
+
+                            Rectangle {
+                                width: 24
+                                height: 6
+                                radius: 3
+                                color: root.draftAccent
+                            }
+
+                            Rectangle {
+                                width: 44
+                                height: 6
+                                radius: 3
+                                color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.25)
+                            }
+
+                            Rectangle {
+                                width: 18
+                                height: 6
+                                radius: 3
+                                color: root.draftComplementary
                             }
                         }
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Constants.sizeXs
+                            Layout.fillHeight: true
+                            spacing: Constants.sizeMd
 
-                            ThemedText {
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: modelData.name
-                                customSize: Constants.sizeSm
-                                font.weight: Font.DemiBold
-                                color: Theme.fg
-                                elide: Text.ElideRight
+                                Layout.alignment: Qt.AlignVCenter
+                                spacing: 2
+
+                                ThemedText {
+                                    text: "Veyra Preview"
+                                    color: root.draftFg
+                                    customSize: Constants.sizeMd + 1
+                                    font.bold: true
+                                    Layout.fillWidth: true
+                                }
+
+                                ThemedText {
+                                    text: "Your custom palette in action"
+                                    color: Qt.rgba(root.draftFg.r, root.draftFg.g, root.draftFg.b, 0.72)
+                                    customSize: Constants.sizeXs + 2
+                                    Layout.fillWidth: true
+                                }
                             }
 
-                            VeyraButton {
-                                implicitHeight: 30
-                                text: "Apply"
-                                onClicked: root.loadPreset(modelData)
+                            Rectangle {
+                                Layout.preferredWidth: 82
+                                Layout.preferredHeight: 34
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Tokens.radiusMd
+                                color: root.draftAccent
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineContrast
+
+                                ThemedText {
+                                    anchors.centerIn: parent
+                                    text: "Accent"
+                                    color: root.draftBg
+                                    customSize: Constants.sizeXs + 2
+                                    font.bold: true
+                                }
                             }
 
-                            VeyraButton {
-                                implicitHeight: 30
-                                text: "Delete"
-                                onClicked: {
-                                    deleteConfirmDialog.presetId = modelData.id;
-                                    deleteConfirmDialog.presetName = modelData.name;
-                                    deleteConfirmDialog.open();
+                            Rectangle {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: 14
+                                color: root.draftComplementary
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineContrast
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                VeyraButton { variant: "primary"; text: "Apply Palette"; onClicked: root.applyDraft() }
+                VeyraButton { text: "Discard Changes"; onClicked: root.syncDraft() }
+                Item { Layout.fillWidth: true }
+            }
+        }
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Saved Palettes"
+            icon: "pixel-layers"
+            summary: root.savedPresets.length + " saved"
+            collapsible: false
+            showDividers: false
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                VeyraButton { text: "Import JSON"; onClicked: importPaletteDialog.open() }
+                VeyraButton { text: "Export Current"; onClicked: exportPaletteDialog.open() }
+                Item { Layout.fillWidth: true }
+
+                ThemedText {
+                    text: root.savedPresets.length + " saved"
+                    customSize: Constants.sizeXs + 1
+                    font.features: ({ "tnum": 1 })
+                    color: Tokens.textMuted
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                VeyraTextField {
+                    id: presetNameField
+
+                    Layout.fillWidth: true
+                    placeholderText: "Name this palette…"
+                    showSubmitHint: false
+                    Component.onCompleted: text = root.presetName
+                    onTextChanged: {
+                        if (root.presetName !== text)
+                            root.presetName = text;
+                    }
+
+                    Connections {
+                        target: root
+                        function onPresetNameChanged() {
+                            if (presetNameField.text !== root.presetName)
+                                presetNameField.text = root.presetName;
+                        }
+                    }
+                }
+
+                VeyraButton { variant: "primary"; text: "Save Palette"; enabled: root.presetName.trim() !== "" && !presetActionProcess.running; onClicked: root.savePreset() }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+                visible: root.savedPresets.length > 0
+
+                Repeater {
+                    model: root.savedPresets
+
+                    delegate: Card {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        implicitHeight: presetCardCol.implicitHeight + Constants.sizeMd * 2 + Tokens.buttonShadowOffset
+                        contentPadding: Constants.sizeMd
+                        cardRadius: Tokens.radiusMd
+                        shadowOffset: Tokens.buttonShadowOffset
+                        backgroundColor: Tokens.surface2
+                        borderColor: Tokens.outlineSubtle
+
+                        ColumnLayout {
+                            id: presetCardCol
+
+                            anchors.fill: parent
+                            spacing: Constants.sizeSm
+
+                            // Clipped 4-segment color ribbon with crisp 2px outline
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 22
+
+                                ClippingRectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.outlineWidth
+                                    radius: Math.max(0, Tokens.radiusSm - Tokens.outlineWidth)
+                                    color: "transparent"
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        spacing: 0
+
+                                        Repeater {
+                                            model: [modelData.bg, modelData.fg, modelData.accent, modelData.accentComplementary]
+
+                                            delegate: Rectangle {
+                                                required property string modelData
+
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                color: modelData
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    z: 2
+                                    anchors.fill: parent
+                                    radius: Tokens.radiusSm
+                                    color: "transparent"
+                                    border.width: Tokens.outlineWidth
+                                    border.color: Tokens.outlineContrast
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Constants.sizeXs
+
+                                ThemedText {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    text: modelData.name
+                                    customSize: Constants.sizeSm
+                                    font.weight: Font.Bold
+                                    color: Tokens.textPrimary
+                                    elide: Text.ElideRight
+                                }
+
+                                VeyraButton {
+                                    implicitHeight: 30
+                                    text: "Apply"
+                                    onClicked: root.loadPreset(modelData)
+                                }
+
+                                VeyraButton {
+                                    variant: "danger"
+                                    implicitHeight: 30
+                                    text: "Delete"
+                                    onClicked: {
+                                        deleteConfirmDialog.presetId = modelData.id;
+                                        deleteConfirmDialog.presetName = modelData.name;
+                                        deleteConfirmDialog.open();
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+
+            ThemedText {
+                visible: root.savedPresets.length === 0
+                text: "No saved palettes yet. Apply a custom palette and save it here."
+                customSize: Constants.sizeXs + 1
+                color: Tokens.textMuted
+            }
+
+            ThemedText {
+                text: root.statusText
+                visible: text !== ""
+                customSize: Constants.sizeXs + 1
+                color: Tokens.accent
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
         }
-        ThemedText {
-            visible: root.savedPresets.length === 0
-            text: "No saved palettes yet. Apply a custom palette and save it here."
-            customSize: Constants.sizeXs + 1
-            color: Theme.muted
-        }
-        ThemedText { text: root.statusText; visible: text !== ""; customSize: Constants.sizeXs + 1; color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
     }
 
     Dialog {
         id: deleteConfirmDialog
+
         property string presetId: ""
         property string presetName: ""
+
         anchors.centerIn: Overlay.overlay
         width: 380
         title: "Delete palette?"
@@ -1673,12 +1899,14 @@ AppContainer {
         contentItem: Item {
             implicitWidth: 340
             implicitHeight: deleteConfirmText.implicitHeight + 16
+
             ThemedText {
                 id: deleteConfirmText
+
                 anchors.fill: parent
                 anchors.margins: 8
                 text: "Delete '" + deleteConfirmDialog.presetName + "'? This cannot be undone."
-                color: Theme.fg
+                color: Tokens.textPrimary
                 customSize: 12
                 wrapMode: Text.WordWrap
             }
@@ -1687,8 +1915,10 @@ AppContainer {
 
     Dialog {
         id: deleteRiceProfileDialog
+
         property string profileId: ""
         property string profileName: ""
+
         anchors.centerIn: Overlay.overlay
         width: 380
         title: "Delete rice profile?"
@@ -1698,12 +1928,14 @@ AppContainer {
         contentItem: Item {
             implicitWidth: 340
             implicitHeight: deleteRiceProfileText.implicitHeight + 16
+
             ThemedText {
                 id: deleteRiceProfileText
+
                 anchors.fill: parent
                 anchors.margins: 8
                 text: "Delete '" + deleteRiceProfileDialog.profileName + "'? This cannot be undone."
-                color: Theme.fg
+                color: Tokens.textPrimary
                 customSize: 12
                 wrapMode: Text.WordWrap
             }

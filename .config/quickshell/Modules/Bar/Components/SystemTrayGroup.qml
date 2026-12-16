@@ -35,7 +35,9 @@ Rectangle {
     opacity: shouldShow ? 1 : 0
     visible: opacity > 0.001 && implicitWidth > 0.5
     clip: true
-    color: hasBackground ? Theme.bgSecondary : "transparent"
+    color: hasBackground ? Tokens.surface1 : "transparent"
+    border.width: hasBackground ? Tokens.outlineWidth : 0
+    border.color: Tokens.outlineSubtle
     radius: DisplayProfileService.gameModeActive ? 0 : height / 2
 
     Flickable {

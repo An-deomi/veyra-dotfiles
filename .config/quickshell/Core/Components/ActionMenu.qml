@@ -9,6 +9,7 @@ ListView {
 
     property var actionModel: []
     property bool showLabels: false
+    property bool crispIcons: false
     property int itemWidth: showLabels ? 76 : 64
     property int itemHeight: showLabels ? 58 : Constants.size5Xl
 
@@ -55,18 +56,46 @@ ListView {
     highlight: Item {
         width: root.itemWidth
         height: root.itemHeight
+        z: 1
+
+        readonly property var curItem: (root.currentIndex >= 0 && root.currentIndex < root.actionModel.length)
+            ? root.actionModel[root.currentIndex]
+            : null
+        readonly property bool isDestructive: !!(curItem && curItem.destructive)
+
+        // Hard-offset shadow
+        Rectangle {
+            x: 3
+            y: 3 + Tokens.buttonShadowOffset
+            width: Math.max(0, parent.width - 8)
+            height: Math.max(0, parent.height - 8)
+            radius: Tokens.radiusMd
+            color: Tokens.hardShadowColor
+        }
 
         Rectangle {
-            readonly property var curItem: (root.currentIndex >= 0 && root.currentIndex < root.actionModel.length) ? root.actionModel[root.currentIndex] : null
+            x: 3
+            y: 3
+            width: Math.max(0, parent.width - 8)
+            height: Math.max(0, parent.height - 8)
+            radius: Tokens.radiusMd
+            color: parent.isDestructive ? Tokens.danger : Tokens.accent
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineContrast
 
-            anchors.fill: parent
-            anchors.margins: Constants.size3Xs
-            radius: Chrome.radiusMd
-            color: (curItem && curItem.destructive) ? Chrome.attention : Theme.accent
+            transform: Translate {
+                y: (root.currentItem && root.currentItem._pressed) ? Tokens.pressShiftY : 0
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Tokens.pressDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
 
             Behavior on color { ColorAnimation { duration: Constants.animFast } }
         }
-
     }
 
     delegate: Item {
@@ -74,33 +103,85 @@ ListView {
 
         readonly property bool isCurrent: root.currentIndex === index
         readonly property bool isDestructive: !!(modelData && modelData.destructive)
+        readonly property bool _pressed: tapHandler.pressed
         readonly property color activeContentColor: delegateRoot.isCurrent
-            ? Theme.bg
-            : (hoverHandler.hovered ? (delegateRoot.isDestructive ? Chrome.attention : Theme.accent) : Theme.muted)
+            ? Tokens.surface0
+            : (hoverHandler.hovered ? (delegateRoot.isDestructive ? Tokens.danger : Tokens.accent) : Tokens.textPrimary)
 
         width: root.itemWidth
         height: root.itemHeight
+        z: 2
 
-        Rectangle {
+        Item {
             anchors.fill: parent
-            anchors.margins: Constants.size3Xs
-            radius: Chrome.radiusMd
-            color: hoverHandler.hovered && !delegateRoot.isCurrent
-                ? (delegateRoot.isDestructive ? Chrome.attentionTint : Chrome.accentTint)
-                : "transparent"
-        }
 
-        Column {
-            anchors.centerIn: parent
-            spacing: 4
-            visible: root.showLabels
+            transform: Translate {
+                y: tapHandler.pressed ? Tokens.pressShiftY : 0
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Tokens.pressDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
+
+            Rectangle {
+                x: 3
+                y: 3
+                width: Math.max(0, parent.width - 8)
+                height: Math.max(0, parent.height - 8)
+                radius: Tokens.radiusMd
+                color: hoverHandler.hovered && !delegateRoot.isCurrent
+                    ? (delegateRoot.isDestructive ? Tokens.dangerTint : Tokens.surfaceAccentWarm)
+                    : "transparent"
+                border.width: hoverHandler.hovered && !delegateRoot.isCurrent ? Tokens.outlineWidth : 0
+                border.color: delegateRoot.isDestructive ? Tokens.danger : Tokens.outlineStrong
+            }
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 4
+                visible: root.showLabels
+
+                SvgIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    icon: modelData.icon
+                    crisp: root.crispIcons
+                    iconColor: delegateRoot.activeContentColor
+                    iconSize: 20
+                    flat: true
+
+                    Behavior on iconColor {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+                }
+
+                ThemedText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: modelData.label || ""
+                    customSize: 10
+                    font.weight: delegateRoot.isCurrent ? Font.Bold : Font.DemiBold
+                    color: delegateRoot.activeContentColor
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+                }
+            }
 
             SvgIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !root.showLabels
                 icon: modelData.icon
+                crisp: root.crispIcons
                 iconColor: delegateRoot.activeContentColor
-                iconSize: Constants.sizeLg
+                iconSize: 20
                 flat: true
+                anchors.centerIn: parent
 
                 Behavior on iconColor {
                     ColorAnimation {
@@ -108,37 +189,6 @@ ListView {
                     }
                 }
             }
-
-            ThemedText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: modelData.label || ""
-                customSize: 10
-                font.weight: delegateRoot.isCurrent ? Font.DemiBold : Font.Medium
-                color: delegateRoot.activeContentColor
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Constants.animFast
-                    }
-                }
-            }
-        }
-
-        SvgIcon {
-            visible: !root.showLabels
-            icon: modelData.icon
-            iconColor: delegateRoot.activeContentColor
-            iconSize: Constants.sizeLg
-            flat: true
-            anchors.centerIn: parent
-
-            Behavior on iconColor {
-                ColorAnimation {
-                    duration: Constants.animFast
-                }
-
-            }
-
         }
 
         ThemedTooltip {
@@ -153,7 +203,6 @@ ListView {
             onHoveredChanged: {
                 if (hovered)
                     root.currentIndex = index;
-
             }
         }
 
@@ -165,7 +214,5 @@ ListView {
                 root.actionTriggered(index);
             }
         }
-
     }
-
 }

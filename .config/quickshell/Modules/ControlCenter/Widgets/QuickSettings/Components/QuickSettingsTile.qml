@@ -23,7 +23,7 @@ Item {
     property bool _ready: false
     property real _iconBounceScale: 1.0
 
-    readonly property int _shadowOff: 2
+    readonly property int _shadowOff: Tokens.buttonShadowOffset
     readonly property bool _pressed: !tileDisabled && (
         heroIconMouse.pressed
         || heroBodyMouse.pressed
@@ -45,15 +45,6 @@ Item {
 
     implicitHeight: tileStyle === "hero" ? 88 : (tileStyle === "pill" ? 38 : (prominent ? 56 : 52))
     implicitWidth: tileStyle === "hero" ? 140 : (tileStyle === "pill" ? 110 : 200)
-    scale: root._pressed ? Tokens.pressScale : 1.0
-    transformOrigin: Item.Center
-
-    Behavior on scale {
-        NumberAnimation {
-            duration: Tokens.pressDuration
-            easing.type: Easing.OutCubic
-        }
-    }
 
     SequentialAnimation {
         id: iconBounceAnim
@@ -82,21 +73,21 @@ Item {
     // Hard-offset shadow (zero shader/VRAM overhead)
     Rectangle {
         visible: !root.tileDisabled
-        x: root._shadowOff
+        x: 0
         y: root._shadowOff
-        width: Math.max(0, parent.width - root._shadowOff)
+        width: parent.width
         height: Math.max(0, parent.height - root._shadowOff)
         radius: tileFace.radius
-        color: Tokens.cardShadowColor
+        color: Tokens.hardShadowColor
     }
 
     // Main Neo-Cartoon tile surface
     Rectangle {
         id: tileFace
 
-        x: root._pressed ? root._shadowOff : 0
-        y: root._pressed ? root._shadowOff : 0
-        width: Math.max(0, parent.width - root._shadowOff)
+        x: 0
+        y: root._pressed ? Tokens.pressShiftY : 0
+        width: parent.width
         height: Math.max(0, parent.height - root._shadowOff)
         radius: root.tileStyle === "pill" ? Tokens.radiusPill : Tokens.radiusMd
         opacity: root.tileDisabled ? 0.5 : 1.0
@@ -110,21 +101,15 @@ Item {
                 if (root.isActive)
                     return Tokens.accent;
                 if (tileHover.hovered)
-                    return Chrome.accentTint;
+                    return Tokens.surfaceAccentWarm;
                 return Tokens.surface1;
             }
 
             if (root.isActive)
                 return Tokens.surfaceAccentWarm;
 
-            if (tileHover.hovered) {
-                return Qt.rgba(
-                    Theme.overlayBase.r,
-                    Theme.overlayBase.g,
-                    Theme.overlayBase.b,
-                    Theme.isDark ? 0.12 : 0.16
-                );
-            }
+            if (tileHover.hovered)
+                return Tokens.surface2;
 
             return Tokens.surface1;
         }
@@ -135,7 +120,7 @@ Item {
 
             if (root.tileStyle === "pill") {
                 if (root.isActive)
-                    return Theme.isDark ? Qt.lighter(Tokens.accent, 1.2) : Qt.darker(Tokens.accent, 1.25);
+                    return Tokens.outlineContrast;
                 return tileHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle;
             }
 
@@ -143,13 +128,6 @@ Item {
                 return Tokens.outlineActive;
 
             return tileHover.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle;
-        }
-
-        Behavior on x {
-            NumberAnimation {
-                duration: Tokens.pressDuration
-                easing.type: Easing.OutCubic
-            }
         }
 
         Behavior on y {
@@ -231,11 +209,12 @@ Item {
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 24
                     radius: Tokens.radiusSm
-                    color: chevronMouse.containsMouse ? Chrome.accentTint : "transparent"
+                    color: chevronMouse.containsMouse ? Tokens.surfaceAccentWarm : "transparent"
 
                     SvgIcon {
                         anchors.centerIn: parent
-                        icon: "chevron-right"
+                        icon: "pixel-chevron-right"
+                        crisp: true
                         iconSize: 14
                         flat: true
                         iconColor: (root.isActive || chevronMouse.containsMouse) ? Tokens.accent : Tokens.textMuted
@@ -376,12 +355,13 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 radius: 9
                 color: pillMenuMouse.containsMouse
-                    ? (root.isActive ? Qt.rgba(Tokens.surface0.r, Tokens.surface0.g, Tokens.surface0.b, 0.22) : Chrome.accentTint)
+                    ? (root.isActive ? Qt.darker(Tokens.accent, 1.15) : Tokens.surfaceAccentWarm)
                     : "transparent"
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    icon: "chevron-right"
+                    icon: "pixel-chevron-right"
+                    crisp: true
                     iconSize: 12
                     flat: true
                     iconColor: root.isActive ? Tokens.surface0 : (pillMenuMouse.containsMouse ? Tokens.accent : Tokens.textMuted)
@@ -495,7 +475,8 @@ Item {
             }
 
             SvgIcon {
-                icon: "chevron-right"
+                icon: "pixel-chevron-right"
+                crisp: true
                 iconSize: Constants.sizeMd
                 flat: true
                 iconColor: tileHover.hovered ? Tokens.textPrimary : Tokens.textMuted

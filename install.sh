@@ -238,7 +238,8 @@ for req_dir in \
     "$SCRIPT_DIR/.config/autostart" \
     "$SCRIPT_DIR/.config/systemd/user" \
     "$SCRIPT_DIR/.local/share/veyra/custom_templates" \
-    "$SCRIPT_DIR/.local/share/veyra/sddm-theme"; do
+    "$SCRIPT_DIR/.local/share/veyra/sddm-theme" \
+    "$SCRIPT_DIR/.local/share/veyra/sddm-theme/assets"; do
     if [[ ! -d "$req_dir" ]]; then
         log_err "Repository directory missing: $req_dir"
         exit 1
@@ -518,6 +519,7 @@ is_excluded_relpath() {
         .config/fish/fish_variables|\
         .local/share/veyra/todo.json|\
         .local/share/veyra/assets/*|\
+        .local/share/veyra/backups/*|\
         .local/share/veyra/sddm-theme/background.jpg|\
         .local/share/veyra/sddm-theme/avatar.jpg)
             return 0

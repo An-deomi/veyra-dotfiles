@@ -89,7 +89,7 @@ Item {
             Layout.preferredWidth: iconContainer.isUrgencyIcon ? Constants.sizeLg : root.calculatedIconSize
             Layout.preferredHeight: iconContainer.isUrgencyIcon ? Constants.sizeLg : root.calculatedIconSize
             notifData: root.notifData
-            bgColor: root.isConvex ? "transparent" : Theme.bgSecondary
+            bgColor: root.isConvex ? "transparent" : Tokens.surface1
         }
 
         ColumnLayout {
@@ -104,7 +104,7 @@ Item {
 
                 Layout.fillWidth: true
                 text: root.parsedNotif.app ? root.parsedNotif.app.toUpperCase() : ""
-                color: Theme.accent
+                color: Tokens.accent
                 customSize: 9
                 font.bold: true
                 font.letterSpacing: 0.8
@@ -118,9 +118,9 @@ Item {
 
                 Layout.fillWidth: true
                 text: root.parsedNotif.title
-                color: Theme.fg
+                color: Tokens.textPrimary
                 customSize: Constants.sizeSm
-                font.weight: Font.DemiBold
+                font.weight: Font.Bold
                 maximumLineCount: 1
                 elide: Text.ElideRight
                 wrapMode: Text.Wrap
@@ -133,7 +133,7 @@ Item {
                 Layout.fillWidth: true
                 text: root.parsedNotif.message
                 wrapMode: Text.Wrap
-                color: Theme.muted
+                color: Tokens.textMuted
                 customSize: Constants.sizeXs + 2
                 maximumLineCount: 2
                 elide: Text.ElideRight

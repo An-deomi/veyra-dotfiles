@@ -48,78 +48,78 @@ AppWindow {
         {
             id: "personalization",
             label: "Personalization",
-            icon: "color-palette",
+            icon: "pixel-palette",
             items: [
-                { id: 0, label: "Appearance", icon: "color-palette", blurb: "Fonts & theme sync", keywords: "font typography app templates" },
-                { id: 17, label: "Theme Studio", icon: "palette", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export" },
-                { id: 8, label: "Wallpaper", icon: "picture", blurb: "Crop, motion & shuffle", keywords: "background image transition shuffle" }
+                { id: 0, label: "Appearance", icon: "pixel-palette", blurb: "Fonts & theme sync", keywords: "font typography app templates" },
+                { id: 17, label: "Theme Studio", icon: "pixel-sparkles", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export" },
+                { id: 8, label: "Wallpaper", icon: "pixel-picture", blurb: "Crop, motion & shuffle", keywords: "background image transition shuffle" }
             ]
         },
         {
             id: "shell",
             label: "Veyra Shell",
-            icon: "layers",
+            icon: "pixel-bar",
             items: [
-                { id: 1, label: "Shell", icon: "bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" }
+                { id: 1, label: "Shell", icon: "pixel-bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" }
             ]
         },
         {
             id: "connectivity",
             label: "Connectivity",
-            icon: "wifi",
+            icon: "pixel-wifi",
             items: [
-                { id: 15, label: "Wi-Fi & Network", icon: "wifi", blurb: "Networks, VPN & QR", keywords: "wifi wireless network internet ethernet vpn saved password qr" },
-                { id: 18, label: "Hotspot", icon: "network", blurb: "Share connection & clients", keywords: "hotspot tethering access point share internet vpn qr devices" },
-                { id: 19, label: "Bluetooth", icon: "bluetooth", blurb: "Pair & manage devices", keywords: "bluetooth wireless headphones audio keyboard mouse pair devices rfkill" }
+                { id: 15, label: "Wi-Fi & Network", icon: "pixel-wifi", blurb: "Networks, VPN & QR", keywords: "wifi wireless network internet ethernet vpn saved password qr" },
+                { id: 18, label: "Hotspot", icon: "pixel-hotspot", blurb: "Share connection & clients", keywords: "hotspot tethering access point share internet vpn qr devices" },
+                { id: 19, label: "Bluetooth", icon: "pixel-bluetooth", blurb: "Pair & manage devices", keywords: "bluetooth wireless headphones audio keyboard mouse pair devices rfkill" }
             ]
         },
         {
             id: "compositor",
             label: "Compositor",
-            icon: "hyprland",
+            icon: "pixel-monitor",
             items: [
-                { id: 2, label: "Hyprland", icon: "monitor", blurb: "Tiling, borders & blur", keywords: "window layout dwindle master gaps blur opacity shadows animations effects borders" },
-                { id: 16, label: "Window Rules & Displays", icon: "monitor-cog", blurb: "Rules & monitor layouts", keywords: "window rules application class title float pin opacity blur shadow animation monitor display resolution refresh rate scale rotation profile" }
+                { id: 2, label: "Hyprland", icon: "pixel-monitor", blurb: "Tiling, borders & blur", keywords: "window layout dwindle master gaps blur opacity shadows animations effects borders" },
+                { id: 16, label: "Window Rules & Displays", icon: "pixel-window", blurb: "Rules & monitor layouts", keywords: "window rules application class title float pin opacity blur shadow animation monitor display resolution refresh rate scale rotation profile" }
             ]
         },
         {
             id: "input",
             label: "Input",
-            icon: "cursor",
+            icon: "pixel-cursor",
             items: [
-                { id: 5, label: "Mouse & Touchpad", icon: "cursor", blurb: "Speed, scroll & gestures", keywords: "pointer sensitivity scrolling gestures" },
-                { id: 6, label: "Keyboard & Clipboard", icon: "keyboard", blurb: "Layouts, repeat & history", keywords: "layout repeat shortcuts clipboard" }
+                { id: 5, label: "Mouse & Touchpad", icon: "pixel-cursor", blurb: "Speed, scroll & gestures", keywords: "pointer sensitivity scrolling gestures" },
+                { id: 6, label: "Keyboard & Clipboard", icon: "pixel-keyboard", blurb: "Layouts, repeat & history", keywords: "layout repeat shortcuts clipboard" }
             ]
         },
         {
             id: "system",
             label: "System",
-            icon: "sliders",
+            icon: "pixel-sliders",
             items: [
-                { id: 9, label: "Lock Screen", icon: "lock", blurb: "Appearance & idle rules", keywords: "idle timeout lock appearance" },
-                { id: 20, label: "Sound & Audio", icon: "volume", blurb: "Devices & app volume", keywords: "audio sound volume speaker headphones microphone pipewire output input stream" },
-                { id: 11, label: "Screen Capture", icon: "record-icon", blurb: "Recording & audio inputs", keywords: "screenshot recording audio" },
-                { id: 13, label: "Power & Battery", icon: "battery-charging", blurb: "Profiles & battery health", keywords: "performance profile energy" },
-                { id: 14, label: "Startup Applications", icon: "rocket", blurb: "Session launch entries", keywords: "autostart login launch" }
+                { id: 9, label: "Lock Screen", icon: "pixel-lock", blurb: "Appearance & idle rules", keywords: "idle timeout lock appearance" },
+                { id: 20, label: "Sound & Audio", icon: "pixel-volume", blurb: "Devices & app volume", keywords: "audio sound volume speaker headphones microphone pipewire output input stream" },
+                { id: 11, label: "Screen Capture", icon: "pixel-video", blurb: "Recording & audio inputs", keywords: "screenshot recording audio" },
+                { id: 13, label: "Power & Battery", icon: "pixel-power-eco", blurb: "Profiles & battery health", keywords: "performance profile energy" },
+                { id: 14, label: "Startup Applications", icon: "pixel-rocket", blurb: "Session launch entries", keywords: "autostart login launch" }
             ]
         },
         {
             id: "apps",
             label: "Apps & Services",
-            icon: "apps",
+            icon: "pixel-apps",
             items: [
-                { id: 4, label: "Integrations & Apps", icon: "apps", blurb: "Music player & quotes", keywords: "music player quotes services" },
-                { id: 12, label: "Default Apps", icon: "app-window", blurb: "Browser, terminal & editor", keywords: "browser terminal editor file manager" },
-                { id: 10, label: "Notifications", icon: "bell", blurb: "Popups, DND & history", keywords: "do not disturb popup history" }
+                { id: 4, label: "Integrations & Apps", icon: "pixel-apps", blurb: "Music player & quotes", keywords: "music player quotes services" },
+                { id: 12, label: "Default Apps", icon: "pixel-window", blurb: "Browser, terminal & editor", keywords: "browser terminal editor file manager" },
+                { id: 10, label: "Notifications", icon: "pixel-bell", blurb: "Popups, DND & history", keywords: "do not disturb popup history" }
             ]
         },
         {
             id: "about",
             label: "About",
-            icon: "info",
+            icon: "pixel-info",
             bottom: true,
             items: [
-                { id: 7, label: "About System", icon: "info", blurb: "Hardware, kernel & stack", keywords: "hardware kernel system information" }
+                { id: 7, label: "About System", icon: "pixel-info", blurb: "Hardware, kernel & stack", keywords: "hardware kernel system information" }
             ]
         }
     ]
@@ -129,127 +129,127 @@ AppWindow {
             "title": "Appearance",
             "subtitle": "System typography and application theme integrations",
             "category": "PERSONALIZATION",
-            "icon": "color-palette"
+            "icon": "pixel-palette"
         },
         "1": {
             "title": "Shell",
             "subtitle": "Configure Veyra's panels, widgets, and shell appearance",
             "category": "VEYRA SHELL",
-            "icon": "bar"
+            "icon": "pixel-bar"
         },
         "2": {
             "title": "Hyprland",
             "subtitle": "Manage layouts, windows, compositor effects, and motion",
             "category": "COMPOSITOR",
-            "icon": "monitor"
+            "icon": "pixel-monitor"
         },
         "3": {
             "title": "Hyprland",
             "subtitle": "Manage layouts, windows, compositor effects, and motion",
             "category": "COMPOSITOR",
-            "icon": "monitor"
+            "icon": "pixel-monitor"
         },
         "4": {
             "title": "Integrations & Apps",
             "subtitle": "Music player and quote integrations",
             "category": "APPS & SERVICES",
-            "icon": "apps"
+            "icon": "pixel-apps"
         },
         "5": {
             "title": "Mouse & Touchpad",
             "subtitle": "Cursor speed, acceleration, scrolling, and touchpad gestures",
             "category": "INPUT",
-            "icon": "cursor"
+            "icon": "pixel-cursor"
         },
         "6": {
             "title": "Keyboard & Clipboard",
             "subtitle": "Keyboard layouts, repeat delay, and clipboard history",
             "category": "INPUT",
-            "icon": "keyboard"
+            "icon": "pixel-keyboard"
         },
         "7": {
             "title": "About System",
             "subtitle": "Hardware specifications, kernel, and software environment",
             "category": "ABOUT",
-            "icon": "info"
+            "icon": "pixel-info"
         },
         "8": {
             "title": "Wallpaper",
             "subtitle": "Screen crop preview, scaling modes, transitions, and shuffle",
             "category": "PERSONALIZATION",
-            "icon": "picture"
+            "icon": "pixel-picture"
         },
         "9": {
             "title": "Lock Screen",
             "subtitle": "Configure lock screen appearance, idle timeouts, and power behavior",
             "category": "SYSTEM",
-            "icon": "lock"
+            "icon": "pixel-lock"
         },
         "10": {
             "title": "Notifications",
             "subtitle": "Popups, do not disturb, grouping, and notification history",
             "category": "APPS & SERVICES",
-            "icon": "bell"
+            "icon": "pixel-bell"
         },
         "11": {
             "title": "Screen Capture",
             "subtitle": "Recording audio sources and output resolution",
             "category": "SYSTEM",
-            "icon": "record-icon"
+            "icon": "pixel-video"
         },
         "12": {
             "title": "Default Apps",
             "subtitle": "Choose the apps used by Veyra and the Linux desktop",
             "category": "APPS & SERVICES",
-            "icon": "app-window"
+            "icon": "pixel-window"
         },
         "13": {
             "title": "Power & Battery",
             "subtitle": "Performance profiles and battery health at a glance",
             "category": "SYSTEM",
-            "icon": "battery-charging"
+            "icon": "pixel-power-eco"
         },
         "14": {
             "title": "Startup Applications",
             "subtitle": "Choose which desktop applications start with your session",
             "category": "SYSTEM",
-            "icon": "rocket"
+            "icon": "pixel-rocket"
         },
         "15": {
             "title": "Wi-Fi & Network",
             "subtitle": "Connect to wireless networks, share Wi-Fi QR codes, and manage saved profiles",
             "category": "CONNECTIVITY",
-            "icon": "wifi"
+            "icon": "pixel-wifi"
         },
         "16": {
             "title": "Window Rules & Displays",
             "subtitle": "Configure per-app behavior and saved monitor layouts",
             "category": "COMPOSITOR",
-            "icon": "monitor-cog"
+            "icon": "pixel-window"
         },
         "17": {
             "title": "Theme Studio",
             "subtitle": "Build, preview, and save Veyra color palettes",
             "category": "PERSONALIZATION",
-            "icon": "palette"
+            "icon": "pixel-sparkles"
         },
         "18": {
             "title": "Hotspot",
             "subtitle": "Share your connection, monitor devices, and configure routing",
             "category": "CONNECTIVITY",
-            "icon": "network"
+            "icon": "pixel-hotspot"
         },
         "19": {
             "title": "Bluetooth",
             "subtitle": "Pair, connect, and manage wireless Bluetooth devices",
             "category": "CONNECTIVITY",
-            "icon": "bluetooth"
+            "icon": "pixel-bluetooth"
         },
         "20": {
             "title": "Sound & Audio",
             "subtitle": "Output speakers, microphones, and per-application volume",
             "category": "SYSTEM",
-            "icon": "volume"
+            "icon": "pixel-volume"
         }
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]
@@ -337,12 +337,14 @@ AppWindow {
 
         property string label: ""
         property string group: ""
+        property string subTab: ""
 
         interval: 0
 
         onTriggered: {
             AppState.pendingSettingLabel = label;
             AppState.pendingSettingGroup = group;
+            AppState.pendingSettingSubTab = subTab;
             if (pageLoader.item && typeof pageLoader.item.applyPendingFocus === "function")
                 pageLoader.item.applyPendingFocus();
         }
@@ -381,7 +383,7 @@ AppWindow {
             onTabClicked: (id) => {
                 root.activeTab = id;
             }
-            onSettingClicked: (page, label, group) => {
+            onSettingClicked: (page, label, group, subTab) => {
                 let samePage = root.activeTab === page;
                 root.activeTab = page;
                 // After a tab change the old page is still alive for the
@@ -389,6 +391,7 @@ AppWindow {
                 // transition to finish before handing it over.
                 jumpTimer.label = label;
                 jumpTimer.group = group;
+                jumpTimer.subTab = subTab || "";
                 jumpTimer.interval = samePage ? 0 : 420;
                 jumpTimer.restart();
             }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Crisp pixel pointer outline/body -->
+  <rect x="5" y="2" width="2" height="18"/>
+  <rect x="7" y="4" width="2" height="14"/>
+  <rect x="9" y="6" width="2" height="10"/>
+  <rect x="11" y="8" width="2" height="12"/>
+  <rect x="13" y="10" width="2" height="4"/>
+  <rect x="15" y="12" width="2" height="2"/>
+  <rect x="17" y="13" width="2" height="1"/>
+  <rect x="13" y="16" width="2" height="5"/>
+</svg>

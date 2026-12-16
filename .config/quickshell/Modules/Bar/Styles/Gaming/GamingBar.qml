@@ -12,15 +12,15 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: 1
-            color: Theme.border
+            height: Tokens.outlineWidth
+            color: Tokens.outlineStrong
         }
 
     }
@@ -39,7 +39,9 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             height: Constants.size2Xl
             width: badgeContent.implicitWidth + Constants.sizeLg
-            color: Theme.accent
+            color: Tokens.accent
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineContrast
             radius: 0
 
             MouseArea {
@@ -59,9 +61,9 @@ Item {
 
                 SvgIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    icon: "gamepad-filled"
+                    icon: "pixel-gamepad"
                     iconSize: Constants.sizeMd
-                    iconColor: Theme.bg
+                    iconColor: Tokens.surface0
                     flat: true
                 }
 
@@ -70,7 +72,7 @@ Item {
                     text: "GAMING"
                     font.bold: true
                     customSize: 11
-                    color: Theme.bg
+                    color: Tokens.surface0
                 }
 
             }
@@ -79,9 +81,9 @@ Item {
 
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            width: 1
+            width: Tokens.outlineWidth
             height: Constants.sizeLg + 2
-            color: Theme.border
+            color: Tokens.outlineSubtle
         }
 
         Workspaces {
@@ -98,10 +100,10 @@ Item {
         anchors.centerIn: parent
         height: Constants.size2Xl + 4
         width: Math.max(70, clockContent.implicitWidth + 24)
-        color: AppState.isWidgetOpen("quicknote") ? Theme.bgAccent : (clockMouse.containsMouse ? Theme.bgTertiary : Theme.bgSecondary)
+        color: AppState.isWidgetOpen("quicknote") ? Tokens.surfaceAccentWarm : (clockMouse.containsMouse ? Tokens.surface2 : Tokens.surface1)
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: AppState.isWidgetOpen("quicknote") ? Tokens.outlineActive : Tokens.outlineStrong
 
         MouseArea {
             id: clockMouse
@@ -139,10 +141,10 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             height: Constants.size2Xl + 4
             width: Math.max(64, statusControlsRow.implicitWidth + 12)
-            color: Theme.bgSecondary
+            color: Tokens.surface1
             radius: 0
-            border.width: 1
-            border.color: Theme.border
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineStrong
 
             Row {
                 id: statusControlsRow

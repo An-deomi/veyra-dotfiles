@@ -535,7 +535,7 @@ Item {
     Timer {
         id: applySettingsTimer
 
-        interval: 50
+        interval: 65
         repeat: false
         onTriggered: {
             if (!hyprPrefsLoaded || isSyncing)
@@ -614,7 +614,7 @@ Item {
     Timer {
         id: applyLayoutOptionsTimer
 
-        interval: 100
+        interval: 65
         repeat: false
         onTriggered: {
             if (!hyprPrefsLoaded || isSyncing || DisplayProfileService.gameModeActive)
@@ -657,7 +657,7 @@ Item {
     Timer {
         id: applyMouseSettingsTimer
 
-        interval: 100
+        interval: 65
         repeat: false
         onTriggered: {
             if (!hyprPrefsLoaded || isSyncing)

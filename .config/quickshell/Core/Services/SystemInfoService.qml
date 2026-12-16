@@ -92,6 +92,7 @@ Item {
             return;
         }
 
+        const prevProfile = systemInfoService.effectivePowerProfile;
         systemInfoService.powerProfile = targetProfile;
         setPowerProfileProc.command = ["powerprofilesctl", "set", targetProfile];
         setPowerProfileProc.running = false;
@@ -110,8 +111,18 @@ Item {
                 HyprlandService.setPowerSaverMode(false);
         }
 
-        if (SettingsService.settingsLoaded)
+        if (SettingsService.settingsLoaded) {
             SettingsService.saveSettings();
+            if (prevProfile !== "" && targetProfile !== prevProfile) {
+                const modeLabel = targetProfile === "power-saver"
+                    ? "Eco"
+                    : (targetProfile === "performance" ? "Performance" : "Balanced");
+                const modeIcon = targetProfile === "power-saver"
+                    ? "pixel-power-eco"
+                    : (targetProfile === "performance" ? "pixel-power-perf" : "pixel-power-balanced");
+                IslandEventService.showEvent("power", "Power profile", modeLabel, modeIcon, -1, 1600);
+            }
+        }
     }
 
     // Adaptive policy: save power on battery and return to balanced on AC.
@@ -335,7 +346,7 @@ Item {
                 "power",
                 onBattery ? "On Battery" : "Plugged In",
                 onBattery ? "Eco visuals active" : "Full visuals restored",
-                onBattery ? "battery-low" : "battery-charging",
+                onBattery ? "pixel-battery-medium" : "pixel-battery-charging",
                 systemInfoService.batteryLevel,
                 2000
             );
@@ -389,7 +400,7 @@ Item {
                             "power",
                             "Battery protection",
                             nextActive ? "Limit 80% enabled" : "Full 100% charging",
-                            "charger-filled",
+                            "pixel-battery-shield",
                             systemInfoService.batteryLevel,
                             2000
                         );

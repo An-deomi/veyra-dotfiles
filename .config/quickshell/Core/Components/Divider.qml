@@ -8,9 +8,9 @@ Rectangle {
 
     property bool vertical: false
 
-    color: Theme.border
-    implicitWidth: vertical ? 1 : 0
-    implicitHeight: vertical ? 0 : 1
+    color: Tokens.outlineSubtle
+    implicitWidth: vertical ? Tokens.outlineWidth : 0
+    implicitHeight: vertical ? 0 : Tokens.outlineWidth
     Layout.fillWidth: !vertical
     Layout.fillHeight: vertical
     Layout.preferredHeight: visible ? implicitHeight : 0

@@ -11,161 +11,241 @@ ColumnLayout {
     id: planner
 
     property var controller: null
+
+    function focusTaskField() {
+        taskField.forceActiveFocus();
+    }
+
+    function clearTaskField() {
+        taskField.text = "";
+    }
+
     Layout.fillWidth: true
-    spacing: Constants.sizeXs
+    spacing: 8
 
-        RowLayout {
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        spacing: 6
+
+        ThemedText {
+            text: controller.taskViewMode === "day"
+                ? "TASKS · " + Qt.formatDate(controller.selectedDate, "ddd, d MMM")
+                : "ALL TASKS"
+            customSize: Constants.sizeXs + 2
+            font.weight: Font.Bold
+            font.letterSpacing: 0.7
+            color: Tokens.textPrimary
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
-
-            ThemedText {
-                text: controller.taskViewMode === "day"
-                    ? "TASKS · " + Qt.formatDate(controller.selectedDate, "ddd, d MMM")
-                    : "ALL TASKS"
-                customSize: Constants.sizeSm
-                font.weight: Font.Bold
-                font.letterSpacing: 0.7
-                color: Theme.fg
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-            }
-
-            ThemedText {
-                visible: controller.matchingTaskItems.length > 0
-                text: controller.completedTaskCount + "/" +
-                    controller.matchingTaskItems.length + " done"
-                customSize: Constants.sizeXs
-                color: Theme.muted
-            }
-
-            Rectangle {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
-                radius: 13
-                color: controller.adding ? Theme.accent : Theme.bgSecondary
-
-                ThemedText {
-                    anchors.centerIn: parent
-                    text: controller.adding ? "×" : "+"
-                    font.bold: true
-                    color: controller.adding ? Theme.bg : Theme.fg
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: controller.setAdding(!controller.adding)
-                }
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-
-            Repeater {
-                model: [
-                    { "label": "All tasks", "value": "all" },
-                    { "label": "Selected day", "value": "day" }
-                ]
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 27
-                    radius: Constants.sizeSm
-                    color: controller.taskViewMode === modelData.value
-                        ? Theme.accent : Theme.bgSecondary
-
-                    ThemedText {
-                        anchors.centerIn: parent
-                        text: modelData.label
-                        customSize: Constants.sizeXs + 1
-                        font.bold: controller.taskViewMode === modelData.value
-                        color: controller.taskViewMode === modelData.value
-                            ? Theme.bg : Theme.fg
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            controller.taskViewMode = modelData.value;
-                            controller.showCompletedTasks = false;
-                            controller.editingIndex = -1;
-                        }
-                    }
-                }
-            }
-        }
-
-        VeyraTextField {
-            id: taskField
-
-            visible: controller.adding
-            Layout.fillWidth: true
-            color: Theme.fg
-            placeholderText: controller.taskViewMode === "day"
-                ? "Task for " + Qt.formatDate(controller.selectedDate, "d MMM")
-                : "New task (no due date)"
-            placeholderTextColor: Theme.muted
-            selectByMouse: true
-            onAccepted: {
-                controller.addTask(text);
-                text = "";
-            }
-            Keys.onEscapePressed: controller.setAdding(false)
-
-            background: Rectangle {
-                radius: Constants.sizeSm
-                color: Theme.isDark
-                    ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.68)
-                    : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.82)
-                border.width: taskField.activeFocus ? 1.5 : 1
-                border.color: taskField.activeFocus ? Theme.accent : (taskField.hovered ? Theme.muted : Theme.border)
-            }
+            elide: Text.ElideRight
         }
 
         ThemedText {
-            visible: controller.completedTaskCount > 0
-            text: (controller.showCompletedTasks ? "▾ Hide completed (" : "▸ Completed (") +
-                controller.completedTaskCount + ")"
-            color: Theme.muted
-            customSize: Constants.sizeXs + 1
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: controller.showCompletedTasks = !controller.showCompletedTasks
-            }
+            visible: controller.matchingTaskItems.length > 0
+            text: controller.completedTaskCount + "/" +
+                controller.matchingTaskItems.length + " done"
+            customSize: Constants.sizeXs
+            font.bold: true
+            color: Tokens.textMuted
         }
 
-        ScrollView {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(taskCol.implicitHeight, 142)
-            visible: controller.visibleTaskItems.length > 0
-            contentWidth: availableWidth
-            clip: true
+        Item {
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 31
 
-            ColumnLayout {
-                id: taskCol
-
+            Rectangle {
+                x: 0
+                y: Tokens.buttonShadowOffset
                 width: parent.width
-                spacing: 3
+                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                radius: Tokens.radiusSm
+                color: Tokens.hardShadowColor
+            }
 
-                Repeater {
-                    model: controller.visibleTaskItems
+            Rectangle {
+                x: 0
+                y: addBtnMouse.pressed ? Tokens.pressShiftY : 0
+                width: parent.width
+                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                radius: Tokens.radiusSm
+                color: controller.adding ? Tokens.accent : (addBtnMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: Tokens.outlineWidth
+                border.color: controller.adding
+                    ? Tokens.outlineContrast
+                    : (addBtnMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                Behavior on y {
+                    NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                }
+
+                SvgIcon {
+                    anchors.centerIn: parent
+                    icon: controller.adding ? "pixel-close" : "pixel-plus"
+                    crisp: true
+                    iconSize: 13
+                    flat: true
+                    iconColor: controller.adding
+                        ? Tokens.surface0
+                        : (addBtnMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
+                }
+            }
+
+            MouseArea {
+                id: addBtnMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: controller.setAdding(!controller.adding)
+            }
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        spacing: 6
+
+        Repeater {
+            model: [
+                { "label": "All tasks", "value": "all" },
+                { "label": "Selected day", "value": "day" }
+            ]
+
+            Item {
+                id: viewModePill
+                required property var modelData
+                readonly property bool isActive: controller.taskViewMode === modelData.value
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: 31
+
+                Rectangle {
+                    x: 0
+                    y: Tokens.buttonShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                    radius: Tokens.radiusSm
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0
+                    y: modeMouse.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                    radius: Tokens.radiusSm
+                    color: viewModePill.isActive ? Tokens.accent : (modeMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                    border.width: Tokens.outlineWidth
+                    border.color: viewModePill.isActive
+                        ? Tokens.outlineContrast
+                        : (modeMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                    Behavior on y {
+                        NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                    }
+
+                    ThemedText {
+                        anchors.centerIn: parent
+                        text: viewModePill.modelData.label
+                        customSize: Constants.sizeXs + 1
+                        font.bold: true
+                        color: viewModePill.isActive ? Tokens.surface0 : Tokens.textPrimary
+                    }
+                }
+
+                MouseArea {
+                    id: modeMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        controller.taskViewMode = viewModePill.modelData.value;
+                        controller.showCompletedTasks = false;
+                        controller.editingIndex = -1;
+                    }
+                }
+            }
+        }
+    }
+
+    VeyraTextField {
+        id: taskField
+
+        visible: controller.adding
+        Layout.fillWidth: true
+        placeholderText: controller.taskViewMode === "day"
+            ? "Task for " + Qt.formatDate(controller.selectedDate, "d MMM")
+            : "New task (no due date)"
+        onAccepted: {
+            controller.addTask(text);
+            text = "";
+        }
+        Keys.onEscapePressed: controller.setAdding(false)
+    }
+
+    ThemedText {
+        visible: controller.completedTaskCount > 0
+        text: (controller.showCompletedTasks ? "▾ Hide completed (" : "▸ Completed (") +
+            controller.completedTaskCount + ")"
+        color: Tokens.textMuted
+        customSize: Constants.sizeXs + 1
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: controller.showCompletedTasks = !controller.showCompletedTasks
+        }
+    }
+
+    ScrollView {
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.min(taskCol.implicitHeight, 148)
+        visible: controller.visibleTaskItems.length > 0
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+            id: taskCol
+
+            width: parent.width
+            spacing: 5
+
+            Repeater {
+                model: controller.visibleTaskItems
+
+                Item {
+                    id: taskRowItem
+                    required property var modelData
+                    readonly property int taskIndex: modelData.index
+                    readonly property var taskData: modelData.task
+                    readonly property bool isEditing:
+                        controller.editingIndex === taskIndex
+
+                    Layout.fillWidth: true
+                    implicitHeight: (isEditing ? 108 : 36) + Tokens.buttonShadowOffset
 
                     Rectangle {
-                        readonly property int taskIndex: modelData.index
-                        readonly property var taskData: modelData.task
-                        readonly property bool isEditing:
-                            controller.editingIndex === taskIndex
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
 
-                        Layout.fillWidth: true
-                        implicitHeight: isEditing ? 94 : 32
-                        radius: Constants.sizeSm
-                        color: isEditing ? Theme.bgSecondary :
-                            (rowHover.hovered ? Theme.bgSecondary : "transparent")
+                    Rectangle {
+                        x: 0
+                        y: 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusSm
+                        color: taskRowItem.isEditing ? Tokens.surfaceAccentWarm : Tokens.surface1
+                        border.width: Tokens.outlineWidth
+                        border.color: taskRowItem.isEditing
+                            ? Tokens.outlineActive
+                            : (rowHover.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
                         clip: true
 
                         HoverHandler {
@@ -174,71 +254,50 @@ ColumnLayout {
 
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: 4
-                            spacing: 3
-                            visible: parent.isEditing
+                            anchors.margins: 6
+                            spacing: 4
+                            visible: taskRowItem.isEditing
 
                             VeyraTextField {
                                 id: editTaskNameField
+
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 32
+                                implicitHeight: 32
                                 text: controller.editText
-                                color: Theme.fg
-                                font.pixelSize: 12
-                                selectByMouse: true
+                                customSize: 12
                                 placeholderText: "Task name"
-
                                 onTextEdited: controller.editText = text
-                                onAccepted: controller.commitEdit(taskIndex)
-
-                                background: Rectangle {
-                                    radius: Constants.sizeXs + 2
-                                    color: Theme.isDark
-                                        ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.68)
-                                        : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.82)
-                                    border.width: 1
-                                    border.color: Theme.accent
-                                }
+                                onAccepted: controller.commitEdit(taskRowItem.taskIndex)
                             }
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 4
+                                spacing: 6
 
                                 VeyraTextField {
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 30
+                                    implicitHeight: 30
                                     text: controller.editDueDate
-                                    color: Theme.fg
-                                    font.pixelSize: 10
-                                    selectByMouse: true
+                                    customSize: 11
                                     placeholderText: "Due date YYYY-MM-DD"
                                     onTextEdited: controller.editDueDate = text
-                                    onAccepted: controller.commitEdit(taskIndex)
-
-                                    background: Rectangle {
-                                        radius: Constants.sizeXs + 2
-                                        color: Theme.isDark
-                                            ? Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.68)
-                                            : Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, 0.82)
-                                        border.width: 1
-                                        border.color: Theme.accent
-                                    }
+                                    onAccepted: controller.commitEdit(taskRowItem.taskIndex)
                                 }
 
                                 Rectangle {
-                                    Layout.preferredWidth: 61
-                                    Layout.preferredHeight: 24
-                                    radius: 6
-                                    color: Theme.bg
+                                    Layout.preferredWidth: 66
+                                    Layout.preferredHeight: 30
+                                    radius: Tokens.radiusSm
+                                    color: Tokens.surface0
+                                    border.width: Tokens.outlineWidth
+                                    border.color: controller.editPriority === "high" ? Tokens.outlineActive : Tokens.outlineSubtle
 
                                     ThemedText {
                                         anchors.centerIn: parent
                                         text: controller.editPriority.toUpperCase()
                                         customSize: Constants.sizeXs
                                         font.bold: true
-                                        color: controller.editPriority === "high"
-                                            ? Theme.accent : Theme.fg
+                                        color: controller.editPriority === "high" ? Tokens.accent : Tokens.textPrimary
                                     }
 
                                     MouseArea {
@@ -252,181 +311,193 @@ ColumnLayout {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: Constants.sizeSm
+                                spacing: 6
 
                                 ThemedText {
                                     Layout.fillWidth: true
                                     text: controller.taskEditError
                                     visible: controller.taskEditError !== ""
-                                    color: Theme.accent
+                                    color: Tokens.danger
                                     customSize: Constants.sizeXs
                                     elide: Text.ElideRight
                                 }
 
-                                ThemedText {
-                                    text: "Save"
-                                    color: Theme.accent
-                                    font.bold: true
-                                    customSize: Constants.sizeXs + 1
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        anchors.margins: -3
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: controller.commitEdit(taskIndex)
+                                VeyraButton {
+                                    text: "Cancel"
+                                    implicitHeight: 26
+                                    onClicked: {
+                                        controller.editingIndex = -1;
+                                        controller.taskEditError = "";
                                     }
                                 }
 
-                                ThemedText {
-                                    text: "Cancel"
-                                    color: Theme.muted
-                                    customSize: Constants.sizeXs + 1
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        anchors.margins: -3
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            controller.editingIndex = -1;
-                                            controller.taskEditError = "";
-                                        }
-                                    }
+                                VeyraButton {
+                                    text: "Save"
+                                    variant: "primary"
+                                    implicitHeight: 26
+                                    onClicked: controller.commitEdit(taskRowItem.taskIndex)
                                 }
                             }
                         }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: Constants.sizeXs
-                            anchors.rightMargin: Constants.sizeXs
-                            spacing: Constants.sizeXs
-                            visible: !parent.isEditing
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 8
+                            visible: !taskRowItem.isEditing
 
-                            Rectangle {
-                                Layout.preferredWidth: 15
-                                Layout.preferredHeight: 15
-                                radius: 8
-                                color: taskData.done ? Theme.accent : "transparent"
-                                border.width: 1.5
-                                border.color: taskData.done ? Theme.accent : Theme.muted
+                            Item {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 22
 
-                                ThemedText {
-                                    anchors.centerIn: parent
-                                    text: taskData.done ? "✓" : ""
-                                    customSize: 9
-                                    color: Theme.bg
+                                Rectangle {
+                                    x: 0
+                                    y: 2
+                                    width: 20
+                                    height: 20
+                                    radius: Tokens.radiusXs
+                                    color: Tokens.hardShadowColor
+                                }
+
+                                Rectangle {
+                                    x: 0
+                                    y: checkMouse.pressed ? 2 : 0
+                                    width: 20
+                                    height: 20
+                                    radius: Tokens.radiusXs
+                                    color: taskRowItem.taskData.done ? Tokens.accent : Tokens.surface0
+                                    border.width: Tokens.outlineWidth
+                                    border.color: taskRowItem.taskData.done ? Tokens.outlineContrast : Tokens.outlineStrong
+
+                                    Behavior on y {
+                                        NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                                    }
+
+                                    SvgIcon {
+                                        anchors.centerIn: parent
+                                        visible: taskRowItem.taskData.done
+                                        icon: "pixel-check"
+                                        crisp: true
+                                        iconSize: 12
+                                        flat: true
+                                        iconColor: Tokens.surface0
+                                    }
                                 }
 
                                 MouseArea {
+                                    id: checkMouse
+
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.toggleTask(taskIndex)
+                                    onClicked: controller.toggleTask(taskRowItem.taskIndex)
                                 }
                             }
 
                             ThemedText {
                                 Layout.fillWidth: true
-                                text: taskData.text
+                                text: taskRowItem.taskData.text
                                 elide: Text.ElideRight
-                                color: taskData.done ? Theme.muted : Theme.fg
-                                font.strikeout: taskData.done
+                                color: taskRowItem.taskData.done ? Tokens.textMuted : Tokens.textPrimary
+                                font.strikeout: taskRowItem.taskData.done
 
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.toggleTask(taskIndex)
+                                    onClicked: controller.toggleTask(taskRowItem.taskIndex)
                                 }
                             }
 
                             ThemedText {
-                                visible: Boolean(taskData.dueDate)
-                                text: controller.formatDueDate(taskData.dueDate || "")
+                                visible: Boolean(taskRowItem.taskData.dueDate)
+                                text: controller.formatDueDate(taskRowItem.taskData.dueDate || "")
                                 customSize: Constants.sizeXs
-                                color: Theme.muted
+                                color: Tokens.textMuted
                             }
 
                             ThemedText {
-                                visible: taskData.priority !== "normal"
-                                text: taskData.priority === "high" ? "!" : "↓"
+                                visible: taskRowItem.taskData.priority !== "normal"
+                                text: taskRowItem.taskData.priority === "high" ? "!" : "↓"
                                 font.bold: true
-                                color: taskData.priority === "high"
-                                    ? Theme.accent : Theme.muted
+                                color: taskRowItem.taskData.priority === "high" ? Tokens.accent : Tokens.textMuted
 
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -3
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.cycleTaskPriority(taskIndex)
+                                    onClicked: controller.cycleTaskPriority(taskRowItem.taskIndex)
                                 }
                             }
 
                             ThemedText {
                                 text: "✎"
-                                color: Theme.muted
+                                color: Tokens.textMuted
 
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -3
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.beginEdit(taskIndex)
+                                    onClicked: controller.beginEdit(taskRowItem.taskIndex)
                                 }
                             }
 
-                            ThemedText {
-                                text: "×"
-                                color: Theme.muted
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    anchors.margins: -3
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.removeTask(taskIndex)
-                                }
+                            SvgIconButton {
+                                icon: "pixel-trash"
+                                crisp: true
+                                iconSize: 12
+                                padding: 2
+                                flat: true
+                                iconColor: Tokens.textMuted
+                                hoverColor: Tokens.danger
+                                onClicked: controller.removeTask(taskRowItem.taskIndex)
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    ThemedText {
+        visible: controller.visibleTaskItems.length === 0 && !controller.adding
+        text: controller.matchingTaskItems.length > 0
+            ? "All done! Open Completed to review."
+            : (controller.taskViewMode === "day"
+                ? "Nothing scheduled for this day. Tap + to add one."
+                : "No tasks yet. Tap + to add one.")
+        color: Tokens.textMuted
+        customSize: Constants.sizeXs + 1
+        Layout.fillWidth: true
+        elide: Text.ElideRight
+    }
+
+    RowLayout {
+        visible: controller.lastDeletedTask !== null
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        spacing: 8
 
         ThemedText {
-            visible: controller.visibleTaskItems.length === 0 && !controller.adding
-            text: controller.matchingTaskItems.length > 0
-                ? "All done! Open Completed to review."
-                : (controller.taskViewMode === "day"
-                    ? "Nothing scheduled for this day. Tap + to add one."
-                    : "No tasks yet. Tap + to add one.")
-            color: Theme.muted
+            Layout.fillWidth: true
+            text: "Task deleted"
+            color: Tokens.textMuted
+            customSize: Constants.sizeXs
+        }
+
+        ThemedText {
+            text: "Undo"
+            color: Tokens.accent
+            font.bold: true
             customSize: Constants.sizeXs + 1
-            Layout.fillWidth: true
-            elide: Text.ElideRight
-        }
 
-        RowLayout {
-            visible: controller.lastDeletedTask !== null
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-
-            ThemedText {
-                Layout.fillWidth: true
-                text: "Task deleted"
-                color: Theme.muted
-                customSize: Constants.sizeXs
-            }
-
-            ThemedText {
-                text: "Undo"
-                color: Theme.accent
-                font.bold: true
-                customSize: Constants.sizeXs + 1
-
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -4
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: controller.undoDelete()
-                }
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -4
+                cursorShape: Qt.PointingHandCursor
+                onClicked: controller.undoDelete()
             }
         }
+    }
 
+    Item { Layout.fillHeight: true }
 }

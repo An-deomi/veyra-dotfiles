@@ -7,10 +7,26 @@ pragma Singleton
 QtObject {
     id: root
 
-    // Surfaces & semantic colors
+    // Surfaces & semantic colors (opaque blends so hard-offset shadows never bleed through)
     readonly property color surface0: Theme.opaqueBg
-    readonly property color surface1: Theme.bgSecondary
-    readonly property color surface2: Theme.bgTertiary
+    readonly property color surface1: {
+        const w = Theme.isDark ? 0.12 : 0.08;
+        return Qt.rgba(
+            Theme.opaqueBg.r * (1 - w) + Theme.overlayBase.r * w,
+            Theme.opaqueBg.g * (1 - w) + Theme.overlayBase.g * w,
+            Theme.opaqueBg.b * (1 - w) + Theme.overlayBase.b * w,
+            1.0
+        );
+    }
+    readonly property color surface2: {
+        const w = Theme.isDark ? 0.18 : 0.14;
+        return Qt.rgba(
+            Theme.opaqueBg.r * (1 - w) + Theme.overlayBase.r * w,
+            Theme.opaqueBg.g * (1 - w) + Theme.overlayBase.g * w,
+            Theme.opaqueBg.b * (1 - w) + Theme.overlayBase.b * w,
+            1.0
+        );
+    }
     readonly property color surfaceGlass: Theme.bg
     readonly property color surfaceAccent: Theme.bgAccent
     readonly property color surfaceAccentComplementary: Theme.bgAccentComplementary
@@ -23,7 +39,24 @@ QtObject {
     readonly property color accent: Theme.accent
     readonly property color accentComplementary: Theme.accentComplementary
     readonly property color danger: Theme.isDark ? "#f38ba8" : "#d20f39"
-    readonly property color dangerTint: Qt.rgba(danger.r, danger.g, danger.b, Theme.isDark ? 0.16 : 0.12)
+    readonly property color dangerTint: {
+        const w = Theme.isDark ? 0.20 : 0.14;
+        return Qt.rgba(
+            Theme.opaqueBg.r * (1 - w) + danger.r * w,
+            Theme.opaqueBg.g * (1 - w) + danger.g * w,
+            Theme.opaqueBg.b * (1 - w) + danger.b * w,
+            1.0
+        );
+    }
+    readonly property color surfaceDangerStrong: {
+        const w = Theme.isDark ? 0.32 : 0.24;
+        return Qt.rgba(
+            Theme.opaqueBg.r * (1 - w) + danger.r * w,
+            Theme.opaqueBg.g * (1 - w) + danger.g * w,
+            Theme.opaqueBg.b * (1 - w) + danger.b * w,
+            1.0
+        );
+    }
     readonly property color dangerBorder: Qt.rgba(danger.r, danger.g, danger.b, Theme.isDark ? 0.45 : 0.35)
     readonly property color focusRing: Theme.accent
     readonly property color shadow: Theme.shadow
@@ -69,19 +102,37 @@ QtObject {
     readonly property int outlineWidth: 2
     readonly property color outlineActive: Theme.accent
     readonly property color outlineSubtle: Theme.isDark
-        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.16)
-        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.24)
+        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.22)
+        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
     readonly property color outlineStrong: Theme.isDark
-        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.28)
-        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.36)
-    readonly property int cardShadowOffset: 3
-    readonly property color cardShadowColor: Theme.isDark
-        ? Qt.rgba(0, 0, 0, 0.65)
-        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.22)
-    readonly property color surfaceAccentWarm: Qt.rgba(
-        Theme.accent.r, Theme.accent.g, Theme.accent.b,
-        Theme.isDark ? 0.22 : 0.18
-    )
+        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.36)
+        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.42)
+    readonly property color outlineContrast: Theme.isDark
+        ? Qt.rgba(0, 0, 0, 0.78)
+        : Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.72)
+    readonly property int buttonShadowOffset: 3
+    readonly property int cardShadowOffset: 4
+    readonly property int pressShiftY: 2
+    readonly property color hardShadowColor: Qt.rgba(0, 0, 0, 0.72)
+    readonly property color cardShadowColor: hardShadowColor
+    readonly property color surfaceAccentWarm: {
+        const w = Theme.isDark ? 0.22 : 0.18;
+        return Qt.rgba(
+            Theme.opaqueBg.r * (1 - w) + Theme.accent.r * w,
+            Theme.opaqueBg.g * (1 - w) + Theme.accent.g * w,
+            Theme.opaqueBg.b * (1 - w) + Theme.accent.b * w,
+            1.0
+        );
+    }
+    readonly property color surfaceAccentStrong: {
+        const w = Theme.isDark ? 0.34 : 0.28;
+        return Qt.rgba(
+            Theme.opaqueBg.r * (1 - w) + Theme.accent.r * w,
+            Theme.opaqueBg.g * (1 - w) + Theme.accent.g * w,
+            Theme.opaqueBg.b * (1 - w) + Theme.accent.b * w,
+            1.0
+        );
+    }
     readonly property real pressScale: 0.96
-    readonly property int pressDuration: Math.round(90 * durationFactor)
+    readonly property int pressDuration: Math.round(80 * durationFactor)
 }

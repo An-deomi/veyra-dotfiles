@@ -16,12 +16,14 @@ ColumnLayout {
     signal foldToggled()
 
     Layout.fillWidth: true
+    Layout.fillHeight: false
     spacing: 0
 
     Rectangle {
         Layout.fillWidth: true
+        Layout.fillHeight: false
         implicitHeight: Math.max(headerRow.implicitHeight + Constants.sizeMd * 2, 74)
-        color: Theme.bgTertiary
+        color: Tokens.surface1
 
         RowLayout {
             id: headerRow
@@ -33,22 +35,42 @@ ColumnLayout {
             anchors.bottomMargin: Constants.sizeSm + 2
             spacing: Constants.sizeMd
 
-            Rectangle {
+            // Chunky icon tile with hard shadow
+            Item {
                 visible: root.icon !== ""
-                Layout.preferredWidth: 40
-                Layout.preferredHeight: 40
+                Layout.preferredWidth: 42
+                Layout.preferredHeight: 42 + Tokens.buttonShadowOffset
                 Layout.alignment: Qt.AlignVCenter
-                radius: Chrome.radiusMd
-                color: Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
 
-                SvgIcon {
-                    anchors.centerIn: parent
-                    icon: root.icon
-                    iconSize: 18
-                    flat: true
-                    iconColor: Theme.accent
+                Rectangle {
+                    z: 0
+                    x: 0
+                    y: Tokens.buttonShadowOffset
+                    width: 42
+                    height: 42
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    z: 1
+                    x: 0
+                    y: 0
+                    width: 42
+                    height: 42
+                    radius: Tokens.radiusMd
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: root.icon
+                        crisp: icon.startsWith("pixel-")
+                        iconSize: 18
+                        flat: true
+                        iconColor: Tokens.accent
+                    }
                 }
             }
 
@@ -66,7 +88,7 @@ ColumnLayout {
                         text: root.title
                         customSize: Constants.sizeXl
                         font.weight: Font.Bold
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                         elide: Text.ElideRight
                     }
 
@@ -74,20 +96,21 @@ ColumnLayout {
                         visible: root.category !== ""
                         implicitHeight: 22
                         implicitWidth: catLbl.implicitWidth + Constants.sizeSm * 2
-                        radius: height / 2
-                        color: Theme.bgSecondary
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.borderColor
+                        radius: Tokens.radiusSm
+                        color: Tokens.surface2
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineSubtle
                         Layout.alignment: Qt.AlignVCenter
 
                         ThemedText {
                             id: catLbl
+
                             anchors.centerIn: parent
                             text: root.category
                             customSize: Constants.sizeXs
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Bold
                             font.letterSpacing: 0.7
-                            color: Theme.muted
+                            color: Tokens.textMuted
                         }
                     }
 
@@ -98,59 +121,92 @@ ColumnLayout {
                     visible: root.subtitle !== ""
                     text: root.subtitle
                     customSize: Constants.sizeXs + 1
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
             }
 
-            Rectangle {
+            // Neo-Cartoon fold/unfold push-down pill button
+            Item {
                 visible: root.showFoldButton
                 implicitWidth: foldRow.implicitWidth + Constants.sizeMd * 2
-                implicitHeight: 32
-                radius: height / 2
-                color: foldHover.hovered ? Chrome.accentTint : Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: foldHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+                implicitHeight: 36
                 Layout.alignment: Qt.AlignVCenter
 
-                Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                Rectangle {
+                    z: 0
+                    x: 0
+                    y: Tokens.buttonShadowOffset
+                    width: parent.width
+                    height: 33
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
 
-                RowLayout {
-                    id: foldRow
+                Rectangle {
+                    z: 1
+                    x: 0
+                    y: foldMouse.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width
+                    height: 33
+                    radius: Tokens.radiusMd
+                    color: foldMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: foldMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle
 
-                    anchors.centerIn: parent
-                    spacing: 6
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
-                    SvgIcon {
-                        icon: "chevron-down"
-                        iconSize: 13
-                        flat: true
-                        iconColor: foldHover.hovered ? Theme.accent : Theme.muted
-                        rotation: root.allGroupsCollapsed ? 0 : 180
+                    RowLayout {
+                        id: foldRow
 
-                        Behavior on rotation {
-                            NumberAnimation {
-                                duration: Constants.animFast
-                                easing.type: Easing.OutCubic
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        SvgIcon {
+                            icon: "pixel-chevron-down"
+                            crisp: true
+                            iconSize: 13
+                            flat: true
+                            iconColor: foldMouse.containsMouse ? Tokens.accent : Tokens.textMuted
+                            rotation: root.allGroupsCollapsed ? 0 : 180
+
+                            Behavior on rotation {
+                                NumberAnimation {
+                                    duration: Constants.animFast
+                                    easing.type: Easing.OutCubic
+                                }
                             }
                         }
-                    }
 
-                    ThemedText {
-                        text: root.allGroupsCollapsed ? "Expand all" : "Collapse all"
-                        customSize: Constants.sizeXs + 1
-                        font.weight: Font.DemiBold
-                        color: foldHover.hovered ? Theme.accent : Theme.fg
+                        ThemedText {
+                            text: root.allGroupsCollapsed ? "Expand all" : "Collapse all"
+                            customSize: Constants.sizeXs + 1
+                            font.weight: Font.Bold
+                            color: foldMouse.containsMouse ? Tokens.accent : Tokens.textPrimary
+                        }
                     }
                 }
 
-                HoverHandler { id: foldHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.foldToggled() }
+                MouseArea {
+                    id: foldMouse
+
+                    z: 2
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.foldToggled()
+                }
             }
         }
     }
 
-    Divider {}
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        Layout.preferredHeight: Tokens.outlineWidth
+        color: Tokens.outlineSubtle
+    }
 }

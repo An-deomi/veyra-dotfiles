@@ -49,7 +49,9 @@ Rectangle {
             Layout.preferredHeight: implicitHeight
             Layout.preferredWidth: implicitWidth
             Layout.alignment: Qt.AlignVCenter
-            color: Theme.bgSecondary
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
             radius: DisplayProfileService.gameModeActive ? 0 : height / 2
 
             RowLayout {

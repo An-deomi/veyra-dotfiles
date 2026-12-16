@@ -4,13 +4,14 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar.Widgets.SystemTray as STray
 
-// Hover overview for the Island clock pill: workspaces with their running
-// apps on the left, the system tray on the right.
+// Compact Neo-Cartoon overview for Super+Tab / Island clock pill:
+// scrollable workspace rows with live window previews and an inline tray footer.
 Item {
     id: root
 
@@ -18,7 +19,7 @@ Item {
     property alias initialFocusItem: root
     property int selectedWsIndex: 0
     property int selectedAppIndex: -1
-    readonly property int trayColumnWidth: 176
+    readonly property int maxWsListHeight: 296
     readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
     readonly property var workspaceModel: {
         const groups = {};
@@ -48,11 +49,18 @@ Item {
         if (!groups[activeWsId])
             groups[activeWsId] = [];
 
-        return Object.keys(groups).map((k) => parseInt(k)).sort((a, b) => a - b).map((id) => ({
+        return Object.keys(groups).map((k) => parseInt(k, 10)).sort((a, b) => a - b).map((id) => ({
             "id": id,
             "active": id === activeWsId,
             "apps": groups[id]
         }));
+    }
+    readonly property int totalWindowCount: {
+        const list = root.workspaceModel || [];
+        let count = 0;
+        for (let i = 0; i < list.length; i++)
+            count += (list[i].apps ? list[i].apps.length : 0);
+        return count;
     }
 
     function findWaylandToplevel(address) {
@@ -157,14 +165,55 @@ Item {
             root.focusWorkspace(ws.id);
     }
 
-    implicitWidth: 680
-    implicitHeight: Math.max(wsColumn.implicitHeight, trayColumn.implicitHeight)
+    function ensureSelectedWorkspaceVisible() {
+        const item = wsRepeater.itemAt(root.selectedWsIndex);
+        if (!item || wsFlick.height <= 0)
+            return;
+        const maxY = Math.max(0, wsFlick.contentHeight - wsFlick.height);
+        if (item.y < wsFlick.contentY)
+            wsFlick.contentY = Math.max(0, item.y);
+        else if (item.y + item.height > wsFlick.contentY + wsFlick.height)
+            wsFlick.contentY = Math.min(maxY, item.y + item.height - wsFlick.height);
+    }
+
+    implicitWidth: 452
+    implicitHeight: mainCol.implicitHeight
     focus: true
+    property bool _destroying: false
+
+    Component.onDestruction: _destroying = true
+
+    onSelectedWsIndexChanged: Qt.callLater(() => {
+        if (root && !root._destroying && typeof root.ensureSelectedWorkspaceVisible === "function")
+            root.ensureSelectedWorkspaceVisible();
+    })
+
+    onWorkspaceModelChanged: {
+        const list = root.workspaceModel || [];
+        if (list.length === 0) {
+            root.selectedWsIndex = 0;
+            root.selectedAppIndex = -1;
+            return;
+        }
+        if (root.selectedWsIndex >= list.length)
+            root.selectedWsIndex = list.length - 1;
+        const apps = list[root.selectedWsIndex].apps || [];
+        if (apps.length === 0)
+            root.selectedAppIndex = -1;
+        else if (root.selectedAppIndex >= apps.length)
+            root.selectedAppIndex = apps.length - 1;
+    }
+
     Component.onCompleted: {
         Hyprland.refreshToplevels();
         syncSelectionToActive();
         root.forceActiveFocus();
+        Qt.callLater(() => {
+            if (root && !root._destroying && typeof root.ensureSelectedWorkspaceVisible === "function")
+                root.ensureSelectedWorkspaceVisible();
+        });
     }
+
     Keys.onPressed: function(event) {
         if (event.key === Qt.Key_Down) {
             root.stepWorkspace(1);
@@ -187,250 +236,571 @@ Item {
         }
     }
 
-    RowLayout {
-        anchors.fill: parent
-        spacing: Constants.sizeLg
+    ColumnLayout {
+        id: mainCol
 
-        // ── Workspaces ──────────────────────────────────────────────
-        ColumnLayout {
-            id: wsColumn
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        spacing: 10
 
+        // ── Compact Neo-Cartoon Header ──────────────────────────────
+        RowLayout {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            spacing: Constants.size2Xs
+            Layout.fillHeight: false
+            Layout.preferredHeight: 24
+            spacing: 8
 
-            ThemedText {
-                text: "WORKSPACES"
-                customSize: 10
-                font.weight: Font.Bold
-                font.letterSpacing: 0.8
-                color: Theme.muted
-                Layout.leftMargin: Constants.size2Xs
-                Layout.bottomMargin: Constants.size2Xs
+            SvgIcon {
+                icon: "pixel-window"
+                crisp: true
+                iconSize: 15
+                iconColor: Tokens.accent
+                flat: true
             }
 
-            Repeater {
-                model: root.workspaceModel
+            ThemedText {
+                text: "Overview"
+                customSize: 14
+                font.bold: true
+                color: Tokens.textPrimary
+            }
 
-                delegate: Rectangle {
-                    id: wsRow
+            Rectangle {
+                implicitWidth: statText.implicitWidth + 12
+                implicitHeight: 20
+                radius: Tokens.radiusSm
+                color: Tokens.surfaceAccentWarm
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
-                    required property var modelData
-                    required property int index
-                    readonly property bool isSelectedRow: root.selectedWsIndex === index
+                ThemedText {
+                    id: statText
 
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: modelData.apps.length > 0 ? 84 : 40
-                    radius: Constants.sizeSm
-                    color: (modelData.active || isSelectedRow) ? Chrome.accentTint : (wsHover.hovered ? Theme.bgSecondary : "transparent")
-                    border.width: isSelectedRow ? 1.5 : (modelData.active ? 1 : 0)
-                    border.color: isSelectedRow ? Theme.accent : Chrome.accentTintStrong
+                    anchors.centerIn: parent
+                    text: root.workspaceModel.length + " WS · " + root.totalWindowCount + (root.totalWindowCount === 1 ? " WIN" : " WINS")
+                    customSize: 9
+                    font.bold: true
+                    font.letterSpacing: 0.5
+                    color: Tokens.accent
+                }
+            }
 
-                    HoverHandler {
-                        id: wsHover
-                        cursorShape: Qt.PointingHandCursor
-                    }
+            Item {
+                Layout.fillWidth: true
+            }
 
-                    TapHandler {
-                        onTapped: root.focusWorkspace(wsRow.modelData.id)
-                    }
+            Row {
+                spacing: 4
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Constants.sizeXs
-                        anchors.rightMargin: Constants.sizeSm
-                        spacing: Constants.sizeSm
+                KeycapBadge { compact: true; text: "Tab" }
+                KeycapBadge { compact: true; text: "↵" }
+                KeycapBadge { compact: true; text: "Esc" }
+            }
+        }
 
-                        Rectangle {
-                            Layout.preferredWidth: 26
-                            Layout.preferredHeight: 26
-                            radius: Constants.sizeXs
-                            color: wsRow.modelData.active ? Theme.accent : Theme.bgSecondary
+        // ── Scrollable Workspaces List ──────────────────────────────
+        Flickable {
+            id: wsFlick
 
-                            ThemedText {
-                                anchors.centerIn: parent
-                                text: wsRow.modelData.id
-                                customSize: 12
-                                font.weight: Font.Bold
-                                color: wsRow.modelData.active ? Theme.bg : Theme.fg
-                            }
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: Math.min(wsColumn.implicitHeight, root.maxWsListHeight)
+            contentWidth: width
+            contentHeight: wsColumn.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+
+            ColumnLayout {
+                id: wsColumn
+
+                width: wsFlick.width
+                spacing: 6
+
+                Repeater {
+                    id: wsRepeater
+
+                    model: root.workspaceModel
+
+                    delegate: Item {
+                        id: wsRow
+
+                        required property var modelData
+                        required property int index
+                        readonly property bool isSelectedRow: root.selectedWsIndex === index
+
+                        function ensureSelectedAppVisible() {
+                            if (!wsRow.isSelectedRow || root.selectedAppIndex < 0)
+                                return;
+                            const item = appRepeater.itemAt(root.selectedAppIndex);
+                            if (!item || appFlick.width <= 0)
+                                return;
+                            const maxX = Math.max(0, appFlick.contentWidth - appFlick.width);
+                            if (item.x < appFlick.contentX)
+                                appFlick.contentX = Math.max(0, item.x);
+                            else if (item.x + item.width > appFlick.contentX + appFlick.width)
+                                appFlick.contentX = Math.min(maxX, item.x + item.width - appFlick.width);
                         }
 
-                        Row {
-                            spacing: Constants.sizeXs
-                            Layout.fillWidth: true
-                            clip: true
+                        Layout.fillWidth: true
+                        Layout.fillHeight: false
+                        Layout.preferredHeight: modelData.apps.length > 0 ? 68 : 38
 
-                            Repeater {
-                                model: wsRow.modelData.apps
+                        // Stationary hitbox behind the face so child window cards win priority
+                        MouseArea {
+                            id: wsMouse
 
-                                delegate: Rectangle {
-                                    id: appChip
+                            z: 0
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.focusWorkspace(wsRow.modelData.id)
+                        }
 
-                                    required property var modelData
-                                    required property int index
-                                    readonly property bool isSelectedApp: wsRow.isSelectedRow && root.selectedAppIndex === index
+                        // Hard-offset Neo-Cartoon shadow
+                        Rectangle {
+                            z: 0
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
 
-                                    width: 116
-                                    height: 70
-                                    radius: Constants.sizeXs
-                                    color: Theme.bgSecondary
-                                    border.width: (appHover.hovered || isSelectedApp) ? 1.5 : 0
-                                    border.color: Theme.accent
-                                    clip: true
-                                    scale: (appHover.hovered || isSelectedApp) ? 1.03 : 1
+                        // Push-down workspace row face (100% opaque surface)
+                        Rectangle {
+                            id: wsFace
 
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        height: 48
-                                        color: Theme.bgTertiary
+                            z: 1
+                            x: 0
+                            y: wsMouse.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: wsRow.isSelectedRow
+                                ? Tokens.surfaceAccentStrong
+                                : (wsRow.modelData.active
+                                    ? Tokens.surfaceAccentWarm
+                                    : (wsMouse.containsMouse ? Tokens.surface2 : Tokens.surface1))
+                            border.width: Tokens.outlineWidth
+                            border.color: wsRow.isSelectedRow
+                                ? Tokens.outlineActive
+                                : (wsRow.modelData.active
+                                    ? Tokens.outlineStrong
+                                    : (wsMouse.containsMouse ? Tokens.outlineStrong : Tokens.outlineSubtle))
 
-                                        ScreencopyView {
-                                            anchors.fill: parent
-                                            anchors.margins: 3
-                                            captureSource: root.visible ? appChip.modelData.wayland : null
-                                            constraintSize: Qt.size(232, 104)
-                                            live: true
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        anchors.leftMargin: 6
-                                        anchors.rightMargin: 6
-                                        height: 20
-                                        spacing: 4
-
-                                        Image {
-                                            Layout.preferredWidth: 14
-                                            Layout.preferredHeight: 14
-                                            sourceSize: Qt.size(28, 28)
-                                            source: root.iconFor(appChip.modelData.cls)
-                                            smooth: true
-                                            asynchronous: true
-                                        }
-
-                                        ThemedText {
-                                            Layout.fillWidth: true
-                                            text: appChip.modelData.title || appChip.modelData.cls
-                                            customSize: 10
-                                            color: appHover.hovered ? Theme.fg : Theme.muted
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 1
-                                        }
-                                    }
-
-                                    HoverHandler {
-                                        id: appHover
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-
-                                    TapHandler {
-                                        onTapped: root.focusWindow(appChip.modelData.address)
-                                    }
-
-                                    ThemedTooltip {
-                                        visible: appHover.hovered
-                                        text: appChip.modelData.title
-                                    }
-
-                                    Behavior on scale {
-                                        NumberAnimation {
-                                            duration: Constants.animFast
-                                            easing.type: Easing.OutCubic
-                                        }
-                                    }
+                            Behavior on y {
+                                NumberAnimation {
+                                    duration: Tokens.pressDuration
+                                    easing.type: Easing.OutCubic
                                 }
                             }
 
-                            ThemedText {
-                                visible: wsRow.modelData.apps.length === 0
-                                text: "Empty"
-                                customSize: 11
-                                color: Theme.muted
-                                height: 30
-                                verticalAlignment: Text.AlignVCenter
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Constants.animFast
+                                }
                             }
-                        }
 
-                        ThemedText {
-                            visible: wsRow.modelData.apps.length > 0
-                            text: wsRow.modelData.apps.length
-                            customSize: 11
-                            font.weight: Font.DemiBold
-                            color: wsRow.modelData.active ? Theme.accent : Theme.muted
-                        }
-                    }
+                            Behavior on border.color {
+                                ColorAnimation {
+                                    duration: Constants.animFast
+                                }
+                            }
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Constants.animFast
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                anchors.topMargin: 4
+                                anchors.bottomMargin: 4
+                                spacing: 8
+
+                                // Chunky workspace number badge
+                                Item {
+                                    Layout.preferredWidth: 26
+                                    Layout.preferredHeight: 28
+                                    Layout.alignment: Qt.AlignVCenter
+
+                                    Rectangle {
+                                        x: 0
+                                        y: 2
+                                        width: 26
+                                        height: 26
+                                        radius: Tokens.radiusSm
+                                        color: Tokens.hardShadowColor
+                                    }
+
+                                    Rectangle {
+                                        x: 0
+                                        y: 0
+                                        width: 26
+                                        height: 26
+                                        radius: Tokens.radiusSm
+                                        color: wsRow.modelData.active
+                                            ? Tokens.accent
+                                            : (wsRow.isSelectedRow ? Tokens.surfaceAccentWarm : Tokens.surface2)
+                                        border.width: Tokens.outlineWidth
+                                        border.color: wsRow.modelData.active
+                                            ? Tokens.outlineContrast
+                                            : (wsRow.isSelectedRow ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                        ThemedText {
+                                            anchors.centerIn: parent
+                                            text: wsRow.modelData.id
+                                            customSize: 11
+                                            font.bold: true
+                                            color: wsRow.modelData.active ? Tokens.surface0 : Tokens.textPrimary
+                                        }
+                                    }
+                                }
+
+                                // Horizontal app preview chips strip
+                                Flickable {
+                                    id: appFlick
+
+                                    visible: wsRow.modelData.apps.length > 0
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 55
+                                    Layout.alignment: Qt.AlignVCenter
+                                    contentWidth: appRow.implicitWidth
+                                    contentHeight: height
+                                    flickableDirection: Flickable.HorizontalFlick
+                                    interactive: contentWidth > width
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    clip: true
+
+                                    onWidthChanged: wsRow.ensureSelectedAppVisible()
+
+                                    Connections {
+                                        target: root
+                                        function onSelectedAppIndexChanged() {
+                                            wsRow.ensureSelectedAppVisible();
+                                        }
+                                        function onSelectedWsIndexChanged() {
+                                            if (wsRow.isSelectedRow)
+                                                wsRow.ensureSelectedAppVisible();
+                                        }
+                                    }
+
+                                    Row {
+                                        id: appRow
+
+                                        spacing: 6
+                                        height: parent.height
+
+                                        Repeater {
+                                            id: appRepeater
+
+                                            model: wsRow.modelData.apps
+
+                                            delegate: Item {
+                                                id: appChip
+
+                                                required property var modelData
+                                                required property int index
+                                                readonly property bool isSelectedApp: wsRow.isSelectedRow && root.selectedAppIndex === index
+
+                                                width: 88
+                                                height: 55
+
+                                                // Hard-offset shadow
+                                                Rectangle {
+                                                    z: 0
+                                                    x: 0
+                                                    y: Tokens.buttonShadowOffset
+                                                    width: parent.width
+                                                    height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                                    radius: Tokens.radiusSm
+                                                    color: Tokens.hardShadowColor
+                                                }
+
+                                                // Push-down card face (crisp, no scale squish)
+                                                Item {
+                                                    id: appFace
+
+                                                    z: 1
+                                                    x: 0
+                                                    y: appMouse.pressed ? Tokens.pressShiftY : 0
+                                                    width: parent.width
+                                                    height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+
+                                                    Behavior on y {
+                                                        NumberAnimation {
+                                                            duration: Tokens.pressDuration
+                                                            easing.type: Easing.OutCubic
+                                                        }
+                                                    }
+
+                                                    ClippingRectangle {
+                                                        anchors.fill: parent
+                                                        anchors.margins: Tokens.outlineWidth
+                                                        radius: Math.max(0, Tokens.radiusSm - Tokens.outlineWidth)
+                                                        color: (appChip.isSelectedApp || appMouse.containsMouse) ? Tokens.surfaceAccentWarm : Tokens.surface2
+
+                                                        Rectangle {
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            anchors.top: parent.top
+                                                            height: 31
+                                                            color: Tokens.surface0
+
+                                                            ScreencopyView {
+                                                                anchors.fill: parent
+                                                                anchors.margins: 1
+                                                                captureSource: root.visible ? appChip.modelData.wayland : null
+                                                                constraintSize: Qt.size(176, 98)
+                                                                live: true
+                                                            }
+                                                        }
+
+                                                        Rectangle {
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            y: 31
+                                                            height: 1
+                                                            color: (appChip.isSelectedApp || appMouse.containsMouse) ? Tokens.outlineActive : Tokens.outlineSubtle
+                                                        }
+
+                                                        RowLayout {
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            anchors.bottom: parent.bottom
+                                                            anchors.leftMargin: 4
+                                                            anchors.rightMargin: 4
+                                                            height: 16
+                                                            spacing: 3
+
+                                                            Image {
+                                                                Layout.preferredWidth: 11
+                                                                Layout.preferredHeight: 11
+                                                                sourceSize: Qt.size(22, 22)
+                                                                source: root.iconFor(appChip.modelData.cls)
+                                                                smooth: true
+                                                                asynchronous: true
+                                                            }
+
+                                                            ThemedText {
+                                                                Layout.fillWidth: true
+                                                                text: appChip.modelData.title || appChip.modelData.cls
+                                                                customSize: 9
+                                                                font.weight: (appChip.isSelectedApp || appMouse.containsMouse) ? Font.Bold : Font.Medium
+                                                                color: (appChip.isSelectedApp || appMouse.containsMouse) ? Tokens.textPrimary : Tokens.textMuted
+                                                                elide: Text.ElideRight
+                                                                maximumLineCount: 1
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Sibling 2px Neo-Cartoon border overlay
+                                                    Rectangle {
+                                                        z: 2
+                                                        anchors.fill: parent
+                                                        radius: Tokens.radiusSm
+                                                        color: "transparent"
+                                                        border.width: Tokens.outlineWidth
+                                                        border.color: (appChip.isSelectedApp || appMouse.containsMouse) ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                                                        Behavior on border.color {
+                                                            ColorAnimation {
+                                                                duration: Constants.animFast
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                // Stationary hitbox
+                                                MouseArea {
+                                                    id: appMouse
+
+                                                    z: 2
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.focusWindow(appChip.modelData.address)
+                                                }
+
+                                                ThemedTooltip {
+                                                    visible: appMouse.containsMouse
+                                                    text: appChip.modelData.title
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Empty workspace label
+                                ThemedText {
+                                    visible: wsRow.modelData.apps.length === 0
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    text: "Empty workspace"
+                                    customSize: 11
+                                    color: Tokens.textMuted
+                                }
+
+                                // Compact window count badge
+                                Rectangle {
+                                    visible: wsRow.modelData.apps.length > 0
+                                    Layout.preferredWidth: 20
+                                    Layout.preferredHeight: 20
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: Tokens.radiusSm
+                                    color: wsRow.isSelectedRow
+                                        ? Tokens.accent
+                                        : (wsRow.modelData.active ? Tokens.surfaceAccentStrong : Tokens.surface2)
+                                    border.width: Tokens.outlineWidth
+                                    border.color: wsRow.isSelectedRow
+                                        ? Tokens.outlineContrast
+                                        : (wsRow.modelData.active ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                    ThemedText {
+                                        anchors.centerIn: parent
+                                        text: wsRow.modelData.apps.length
+                                        customSize: 10
+                                        font.bold: true
+                                        color: wsRow.isSelectedRow
+                                            ? Tokens.surface0
+                                            : (wsRow.modelData.active ? Tokens.accent : Tokens.textMuted)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
+        // ── Divider ─────────────────────────────────────────────────
         Rectangle {
-            Layout.preferredWidth: 1
-            Layout.fillHeight: true
-            Layout.topMargin: Constants.size2Xs
-            Layout.bottomMargin: Constants.size2Xs
-            color: Theme.border
+            visible: trayRepeater.count > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: 2
+            radius: 1
+            color: Tokens.outlineSubtle
         }
 
-        // ── System tray ─────────────────────────────────────────────
-        ColumnLayout {
-            id: trayColumn
-
-            Layout.preferredWidth: root.trayColumnWidth
-            Layout.alignment: Qt.AlignTop
-            spacing: Constants.size2Xs
+        // ── Compact System Tray Footer Strip ────────────────────────
+        RowLayout {
+            visible: trayRepeater.count > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            spacing: 8
 
             ThemedText {
                 text: "TRAY"
-                customSize: 10
-                font.weight: Font.Bold
+                customSize: 9
+                font.bold: true
                 font.letterSpacing: 0.8
-                color: Theme.muted
-                Layout.leftMargin: Constants.size2Xs
-                Layout.bottomMargin: Constants.size2Xs
+                color: Tokens.textMuted
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillHeight: false
             }
 
             Flow {
-                Layout.preferredWidth: root.trayColumnWidth
-                spacing: Constants.size2Xs
+                id: trayFlow
+
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 6
 
                 Repeater {
+                    id: trayRepeater
+
                     model: SystemTray.items
 
-                    delegate: STray.TrayItem {
-                        trayItem: modelData
-                        itemIndex: index
-                        customHeight: 36
-                        iconSize: 18
-                        onClicked: (mouse) => {
-                            const isMenuClick = mouse.button === Qt.RightButton || (mouse.button === Qt.LeftButton && modelData.onlyMenu);
-                            if (isMenuClick) {
-                                // Swaps the capsule view to the tray menu in place.
-                                AppState.activeTrayItem = modelData;
-                                AppState.openWidget("systemTray_" + index);
+                    delegate: Item {
+                        id: traySlot
+
+                        required property var modelData
+                        required property int index
+
+                        width: 30
+                        height: 30 + Tokens.buttonShadowOffset
+
+                        Rectangle {
+                            z: 0
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: 30
+                            height: 30
+                            radius: Tokens.radiusSm
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            id: trayFace
+
+                            z: 1
+                            x: 0
+                            y: trayItemDelegate.isPressed ? Tokens.pressShiftY : 0
+                            width: 30
+                            height: 30
+                            radius: Tokens.radiusSm
+                            color: trayItemDelegate.isActive
+                                ? Tokens.accent
+                                : (trayItemDelegate.isHovered ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                            border.width: Tokens.outlineWidth
+                            border.color: trayItemDelegate.isActive
+                                ? Tokens.outlineContrast
+                                : (trayItemDelegate.isHovered ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                            Behavior on y {
+                                NumberAnimation {
+                                    duration: Tokens.pressDuration
+                                    easing.type: Easing.OutCubic
+                                }
                             }
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Constants.animFast
+                                }
+                            }
+
+                            Behavior on border.color {
+                                ColorAnimation {
+                                    duration: Constants.animFast
+                                }
+                            }
+                        }
+
+                        STray.TrayItem {
+                            id: trayItemDelegate
+
+                            z: 2
+                            x: 0
+                            y: 0
+                            width: 30
+                            height: 30
+                            trayItem: traySlot.modelData
+                            itemIndex: traySlot.index
+                            customHeight: 30
+                            iconSize: 16
+                            color: "transparent"
+                            scale: 1
+                            contentOffsetY: trayFace.y
+                            onClicked: (mouse) => {
+                                const isMenuClick = mouse.button === Qt.RightButton || (mouse.button === Qt.LeftButton && traySlot.modelData.onlyMenu);
+                                if (isMenuClick) {
+                                    // Swaps the capsule view to the tray menu in place.
+                                    AppState.activeTrayItem = traySlot.modelData;
+                                    AppState.openWidget("systemTray_" + traySlot.index);
+                                }
+                            }
+                        }
+
+                        ThemedTooltip {
+                            visible: trayItemDelegate.isHovered && trayItemDelegate.displayLabel !== ""
+                            text: trayItemDelegate.displayLabel
                         }
                     }
                 }
-            }
-
-            ThemedText {
-                visible: SystemTray.items.values.length === 0
-                text: "No tray apps"
-                customSize: 11
-                color: Theme.muted
-                Layout.leftMargin: Constants.size2Xs
             }
         }
     }

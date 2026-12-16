@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -71,7 +72,7 @@ TextField {
         visible: control._trailingCount > 0
 
         SvgIconButton {
-            icon: control.revealPassword ? "eye-off" : "eye"
+            icon: control.revealPassword ? "pixel-eye-off" : "pixel-eye"
             iconColor: control.revealPassword ? Tokens.accent : Tokens.textMuted
             hoverColor: Tokens.accent
             flat: true
@@ -82,7 +83,7 @@ TextField {
         }
 
         SvgIconButton {
-            icon: "check"
+            icon: "pixel-check"
             iconColor: Tokens.accent
             hoverColor: Tokens.textPrimary
             flat: true
@@ -96,22 +97,41 @@ TextField {
         }
     }
 
-    background: Rectangle {
-        radius: control.cornerRadius
-        color: !control.enabled
-            ? Qt.rgba(Tokens.surface2.r, Tokens.surface2.g, Tokens.surface2.b, 0.5)
-            : (control.activeFocus ? Tokens.surface1 : Tokens.surface2)
-        border.width: control.activeFocus ? Chrome.focusRingWidth : Chrome.borderWidth
-        border.color: control.activeFocus
-            ? Tokens.focusRing
-            : (control.hovered ? Tokens.textMuted : Tokens.borderSubtle)
+    background: Item {
+        ClippingRectangle {
+            anchors.fill: parent
+            anchors.margins: Tokens.outlineWidth
+            radius: Math.max(0, control.cornerRadius - Tokens.outlineWidth)
+            color: !control.enabled
+                ? Qt.rgba(Tokens.surface2.r, Tokens.surface2.g, Tokens.surface2.b, 0.5)
+                : (control.activeFocus ? Tokens.surface0 : Tokens.surface1)
 
-        Behavior on border.color {
-            ColorAnimation { duration: Tokens.animFast }
+            // Subtle inner top shadow clipped to rounded interior corners
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 3
+                color: Qt.rgba(0, 0, 0, Theme.isDark ? 0.34 : 0.13)
+            }
+
+            Behavior on color {
+                ColorAnimation { duration: Tokens.animFast }
+            }
         }
 
-        Behavior on color {
-            ColorAnimation { duration: Tokens.animFast }
+        Rectangle {
+            anchors.fill: parent
+            radius: control.cornerRadius
+            color: "transparent"
+            border.width: Tokens.outlineWidth
+            border.color: control.activeFocus
+                ? Tokens.outlineActive
+                : (control.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
+
+            Behavior on border.color {
+                ColorAnimation { duration: Tokens.animFast }
+            }
         }
     }
 }

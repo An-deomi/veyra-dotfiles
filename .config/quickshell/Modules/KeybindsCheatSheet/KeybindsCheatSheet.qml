@@ -184,34 +184,34 @@ AppWindow {
     function categoryIcon(sectionName) {
         let s = (sectionName || "").toLowerCase();
         if (s.indexOf("workspace") !== -1)
-            return "apps";
+            return "pixel-apps";
         if (s.indexOf("navigation") !== -1)
-            return "move";
+            return "pixel-cursor";
         if (s.indexOf("zoom") !== -1)
-            return "search";
+            return "pixel-search";
         if (s.indexOf("window") !== -1)
-            return "window";
+            return "pixel-window";
         if (s.indexOf("app") !== -1 || s.indexOf("launcher") !== -1)
-            return "rocket";
+            return "pixel-rocket";
         if (s.indexOf("media") !== -1 || s.indexOf("audio") !== -1 || s.indexOf("music") !== -1)
-            return "music";
+            return "pixel-music";
         if (s.indexOf("volume") !== -1)
-            return "volume";
+            return "pixel-volume";
         if (s.indexOf("system") !== -1 || s.indexOf("session") !== -1 || s.indexOf("power") !== -1)
-            return "power";
+            return "pixel-power";
         if (s.indexOf("mouse") !== -1 || s.indexOf("touchpad") !== -1)
-            return "cursor";
+            return "pixel-cursor";
         if (s.indexOf("capture") !== -1 || s.indexOf("screen") !== -1)
-            return "capture";
+            return "pixel-camera";
         if (s.indexOf("clipboard") !== -1)
-            return "clipboard";
+            return "pixel-copy";
         if (s.indexOf("quickshell") !== -1)
-            return "layers";
+            return "pixel-layers";
         if (s.indexOf("my shortcut") !== -1)
-            return "sliders";
+            return "pixel-sliders";
         if (s.indexOf("special") !== -1 || s.indexOf("utility") !== -1)
-            return "sparkles";
-        return "keyboard";
+            return "pixel-sparkles";
+        return "pixel-keyboard";
     }
 
     function clearStatusBanner() {
@@ -680,11 +680,25 @@ AppWindow {
         standardButtons: Dialog.NoButton
         header: Item {}
 
-        background: Rectangle {
-            color: Theme.opaqueBg
-            radius: Chrome.radiusLg
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+        background: Item {
+            Rectangle {
+                x: Tokens.cardShadowOffset
+                y: Tokens.cardShadowOffset
+                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                radius: Tokens.radiusLg
+                color: Tokens.cardShadowColor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.rightMargin: Tokens.cardShadowOffset
+                anchors.bottomMargin: Tokens.cardShadowOffset
+                color: Tokens.surface0
+                radius: Tokens.radiusLg
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
+            }
         }
 
         contentItem: ColumnLayout {
@@ -736,11 +750,25 @@ AppWindow {
         standardButtons: Dialog.NoButton
         header: Item {}
 
-        background: Rectangle {
-            color: Theme.opaqueBg
-            radius: Chrome.radiusLg
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+        background: Item {
+            Rectangle {
+                x: Tokens.cardShadowOffset
+                y: Tokens.cardShadowOffset
+                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                radius: Tokens.radiusLg
+                color: Tokens.cardShadowColor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.rightMargin: Tokens.cardShadowOffset
+                anchors.bottomMargin: Tokens.cardShadowOffset
+                color: Tokens.surface0
+                radius: Tokens.radiusLg
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
+            }
         }
 
         contentItem: ColumnLayout {

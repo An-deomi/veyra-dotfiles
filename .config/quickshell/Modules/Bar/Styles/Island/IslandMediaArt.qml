@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
@@ -9,28 +10,38 @@ Item {
 
     property bool clickable: true
     readonly property bool hasPlayingMedia: MprisService.activePlayer !== null && (((MprisService.activePlayer.trackTitle || "").trim() !== "") || ((MprisService.activePlayer.trackArtist || "").trim() !== ""))
-    // The right capsule can switch between media and Control Center modes.
+    readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    // Right capsule can display active media, active workspace (Overview), or Control Center.
     property bool showMedia: true
+    property bool showWorkspace: false
+    readonly property bool showControlCenter: !showMedia && !showWorkspace
+    readonly property bool visualizerVisible: SettingsService.barMediaVisualizerEnabled && root.showMedia && MprisService.isPlaying && root.width > 36
+    readonly property real preferredIdleWidth: {
+        if (root.showMedia && root.hasPlayingMedia)
+            return Math.max(58, (Constants.sizeXl + 2) + 12 + (SettingsService.barMediaVisualizerEnabled && MprisService.isPlaying ? visualizerRow.implicitWidth + 6 : 0) + 6);
+        if (root.showWorkspace)
+            return Math.max(58, wsBadgeRow.implicitWidth + 18);
+        return Constants.size3Xl + 10;
+    }
 
     clip: true
 
-    // Media Album Art
+    // Media Album Art with crisp 2px outline
     Item {
         id: mediaArtBox
 
-        width: Constants.sizeXl
-        height: Constants.sizeXl
+        width: Constants.sizeXl + 2
+        height: Constants.sizeXl + 2
         anchors.left: parent.left
         anchors.leftMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        // Album art occupies the leading slot only while a track is active.
-        // The idle shortcut icon is centered on the full capsule below.
         visible: root.showMedia && root.hasPlayingMedia
 
         ClippingRectangle {
             anchors.fill: parent
+            anchors.margins: Tokens.outlineWidth
             radius: width / 2
-            color: "transparent"
+            color: Tokens.surface1
 
             Image {
                 id: artImage
@@ -46,22 +57,31 @@ Item {
 
         SvgIcon {
             anchors.centerIn: parent
-            icon: "music"
-            iconSize: Constants.sizeLg
-            iconColor: Theme.fg
+            icon: "pixel-music"
+            crisp: true
+            iconSize: 13
+            iconColor: Tokens.accent
             visible: root.hasPlayingMedia && (artImage.status !== Image.Ready || (artImage.source + "").trim() === "")
             flat: true
         }
 
+        Rectangle {
+            z: 2
+            anchors.fill: parent
+            radius: width / 2
+            color: "transparent"
+            border.width: Tokens.outlineWidth
+            border.color: MprisService.isPlaying ? Tokens.outlineActive : Tokens.outlineSubtle
+        }
     }
 
-    // Idle state: center the music glyph on the capsule itself, not inside the
-    // left-offset album-art slot.
+    // Idle state when pinned to Music mode without active playback
     SvgIcon {
         anchors.centerIn: parent
-        icon: "music"
+        icon: "pixel-music"
+        crisp: true
         iconSize: Constants.sizeLg
-        iconColor: Theme.fg
+        iconColor: Tokens.textPrimary
         visible: root.showMedia && !root.hasPlayingMedia
         flat: true
     }
@@ -73,8 +93,7 @@ Item {
         anchors.left: mediaArtBox.right
         anchors.leftMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        opacity: (SettingsService.barMediaVisualizerEnabled && root.showMedia
-            && MprisService.isPlaying && root.width > 36) ? 1 : 0
+        opacity: root.visualizerVisible ? 1 : 0
         visible: SettingsService.barMediaVisualizerEnabled && opacity > 0.001
 
         Behavior on opacity {
@@ -82,18 +101,44 @@ Item {
                 duration: Constants.animFast
                 easing.type: Easing.OutCubic
             }
-
         }
-
     }
 
-    // Tune SVG Icon (Control Center)
+    // Smart Workspace Badge (Auto mode when no media is active -> opens Overview)
+    Row {
+        id: wsBadgeRow
+
+        anchors.centerIn: parent
+        spacing: 5
+        visible: root.showWorkspace
+
+        SvgIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            icon: "pixel-window"
+            crisp: true
+            iconSize: 13
+            iconColor: Tokens.accent
+            flat: true
+        }
+
+        ThemedText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "WS " + root.activeWsId
+            customSize: 11
+            font.bold: true
+            font.features: ({ "tnum": 1 })
+            color: Tokens.textPrimary
+        }
+    }
+
+    // Control Center shortcut (when explicitly set to Control Center mode)
     SvgIcon {
         anchors.centerIn: parent
-        icon: "tune"
+        icon: "pixel-sliders"
+        crisp: true
         iconSize: Constants.sizeLg
-        iconColor: Theme.fg
-        visible: !root.showMedia
+        iconColor: Tokens.textPrimary
+        visible: root.showControlCenter
         flat: true
     }
 
@@ -105,13 +150,13 @@ Item {
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton && root.showMedia && MprisService.activePlayer) {
                 MprisService.activePlayer.togglePlaying();
+            } else if (root.showMedia) {
+                AppState.toggleWidget("music");
+            } else if (root.showWorkspace) {
+                AppState.toggleWidget("islandOverview");
             } else {
-                if (root.showMedia)
-                    AppState.toggleWidget("music");
-                else
-                    AppState.toggleWidget("controlCenter");
+                AppState.toggleWidget("controlCenter");
             }
         }
     }
-
 }

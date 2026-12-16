@@ -19,9 +19,9 @@ Item {
     property bool isOpen: false
     property bool isRemoving: false
     readonly property bool hasPlayingMedia: MprisService.activePlayer !== null && (((MprisService.activePlayer.trackTitle || "").trim() !== "") || ((MprisService.activePlayer.trackArtist || "").trim() !== ""))
-    // The right capsule can host either media or Control Center, depending on
-    // the selected idle mode. Auto uses Control Center when no track is active.
-    readonly property bool controlCenterOnRight: SettingsService.islandRightMode === "control_center" || (SettingsService.islandRightMode === "auto" && !hasPlayingMedia)
+    // The right capsule can host media, active workspace overview (Smart Auto),
+    // or Control Center when explicitly configured.
+    readonly property bool controlCenterOnRight: SettingsService.islandRightMode === "control_center"
     property string currentIslandTarget: ""
     readonly property string activeIslandTarget: (isOpen || isRemoving) && currentIslandTarget !== "" ? currentIslandTarget : getTargetPill(effectivePanel)
     readonly property bool isOverlayActive: isOpen || (leftPill.openProgress > 0.001) || (centerPill.openProgress > 0.001) || (rightPill.openProgress > 0.001) || isRemoving

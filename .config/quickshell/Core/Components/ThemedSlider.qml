@@ -62,73 +62,17 @@ Item {
             id: mainRow
 
             Layout.fillWidth: true
-            Layout.preferredHeight: root.iconButtonStyle ? 34 : (Constants.size2Xl + 6)
+            Layout.preferredHeight: root.iconButtonStyle ? 36 : (Constants.size2Xl + 6)
             spacing: Constants.sizeSm
 
             // Left Icon / Optional Neo-Cartoon Icon Chip
-            Rectangle {
-                id: iconChip
+            Item {
+                id: iconChipWrap
 
                 visible: root.icon !== ""
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: root.iconButtonStyle ? 34 : 22
-                Layout.preferredHeight: root.iconButtonStyle ? 34 : 22
-                radius: root.iconButtonStyle ? Tokens.radiusSm : 0
-                color: {
-                    if (!root.iconButtonStyle)
-                        return "transparent";
-                    if (!root.enabled)
-                        return Tokens.surface1;
-                    if (iconMouse.pressed)
-                        return Chrome.accentTintStrong;
-                    if (iconMouse.containsMouse)
-                        return Tokens.surfaceAccentWarm;
-                    return Tokens.surface0;
-                }
-                border.width: root.iconButtonStyle ? Tokens.outlineWidth : 0
-                border.color: root.iconButtonStyle
-                    ? (iconMouse.containsMouse && root.enabled ? Tokens.outlineActive : Tokens.outlineSubtle)
-                    : "transparent"
-                scale: root.iconButtonStyle && iconMouse.pressed && root.enabled ? Tokens.pressScale : 1.0
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Tokens.pressDuration
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Constants.animFast
-                    }
-                }
-
-                Behavior on border.color {
-                    ColorAnimation {
-                        duration: Constants.animFast
-                    }
-                }
-
-                SvgIcon {
-                    id: sliderIcon
-
-                    anchors.centerIn: parent
-                    icon: root.icon
-                    crisp: root.crispIcon
-                    iconSize: root.iconButtonStyle ? 20 : 18
-                    flat: true
-                    iconColor: root.enabled
-                        ? (iconMouse.containsMouse ? root.accentColor : Tokens.textPrimary)
-                        : Tokens.textMuted
-                    bgColor: "transparent"
-
-                    Behavior on iconColor {
-                        ColorAnimation {
-                            duration: Constants.animFast
-                        }
-                    }
-                }
+                Layout.preferredHeight: root.iconButtonStyle ? 36 : 22
 
                 MouseArea {
                     id: iconMouse
@@ -138,6 +82,80 @@ Item {
                     enabled: root.enabled
                     cursorShape: parent.visible && root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: root.iconClicked()
+                }
+
+                Rectangle {
+                    visible: root.iconButtonStyle && root.enabled
+                    x: 0
+                    y: 2
+                    width: parent.width
+                    height: 34
+                    radius: Tokens.radiusSm
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    id: iconChip
+
+                    x: 0
+                    y: (root.iconButtonStyle && iconMouse.pressed && root.enabled) ? Tokens.pressShiftY : 0
+                    width: parent.width
+                    height: root.iconButtonStyle ? 34 : parent.height
+                    radius: root.iconButtonStyle ? Tokens.radiusSm : 0
+                    color: {
+                        if (!root.iconButtonStyle)
+                            return "transparent";
+                        if (!root.enabled)
+                            return Tokens.surface1;
+                        if (iconMouse.pressed)
+                            return Tokens.surfaceAccentStrong;
+                        if (iconMouse.containsMouse)
+                            return Tokens.surfaceAccentWarm;
+                        return Tokens.surface0;
+                    }
+                    border.width: root.iconButtonStyle ? Tokens.outlineWidth : 0
+                    border.color: root.iconButtonStyle
+                        ? (iconMouse.containsMouse && root.enabled ? Tokens.outlineActive : Tokens.outlineSubtle)
+                        : "transparent"
+
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: Tokens.pressDuration
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+
+                    Behavior on border.color {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+
+                    SvgIcon {
+                        id: sliderIcon
+
+                        anchors.centerIn: parent
+                        icon: root.icon
+                        crisp: root.crispIcon
+                        iconSize: root.iconButtonStyle ? 20 : 18
+                        flat: true
+                        iconColor: root.enabled
+                            ? (iconMouse.containsMouse ? root.accentColor : Tokens.textPrimary)
+                            : Tokens.textMuted
+                        bgColor: "transparent"
+
+                        Behavior on iconColor {
+                            ColorAnimation {
+                                duration: Constants.animFast
+                            }
+                        }
+                    }
                 }
 
                 ThemedTooltip {

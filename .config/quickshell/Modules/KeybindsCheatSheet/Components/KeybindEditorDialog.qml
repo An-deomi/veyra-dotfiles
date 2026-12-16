@@ -260,11 +260,25 @@ Dialog {
 
     header: Item {}
 
-    background: Rectangle {
-        color: Theme.opaqueBg
-        radius: Chrome.radiusLg
-        border.width: Chrome.borderWidth
-        border.color: Chrome.borderColor
+    background: Item {
+        Rectangle {
+            x: Tokens.cardShadowOffset
+            y: Tokens.cardShadowOffset
+            width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+            height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+            radius: Tokens.radiusLg
+            color: Tokens.cardShadowColor
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.rightMargin: Tokens.cardShadowOffset
+            anchors.bottomMargin: Tokens.cardShadowOffset
+            color: Tokens.surface0
+            radius: Tokens.radiusLg
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineActive
+        }
     }
 
     contentItem: ColumnLayout {
@@ -276,19 +290,20 @@ Dialog {
             spacing: Constants.sizeSm
 
             Rectangle {
-                Layout.preferredWidth: 34
-                Layout.preferredHeight: 34
-                radius: Chrome.radiusSm
-                color: Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
+                Layout.preferredWidth: 36
+                Layout.preferredHeight: 36
+                radius: Tokens.radiusSm
+                color: Tokens.surfaceAccentWarm
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    icon: "keyboard"
-                    iconSize: 16
+                    icon: "pixel-keyboard"
+                    crisp: true
+                    iconSize: 18
                     flat: true
-                    iconColor: Theme.accent
+                    iconColor: Tokens.accent
                 }
             }
 
@@ -318,7 +333,7 @@ Dialog {
             }
 
             SvgIconButton {
-                icon: "x"
+                icon: "pixel-close"
                 iconSize: 14
                 padding: Constants.size2Xs
                 flat: true
@@ -335,10 +350,10 @@ Dialog {
             visible: root.mode === "edit-builtin"
             Layout.fillWidth: true
             implicitHeight: builtinInfoCol.implicitHeight + Constants.sizeSm * 2
-            radius: Chrome.radiusMd
-            color: Theme.bgSecondary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
 
             ColumnLayout {
                 id: builtinInfoCol
@@ -438,10 +453,10 @@ Dialog {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Chrome.radiusMd
-                    color: root.recording ? Chrome.accentTint : Theme.bgTertiary
-                    border.width: root.recording ? Chrome.focusRingWidth : Chrome.borderWidth
-                    border.color: root.recording ? Chrome.focusRingColor : (recHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor)
+                    radius: Tokens.radiusMd
+                    color: root.recording ? Tokens.surfaceAccentWarm : Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: root.recording ? Tokens.outlineActive : (recHover.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
 
                     Behavior on color { ColorAnimation { duration: Constants.animFast } }
                     Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
@@ -489,29 +504,17 @@ Dialog {
 
                                     delegate: Item {
                                         required property var modelData
-                                        readonly property bool isSuper: modelData.isKey && modelData.text.toLowerCase() === "super"
+                                        readonly property bool isSuper: modelData.isKey && String(modelData.text || "").toLowerCase() === "super"
 
-                                        width: modelData.isKey ? recCap.width : recSep.implicitWidth
-                                        height: 26
+                                        width: modelData.isKey ? recCap.implicitWidth : recSep.implicitWidth
+                                        height: 28
 
-                                        Rectangle {
+                                        KeycapBadge {
                                             id: recCap
                                             visible: modelData.isKey
-                                            width: Math.max(recCapTxt.implicitWidth + Constants.sizeMd, Constants.size2Xl + 2)
-                                            height: 26
-                                            radius: Chrome.radiusSm
-                                            color: isSuper ? Chrome.accentTint : Theme.bgSecondary
-                                            border.width: Chrome.borderWidth
-                                            border.color: isSuper ? Chrome.accentTintStrong : Chrome.borderColor
-
-                                            ThemedText {
-                                                id: recCapTxt
-                                                anchors.centerIn: parent
-                                                text: modelData.isKey ? modelData.text : ""
-                                                customSize: Constants.sizeXs + 1
-                                                font.bold: true
-                                                color: isSuper ? Theme.accent : Theme.fg
-                                            }
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: modelData.isKey ? modelData.text : ""
+                                            accent: isSuper
                                         }
 
                                         ThemedText {
@@ -521,7 +524,7 @@ Dialog {
                                             text: !modelData.isKey ? modelData.text : ""
                                             customSize: Constants.sizeXs + 1
                                             font.bold: true
-                                            color: Theme.muted
+                                            color: Tokens.textMuted
                                         }
                                     }
                                 }
@@ -603,17 +606,17 @@ Dialog {
             visible: root.isKeybindsToggleSelf
             Layout.fillWidth: true
             implicitHeight: warnSelfText.implicitHeight + Constants.sizeSm * 2
-            radius: Chrome.radiusMd
-            color: Chrome.attentionTint
-            border.width: Chrome.borderWidth
-            border.color: Chrome.attention
+            radius: Tokens.radiusMd
+            color: Tokens.dangerTint
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.danger
 
             ThemedText {
                 id: warnSelfText
                 anchors.fill: parent
                 anchors.margins: Constants.sizeSm
                 text: "Note: Disabling Toggle Keybinds Manager disables its Super + K shortcut. You can still reopen it via IPC (`qs ipc call widgets toggle veyra_keybinds`)."
-                color: Chrome.attention
+                color: Tokens.danger
                 customSize: Constants.sizeXs
                 wrapMode: Text.WordWrap
             }
@@ -624,10 +627,10 @@ Dialog {
             visible: Boolean(root.liveConflict) || root.errorMessage !== ""
             Layout.fillWidth: true
             implicitHeight: conflictText.implicitHeight + Constants.sizeSm * 2
-            radius: Chrome.radiusMd
-            color: Chrome.attentionTint
-            border.width: Chrome.borderWidth
-            border.color: Chrome.attention
+            radius: Tokens.radiusMd
+            color: Tokens.dangerTint
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.danger
 
             ThemedText {
                 id: conflictText
@@ -639,7 +642,7 @@ Dialog {
                         ? ("Already assigned to: " + (root.liveConflict.desc || "another shortcut")
                             + " (" + (root.liveConflict.category || "General") + ")")
                         : "")
-                color: Chrome.attention
+                color: Tokens.danger
                 customSize: Constants.sizeXs + 1
                 font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap

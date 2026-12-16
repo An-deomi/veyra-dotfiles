@@ -15,130 +15,250 @@ Item {
     required property string rawPath
     readonly property bool isCurrent: ListView.isCurrentItem || (targetView && targetView.currentIndex === index)
     readonly property bool isApplied: {
-        let cur = WallpaperManager.currentWallpaper ? WallpaperManager.currentWallpaper.trim() : "";
-        let curPath = WallpaperManager.currentWallpaperPath ? WallpaperManager.currentWallpaperPath.trim() : "";
+        const cur = WallpaperManager.currentWallpaper ? WallpaperManager.currentWallpaper.trim() : "";
+        const curPath = WallpaperManager.currentWallpaperPath ? WallpaperManager.currentWallpaperPath.trim() : "";
         return (cur !== "" && name === cur) || (curPath !== "" && rawPath === curPath);
     }
+    readonly property bool isFav: selectorRoot ? selectorRoot.isFavorite(name) : false
 
-    width: selectorRoot ? selectorRoot.cardItemWidth : 0
-    height: selectorRoot ? selectorRoot.cardItemHeight : 0
-    z: isCurrent ? 5 : (hoverHandler.hovered ? 3 : 1)
+    readonly property int cardW: selectorRoot ? selectorRoot.cardItemWidth : 260
+    readonly property int cardH: selectorRoot ? selectorRoot.cardItemHeight : 164
 
-    Rectangle {
-        id: cardBg
+    width: cardW
+    height: targetView && targetView.height > 0 ? targetView.height : 206
+    z: isCurrent ? 10 : (hoverHandler.hovered ? 5 : 1)
 
-        anchors.fill: parent
-        radius: Constants.sizeLg
-        color: Theme.bgSecondary
+    Item {
+        id: cardStage
 
-        ClippingRectangle {
-            id: imageMaskContainer
+        width: delegateRoot.cardW
+        height: delegateRoot.cardH
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round((parent.height - height) / 2) + (delegateRoot.isCurrent ? -4 : 4)
+        scale: (cardMouse.pressed ? Tokens.pressScale : 1.0)
+            * (delegateRoot.isCurrent ? 1.08 : (hoverHandler.hovered ? 0.98 : 0.92))
+        opacity: delegateRoot.isCurrent ? 1.0 : (hoverHandler.hovered ? 0.88 : 0.62)
+        transformOrigin: Item.Center
 
-            anchors.fill: parent
-            anchors.margins: cardBorder.border.width
-            radius: Math.max(0, Constants.sizeLg - cardBorder.border.width)
-            color: "transparent"
-
-            Image {
-                id: thumbImg
-
-                anchors.fill: parent
-                source: delegateRoot.filePath
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: true
-                sourceSize: Qt.size(450, 270)
-                mipmap: true
-                opacity: status === Image.Ready ? 1 : 0
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Constants.animNormal
-                        easing.type: Easing.OutCubic
-                    }
-
-                }
-
-            }
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: parent.height * 0.55
-
-                gradient: Gradient {
-                    GradientStop {
-                        position: 0
-                        color: "transparent"
-                    }
-
-                    GradientStop {
-                        position: 0.35
-                        color: Qt.rgba(0, 0, 0, 0.35)
-                    }
-
-                    GradientStop {
-                        position: 1
-                        color: Qt.rgba(0, 0, 0, 0.85)
-                    }
-
-                }
-
-            }
-
+        Behavior on y {
+            NumberAnimation { duration: Constants.animNormal; easing.type: Easing.OutCubic }
         }
 
-        ThemedText {
-            id: nameText
+        Behavior on scale {
+            NumberAnimation { duration: Constants.animNormal; easing.type: Easing.OutBack }
+        }
 
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.margins: Constants.sizeSm
-            text: delegateRoot.name
-            customSize: Constants.sizeSm
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            color: isCurrent ? Theme.accent : "#ffffff"
-            font.bold: isCurrent
-            z: 11
+        Behavior on opacity {
+            NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic }
+        }
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: Constants.animFast
-                }
-
-            }
-
+        // Hard-offset Neo-Cartoon shadow (zero shader/VRAM overhead)
+        Rectangle {
+            visible: delegateRoot.isCurrent || hoverHandler.hovered
+            x: 0
+            y: Tokens.cardShadowOffset
+            width: cardBg.width
+            height: cardBg.height
+            radius: cardBg.radius
+            color: Tokens.hardShadowColor
         }
 
         Rectangle {
-            id: cardBorder
+            id: cardBg
 
             anchors.fill: parent
-            radius: Constants.sizeLg
-            color: "transparent"
-            border.color: isCurrent ? Theme.accent : (hoverHandler.hovered ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.35) : Theme.border)
-            border.width: isCurrent ? 2 : 1
-            z: 10
+            radius: Tokens.radiusLg
+            color: Tokens.surface1
 
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: Constants.animFast
+            ClippingRectangle {
+                id: imageMaskContainer
+
+                anchors.fill: parent
+                anchors.margins: Tokens.outlineWidth
+                radius: Math.max(0, Tokens.radiusLg - Tokens.outlineWidth)
+                color: "transparent"
+
+                Image {
+                    id: thumbImg
+
+                    anchors.fill: parent
+                    source: delegateRoot.filePath
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    sourceSize: Qt.size(520, 328)
+                    mipmap: true
+                    opacity: status === Image.Ready ? 1 : 0
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Constants.animNormal
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                 }
 
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: parent.height * 0.52
+
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.4; color: Qt.rgba(0, 0, 0, 0.35) }
+                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.86) }
+                    }
+                }
             }
 
-            Behavior on border.width {
-                NumberAnimation {
-                    duration: Constants.animFast
+            // Card tap & double-click area (placed under badge/star)
+            MouseArea {
+                id: cardMouse
+
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (!delegateRoot.selectorRoot)
+                        return;
+                    if (delegateRoot.isCurrent) {
+                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath);
+                    } else {
+                        delegateRoot.selectorRoot.selectIndex(delegateRoot.index);
+                    }
+                }
+                onDoubleClicked: {
+                    if (delegateRoot.selectorRoot)
+                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath);
+                }
+            }
+
+            // Applied badge
+            Rectangle {
+                visible: delegateRoot.isApplied
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.margins: 8
+                width: appliedLbl.implicitWidth + 12
+                height: 20
+                radius: Tokens.radiusPill
+                color: Tokens.accent
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.surface0
+                z: 14
+
+                ThemedText {
+                    id: appliedLbl
+
+                    anchors.centerIn: parent
+                    text: "ACTIVE"
+                    customSize: 9
+                    font.bold: true
+                    font.letterSpacing: 0.6
+                    color: Tokens.surface0
+                }
+            }
+
+            // Pixel-art Star favorite toggle
+            Item {
+                id: favBtn
+
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: 8
+                width: 28
+                height: 30
+                z: 15
+                opacity: (delegateRoot.isFav || delegateRoot.isCurrent || hoverHandler.hovered) ? 1.0 : 0.72
+
+                MouseArea {
+                    id: favMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (delegateRoot.selectorRoot)
+                            delegateRoot.selectorRoot.toggleFavorite(delegateRoot.name);
+                    }
                 }
 
+                Rectangle {
+                    x: 0
+                    y: 2
+                    width: 28
+                    height: 28
+                    radius: Tokens.radiusSm
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0
+                    y: favMouse.pressed ? 2 : 0
+                    width: 28
+                    height: 28
+                    radius: Tokens.radiusSm
+                    color: delegateRoot.isFav
+                        ? Tokens.accent
+                        : (favMouse.containsMouse ? Tokens.surfaceAccentWarm : Qt.rgba(Tokens.surface0.r, Tokens.surface0.g, Tokens.surface0.b, 0.88))
+                    border.width: Tokens.outlineWidth
+                    border.color: delegateRoot.isFav
+                        ? Tokens.outlineContrast
+                        : (favMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineStrong)
+
+                    Behavior on y {
+                        NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                    }
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: delegateRoot.isFav ? "pixel-star-filled" : "pixel-star"
+                        crisp: true
+                        iconSize: 14
+                        flat: true
+                        iconColor: delegateRoot.isFav ? Tokens.surface0 : Tokens.textPrimary
+                    }
+                }
             }
 
+            ThemedText {
+                id: nameText
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                text: delegateRoot.name
+                customSize: Constants.sizeSm
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                color: delegateRoot.isCurrent ? Tokens.accent : "#ffffff"
+                font.bold: delegateRoot.isCurrent
+                z: 11
+
+                Behavior on color {
+                    ColorAnimation { duration: Constants.animFast }
+                }
+            }
+
+            // Crisp 2px Neo-Cartoon border
+            Rectangle {
+                id: cardBorder
+
+                anchors.fill: parent
+                radius: Tokens.radiusLg
+                color: "transparent"
+                border.color: delegateRoot.isCurrent
+                    ? Tokens.outlineActive
+                    : (hoverHandler.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
+                border.width: Tokens.outlineWidth
+                z: 12
+
+                Behavior on border.color {
+                    ColorAnimation { duration: Constants.animFast }
+                }
+            }
         }
-
     }
 
     HoverHandler {
@@ -146,17 +266,4 @@ Item {
 
         cursorShape: Qt.PointingHandCursor
     }
-
-    TapHandler {
-        onTapped: {
-            if (delegateRoot.targetView)
-                delegateRoot.targetView.currentIndex = delegateRoot.index;
-
-            if (delegateRoot.selectorRoot) {
-                delegateRoot.selectorRoot.ensureVisible(delegateRoot.index);
-                delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath);
-            }
-        }
-    }
-
 }

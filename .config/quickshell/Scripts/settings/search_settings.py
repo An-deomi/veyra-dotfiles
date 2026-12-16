@@ -39,6 +39,7 @@ PAGES = {
 LABEL_LINE = re.compile(r'^\s*label:\s*"([^"]{1,80})"')
 DESC_LINE = re.compile(r'^\s*description:\s*"([^"]{1,200})"')
 TITLE_LINE = re.compile(r'^\s*title:\s*"([^"]{1,80})"')
+SUBTAB_LINE = re.compile(r'^\s*(?:property\s+string\s+)?subTabKey:\s*"([^"]{1,40})"')
 MAX_RESULTS = 40
 
 
@@ -66,7 +67,13 @@ def main():
             # description and report the label that precedes it.
             current = None
             group = ""
+            subtab = ""
             for line in text.splitlines():
+                subtab_match = SUBTAB_LINE.match(line)
+                if subtab_match:
+                    subtab = subtab_match.group(1)
+                    continue
+
                 title_match = TITLE_LINE.match(line)
                 if title_match:
                     group = title_match.group(1)
@@ -86,7 +93,7 @@ def main():
                     continue
 
                 # Group context disambiguates repeated labels like "Height".
-                key = (page_id, group, current)
+                key = (page_id, subtab, group, current)
                 if key in seen:
                     continue
                 seen.add(key)
@@ -94,6 +101,7 @@ def main():
                     {
                         "label": current,
                         "group": group,
+                        "subTab": subtab,
                         "page": page_id,
                         "pageTitle": page_title,
                     }

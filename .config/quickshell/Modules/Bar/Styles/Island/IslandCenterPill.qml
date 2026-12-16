@@ -22,7 +22,7 @@ IslandBackground {
     readonly property bool isHovered: centerHover.hovered && !islandBar.isOpen && openProgress === 0 && !hasActiveNotifications && !showEventToast
     readonly property bool showWorkspacePreview: !islandBar.isOpen && openProgress === 0 && !hasActiveNotifications && !showEventToast && SettingsService.islandCenterWidget === "workspaces"
     readonly property bool showClock: !showEventToast && SettingsService.islandCenterWidget !== "workspaces" && !showWorkspacePreview
-    readonly property bool isTranslated: isHovered || isTarget || openProgress > 0 || (hasActiveNotifications && notifProgress > 0)
+    readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && (isHovered || isTarget || openProgress > 0 || (hasActiveNotifications && notifProgress > 0))
     readonly property real notifW: notifLayer.notifW
     readonly property real notifH: notifLayer.notifH
     readonly property real notifR: Constants.sizeXl
@@ -49,6 +49,7 @@ IslandBackground {
     }
 
     z: isTarget ? 10 : 1
+    activeOutline: outlineHover.hovered || root.isTarget || root.openProgress > 0.01 || root.hasActiveNotifications || root.showEventToast
     x: Math.round((islandContainer.width - width) / 2)
     y: 0
     width: baseW + (smoothPanelW - baseW) * openProgress
@@ -60,6 +61,12 @@ IslandBackground {
 
         enabled: false
         margin: 0
+    }
+
+    HoverHandler {
+        id: outlineHover
+
+        enabled: !islandBar.isOpen && root.openProgress === 0
     }
 
     // Fallback click target for the capsule's empty space. It sits behind the

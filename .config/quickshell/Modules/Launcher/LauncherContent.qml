@@ -36,8 +36,8 @@ Item {
     property int visibleItems: targetVisibleItems
     property int preferredContentWidth: 700
     readonly property int searchBarHeight: Constants.size4Xl
-    readonly property int categoryBarHeight: 34
-    readonly property int itemHeight: 44
+    readonly property int categoryBarHeight: 36
+    readonly property int itemHeight: 46
     readonly property int listSpacing: Constants.sizeXs
     readonly property int layoutSpacing: Constants.sizeSm
     readonly property int maxListHeight: (maxVisibleItems * itemHeight) + Math.max(0, (maxVisibleItems - 1) * listSpacing)
@@ -587,28 +587,52 @@ Item {
 
                     Repeater {
                         model: root.categories
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: catChip
                             readonly property bool isActive: root.selectedCategory === modelData
 
                             width: categoryLabel.implicitWidth + Constants.sizeLg * 2
-                            height: 32
+                            height: 36
                             y: (categoryRow.height - height) / 2
-                            radius: Chrome.radiusMd
-                            color: isActive ? Theme.accent : (catMouse.containsMouse ? Chrome.accentTint : Theme.bgSecondary)
-                            border.width: isActive ? 0 : Chrome.borderWidth
-                            border.color: catMouse.containsMouse ? Chrome.accentTintStrong : Chrome.borderColor
 
-                            Text {
-                                id: categoryLabel
-                                anchors.centerIn: parent
-                                text: modelData
-                                color: catChip.isActive ? Theme.bg : (catMouse.containsMouse ? Theme.accent : Theme.fg)
-                                font.family: Constants.fontFamily
-                                font.pixelSize: Math.round((Constants.sizeXs + 1) * SettingsService.fontScale)
-                                font.weight: catChip.isActive ? Font.Bold : Font.Medium
+                            Rectangle {
+                                x: 0
+                                y: Tokens.buttonShadowOffset
+                                width: parent.width
+                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                radius: Tokens.radiusMd
+                                color: Tokens.hardShadowColor
+                            }
 
+                            Rectangle {
+                                x: 0
+                                y: catMouse.pressed ? Tokens.pressShiftY : 0
+                                width: parent.width
+                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                radius: Tokens.radiusMd
+                                color: catChip.isActive
+                                    ? Tokens.accent
+                                    : (catMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                                border.width: Tokens.outlineWidth
+                                border.color: catChip.isActive
+                                    ? Tokens.outlineContrast
+                                    : (catMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
                                 Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                                Text {
+                                    id: categoryLabel
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    color: catChip.isActive ? Tokens.surface0 : (catMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
+                                    font.family: Tokens.fontFamily
+                                    font.pixelSize: Math.round((Constants.sizeXs + 1) * SettingsService.fontScale)
+                                    font.weight: catChip.isActive ? Font.Bold : Font.DemiBold
+
+                                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                }
                             }
 
                             MouseArea {
@@ -619,18 +643,6 @@ Item {
                                 onClicked: {
                                     root.selectedCategory = modelData;
                                     root.filterApps(searchField.text);
-                                }
-                            }
-
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Constants.animFast
-                                }
-                            }
-
-                            Behavior on border.color {
-                                ColorAnimation {
-                                    duration: Constants.animFast
                                 }
                             }
                         }
@@ -734,24 +746,36 @@ Item {
 
                 highlight: Item {
                     width: appsView.width
-                    height: 44
+                    height: 46
                     z: 1
 
                     Rectangle {
-                        anchors.fill: parent
-                        radius: Chrome.radiusMd
-                        color: Chrome.accentTint
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.accentTintStrong
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        x: 0
+                        y: 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: Tokens.surfaceAccentWarm
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineActive
 
                         Rectangle {
-                            width: 3
-                            height: 20
-                            radius: 1.5
+                            width: 4
+                            height: 22
+                            radius: 2
                             anchors.left: parent.left
-                            anchors.leftMargin: 5
+                            anchors.leftMargin: 6
                             anchors.verticalCenter: parent.verticalCenter
-                            color: Theme.accent
+                            color: Tokens.accent
                         }
                     }
 
@@ -826,8 +850,10 @@ Item {
         parent: SettingsService.barConvexMode ? bottomSearchContainer : topSearchContainer
         anchors.fill: parent
         preferredHeight: Constants.size4Xl
-        backgroundColor: Theme.bgSecondary
-        backgroundRadius: Chrome.radiusMd
+        searchIcon: "pixel-search"
+        crispIcon: true
+        backgroundColor: Tokens.surface1
+        backgroundRadius: Tokens.radiusMd
         placeholderText: "Search apps, =math, :emoji, !g, !yt, cb, >cmd..."
         onSearchRequested: (text) => {
             return root.filterApps(text);

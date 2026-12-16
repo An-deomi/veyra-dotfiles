@@ -15,6 +15,7 @@ Rectangle {
     property int itemIndex: -1
     property int customHeight: SettingsService.barWidgetHeight
     property int iconSize: Constants.sizeSm
+    property real contentOffsetY: 0
     readonly property string widgetId: itemIndex >= 0 ? ("systemTray_" + itemIndex) : ""
     readonly property bool isActive: (widgetId !== "" && AppState.isWidgetOpen(widgetId)) || (AppState.activeTrayItem === trayItem && AppState.activeWidget.startsWith("systemTray_"))
     readonly property bool isProtonVpn: {
@@ -61,7 +62,7 @@ Rectangle {
         if (!trayItem)
             return "";
         if (isProtonVpn)
-            return `${Quickshell.shellDir}/assets/${protonConnected ? "vpn.svg" : "shield-off.svg"}`;
+            return `${Quickshell.shellDir}/assets/${protonConnected ? "pixel-shield.svg" : "pixel-shield-off.svg"}`;
         try {
             // Prefer Quickshell's canonical resolved trayItem.icon first: it handles
             // custom IconThemePath, absolute file paths, AttentionIcon*, and IconPixmap
@@ -99,7 +100,7 @@ Rectangle {
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
     Layout.alignment: Qt.AlignVCenter
-    color: isActive ? Theme.bgAccent : (isHovered ? Theme.bgSecondary : "transparent")
+    color: isActive ? Tokens.surfaceAccentWarm : (isHovered ? Tokens.surface1 : "transparent")
     radius: height / 2
     scale: isPressed ? 0.92 : (isHovered ? 1.05 : 1)
 
@@ -107,6 +108,8 @@ Rectangle {
         id: iconImage
 
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: itemRoot.contentOffsetY
+        crisp: itemRoot.isProtonVpn
         iconSize: itemRoot.iconSize
         width: itemRoot.iconSize
         height: itemRoot.iconSize
@@ -160,7 +163,7 @@ Rectangle {
             // Cachy-Update, Heroic, LocalSend, OBS, etc.) stay recognizable.
             return true;
         }
-        iconColor: itemRoot.isProtonVpn && !itemRoot.protonConnected ? Theme.muted : (itemRoot.isActive ? Theme.accent : Theme.fg)
+        iconColor: itemRoot.isProtonVpn && !itemRoot.protonConnected ? Tokens.textMuted : (itemRoot.isActive ? Tokens.accent : Tokens.textPrimary)
         flat: true
         icon: (itemRoot.triedSecondarySource && itemRoot.secondaryIconSource !== "")
             ? itemRoot.secondaryIconSource
@@ -229,10 +232,12 @@ Rectangle {
     SvgIcon {
         id: fallbackIcon
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: itemRoot.contentOffsetY
         iconSize: itemRoot.iconSize
         flat: true
-        iconColor: itemRoot.isProtonVpn && !itemRoot.protonConnected ? Theme.muted : (itemRoot.isActive ? Theme.accent : Theme.fg)
-        icon: itemRoot.isProtonVpn ? "vpn" : "apps"
+        iconColor: itemRoot.isProtonVpn && !itemRoot.protonConnected ? Tokens.textMuted : (itemRoot.isActive ? Tokens.accent : Tokens.textPrimary)
+        icon: itemRoot.isProtonVpn ? "pixel-shield" : "pixel-apps"
+        crisp: true
         visible: !itemRoot.isProtonVpn && iconImage.status !== Image.Ready
     }
 

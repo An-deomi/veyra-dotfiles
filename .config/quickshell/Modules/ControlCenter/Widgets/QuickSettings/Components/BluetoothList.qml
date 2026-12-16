@@ -76,16 +76,16 @@ Rectangle {
     function deviceIcon(device) {
         const kind = String(device.icon || "").toLowerCase();
         if (kind.indexOf("keyboard") >= 0)
-            return "keyboard";
+            return "pixel-keyboard";
         if (kind.indexOf("mouse") >= 0 || kind.indexOf("pointing") >= 0)
-            return "cursor";
+            return "pixel-cursor";
         if (kind.indexOf("gaming") >= 0 || kind.indexOf("joystick") >= 0 || kind.indexOf("gamepad") >= 0)
-            return "gamepad";
+            return "pixel-gamepad";
         if (kind.indexOf("audio") >= 0 || kind.indexOf("headset") >= 0 || kind.indexOf("headphone") >= 0 || kind.indexOf("speaker") >= 0)
-            return "music";
+            return "pixel-music";
         if (kind.indexOf("computer") >= 0 || kind.indexOf("display") >= 0 || kind.indexOf("laptop") >= 0)
-            return "monitor";
-        return device.connected ? "bluetooth" : "bluetooth-off";
+            return "pixel-monitor";
+        return device.connected ? "pixel-bluetooth" : "pixel-bluetooth-off";
     }
 
     function deviceBadge(device) {
@@ -134,10 +134,10 @@ Rectangle {
         Card {
             visible: root.statusMessage !== ""
             Layout.fillWidth: true
-            cardRadius: Chrome.radiusMd
+            cardRadius: Tokens.radiusMd
             contentPadding: Constants.sizeSm + 2
-            backgroundColor: root.actionFailed ? Chrome.attentionTint : Chrome.accentTint
-            borderColor: root.actionFailed ? Chrome.attention : Chrome.accentTintStrong
+            backgroundColor: root.actionFailed ? Tokens.dangerTint : Tokens.surfaceAccentWarm
+            borderColor: root.actionFailed ? Tokens.danger : Tokens.outlineActive
 
             RowLayout {
                 anchors.left: parent.left
@@ -145,17 +145,17 @@ Rectangle {
                 spacing: Constants.sizeSm
 
                 SvgIcon {
-                    icon: root.actionFailed ? "warning" : "check"
+                    icon: root.actionFailed ? "pixel-warning" : "pixel-check"
                     iconSize: 15
                     flat: true
-                    iconColor: root.actionFailed ? Chrome.attention : Theme.accent
+                    iconColor: root.actionFailed ? Tokens.danger : Tokens.accent
                     Layout.alignment: Qt.AlignTop
                     Layout.topMargin: 2
                 }
 
                 ThemedText {
                     text: root.statusMessage
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                     customSize: Constants.sizeXs + 2
                     wrapMode: Text.WordWrap
                     maximumLineCount: 3
@@ -169,10 +169,10 @@ Rectangle {
         Card {
             visible: root.forgetMac !== ""
             Layout.fillWidth: true
-            cardRadius: Chrome.radiusLg
+            cardRadius: Tokens.radiusLg
             contentPadding: Constants.sizeMd
-            backgroundColor: Chrome.attentionTint
-            borderColor: Chrome.attention
+            backgroundColor: Tokens.dangerTint
+            borderColor: Tokens.danger
 
             ColumnLayout {
                 anchors.left: parent.left
@@ -182,10 +182,10 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Constants.sizeXs
-                    SvgIcon { icon: "warning"; iconSize: 16; flat: true; iconColor: Chrome.attention }
+                    SvgIcon { icon: "pixel-warning"; iconSize: 16; flat: true; iconColor: Tokens.danger }
                     ThemedText {
                         text: "Remove Bluetooth device?"
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                         customSize: Constants.sizeSm + 1
                         font.bold: true
                         Layout.fillWidth: true
@@ -194,7 +194,7 @@ Rectangle {
 
                 ThemedText {
                     text: 'Unpair and forget "' + (root.forgetName || root.forgetMac) + '"? You will need to pair it again to reconnect.'
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     customSize: Constants.sizeXs + 2
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
@@ -205,54 +205,23 @@ Rectangle {
                     spacing: Constants.sizeXs
                     Item { Layout.fillWidth: true }
 
-                    Rectangle {
-                        implicitWidth: cancelForgetLbl.implicitWidth + Constants.sizeMd * 2
-                        implicitHeight: 32
-                        radius: Chrome.radiusSm
-                        color: Theme.bgSecondary
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.borderColor
-
-                        ThemedText {
-                            id: cancelForgetLbl
-                            anchors.centerIn: parent
-                            text: "Cancel"
-                            color: Theme.fg
-                            customSize: Constants.sizeXs + 1
-                        }
-
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            onTapped: {
-                                root.forgetMac = "";
-                                root.forgetName = "";
-                            }
+                    VeyraButton {
+                        text: "Cancel"
+                        variant: "secondary"
+                        onClicked: {
+                            root.forgetMac = "";
+                            root.forgetName = "";
                         }
                     }
 
-                    Rectangle {
-                        implicitWidth: confirmForgetLbl.implicitWidth + Constants.sizeMd * 2
-                        implicitHeight: 32
-                        radius: Chrome.radiusSm
-                        color: Chrome.attention
-
-                        ThemedText {
-                            id: confirmForgetLbl
-                            anchors.centerIn: parent
-                            text: "Remove"
-                            color: Theme.bg
-                            customSize: Constants.sizeXs + 1
-                            font.bold: true
-                        }
-
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            onTapped: {
-                                const mac = root.forgetMac;
-                                root.forgetMac = "";
-                                root.forgetName = "";
-                                root.forgetDevice(mac);
-                            }
+                    VeyraButton {
+                        text: "Remove"
+                        variant: "danger"
+                        onClicked: {
+                            const mac = root.forgetMac;
+                            root.forgetMac = "";
+                            root.forgetName = "";
+                            root.forgetDevice(mac);
                         }
                     }
                 }
@@ -263,10 +232,10 @@ Rectangle {
         Card {
             visible: root.btList.length === 0
             Layout.fillWidth: true
-            cardRadius: Chrome.radiusLg
-            contentPadding: Constants.sizeLg
-            backgroundColor: Theme.bgSecondary
-            borderColor: Chrome.borderColor
+            cardRadius: Tokens.radiusLg
+            contentPadding: Constants.sizeMd
+            backgroundColor: Tokens.surface1
+            borderColor: Tokens.outlineSubtle
 
             ColumnLayout {
                 anchors.left: parent.left
@@ -281,8 +250,8 @@ Rectangle {
 
                     SvgIcon {
                         anchors.centerIn: parent
-                        icon: "reload"
-                        iconColor: Theme.accent
+                        icon: "pixel-refresh"
+                        iconColor: Tokens.accent
                         iconSize: Constants.sizeLg
                         flat: true
                     }
@@ -299,7 +268,8 @@ Rectangle {
                 GhostEmptyState {
                     visible: !(root.isActive && root.isScanning)
                     Layout.fillWidth: true
-                    icon: !root.adapterAvailable || root.hardBlocked ? "warning" : "bluetooth-off"
+                    crisp: true
+                    icon: !root.adapterAvailable || root.hardBlocked ? "pixel-warning" : "pixel-bluetooth-off"
                     text: root.hardBlocked
                         ? "Bluetooth is hardware-blocked"
                         : (!root.adapterAvailable
@@ -313,7 +283,7 @@ Rectangle {
                     visible: root.isActive && root.isScanning
                     Layout.alignment: Qt.AlignHCenter
                     text: "Searching for nearby devices…"
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                     font.bold: true
                     customSize: Constants.sizeSm
                 }
@@ -329,7 +299,7 @@ Rectangle {
                                 : (root.isScanning
                                     ? "Put your headphones, keyboard, or other device into pairing mode."
                                     : "Tap the refresh button above to scan again.")))
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     customSize: Constants.sizeXs + 1
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
@@ -343,11 +313,11 @@ Rectangle {
             contentWidth: availableWidth
             clip: true
             visible: root.btList.length > 0
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: VeyraScrollBar {}
 
             ColumnLayout {
                 width: parent.width
-                spacing: Constants.sizeMd
+                spacing: Constants.sizeSm
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -361,14 +331,16 @@ Rectangle {
                             customSize: Constants.sizeXs + 1
                             font.bold: true
                             font.letterSpacing: 0.7
-                            color: Theme.muted
+                            color: Tokens.textMuted
                             Layout.fillWidth: true
                         }
                         Rectangle {
                             implicitWidth: Math.max(24, pairedCnt.implicitWidth + Constants.sizeSm * 2)
                             implicitHeight: 20
                             radius: height / 2
-                            color: root.connectedCount > 0 ? Chrome.accentTint : Theme.bgSecondary
+                            color: root.connectedCount > 0 ? Tokens.surfaceAccentWarm : Tokens.surface2
+                            border.width: 1
+                            border.color: root.connectedCount > 0 ? Tokens.outlineActive : Tokens.outlineSubtle
                             ThemedText {
                                 id: pairedCnt
                                 anchors.centerIn: parent
@@ -376,28 +348,39 @@ Rectangle {
                                 customSize: Constants.sizeXs
                                 font.bold: true
                                 font.features: ({ "tnum": 1 })
-                                color: root.connectedCount > 0 ? Theme.accent : Theme.muted
+                                color: root.connectedCount > 0 ? Tokens.accent : Tokens.textMuted
                             }
                         }
                     }
 
-                    Repeater {
-                        model: root.pairedList
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width >= 480 ? 2 : 1
+                        columnSpacing: 8
+                        rowSpacing: 8
 
-                        ControlCenterListDelegate {
-                            Layout.fillWidth: true
-                            titleText: modelData.name
-                            subtitleText: root.deviceSubtitle(modelData, true)
-                            badgeText: root.deviceBadge(modelData)
-                            iconName: root.deviceIcon(modelData)
-                            isActive: modelData.connected
-                            isConnecting: root.connectingMac === modelData.mac
-                            canForget: true
-                            onClicked: root.connect(modelData.mac)
-                            onDisconnectClicked: root.connect(modelData.mac)
-                            onForgetClicked: {
-                                root.forgetMac = modelData.mac;
-                                root.forgetName = modelData.name || modelData.mac;
+                        Repeater {
+                            model: root.pairedList
+
+                            ControlCenterListDelegate {
+                                bentoTile: true
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.alignment: Qt.AlignTop
+                                titleText: modelData.name
+                                subtitleText: root.deviceSubtitle(modelData, true)
+                                badgeText: root.deviceBadge(modelData)
+                                iconName: root.deviceIcon(modelData)
+                                isActive: modelData.connected
+                                isConnecting: root.connectingMac === modelData.mac
+                                canForget: true
+                                onClicked: root.connect(modelData.mac)
+                                onDisconnectClicked: root.connect(modelData.mac)
+                                onForgetClicked: {
+                                    root.forgetMac = modelData.mac;
+                                    root.forgetName = modelData.name || modelData.mac;
+                                }
                             }
                         }
                     }
@@ -415,14 +398,16 @@ Rectangle {
                             customSize: Constants.sizeXs + 1
                             font.bold: true
                             font.letterSpacing: 0.7
-                            color: Theme.muted
+                            color: Tokens.textMuted
                             Layout.fillWidth: true
                         }
                         Rectangle {
                             implicitWidth: Math.max(24, nearCnt.implicitWidth + Constants.sizeSm * 2)
                             implicitHeight: 20
                             radius: height / 2
-                            color: Theme.bgSecondary
+                            color: Tokens.surface2
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
                             ThemedText {
                                 id: nearCnt
                                 anchors.centerIn: parent
@@ -430,24 +415,35 @@ Rectangle {
                                 customSize: Constants.sizeXs
                                 font.bold: true
                                 font.features: ({ "tnum": 1 })
-                                color: Theme.muted
+                                color: Tokens.textMuted
                             }
                         }
                     }
 
-                    Repeater {
-                        model: root.availableList
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width >= 480 ? 2 : 1
+                        columnSpacing: 8
+                        rowSpacing: 8
 
-                        ControlCenterListDelegate {
-                            Layout.fillWidth: true
-                            titleText: modelData.name
-                            subtitleText: root.deviceSubtitle(modelData, false)
-                            badgeText: root.deviceBadge(modelData)
-                            iconName: root.deviceIcon(modelData)
-                            isActive: false
-                            isConnecting: root.connectingMac === modelData.mac
-                            connectLabel: "Pair"
-                            onClicked: root.connect(modelData.mac)
+                        Repeater {
+                            model: root.availableList
+
+                            ControlCenterListDelegate {
+                                bentoTile: true
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.alignment: Qt.AlignTop
+                                titleText: modelData.name
+                                subtitleText: root.deviceSubtitle(modelData, false)
+                                badgeText: root.deviceBadge(modelData)
+                                iconName: root.deviceIcon(modelData)
+                                isActive: false
+                                isConnecting: root.connectingMac === modelData.mac
+                                connectLabel: "Pair"
+                                onClicked: root.connect(modelData.mac)
+                            }
                         }
                     }
                 }

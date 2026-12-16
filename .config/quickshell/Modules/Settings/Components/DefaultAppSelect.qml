@@ -12,10 +12,10 @@ Item {
     property string role: ""
     property string label: ""
     property string description: ""
-    property string iconName: "apps"
+    property string iconName: "pixel-apps"
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(78, rowLayout.implicitHeight + Constants.sizeSm * 2)
+    implicitHeight: Math.max(82, rowLayout.implicitHeight + Constants.sizeSm * 2) + 2
     implicitWidth: 420
 
     function syncIndex() {
@@ -28,12 +28,24 @@ Item {
     }
 
     Rectangle {
+        x: 0
+        y: 2
+        width: parent.width
+        height: Math.max(0, parent.height - 2)
+        radius: Tokens.radiusMd
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: card
-        anchors.fill: parent
-        radius: Chrome.radiusMd
-        color: rowHover.hovered ? Chrome.accentTint : Theme.bgTertiary
-        border.width: Chrome.borderWidth
-        border.color: rowHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+        x: 0
+        y: 0
+        width: parent.width
+        height: Math.max(0, parent.height - 2)
+        radius: Tokens.radiusMd
+        color: rowHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface1
+        border.width: Tokens.outlineWidth
+        border.color: rowHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
 
         Behavior on color {
             enabled: HyprlandService.enableAnimations
@@ -55,17 +67,17 @@ Item {
         anchors.leftMargin: Constants.sizeMd
         anchors.rightMargin: Constants.sizeMd
         anchors.topMargin: Constants.sizeSm
-        anchors.bottomMargin: Constants.sizeSm
+        anchors.bottomMargin: Constants.sizeSm + 2
         spacing: Constants.sizeMd
 
         Rectangle {
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: 40
             Layout.preferredHeight: 40
-            radius: Chrome.radiusSm
-            color: rowHover.hovered ? Chrome.accentTint : Theme.bgSecondary
-            border.width: Chrome.borderWidth
-            border.color: rowHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
+            radius: Tokens.radiusSm
+            color: rowHover.hovered ? Tokens.surfaceAccentStrong : Tokens.surface2
+            border.width: Tokens.outlineWidth
+            border.color: rowHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
 
             Behavior on color { ColorAnimation { duration: Constants.animFast } }
             Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
@@ -74,7 +86,7 @@ Item {
                 anchors.centerIn: parent
                 icon: root.iconName
                 iconSize: 18
-                iconColor: rowHover.hovered ? Theme.accent : Theme.muted
+                iconColor: rowHover.hovered ? Tokens.accent : Tokens.textMuted
                 flat: true
 
                 Behavior on iconColor { ColorAnimation { duration: Constants.animFast } }

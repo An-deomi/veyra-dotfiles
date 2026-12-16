@@ -211,6 +211,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: ccContainer.visible
+        x: ccContainer.x + Tokens.cardShadowOffset
+        y: ccContainer.y + Tokens.cardShadowOffset
+        width: ccContainer.width
+        height: ccContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: ccContainer
 
         visible: root.isControlCenter
@@ -221,10 +230,10 @@ PanelWindow {
         anchors.rightMargin: root.edgeSpacing
         width: Math.min(ccContent.implicitWidth + 24, root.width - 24)
         height: Math.min(ccContent.implicitHeight + 24, root.height - 48)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -243,6 +252,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: ncContainer.visible
+        x: ncContainer.x + Tokens.cardShadowOffset
+        y: ncContainer.y + Tokens.cardShadowOffset
+        width: ncContainer.width
+        height: ncContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: ncContainer
 
         visible: root.isNotificationsCenter
@@ -253,10 +271,10 @@ PanelWindow {
         anchors.rightMargin: root.edgeSpacing
         width: Math.min(ncContent.implicitWidth + 24, root.width - 24)
         height: Math.min(ncContent.implicitHeight + 24, root.height - 48)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -275,6 +293,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: quickNoteContainer.visible
+        x: quickNoteContainer.x + Tokens.cardShadowOffset
+        y: quickNoteContainer.y + Tokens.cardShadowOffset
+        width: quickNoteContainer.width
+        height: quickNoteContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: quickNoteContainer
 
         visible: root.isQuickNote
@@ -284,10 +311,10 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(quickNoteContent.implicitWidth + 24, root.width - 24)
         height: Math.min(quickNoteContent.implicitHeight + 24, root.height - 48)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -304,6 +331,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: musicContainer.visible
+        x: musicContainer.x + Tokens.cardShadowOffset
+        y: musicContainer.y + Tokens.cardShadowOffset
+        width: musicContainer.width
+        height: musicContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: musicContainer
 
         visible: root.isMusic
@@ -314,10 +350,10 @@ PanelWindow {
         anchors.rightMargin: root.edgeSpacing
         width: Math.min(musicContent.implicitWidth + 24, root.width - 24)
         height: Math.min(musicContent.implicitHeight + 24, root.height - 48)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -335,6 +371,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: trayContainer.visible
+        x: trayContainer.x + Tokens.cardShadowOffset
+        y: trayContainer.y + Tokens.cardShadowOffset
+        width: trayContainer.width
+        height: trayContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: trayContainer
 
         visible: root.isTray
@@ -345,10 +390,10 @@ PanelWindow {
         anchors.rightMargin: root.edgeSpacing
         width: Math.min(300, root.width - 24)
         height: Math.min(340, root.height - 48)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -377,6 +422,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: launcherContainer.visible
+        x: launcherContainer.x + Tokens.cardShadowOffset
+        y: launcherContainer.y + Tokens.cardShadowOffset
+        width: launcherContainer.width
+        height: launcherContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: launcherContainer
 
         visible: root.isLauncher
@@ -384,10 +438,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(launcherContent.implicitWidth + 32, root.width - 40)
         height: Math.min(launcherContent.implicitHeight + 32, root.height - 40)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -405,6 +459,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: clipboardContainer.visible
+        x: clipboardContainer.x + Tokens.cardShadowOffset
+        y: clipboardContainer.y + Tokens.cardShadowOffset
+        width: clipboardContainer.width
+        height: clipboardContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: clipboardContainer
 
         visible: root.isClipboard
@@ -412,10 +475,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(clipboardContent.implicitWidth + 32, root.width - 40)
         height: Math.min(clipboardContent.implicitHeight + 32, root.height - 40)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -433,6 +496,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: wallpaperContainer.visible
+        x: wallpaperContainer.x + Tokens.cardShadowOffset
+        y: wallpaperContainer.y + Tokens.cardShadowOffset
+        width: wallpaperContainer.width
+        height: wallpaperContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: wallpaperContainer
 
         visible: root.isWallpaper
@@ -440,10 +512,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(wallpaperContent.implicitWidth + 32, root.width - 40)
         height: Math.min(wallpaperContent.implicitHeight + 32, root.height - 40)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -461,6 +533,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: emojiContainer.visible
+        x: emojiContainer.x + Tokens.cardShadowOffset
+        y: emojiContainer.y + Tokens.cardShadowOffset
+        width: emojiContainer.width
+        height: emojiContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: emojiContainer
 
         visible: root.isEmoji
@@ -468,10 +549,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(emojiContent.implicitWidth + 32, root.width - 40)
         height: Math.min(emojiContent.implicitHeight + 32, root.height - 40)
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -489,6 +570,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: powerMenuContainer.visible
+        x: powerMenuContainer.x + Tokens.cardShadowOffset
+        y: powerMenuContainer.y + Tokens.cardShadowOffset
+        width: powerMenuContainer.width
+        height: powerMenuContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: powerMenuContainer
 
         visible: root.isPowerMenu
@@ -496,10 +586,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: powerMenuContent.implicitWidth
         height: powerMenuContent.implicitHeight
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent
@@ -516,6 +606,15 @@ PanelWindow {
     }
 
     Rectangle {
+        visible: screenshotContainer.visible
+        x: screenshotContainer.x + Tokens.cardShadowOffset
+        y: screenshotContainer.y + Tokens.cardShadowOffset
+        width: screenshotContainer.width
+        height: screenshotContainer.height
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
         id: screenshotContainer
 
         visible: root.isScreenshot
@@ -523,10 +622,10 @@ PanelWindow {
         anchors.centerIn: parent
         width: screenshotContent.implicitWidth
         height: screenshotContent.implicitHeight
-        color: Theme.bg
+        color: Tokens.surface0
         radius: 0
-        border.width: 1
-        border.color: Theme.border
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineStrong
 
         MouseArea {
             anchors.fill: parent

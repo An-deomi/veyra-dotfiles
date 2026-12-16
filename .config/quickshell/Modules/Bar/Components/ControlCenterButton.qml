@@ -20,8 +20,10 @@ Rectangle {
     Layout.preferredHeight: implicitHeight
     Layout.preferredWidth: implicitWidth
     Layout.alignment: Qt.AlignVCenter
-    color: isActive ? Theme.bgAccent : (isHovered ? Theme.bgSecondary : "transparent")
+    color: isActive ? Tokens.surfaceAccentWarm : (isHovered ? Tokens.surface2 : "transparent")
     radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+    border.width: (isActive || isHovered) ? Tokens.outlineWidth : 0
+    border.color: isActive ? Tokens.outlineActive : Tokens.outlineSubtle
     visible: true
     scale: DisplayProfileService.gameModeActive ? 1 : (isPressed ? 0.92 : (isHovered ? 1.05 : 1))
 
@@ -29,8 +31,8 @@ Rectangle {
         id: tuneIcon
 
         anchors.centerIn: parent
-        icon: "tune"
-        iconColor: root.isActive ? Theme.accent : Theme.fg
+        icon: "pixel-sliders"
+        iconColor: root.isActive || root.isHovered ? Tokens.accent : Tokens.textPrimary
         iconSize: Constants.sizeLg
         flat: true
 

@@ -1,20 +1,40 @@
 import QtQuick
 import qs.Core
 
-Rectangle {
+Item {
     id: root
 
     property color backgroundColor: Theme.bgTertiary
     property int contentPadding: Constants.sizeLg
     property int cardRadius: Constants.sizeSm
     property bool useBorder: true
-    property color borderColor: Theme.border
+    property color borderColor: Tokens.outlineSubtle
+    property bool useShadow: true
+    property int shadowOffset: Tokens.cardShadowOffset
+    readonly property int _effectiveShadowOffset: (root.useShadow && root.backgroundColor.a > 0.01)
+        ? root.shadowOffset
+        : 0
+    readonly property color _faceColor: {
+        if (root.backgroundColor.a <= 0.01)
+            return "transparent";
+        if (root.backgroundColor.a >= 0.99)
+            return root.backgroundColor;
+        const effA = Math.min(1.0, Math.max(root.backgroundColor.a, Theme.isDark ? 0.11 : 0.08));
+        const base = Tokens.surface0;
+        return Qt.rgba(
+            base.r * (1 - effA) + root.backgroundColor.r * effA,
+            base.g * (1 - effA) + root.backgroundColor.g * effA,
+            base.b * (1 - effA) + root.backgroundColor.b * effA,
+            1.0
+        );
+    }
+    readonly property color _effectiveBorderColor: Qt.colorEqual(root.borderColor, Theme.border)
+        ? Tokens.outlineSubtle
+        : root.borderColor
     default property alias content: innerContainer.data
 
     signal clicked(var mouse)
 
-    border.width: root.useBorder ? 1 : 0
-    border.color: root.useBorder ? root.borderColor : "transparent"
     implicitWidth: {
         let maxW = 0;
         for (let i = 0; i < innerContainer.children.length; i++) {
@@ -33,21 +53,51 @@ Rectangle {
                 maxH = child.implicitHeight;
 
         }
-        return maxH + contentPadding * 2;
-    }
-    color: root.backgroundColor
-    radius: root.cardRadius
-
-    Item {
-        id: innerContainer
-
-        anchors.fill: parent
-        anchors.margins: root.contentPadding
+        return maxH + contentPadding * 2 + root._effectiveShadowOffset;
     }
 
-    Behavior on color {
-        ColorAnimation {
-            duration: Constants.animFast
+    // Hard-offset Neo-Cartoon shadow (zero shader/VRAM overhead)
+    Rectangle {
+        visible: root._effectiveShadowOffset > 0
+        x: 0
+        y: root._effectiveShadowOffset
+        width: parent.width
+        height: Math.max(0, parent.height - root._effectiveShadowOffset)
+        radius: root.cardRadius
+        color: Tokens.hardShadowColor
+    }
+
+    Rectangle {
+        id: cardFace
+
+        x: 0
+        y: 0
+        width: parent.width
+        height: Math.max(0, parent.height - root._effectiveShadowOffset)
+        color: root._faceColor
+        radius: root.cardRadius
+        border.width: root.useBorder ? Tokens.outlineWidth : 0
+        border.color: root.useBorder ? root._effectiveBorderColor : "transparent"
+
+        Item {
+            id: innerContainer
+
+            anchors.fill: parent
+            anchors.margins: root.contentPadding
+        }
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Constants.animFast
+            }
+
+        }
+
+        Behavior on border.color {
+            ColorAnimation {
+                duration: Constants.animFast
+            }
+
         }
 
     }

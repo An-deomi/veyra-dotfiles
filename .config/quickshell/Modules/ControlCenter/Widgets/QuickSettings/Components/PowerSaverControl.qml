@@ -11,7 +11,9 @@ QuickSettingsTile {
 
     isActive: isPowerSaver
     hasMenu: false
-    icon: "pixel-power-saver"
+    icon: root.isPowerSaver
+        ? "pixel-power-eco"
+        : (SystemInfoService.effectivePowerProfile === "performance" ? "pixel-power-perf" : "pixel-power-balanced")
     crispIcon: true
     label: "Power Saver"
     subtitle: isActive

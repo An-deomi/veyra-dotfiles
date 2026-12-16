@@ -14,13 +14,13 @@ Item {
     property var menuModel: [{
         "id": "lock",
         "label": "Lock",
-        "icon": "lock",
+        "icon": "pixel-lock",
         "command": ["sh", "-c", "sleep 0.3; qs ipc call lockScreen toggle"],
         "confirm": false
     }, {
         "id": "suspend",
         "label": "Suspend",
-        "icon": "moon",
+        "icon": "pixel-moon",
         // Remember whether the sink was already muted, so resuming does not
         // leave the desktop silently muted after a suspend.
         "command": ["sh", "-c", "was=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED && echo 1 || echo 0); playerctl pause >/dev/null 2>&1 || true; wpctl set-mute @DEFAULT_AUDIO_SINK@ 1 >/dev/null; systemctl suspend; [ \"$was\" = 1 ] || wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 >/dev/null; exit 0"],
@@ -28,20 +28,20 @@ Item {
     }, {
         "id": "logout",
         "label": "Logout",
-        "icon": "logout",
+        "icon": "pixel-logout",
         "command": ["sh", "-c", "uwsm check is-active >/dev/null 2>&1 && uwsm stop || hyprctl dispatch 'hl.dsp.exit()' || loginctl terminate-session \"$XDG_SESSION_ID\""],
         "confirm": true
     }, {
         "id": "reboot",
         "label": "Reboot",
-        "icon": "reload",
+        "icon": "pixel-reboot",
         "command": ["systemctl", "reboot"],
         "confirm": true,
         "destructive": true
     }, {
         "id": "shutdown",
         "label": "Shutdown",
-        "icon": "power",
+        "icon": "pixel-power",
         "command": ["systemctl", "poweroff"],
         "confirm": true,
         "destructive": true
@@ -49,8 +49,8 @@ Item {
     property int pendingActionIndex: -1
     readonly property bool pendingIsDestructive: root.pendingActionIndex !== -1 && !!root.menuModel[root.pendingActionIndex].destructive
     readonly property var initialFocusItem: pendingActionIndex === -1 ? menuView : confirmMenu
-    readonly property int buttonWidth: 76
-    readonly property int buttonHeight: 58
+    readonly property int buttonWidth: 80
+    readonly property int buttonHeight: 62
 
     function closeWidget() {
         if (root.widget && typeof root.widget.close === "function")
@@ -106,6 +106,9 @@ Item {
 
         anchors.fill: parent
         showLabels: true
+        crispIcons: true
+        itemWidth: root.buttonWidth
+        itemHeight: root.buttonHeight
         visible: opacity > 0
         opacity: root.pendingActionIndex === -1 ? 1 : 0
         scale: root.pendingActionIndex === -1 ? 1 : 0.95
@@ -147,26 +150,28 @@ Item {
         Rectangle {
             Layout.leftMargin: Constants.sizeMd
             Layout.rightMargin: Constants.sizeSm
-            Layout.preferredWidth: 34
-            Layout.preferredHeight: 34
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 36
             Layout.alignment: Qt.AlignVCenter
-            radius: Chrome.radiusMd
-            color: root.pendingIsDestructive ? Chrome.attentionTint : Chrome.accentTint
-            border.width: Chrome.borderWidth
-            border.color: root.pendingIsDestructive ? Chrome.attention : Chrome.accentTintStrong
+            radius: Tokens.radiusMd
+            color: root.pendingIsDestructive ? Tokens.dangerTint : Tokens.surfaceAccentWarm
+            border.width: Tokens.outlineWidth
+            border.color: root.pendingIsDestructive ? Tokens.danger : Tokens.outlineActive
 
             SvgIcon {
                 anchors.centerIn: parent
-                icon: root.pendingActionIndex !== -1 ? root.menuModel[root.pendingActionIndex].icon : "power"
-                iconSize: 16
+                icon: root.pendingActionIndex !== -1 ? root.menuModel[root.pendingActionIndex].icon : "pixel-power"
+                crisp: true
+                iconSize: 18
                 flat: true
-                iconColor: root.pendingIsDestructive ? Chrome.attention : Theme.accent
+                iconColor: root.pendingIsDestructive ? Tokens.danger : Tokens.accent
             }
         }
 
         ThemedText {
             text: "Confirm " + (root.pendingActionIndex !== -1 ? root.menuModel[root.pendingActionIndex].label : "") + "?"
             font.bold: true
+            color: Tokens.textPrimary
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignLeft
         }
@@ -174,12 +179,13 @@ Item {
         ActionMenu {
             id: confirmMenu
 
+            crispIcons: true
             actionModel: [{
                 "label": "Cancel",
-                "icon": "x"
+                "icon": "pixel-close"
             }, {
                 "label": "Confirm",
-                "icon": "check",
+                "icon": "pixel-check",
                 "destructive": root.pendingIsDestructive
             }]
             onActionTriggered: (index) => {

@@ -16,52 +16,52 @@ Item {
     property var shotModel: {
         let items = [{
             "label": "Full Screen",
-            "icon": "monitor",
+            "icon": "pixel-camera",
             "shotMode": "full",
             "actionType": "shot"
         }, {
             "label": "Full (3s)",
-            "icon": "clock",
+            "icon": "pixel-timer",
             "shotMode": "full_3s",
             "actionType": "shot"
         }, {
             "label": "Select Area",
-            "icon": "screenshot-area",
+            "icon": "pixel-crop",
             "shotMode": "area",
             "actionType": "shot"
         }, {
             "label": "Area (3s)",
-            "icon": "3s",
+            "icon": "pixel-timer",
             "shotMode": "area_3s",
             "actionType": "shot"
         }, {
             "label": "Current Window",
-            "icon": "window",
+            "icon": "pixel-window",
             "shotMode": "window",
             "actionType": "shot"
         }, {
             "label": "Extract Text",
-            "icon": "ocr",
+            "icon": "pixel-ocr",
             "shotMode": "ocr",
             "actionType": "shot"
         }];
         if (RecorderService.running) {
             items.push({
                 "label": "Stop Record",
-                "icon": "player-stop",
+                "icon": "pixel-stop",
                 "shotMode": "stop_record",
                 "actionType": "record"
             });
         } else {
             items.push({
                 "label": "Record Area",
-                "icon": "record-area",
+                "icon": "pixel-video",
                 "shotMode": "record_area",
                 "actionType": "record"
             });
             items.push({
                 "label": "Record Full",
-                "icon": "record-icon",
+                "icon": "pixel-video",
                 "shotMode": "record_full",
                 "actionType": "record"
             });
@@ -69,8 +69,8 @@ Item {
         return items;
     }
     property alias initialFocusItem: shotView
-    readonly property int buttonWidth: 64
-    readonly property int buttonHeight: Constants.size5Xl
+    readonly property int buttonWidth: 66
+    readonly property int buttonHeight: 52
 
     function hideWidget() {
         if (root.widget && typeof root.widget.close === "function")
@@ -119,6 +119,9 @@ Item {
         id: shotView
 
         anchors.fill: parent
+        crispIcons: true
+        itemWidth: root.buttonWidth
+        itemHeight: root.buttonHeight
         actionModel: root.shotModel
         onActionTriggered: (index) => {
             let item = root.shotModel[index];

@@ -16,23 +16,23 @@ Card {
 
     signal muteToggled()
 
-    cardRadius: Chrome.radiusXl
-    contentPadding: Constants.sizeMd
-    backgroundColor: root.activeUnmuted ? Theme.bgAccent : Theme.bgSecondary
-    borderColor: root.activeUnmuted ? Chrome.accentTintStrong : Chrome.borderColor
+    cardRadius: Tokens.radiusLg
+    contentPadding: 10
+    backgroundColor: root.activeUnmuted ? Tokens.surfaceAccentWarm : Tokens.surface1
+    borderColor: root.activeUnmuted ? Tokens.outlineActive : Tokens.outlineSubtle
 
     RowLayout {
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Constants.sizeMd
+        spacing: Constants.sizeSm
 
         Rectangle {
-            Layout.preferredWidth: 50
-            Layout.preferredHeight: 50
-            radius: Chrome.radiusLg
-            color: root.activeUnmuted ? Theme.accent : Theme.bgTertiary
-            border.width: root.activeUnmuted ? 0 : Chrome.borderWidth
-            border.color: Chrome.borderColor
+            Layout.preferredWidth: 38
+            Layout.preferredHeight: 38
+            radius: Tokens.radiusMd
+            color: root.activeUnmuted ? Tokens.accent : Tokens.surface2
+            border.width: Tokens.outlineWidth
+            border.color: root.activeUnmuted ? Tokens.outlineContrast : Tokens.outlineSubtle
 
             Behavior on color {
                 ColorAnimation {
@@ -43,18 +43,19 @@ Card {
             SvgIcon {
                 anchors.centerIn: parent
                 icon: root.isOut
-                    ? ((root.muted || root.volumePercent === 0) ? "volume-off" : "volume")
-                    : (root.muted ? "microphone-off" : "microphone")
-                iconSize: 22
+                    ? ((root.muted || root.volumePercent === 0) ? "pixel-volume-off" : "pixel-volume")
+                    : (root.muted ? "pixel-mic-off" : "pixel-mic")
+                crisp: true
+                iconSize: 19
                 flat: true
-                iconColor: root.activeUnmuted ? Theme.bg : Theme.muted
+                iconColor: root.activeUnmuted ? Tokens.surface0 : Tokens.textMuted
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 2
+            spacing: 1
 
             RowLayout {
                 Layout.fillWidth: true
@@ -67,8 +68,8 @@ Card {
                             ? (root.isOut ? "Output muted" : "Microphone muted")
                             : (root.isOut ? "Audio output" : "Microphone input"))
                     font.bold: true
-                    customSize: Constants.sizeMd + 1
-                    color: Theme.fg
+                    customSize: Constants.sizeSm + 2
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -79,7 +80,9 @@ Card {
                     implicitWidth: volText.implicitWidth + Constants.sizeSm * 2
                     implicitHeight: 20
                     radius: height / 2
-                    color: boosted ? Chrome.attentionTint : Chrome.accentTint
+                    color: boosted ? Tokens.dangerTint : Tokens.surfaceAccentStrong
+                    border.width: Tokens.outlineWidth
+                    border.color: boosted ? Tokens.danger : Tokens.outlineActive
 
                     ThemedText {
                         id: volText
@@ -88,7 +91,7 @@ Card {
                         customSize: Constants.sizeXs
                         font.bold: true
                         font.features: ({ "tnum": 1 })
-                        color: parent.boosted ? Chrome.attention : Theme.accent
+                        color: parent.boosted ? Tokens.danger : Tokens.accent
                     }
                 }
             }
@@ -102,50 +105,18 @@ Card {
                         return name + " · " + root.streamCount + (root.streamCount === 1 ? " active stream" : " active streams");
                     return name;
                 }
-                color: Theme.muted
+                color: Tokens.textMuted
                 customSize: Constants.sizeXs + 1
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
         }
 
-        Rectangle {
-            Layout.preferredWidth: 46
-            Layout.preferredHeight: 26
-            radius: height / 2
-            color: root.activeUnmuted ? Theme.accent : Theme.bgTertiary
-            border.width: root.activeUnmuted ? 0 : Chrome.borderWidth
-            border.color: Chrome.borderColor
-            opacity: root.deviceAvailable ? 1 : 0.45
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Constants.animFast
-                }
-            }
-
-            Rectangle {
-                width: 20
-                height: 20
-                radius: 10
-                anchors.verticalCenter: parent.verticalCenter
-                x: root.activeUnmuted ? parent.width - width - 3 : 3
-                color: root.activeUnmuted ? Theme.bg : Theme.muted
-
-                Behavior on x {
-                    NumberAnimation {
-                        duration: Constants.animFast
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                enabled: root.deviceAvailable
-                onClicked: root.muteToggled()
-            }
+        VeyraSwitch {
+            compact: true
+            checked: root.activeUnmuted
+            enabled: root.deviceAvailable
+            onToggled: root.muteToggled()
         }
     }
 }

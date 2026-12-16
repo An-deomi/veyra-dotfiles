@@ -8,7 +8,7 @@ QuickSettingsTile {
     id: root
 
     isActive: DisplayProfileService.gameModeActive
-    icon: isActive ? "gamepad-filled" : "gamepad"
+    icon: "pixel-gamepad"
     label: "Game Mode"
     pillLabel: "Game"
     subtitle: DisplayProfileService.gameModeSubtitle

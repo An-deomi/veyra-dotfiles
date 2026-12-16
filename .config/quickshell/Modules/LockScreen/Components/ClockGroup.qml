@@ -249,29 +249,27 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         visible: SettingsService.lockScreenShowBattery && SystemInfoService.hasBattery
         implicitWidth: batteryLayout.implicitWidth + Constants.sizeXl
-        implicitHeight: Constants.size3Xl
+        implicitHeight: Constants.size3Xl + 3
 
-        ThemedShadow {
-            anchors.fill: batteryPillBg
-            radius: batteryPillBg.radius
-            active: true
-            opacity: Theme.isDark ? 0.5 : 0.25
+        Rectangle {
+            x: 0
+            y: 3
+            width: parent.width
+            height: Constants.size3Xl
+            radius: height / 2
+            color: Tokens.hardShadowColor
         }
 
         Rectangle {
             id: batteryPillBg
-            anchors.fill: parent
+            x: 0
+            y: 0
+            width: parent.width
+            height: Constants.size3Xl
             radius: height / 2
-            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.isDark ? 0.72 : 0.82)
-            border.color: Theme.border
-            border.width: 1
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: Math.max(0, parent.radius - 1)
-                color: Qt.rgba(Theme.bgSecondary.r, Theme.bgSecondary.g, Theme.bgSecondary.b, Theme.isDark ? 0.45 : 0.55)
-            }
+            color: Tokens.surface0
+            border.color: Tokens.outlineStrong
+            border.width: Tokens.outlineWidth
 
             RowLayout {
                 id: batteryLayout
@@ -279,17 +277,9 @@ ColumnLayout {
                 spacing: Constants.sizeXs
 
                 SvgIcon {
-                    icon: {
-                        if (SystemInfoService.batteryStatus === "Charging")
-                            return "battery-charging";
-                        if (SystemInfoService.batteryLevel <= 15)
-                            return "battery-low";
-                        if (SystemInfoService.batteryLevel >= 80)
-                            return "battery-full";
-                        return "battery-medium";
-                    }
+                    icon: SystemInfoService.batteryStatus === "Charging" ? "pixel-battery-charging" : "pixel-battery"
                     iconSize: 14
-                    iconColor: SystemInfoService.batteryLevel <= 15 ? Theme.accentComplementary : Theme.accent
+                    iconColor: SystemInfoService.batteryLevel <= 15 ? Tokens.danger : Tokens.accent
                     flat: true
                 }
 
@@ -297,7 +287,7 @@ ColumnLayout {
                     text: SystemInfoService.batteryLevel + "%"
                     customSize: 11
                     font.bold: true
-                    color: root.contrastText
+                    color: Tokens.textPrimary
                 }
 
                 ThemedText {
@@ -305,7 +295,7 @@ ColumnLayout {
                     text: "CHARGING"
                     customSize: 9
                     font.bold: true
-                    color: Theme.accent
+                    color: Tokens.accent
                 }
             }
         }
@@ -316,30 +306,28 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         visible: root.hasMedia && SettingsService.lockScreenShowMedia
         implicitWidth: musicLayout.implicitWidth + Constants.sizeXl
-        implicitHeight: Constants.size3Xl
+        implicitHeight: Constants.size3Xl + 3
 
-        ThemedShadow {
-            anchors.fill: musicPillBg
-            radius: musicPillBg.radius
-            active: true
-            opacity: Theme.isDark ? 0.5 : 0.25
+        Rectangle {
+            x: 0
+            y: 3
+            width: parent.width
+            height: Constants.size3Xl
+            radius: height / 2
+            color: Tokens.hardShadowColor
         }
 
         Rectangle {
             id: musicPillBg
 
-            anchors.fill: parent
+            x: 0
+            y: 0
+            width: parent.width
+            height: Constants.size3Xl
             radius: height / 2
-            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.isDark ? 0.72 : 0.82)
-            border.color: Theme.border
-            border.width: 1
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: Math.max(0, parent.radius - 1)
-                color: Qt.rgba(Theme.bgSecondary.r, Theme.bgSecondary.g, Theme.bgSecondary.b, Theme.isDark ? 0.45 : 0.55)
-            }
+            color: Tokens.surface0
+            border.color: Tokens.outlineStrong
+            border.width: Tokens.outlineWidth
 
             RowLayout {
                 id: musicLayout
@@ -347,29 +335,41 @@ ColumnLayout {
                 anchors.centerIn: parent
                 spacing: Constants.sizeSm
 
-                ClippingRectangle {
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
+                Item {
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
                     Layout.alignment: Qt.AlignVCenter
-                    radius: width / 2
-                    color: "transparent"
                     visible: lockArtImg.status === Image.Ready && (lockArtImg.source + "").trim() !== ""
 
-                    Image {
-                        id: lockArtImg
-
+                    ClippingRectangle {
                         anchors.fill: parent
-                        source: root.activePlayer ? (root.activePlayer.trackArtUrl || "") : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        mipmap: true
+                        anchors.margins: 2
+                        radius: width / 2
+                        color: "transparent"
+
+                        Image {
+                            id: lockArtImg
+
+                            anchors.fill: parent
+                            source: root.activePlayer ? (root.activePlayer.trackArtUrl || "") : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            mipmap: true
+                        }
                     }
 
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineActive
+                    }
                 }
 
                 CavaBars {
                     Layout.alignment: Qt.AlignVCenter
-                    barColor: Theme.accent
+                    barColor: Tokens.accent
                     maxBarHeight: Constants.sizeSm
                     minBarHeight: 3
                     barWidth: Constants.size3Xs
@@ -381,7 +381,7 @@ ColumnLayout {
                     text: MprisService.isPlaying ? "PLAYING" : "PAUSED"
                     customSize: 8
                     font.bold: true
-                    color: MprisService.isPlaying ? Theme.accent : root.contrastMuted
+                    color: MprisService.isPlaying ? Tokens.accent : Tokens.textMuted
                 }
 
                 ThemedText {
@@ -395,7 +395,8 @@ ColumnLayout {
                         return artist ? (artist + " — " + title) : title;
                     }
                     customSize: 11
-                    color: root.contrastText
+                    font.weight: Font.DemiBold
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.maximumWidth: 340
                 }

@@ -15,33 +15,95 @@ Item {
     property var widget: null
     property string searchText: ""
     property alias initialFocusItem: searchField
-    property int visibleCards: 4
-    readonly property int cardItemWidth: 240
-    readonly property int cardItemHeight: 162
+    property int visibleCards: 3
+    readonly property int cardItemWidth: 260
+    readonly property int cardItemHeight: 164
+    readonly property int carouselHeight: 206
     readonly property int searchBarHeight: 38
-    readonly property int cardSpacing: Constants.sizeLg
-    readonly property int layoutSpacing: Constants.sizeLg
+    readonly property int footerHeight: 30
+    readonly property int cardSpacing: 22
+    readonly property int layoutSpacing: 12
+
+    property var favoriteNames: []
+    property bool favoritesOnly: false
+    readonly property string favoritesPath: XdgPaths.stateDir + "/wallpaper_favorites.json"
+
+    function isFavorite(name) {
+        return root.favoriteNames.indexOf(name) !== -1;
+    }
+
+    function saveFavorites(list) {
+        if (XdgPaths.safeTestMode || favSaveProc.running)
+            return;
+        favSaveProc.stdinEnabled = true;
+        favSaveProc.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/write_text.py",
+            root.favoritesPath,
+            "600"
+        ];
+        favSaveProc.running = true;
+        favSaveProc.write(JSON.stringify(list) + "\n");
+        favSaveProc.stdinEnabled = false;
+    }
+
+    function toggleFavorite(name) {
+        if (!name)
+            return;
+        const next = root.favoriteNames.slice();
+        const idx = next.indexOf(name);
+        if (idx !== -1)
+            next.splice(idx, 1);
+        else
+            next.push(name);
+        root.favoriteNames = next;
+        root.saveFavorites(next);
+        if (root.favoritesOnly)
+            root.filterWallpapers(searchField.text);
+    }
+
+    function toggleMatugenPolarity() {
+        const targetDark = !Theme.isDark;
+        if (Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light) {
+            Theme.generateFromWallpaper = true;
+            Theme.applyWallpaperTheme(targetDark);
+        } else if (WallpaperManager.currentWallpaperPath !== "") {
+            Theme.generateFromWallpaper = true;
+            Theme.generateTheme(WallpaperManager.currentWallpaperPath);
+        } else if (Theme.themes && Theme.themes.length > 0) {
+            Theme.applyScheme(targetDark ? Theme.themes[0].dark : Theme.themes[0].light);
+        }
+    }
+
+    function shuffleRandom() {
+        if (filteredModel.count === 0)
+            return;
+        let randIdx = Math.floor(Math.random() * filteredModel.count);
+        if (filteredModel.count > 1 && randIdx === wallView.currentIndex)
+            randIdx = (randIdx + 1 + Math.floor(Math.random() * (filteredModel.count - 1))) % filteredModel.count;
+        root.selectIndex(randIdx);
+        const wall = filteredModel.get(randIdx);
+        if (wall && wall.rawPath)
+            WallpaperManager.applyWallpaperWithSync(wall.name, wall.rawPath);
+    }
+
+    function centeredContentX(index) {
+        if (filteredModel.count === 0 || index < 0)
+            return wallView.originX;
+        const clamped = Math.max(0, Math.min(index, filteredModel.count - 1));
+        const step = root.cardItemWidth + root.cardSpacing;
+        const pad = Math.max(0, (wallView.width - root.cardItemWidth) / 2);
+        return (clamped * step) - pad;
+    }
 
     function ensureVisible(index) {
         if (index < 0 || index >= filteredModel.count)
-            return ;
+            return;
 
-        let spacing = root.cardSpacing;
-        let step = root.cardItemWidth + spacing;
-        let cardsPerView = root.visibleCards;
-        let maxScroll = Math.max(0, (filteredModel.count - cardsPerView) * step);
-        let currentX = wallView.contentX;
-        let firstVisibleIndex = Math.floor((currentX + 5) / step);
-        let lastVisibleIndex = firstVisibleIndex + cardsPerView - 1;
-        let targetX = currentX;
-        if (index < firstVisibleIndex)
-            targetX = index * step;
-        else if (index > lastVisibleIndex)
-            targetX = (index - cardsPerView + 1) * step;
-        targetX = Math.max(0, Math.min(targetX, maxScroll));
-        if (Math.abs(targetX - currentX) > 1) {
+        const targetX = root.centeredContentX(index);
+        if (Math.abs(targetX - wallView.contentX) > 1) {
             scrollAnim.stop();
-            scrollAnim.from = currentX;
+            scrollAnim.from = wallView.contentX;
             scrollAnim.to = targetX;
             scrollAnim.start();
         }
@@ -49,9 +111,9 @@ Item {
 
     function selectIndex(idx) {
         if (filteredModel.count === 0)
-            return ;
+            return;
 
-        let newIdx = Math.max(0, Math.min(idx, filteredModel.count - 1));
+        const newIdx = Math.max(0, Math.min(idx, filteredModel.count - 1));
         wallView.currentIndex = newIdx;
         root.ensureVisible(newIdx);
     }
@@ -66,10 +128,10 @@ Item {
                 root.selectIndex((wallView.currentIndex - 1 + filteredModel.count) % filteredModel.count);
             event.accepted = true;
         } else if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) {
-            root.selectIndex(wallView.currentIndex + 4);
+            root.selectIndex(wallView.currentIndex + 3);
             event.accepted = true;
         } else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) {
-            root.selectIndex(wallView.currentIndex - 4);
+            root.selectIndex(wallView.currentIndex - 3);
             event.accepted = true;
         } else if (event.key === Qt.Key_Home) {
             root.selectIndex(0);
@@ -78,9 +140,9 @@ Item {
             root.selectIndex(filteredModel.count - 1);
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            let idx = wallView.currentIndex >= 0 ? wallView.currentIndex : 0;
+            const idx = wallView.currentIndex >= 0 ? wallView.currentIndex : 0;
             if (filteredModel.count > idx) {
-                let wall = filteredModel.get(idx);
+                const wall = filteredModel.get(idx);
                 setWallpaper(wall.rawPath);
                 event.accepted = true;
             }
@@ -97,41 +159,39 @@ Item {
 
     function filterWallpapers(query) {
         scrollAnim.stop();
-        wallView.contentX = 0;
         filteredModel.clear();
-        query = query.toLowerCase();
+        const q = (query || "").toLowerCase();
         for (let i = 0; i < wallModel.count; i++) {
-            let wall = wallModel.get(i);
-            if (wall.name.toLowerCase().includes(query))
+            const wall = wallModel.get(i);
+            if (root.favoritesOnly && !root.isFavorite(wall.name))
+                continue;
+            if (q === "" || wall.name.toLowerCase().includes(q))
                 filteredModel.append(wall);
-
         }
+
+        let targetIdx = filteredModel.count > 0 ? 0 : -1;
         if (WallpaperManager.currentWallpaper) {
             for (let j = 0; j < filteredModel.count; j++) {
                 if (filteredModel.get(j).name === WallpaperManager.currentWallpaper) {
-                    wallView.currentIndex = j;
-                    let spacing = Constants.sizeLg;
-                    let step = root.cardItemWidth + spacing;
-                    let cardsPerView = 4;
-                    let maxScroll = Math.max(0, (filteredModel.count - cardsPerView) * step);
-                    let initialX = (j >= cardsPerView) ? ((j - cardsPerView + 1) * step) : 0;
-                    wallView.contentX = Math.max(0, Math.min(initialX, maxScroll));
-                    return ;
+                    targetIdx = j;
+                    break;
                 }
             }
         }
-        if (filteredModel.count > 0)
-            wallView.currentIndex = 0;
-        else
-            wallView.currentIndex = -1;
+        wallView.currentIndex = targetIdx;
+        wallView.contentX = root.centeredContentX(targetIdx);
+        Qt.callLater(() => {
+            if (wallView.currentIndex >= 0 && !scrollAnim.running)
+                wallView.contentX = root.centeredContentX(wallView.currentIndex);
+        });
     }
 
     function setWallpaper(targetPath) {
         if (!targetPath)
-            return ;
+            return;
 
-        let parts = targetPath.split('/');
-        let wallName = parts[parts.length - 1];
+        const parts = targetPath.split('/');
+        const wallName = parts[parts.length - 1];
         WallpaperManager.applyWallpaperWithSync(wallName, targetPath);
         if (root.widget && root.widget.close !== undefined)
             root.widget.close();
@@ -143,7 +203,7 @@ Item {
 
     function resetWallpaperSelector() {
         scrollAnim.stop();
-        wallView.contentX = 0;
+        wallView.contentX = wallView.originX;
         searchField.text = "";
         if (wallModel.count > 0)
             filterWallpapers("");
@@ -153,8 +213,8 @@ Item {
         searchField.forceActiveFocus();
     }
 
-    implicitWidth: (visibleCards * cardItemWidth) + Math.max(0, (visibleCards - 1) * cardSpacing)
-    implicitHeight: searchBarHeight + layoutSpacing + cardItemHeight
+    implicitWidth: 940
+    implicitHeight: searchBarHeight + layoutSpacing + carouselHeight + layoutSpacing + footerHeight
     width: implicitWidth
     height: implicitHeight
     focus: true
@@ -164,6 +224,28 @@ Item {
     }
     Component.onCompleted: {
         resetWallpaperSelector();
+    }
+
+    FileView {
+        id: favFile
+
+        path: root.favoritesPath
+        printErrors: false
+        onLoaded: {
+            try {
+                const parsed = JSON.parse(text());
+                if (Array.isArray(parsed)) {
+                    root.favoriteNames = parsed;
+                    if (root.favoritesOnly && wallModel.count > 0)
+                        root.filterWallpapers(searchField.text);
+                }
+            } catch (e) {
+            }
+        }
+    }
+
+    Process {
+        id: favSaveProc
     }
 
     Connections {
@@ -180,8 +262,8 @@ Item {
 
         target: wallView
         property: "contentX"
-        duration: Constants.animSlow
-        easing.type: Easing.OutQuint
+        duration: Constants.animNormal
+        easing.type: Easing.OutCubic
     }
 
     ListModel {
@@ -200,8 +282,6 @@ Item {
         command: ["bash", "-c", "find \"$1\" -maxdepth 2 -type f 2>/dev/null | grep -iE '\\.(jpg|jpeg|png|webp|gif)$'; test ${PIPESTATUS[0]} -eq 0", "veyra-wallpaper", SettingsService.wallpaperDirectory]
         onExited: function(exitCode) {
             if (exitCode !== 0 && lines.length === 0) {
-                // find() failed (missing dir, permission denied) — keep the
-                // previous model instead of wiping it.
                 lines = [];
                 return;
             }
@@ -244,7 +324,6 @@ Item {
                 }
             }
         }
-
     }
 
     ColumnLayout {
@@ -252,24 +331,27 @@ Item {
         spacing: root.layoutSpacing
 
         Item {
-            id: topSearchContainer
+            id: topHeaderContainer
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 38
+            Layout.preferredHeight: root.searchBarHeight
             visible: !SettingsService.barConvexMode
         }
 
+        // Horizontal Carousel Viewport
         Item {
             id: wallContainer
 
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: root.cardItemHeight
+            Layout.preferredHeight: root.carouselHeight
 
             GhostEmptyState {
                 anchors.centerIn: parent
                 visible: filteredModel.count === 0 && !loadWallpapersProc.running
-                text: searchField.text === "" ? "No wallpapers in " + SettingsService.wallpaperDirectory : "No wallpapers found"
+                text: root.favoritesOnly
+                    ? "No favorite wallpapers yet — tap ★ on a card"
+                    : (searchField.text === "" ? "No wallpapers in " + SettingsService.wallpaperDirectory : "No wallpapers found")
                 isAnimating: visible
             }
 
@@ -278,7 +360,7 @@ Item {
 
                 anchors.fill: parent
                 orientation: ListView.Horizontal
-                spacing: Constants.sizeLg
+                spacing: root.cardSpacing
                 clip: true
                 model: filteredModel
                 currentIndex: -1
@@ -287,26 +369,33 @@ Item {
                 flickableDirection: Flickable.HorizontalFlick
                 visible: filteredModel.count > 0
 
-                add: Transition {
-                    NumberAnimation {
-                        properties: "opacity"
-                        from: 0
-                        to: 1
-                        duration: Constants.animNormal
-                        easing.type: Easing.OutQuint
-                    }
-
+                onWidthChanged: {
+                    if (currentIndex >= 0 && !scrollAnim.running)
+                        contentX = root.centeredContentX(currentIndex);
                 }
 
-                populate: Transition {
-                    NumberAnimation {
-                        properties: "opacity"
-                        from: 0
-                        to: 1
-                        duration: Constants.animNormal
-                        easing.type: Easing.OutQuint
-                    }
+                header: Item {
+                    width: Math.max(0, (wallView.width - root.cardItemWidth) / 2)
+                    height: 1
+                }
 
+                footer: Item {
+                    width: Math.max(0, (wallView.width - root.cardItemWidth) / 2)
+                    height: 1
+                }
+
+                WheelHandler {
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: (event) => {
+                        if (filteredModel.count === 0)
+                            return;
+                        const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                        if (delta < 0)
+                            root.selectIndex(wallView.currentIndex + 1);
+                        else if (delta > 0)
+                            root.selectIndex(wallView.currentIndex - 1);
+                        event.accepted = true;
+                    }
                 }
 
                 delegate: WallpaperCardDelegate {
@@ -317,35 +406,363 @@ Item {
                 ScrollBar.horizontal: ScrollBar {
                     policy: ScrollBar.AlwaysOff
                 }
-
             }
 
+            // Crisp Neo-Cartoon < / > Carousel Navigation Buttons
+            Repeater {
+                model: [
+                    { isNext: false, icon: "pixel-chevron-left" },
+                    { isNext: true, icon: "pixel-chevron-right" }
+                ]
+
+                delegate: Item {
+                    id: navBtn
+
+                    required property var modelData
+
+                    visible: filteredModel.count > 1
+                    z: 20
+                    width: 36
+                    height: 39
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: modelData.isNext ? undefined : parent.left
+                    anchors.right: modelData.isNext ? parent.right : undefined
+                    anchors.leftMargin: modelData.isNext ? 0 : 4
+                    anchors.rightMargin: modelData.isNext ? 4 : 0
+
+                    Rectangle {
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        x: 0
+                        y: navMouse.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: navMouse.pressed
+                            ? Tokens.surfaceAccentStrong
+                            : (navMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface0)
+                        border.width: Tokens.outlineWidth
+                        border.color: navMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineStrong
+
+                        Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                        Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            icon: navBtn.modelData.icon
+                            crisp: true
+                            iconSize: 18
+                            flat: true
+                            iconColor: navMouse.containsMouse ? Tokens.accent : Tokens.textPrimary
+                        }
+                    }
+
+                    MouseArea {
+                        id: navMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (filteredModel.count === 0)
+                                return;
+                            const step = navBtn.modelData.isNext ? 1 : -1;
+                            root.selectIndex((wallView.currentIndex + step + filteredModel.count) % filteredModel.count);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Footer Bar: Counter + Pagination Dots + Enter Hint
+        RowLayout {
+            id: footerBar
+
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.footerHeight
+            spacing: 10
+
+            // X / N counter badge
+            Rectangle {
+                implicitWidth: counterLbl.implicitWidth + 18
+                implicitHeight: 26
+                radius: Tokens.radiusPill
+                color: Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
+                Layout.alignment: Qt.AlignVCenter
+
+                ThemedText {
+                    id: counterLbl
+
+                    anchors.centerIn: parent
+                    text: filteredModel.count > 0
+                        ? ((Math.max(0, wallView.currentIndex) + 1) + " / " + filteredModel.count)
+                        : "0 / 0"
+                    customSize: Constants.sizeXs + 2
+                    font.bold: true
+                    font.features: ({ "tnum": 1 })
+                    color: Tokens.textPrimary
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // Windowed Pagination Dots
+            Row {
+                id: dotsRow
+
+                readonly property int totalCount: filteredModel.count
+                readonly property int windowCount: Math.min(totalCount, 9)
+                readonly property int curIdx: Math.max(0, wallView.currentIndex)
+                readonly property int windowStart: totalCount <= 9
+                    ? 0
+                    : Math.max(0, Math.min(totalCount - 9, curIdx - 4))
+
+                spacing: 6
+                visible: totalCount > 1
+                Layout.alignment: Qt.AlignVCenter
+
+                Repeater {
+                    model: dotsRow.windowCount
+
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property int targetIdx: dotsRow.windowStart + index
+                        readonly property bool active: targetIdx === dotsRow.curIdx
+
+                        width: active ? 20 : 8
+                        height: 8
+                        radius: 4
+                        color: active ? Tokens.accent : (dotHover.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Behavior on width { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
+
+                        HoverHandler { id: dotHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.selectIndex(parent.targetIdx) }
+                    }
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // Enter keycap + "to apply" hint
+            RowLayout {
+                spacing: 6
+                Layout.alignment: Qt.AlignVCenter
+
+                Item {
+                    implicitWidth: enterKeyLbl.implicitWidth + 16
+                    implicitHeight: 26
+
+                    Rectangle {
+                        x: 0
+                        y: 2
+                        width: parent.width
+                        height: parent.height - 2
+                        radius: Tokens.radiusSm
+                        color: Tokens.cardShadowColor
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: parent.height - 2
+                        radius: Tokens.radiusSm
+                        color: Tokens.surface1
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineStrong
+
+                        ThemedText {
+                            id: enterKeyLbl
+
+                            anchors.centerIn: parent
+                            text: "Enter"
+                            customSize: Constants.sizeXs + 1
+                            font.bold: true
+                            color: Tokens.accent
+                        }
+                    }
+                }
+
+                ThemedText {
+                    text: "to apply"
+                    customSize: Constants.sizeXs + 2
+                    font.weight: Font.DemiBold
+                    color: Tokens.textMuted
+                }
+            }
         }
 
         Item {
-            id: bottomSearchContainer
+            id: bottomHeaderContainer
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 38
+            Layout.preferredHeight: root.searchBarHeight
             visible: SettingsService.barConvexMode
         }
-
     }
 
-    ThemedSearchBar {
-        id: searchField
+    // Header Row: Search bar + Random + Dark/Light Matugen + Favorites filter
+    RowLayout {
+        id: headerBar
 
-        parent: SettingsService.barConvexMode ? bottomSearchContainer : topSearchContainer
+        parent: SettingsService.barConvexMode ? bottomHeaderContainer : topHeaderContainer
         anchors.fill: parent
-        preferredHeight: 38
-        placeholderText: "Search wallpapers..."
-        customSize: Constants.sizeMd
-        onSearchRequested: (text) => {
-            return root.filterWallpapers(text);
+        spacing: 8
+
+        ThemedSearchBar {
+            id: searchField
+
+            Layout.fillWidth: true
+            preferredHeight: root.searchBarHeight
+            searchIcon: "pixel-search"
+            crispIcon: true
+            backgroundColor: Tokens.surface1
+            backgroundRadius: Tokens.radiusMd
+            placeholderText: "Search wallpapers..."
+            customSize: Constants.sizeMd
+            onSearchRequested: (text) => {
+                root.filterWallpapers(text);
+            }
+            textField.Keys.onPressed: (event) => {
+                root.handleKey(event);
+            }
         }
-        textField.Keys.onPressed: (event) => {
-            return root.handleKey(event);
+
+        // Quick action pills
+        Repeater {
+            model: ["random", "polarity", "favorites"]
+
+            delegate: Item {
+                id: actionPill
+
+                required property string modelData
+                readonly property string pillKey: modelData
+                readonly property bool isActive: pillKey === "polarity" || (pillKey === "favorites" && root.favoritesOnly)
+                readonly property string pillLabel: {
+                    if (pillKey === "random")
+                        return "Random";
+                    if (pillKey === "polarity")
+                        return Theme.isDark ? "Dark" : "Light";
+                    return root.favoriteNames.length > 0 ? ("Favs (" + root.favoriteNames.length + ")") : "Favs";
+                }
+                readonly property string pillIcon: {
+                    if (pillKey === "random")
+                        return "pixel-shuffle";
+                    if (pillKey === "polarity")
+                        return Theme.isDark ? "pixel-moon" : "pixel-sun";
+                    return root.favoritesOnly ? "pixel-star-filled" : "pixel-star";
+                }
+                readonly property string pillTooltip: {
+                    if (pillKey === "random")
+                        return "Pick & apply a random wallpaper";
+                    if (pillKey === "polarity")
+                        return "Toggle Dark / Light Matugen theme";
+                    return root.favoritesOnly ? "Show all wallpapers" : "Filter favorite wallpapers";
+                }
+
+                implicitWidth: pillRow.implicitWidth + 24
+                implicitHeight: root.searchBarHeight
+                Layout.preferredWidth: implicitWidth
+                Layout.preferredHeight: root.searchBarHeight
+
+                Rectangle {
+                    x: 0
+                    y: Tokens.buttonShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 0
+                    y: actionMouse.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: {
+                        if (actionPill.pillKey === "favorites" && actionPill.isActive)
+                            return Tokens.accent;
+                        if (actionPill.pillKey === "polarity")
+                            return actionMouse.containsMouse ? Tokens.surfaceAccentStrong : Tokens.surfaceAccentWarm;
+                        if (actionMouse.pressed)
+                            return Tokens.surfaceAccentStrong;
+                        if (actionMouse.containsMouse)
+                            return Tokens.surfaceAccentWarm;
+                        return Tokens.surface1;
+                    }
+                    border.width: Tokens.outlineWidth
+                    border.color: (actionPill.pillKey === "favorites" && actionPill.isActive)
+                        ? Tokens.outlineContrast
+                        : ((actionPill.isActive || actionMouse.containsMouse)
+                            ? Tokens.outlineActive
+                            : Tokens.outlineSubtle)
+
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                    RowLayout {
+                        id: pillRow
+
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        SvgIcon {
+                            icon: actionPill.pillIcon
+                            crisp: true
+                            iconSize: 16
+                            flat: true
+                            iconColor: (actionPill.pillKey === "favorites" && actionPill.isActive)
+                                ? Tokens.surface0
+                                : (actionPill.isActive || actionMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
+                        }
+
+                        ThemedText {
+                            text: actionPill.pillLabel
+                            customSize: Constants.sizeXs + 3
+                            font.bold: true
+                            color: (actionPill.pillKey === "favorites" && actionPill.isActive)
+                                ? Tokens.surface0
+                                : Tokens.textPrimary
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: actionMouse
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (actionPill.pillKey === "random") {
+                            root.shuffleRandom();
+                        } else if (actionPill.pillKey === "polarity") {
+                            root.toggleMatugenPolarity();
+                        } else if (actionPill.pillKey === "favorites") {
+                            root.favoritesOnly = !root.favoritesOnly;
+                            root.filterWallpapers(searchField.text);
+                        }
+                    }
+                }
+
+                ThemedTooltip {
+                    visible: actionMouse.containsMouse
+                    text: actionPill.pillTooltip
+                }
+            }
         }
     }
-
 }

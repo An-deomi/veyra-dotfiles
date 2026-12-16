@@ -88,11 +88,10 @@ Card {
 
     Layout.fillWidth: true
     contentPadding: Constants.sizeLg
-    backgroundColor: Theme.bg
-    opacity: 0.7
-    cardRadius: Constants.sizeSm
+    backgroundColor: Tokens.surface2
+    cardRadius: Tokens.radiusMd
     useBorder: true
-    borderColor: Theme.border
+    borderColor: Tokens.outlineSubtle
 
     ColumnLayout {
         anchors.fill: parent
@@ -104,9 +103,9 @@ Card {
             spacing: Constants.sizeSm
 
             SvgIcon {
-                icon: "monitor"
+                icon: "pixel-monitor"
                 iconSize: 18
-                iconColor: Theme.accent
+                iconColor: Tokens.accent
                 flat: true
             }
 
@@ -118,7 +117,7 @@ Card {
                     text: "Display Wallpaper Preview"
                     font.bold: true
                     customSize: Constants.sizeSm
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                 }
 
                 ThemedText {
@@ -135,7 +134,7 @@ Card {
                         return "Wallpaper matches your display resolution perfectly (" + root.getScreenRatioString() + ").";
                     }
                     customSize: Constants.sizeXs + 2
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     elide: Text.ElideRight
                 }
 
@@ -145,10 +144,10 @@ Card {
             Rectangle {
                 implicitHeight: Constants.size2Xl
                 implicitWidth: badgeText.implicitWidth + Constants.sizeMd
-                radius: Constants.sizeSm
-                color: Theme.bgAccent
-                border.width: 1
-                border.color: Theme.accent
+                radius: Tokens.radiusSm
+                color: Tokens.surfaceAccentWarm
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
                 ThemedText {
                     id: badgeText
@@ -157,7 +156,7 @@ Card {
                     text: Math.round(root.screenWidth) + " × " + Math.round(root.screenHeight) + " (" + root.getScreenRatioString() + ")"
                     customSize: Constants.sizeXs
                     font.bold: true
-                    color: Theme.accent
+                    color: Tokens.accent
                 }
 
             }
@@ -191,8 +190,8 @@ Card {
                 radius: Constants.sizeXs
                 color: "#000000"
                 clip: true
-                border.width: 1
-                border.color: Theme.border
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineStrong
 
                 // Full Wallpaper Image (uncropped)
                 Image {

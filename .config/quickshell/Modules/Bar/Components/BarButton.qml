@@ -12,19 +12,19 @@ Rectangle {
     property string icon: ""
     property int iconSize: Constants.sizeLg
     property int fontSize: Constants.sizeSm
-    property color iconColor: Theme.fg
+    property color iconColor: Tokens.textPrimary
     property bool hasBackground: false
-    property color backgroundColor: Theme.bgSecondary
-    property color hoverBackgroundColor: Theme.bgTertiary
+    property color backgroundColor: Tokens.surface1
+    property color hoverBackgroundColor: Tokens.surface2
 
     implicitHeight: hasBackground ? SettingsService.barWidgetHeight : (svgIcon.implicitHeight > 0 ? svgIcon.implicitHeight : iconSize)
     implicitWidth: hasBackground ? height : (svgIcon.implicitWidth > 0 ? svgIcon.implicitWidth : iconSize)
     Layout.preferredHeight: hasBackground ? SettingsService.barWidgetHeight : implicitHeight
     Layout.preferredWidth: implicitWidth
     radius: DisplayProfileService.gameModeActive ? 0 : (hasBackground ? height / 2 : Constants.sizeLg)
-    color: hasBackground ? ((mouseArea.containsMouse || mouseArea.pressed) ? hoverBackgroundColor : backgroundColor) : "transparent"
-    border.width: (DisplayProfileService.gameModeActive && hasBackground) ? 1 : 0
-    border.color: (DisplayProfileService.gameModeActive && hasBackground) ? Theme.border : "transparent"
+    color: hasBackground ? ((mouseArea.containsMouse || mouseArea.pressed) ? Tokens.surface2 : Tokens.surface1) : "transparent"
+    border.width: hasBackground ? Tokens.outlineWidth : 0
+    border.color: hasBackground ? ((mouseArea.containsMouse || mouseArea.pressed) ? Tokens.outlineActive : Tokens.outlineSubtle) : "transparent"
     scale: DisplayProfileService.gameModeActive ? 1 : (mouseArea.pressed ? 0.95 : (mouseArea.containsMouse ? 1.05 : 1))
 
     SvgIcon {
@@ -34,7 +34,7 @@ Rectangle {
         icon: root.icon
         iconSize: root.iconSize
         flat: true
-        iconColor: (!root.hasBackground && mouseArea.containsMouse) ? Theme.accent : root.iconColor
+        iconColor: (!root.hasBackground && mouseArea.containsMouse) ? Tokens.accent : root.iconColor
     }
 
     MouseArea {

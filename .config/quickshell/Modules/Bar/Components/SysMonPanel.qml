@@ -83,6 +83,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
+        Layout.fillHeight: false
         spacing: Constants.sizeSm
 
         ColumnLayout {
@@ -93,47 +94,51 @@ ColumnLayout {
                 text: "Performance"
                 customSize: Constants.sizeLg
                 font.bold: true
+                color: Tokens.textPrimary
             }
 
             ThemedText {
                 text: "Live system telemetry"
                 customSize: 10
-                color: Theme.muted
+                color: Tokens.textMuted
             }
         }
 
         Rectangle {
             radius: height / 2
-            color: Theme.bgAccent
-            implicitWidth: 46
-            implicitHeight: 20
+            color: Tokens.surfaceAccentWarm
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineActive
+            implicitWidth: 52
+            implicitHeight: 22
             Row {
                 anchors.centerIn: parent
                 spacing: 4
                 Rectangle {
-                    width: 5; height: 5; radius: 3
+                    width: 6; height: 6; radius: 3
                     anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.accent
+                    color: Tokens.accent
                 }
-                ThemedText { text: "LIVE"; customSize: 8; font.bold: true; color: Theme.accent }
+                ThemedText { text: "LIVE"; customSize: 8; font.bold: true; color: Tokens.accent }
             }
         }
     }
 
     RowLayout {
         Layout.fillWidth: true
+        Layout.fillHeight: false
         spacing: 8
         ThemedText {
             Layout.fillWidth: true
             text: "UPTIME  " + root.formatUptime(root.stats.uptime)
             customSize: 9
-            color: Theme.muted
+            color: Tokens.textMuted
         }
         ThemedText {
             Layout.fillWidth: true
             text: "LOAD  " + (root.stats.load && root.stats.load.length ? root.stats.load.join("  ·  ") : "–")
             customSize: 9
-            color: Theme.muted
+            color: Tokens.textMuted
             horizontalAlignment: Text.AlignRight
         }
     }
@@ -147,7 +152,7 @@ ColumnLayout {
         SysMonMetricCard {
             Layout.fillWidth: true
             label: "PROCESSOR"
-            iconName: "cpu"
+            iconName: "pixel-cpu"
             valueText: root.pct(root.stats.cpu)
             detailText: root.temperature(root.stats.cpuTemp) || "CPU utilization"
             fraction: (root.stats.cpu || 0) / 100
@@ -157,7 +162,7 @@ ColumnLayout {
         SysMonMetricCard {
             Layout.fillWidth: true
             label: "MEMORY"
-            iconName: "layers"
+            iconName: "pixel-layers"
             valueText: root.gb(root.stats.ramUsed) + " / " + root.gb(root.stats.ramTotal) + " GB"
             detailText: root.pct((root.stats.ramUsed || 0) / Math.max(1, root.stats.ramTotal || 1) * 100) + " used"
             fraction: (root.stats.ramUsed || 0) / Math.max(1, root.stats.ramTotal || 1)
@@ -167,7 +172,7 @@ ColumnLayout {
         SysMonMetricCard {
             Layout.fillWidth: true
             label: "GRAPHICS"
-            iconName: "monitor"
+            iconName: "pixel-monitor"
             valueText: root.gpuAwake ? root.pct(root.gpu.util) : (root.gpu !== null ? "Sleeping" : "Unavailable")
             detailText: root.gpuAwake ? (root.temperature(root.gpu.temp) + "  ·  " + root.gb(root.gpu.memUsed) + " / " + root.gb(root.gpu.memTotal) + " GB VRAM") : "NVIDIA discrete GPU"
             fraction: root.gpuAwake ? (root.gpu.util || 0) / 100 : 0
@@ -177,7 +182,7 @@ ColumnLayout {
         SysMonMetricCard {
             Layout.fillWidth: true
             label: "STORAGE · HOME"
-            iconName: "folder"
+            iconName: "pixel-folder"
             valueText: root.gb(root.stats.diskUsed) + " / " + root.gb(root.stats.diskTotal) + " GB"
             detailText: root.pct((root.stats.diskUsed || 0) / Math.max(1, root.stats.diskTotal || 1) * 100) + " used"
             fraction: (root.stats.diskUsed || 0) / Math.max(1, root.stats.diskTotal || 1)
@@ -185,80 +190,134 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
+    Item {
         Layout.fillWidth: true
-        implicitHeight: 48
-        radius: Constants.sizeMd
-        color: Theme.bgSecondary
-        border.width: 1
-        border.color: Theme.border
+        Layout.fillHeight: false
+        implicitHeight: 53
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 10
-            spacing: 8
+        Rectangle {
+            x: 0
+            y: 3
+            width: parent.width
+            height: Math.max(0, parent.height - 3)
+            radius: Tokens.radiusMd
+            color: Tokens.hardShadowColor
+        }
 
-            SvgIcon { icon: "download"; iconSize: 14; iconColor: Theme.accent }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                ThemedText { text: "DOWNLOAD"; customSize: 8; color: Theme.muted; font.bold: true }
-                ThemedText { text: root.rate(root.stats.rx); customSize: 11; font.bold: true }
+        Rectangle {
+            x: 0
+            y: 0
+            width: parent.width
+            height: Math.max(0, parent.height - 3)
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+
+                SvgIcon { icon: "pixel-download"; iconSize: 14; iconColor: Tokens.accent; flat: true }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    ThemedText { text: "DOWNLOAD"; customSize: 8; color: Tokens.textMuted; font.bold: true }
+                    ThemedText { text: root.rate(root.stats.rx); customSize: 11; font.bold: true; color: Tokens.textPrimary }
+                }
+                Rectangle { width: Tokens.outlineWidth; Layout.fillHeight: true; color: Tokens.outlineSubtle }
+                SvgIcon { icon: "pixel-upload"; iconSize: 14; iconColor: Tokens.accent; flat: true }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    ThemedText { text: "UPLOAD"; customSize: 8; color: Tokens.textMuted; font.bold: true }
+                    ThemedText { text: root.rate(root.stats.tx); customSize: 11; font.bold: true; color: Tokens.textPrimary }
+                }
             }
-            Rectangle { width: 1; Layout.fillHeight: true; color: Theme.border }
-            SvgIcon { icon: "chevron-up"; iconSize: 14; iconColor: Theme.accent }
+        }
+    }
+
+    Item {
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        implicitHeight: procCardCol.implicitHeight + 16 + Tokens.buttonShadowOffset
+
+        Rectangle {
+            x: 0
+            y: Tokens.buttonShadowOffset
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.hardShadowColor
+        }
+
+        Rectangle {
+            x: 0
+            y: 0
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
+
             ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                ThemedText { text: "UPLOAD"; customSize: 8; color: Theme.muted; font.bold: true }
-                ThemedText { text: root.rate(root.stats.tx); customSize: 11; font.bold: true }
+                id: procCardCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    ThemedText { text: "TOP PROCESSES"; customSize: 9; color: Tokens.textMuted; font.bold: true; Layout.fillWidth: true }
+                    ThemedText { text: "CPU"; customSize: 8; color: Tokens.textMuted; font.bold: true; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 42 }
+                    ThemedText { text: "RAM"; customSize: 8; color: Tokens.textMuted; font.bold: true; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 42 }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    Repeater {
+                        model: root.processes.slice(0, 4)
+                        delegate: SysMonProcessRow {
+                            required property var modelData
+                            processName: modelData.name || "Unknown"
+                            pidText: String(modelData.pid || "")
+                            cpuText: Number(modelData.cpu || 0).toFixed(1) + "%"
+                            memoryText: Number(modelData.mem || 0).toFixed(1) + "%"
+                        }
+                    }
+
+                    ThemedText {
+                        visible: root.processes.length === 0
+                        Layout.fillWidth: true
+                        text: "Process details unavailable"
+                        customSize: 9
+                        color: Tokens.textMuted
+                    }
+                }
             }
         }
     }
 
     RowLayout {
         Layout.fillWidth: true
-        ThemedText { text: "TOP PROCESSES"; customSize: 9; color: Theme.muted; font.bold: true; Layout.fillWidth: true }
-        ThemedText { text: "CPU"; customSize: 8; color: Theme.muted; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 42 }
-        ThemedText { text: "RAM"; customSize: 8; color: Theme.muted; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 42 }
-    }
-
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 2
-
-        Repeater {
-            model: root.processes.slice(0, 4)
-            delegate: SysMonProcessRow {
-                required property var modelData
-                processName: modelData.name || "Unknown"
-                pidText: String(modelData.pid || "")
-                cpuText: Number(modelData.cpu || 0).toFixed(1) + "%"
-                memoryText: Number(modelData.mem || 0).toFixed(1) + "%"
-            }
-        }
-
-        ThemedText {
-            visible: root.processes.length === 0
-            Layout.fillWidth: true
-            text: "Process details unavailable"
-            customSize: 9
-            color: Theme.muted
-        }
-    }
-
-    RowLayout {
-        Layout.fillWidth: true
+        Layout.fillHeight: false
         ThemedText {
             Layout.fillWidth: true
             text: "SWAP  " + root.gb(root.stats.swapUsed) + " / " + root.gb(root.stats.swapTotal) + " GB"
             customSize: 9
-            color: Theme.muted
+            color: Tokens.textMuted
         }
         ThemedText {
             text: "Updates every 0.5 s"
             customSize: 8
-            color: Theme.muted
+            color: Tokens.textMuted
         }
     }
 }

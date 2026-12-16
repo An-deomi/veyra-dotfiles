@@ -30,6 +30,11 @@ mkdir -p "$TARGET_DIR" "$CONF_DIR"
 install -m 0644 "$SCRIPT_DIR/metadata.desktop" "$TARGET_DIR/metadata.desktop"
 install -m 0644 "$SCRIPT_DIR/theme.conf" "$TARGET_DIR/theme.conf"
 install -m 0644 "$SCRIPT_DIR/Main.qml" "$TARGET_DIR/Main.qml"
+install -d -m 0755 "$TARGET_DIR/assets"
+rm -f "$TARGET_DIR/assets/"*.svg
+if compgen -G "$SCRIPT_DIR/assets/*.svg" >/dev/null; then
+    install -m 0644 "$SCRIPT_DIR/assets/"*.svg "$TARGET_DIR/assets/"
+fi
 if [[ -f "$SCRIPT_DIR/background.jpg" ]]; then
     install -m 0644 "$SCRIPT_DIR/background.jpg" "$TARGET_DIR/background.jpg"
 else

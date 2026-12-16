@@ -7,24 +7,43 @@ import qs.Core.Services
 
 // Shared capsule for every OSD event routed through IslandEventService
 // (volume, microphone, brightness, media, recording, workspace).
-//
-// The toast is content, not a second surface: it draws directly on the island
-// pill instead of nesting another card inside it. Layout is one compact row —
-// flat icon, muted title, bright tabular value — with a thin accent progress
-// line along the bottom. The pill is sized from the toast's implicit width, so
-// short events (Workspace 2) stay narrow while media titles are capped instead
-// of stretching the island across the screen.
 Item {
     id: root
 
     readonly property bool isAttention: IslandEventService.eventType === "recording"
-    readonly property color highlight: root.isAttention ? Chrome.attention : Theme.accent
+    readonly property color highlight: root.isAttention ? Tokens.danger : Tokens.accent
     readonly property bool hasPercent: IslandEventService.eventPercent >= 0
+    readonly property string resolvedIcon: {
+        const raw = String(IslandEventService.eventIcon || "");
+        const map = {
+            "volume": "pixel-volume",
+            "volume-off": "pixel-volume-off",
+            "sun": "pixel-sun",
+            "microphone": "pixel-mic",
+            "microphone-off": "pixel-mic-off",
+            "bell": "pixel-bell",
+            "bell-off": "pixel-bell-off",
+            "record-icon": "pixel-video",
+            "clock": "pixel-timer",
+            "music": "pixel-music",
+            "sparkles": "pixel-sparkles",
+            "workspace": "pixel-window",
+            "wifi": "pixel-wifi",
+            "bluetooth": "pixel-bluetooth",
+            "keyboard": "pixel-keyboard",
+            "battery-low": "pixel-battery-medium",
+            "battery-charging": "pixel-battery-charging",
+            "charger-filled": "pixel-battery-shield",
+            "power-eco": "pixel-power-eco",
+            "power-balanced": "pixel-power-balanced",
+            "power-perf": "pixel-power-perf"
+        };
+        return map[raw] || raw;
+    }
+    readonly property bool isPixelIcon: resolvedIcon.startsWith("pixel-")
 
-    // Clamped content width: the row may not shrink below a readable minimum
-    // or grow past a sane maximum. The pill animates between these widths.
-    implicitWidth: Math.min(280, Math.max(132, eventRow.implicitWidth))
-    implicitHeight: Math.max(26, eventRow.implicitHeight + 10)
+    implicitWidth: Math.min(280, Math.max(136, eventRow.implicitWidth))
+    implicitHeight: root.hasPercent ? Math.max(36, eventRow.implicitHeight + 16) : Math.max(26, eventRow.implicitHeight + 10)
     height: parent ? parent.height : implicitHeight
     opacity: IslandEventService.eventActive ? 1 : 0
     scale: IslandEventService.eventActive ? 1 : 0.98
@@ -49,7 +68,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: root.hasPercent ? -2 : 0
+        anchors.verticalCenterOffset: root.hasPercent ? -5 : 0
         spacing: 7
 
         ClippingRectangle {
@@ -58,7 +77,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
-            radius: width / 2
+            radius: Tokens.radiusXs
             color: "transparent"
             visible: IslandEventService.eventType === "media" && toastArt.status === Image.Ready && (IslandEventService.eventArtUrl || "") !== ""
 
@@ -77,8 +96,9 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: Constants.sizeLg
             Layout.preferredHeight: Constants.sizeLg
-            icon: IslandEventService.eventIcon
-            iconColor: root.isAttention ? Chrome.attention : Theme.fg
+            icon: root.resolvedIcon
+            crisp: root.isPixelIcon
+            iconColor: root.isAttention ? Tokens.danger : Tokens.accent
             iconSize: Constants.sizeLg
             flat: true
             visible: !toastArtBox.visible
@@ -90,8 +110,8 @@ Item {
             Layout.preferredWidth: Math.min(implicitWidth, 96)
             text: IslandEventService.eventTitle
             customSize: 11
-            font.weight: Font.DemiBold
-            color: Theme.muted
+            font.weight: Font.Bold
+            color: Tokens.textMuted
             elide: Text.ElideRight
             maximumLineCount: 1
             visible: text !== ""
@@ -103,29 +123,28 @@ Item {
             horizontalAlignment: Text.AlignRight
             text: IslandEventService.eventValue
             customSize: 12
-            font.weight: Font.DemiBold
+            font.weight: Font.Bold
             font.features: ({ "tnum": 1 })
-            color: Theme.fg
+            color: Tokens.textPrimary
             elide: Text.ElideRight
             maximumLineCount: 1
             visible: text !== ""
         }
     }
 
-    // Sits just above the pill's bottom edge, inset enough to clear the
-    // capsule radius so the line never pokes past the rounded corner.
+    // Chunky Neo-Cartoon OSD Progress Bar
     Rectangle {
         id: track
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        anchors.bottomMargin: Constants.size3Xs
-        height: Constants.size3Xs
-        radius: height / 2
-        color: Theme.border
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        anchors.bottomMargin: 3
+        height: 8
+        radius: 4
+        color: Tokens.surface1
         visible: root.hasPercent
 
         Rectangle {
@@ -142,6 +161,15 @@ Item {
                     easing.type: Easing.OutCubic
                 }
             }
+        }
+
+        Rectangle {
+            z: 2
+            anchors.fill: parent
+            radius: parent.radius
+            color: "transparent"
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
         }
     }
 }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Rocket nose cone & body -->
+  <rect x="11" y="2" width="2" height="2"/>
+  <rect x="9" y="4" width="6" height="2"/>
+  <rect x="8" y="6" width="8" height="9"/>
+  <!-- Left and right fins -->
+  <rect x="5" y="11" width="3" height="4"/>
+  <rect x="4" y="13" width="2" height="4"/>
+  <rect x="16" y="11" width="3" height="4"/>
+  <rect x="18" y="13" width="2" height="4"/>
+  <!-- Nozzle & exhaust -->
+  <rect x="9" y="15" width="6" height="2"/>
+  <rect x="10" y="18" width="4" height="2"/>
+  <rect x="11" y="20" width="2" height="2"/>
+</svg>

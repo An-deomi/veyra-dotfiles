@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Display frame -->
+  <rect x="2" y="3" width="20" height="2"/>
+  <rect x="2" y="5" width="2" height="10"/>
+  <rect x="20" y="5" width="2" height="10"/>
+  <rect x="2" y="15" width="20" height="2"/>
+  <!-- Screen highlight corners -->
+  <rect x="6" y="7" width="4" height="2"/>
+  <rect x="6" y="9" width="2" height="2"/>
+  <!-- Stand neck and base -->
+  <rect x="10" y="17" width="4" height="2"/>
+  <rect x="7" y="19" width="10" height="2"/>
+</svg>

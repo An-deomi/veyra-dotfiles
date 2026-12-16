@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Shackle -->
+  <rect x="8" y="2" width="8" height="2"/>
+  <rect x="6" y="4" width="2" height="6"/>
+  <rect x="16" y="4" width="2" height="6"/>
+  <!-- Lock body -->
+  <rect x="4" y="10" width="16" height="2"/>
+  <rect x="4" y="12" width="6" height="6"/>
+  <rect x="14" y="12" width="6" height="6"/>
+  <rect x="10" y="12" width="4" height="2"/>
+  <rect x="4" y="18" width="16" height="4"/>
+  <!-- Keyhole stem -->
+  <rect x="11" y="16" width="2" height="2"/>
+</svg>

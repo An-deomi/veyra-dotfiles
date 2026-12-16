@@ -54,7 +54,7 @@ Rectangle {
     }
 
     signal tabClicked(int index)
-    signal settingClicked(int page, string label, string group)
+    signal settingClicked(int page, string label, string group, string subTab)
 
     function focusSearch() {
         searchBar.textField.forceActiveFocus();
@@ -140,13 +140,14 @@ Rectangle {
     Layout.minimumWidth: 220
     Layout.maximumWidth: 248
     Layout.fillHeight: true
-    color: Theme.bgSecondary
+    color: Tokens.surface0
 
-    Divider {
+    Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        vertical: true
+        width: Tokens.outlineWidth
+        color: Tokens.outlineSubtle
     }
 
     ColumnLayout {
@@ -165,10 +166,10 @@ Rectangle {
             ThemedText {
                 text: "VEYRA SETTINGS"
                 customSize: Constants.sizeXs
-                font.weight: Font.DemiBold
+                font.weight: Font.Bold
                 font.letterSpacing: 0.9
-                color: Theme.muted
-                opacity: 0.78
+                color: Tokens.textMuted
+                opacity: 0.85
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -181,7 +182,7 @@ Rectangle {
                     text: sidebarRoot.searching ? "Search" : (sidebarRoot.activeSection ? sidebarRoot.activeSection.label : "")
                     customSize: Constants.sizeLg + 1
                     font.weight: Font.Bold
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -189,22 +190,23 @@ Rectangle {
                 Rectangle {
                     implicitHeight: 20
                     implicitWidth: Math.max(24, cntLbl.implicitWidth + 12)
-                    radius: height / 2
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    radius: Tokens.radiusSm
+                    color: Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
                         id: cntLbl
+
                         anchors.centerIn: parent
                         text: String(sidebarRoot.searching
                             ? (sidebarRoot.globalPageMatches.length + sidebarRoot.settingMatches.length)
                             : ((sidebarRoot.activeSection && sidebarRoot.activeSection.items) ? sidebarRoot.activeSection.items.length : 0))
                         customSize: Constants.sizeXs
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Bold
                         font.features: ({ "tnum": 1 })
-                        color: Theme.muted
+                        color: Tokens.textMuted
                     }
                 }
             }
@@ -218,8 +220,9 @@ Rectangle {
             Layout.rightMargin: Constants.sizeSm + 2
             Layout.bottomMargin: Constants.sizeSm
             preferredHeight: 36
-            backgroundColor: Theme.bgTertiary
-            backgroundRadius: Chrome.radiusMd
+            backgroundRadius: Tokens.radiusMd
+            searchIcon: "pixel-search"
+            crispIcon: true
             autoFocus: false
             customSize: Constants.sizeXs + 2
             placeholderText: "Search…  Ctrl+K"
@@ -232,10 +235,13 @@ Rectangle {
             }
         }
 
-        Divider {
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: Tokens.outlineWidth
             Layout.leftMargin: Constants.sizeMd
             Layout.rightMargin: Constants.sizeMd
-            opacity: 0.6
+            color: Tokens.outlineSubtle
         }
 
         Flickable {
@@ -251,7 +257,7 @@ Rectangle {
                 id: navCol
 
                 width: navFlickable.width
-                spacing: Constants.size2Xs
+                spacing: Constants.sizeXs
 
                 Item {
                     Layout.preferredHeight: Constants.sizeXs
@@ -261,7 +267,7 @@ Rectangle {
                 Repeater {
                     model: !sidebarRoot.searching && sidebarRoot.activeSection ? sidebarRoot.activeSection.items : []
 
-                    delegate: Rectangle {
+                    delegate: Item {
                         id: pageCard
 
                         required property var modelData
@@ -272,117 +278,153 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.leftMargin: Constants.sizeSm
                         Layout.rightMargin: Constants.sizeSm
-                        implicitHeight: Math.max(54, cardRow.implicitHeight + 16)
-                        radius: Chrome.radiusMd
-                        scale: cardTap.pressed ? 0.985 : 1
-                        color: isActive ? Chrome.accentTint : (cardHover.hovered ? Theme.bgTertiary : "transparent")
-                        border.width: Chrome.borderWidth
-                        border.color: isActive ? Chrome.accentTintStrong : (cardHover.hovered ? Chrome.borderColor : "transparent")
-
-                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                        Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
-                        Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
+                        implicitHeight: Math.max(54, cardRow.implicitHeight + 16) + Tokens.buttonShadowOffset
 
                         Rectangle {
-                            anchors.left: parent.left
-                            anchors.leftMargin: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 3
-                            height: pageCard.isActive ? 22 : 0
-                            radius: 2
-                            color: Theme.accent
-                            opacity: pageCard.isActive ? 1 : 0
-
-                            Behavior on height { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
-                            Behavior on opacity { NumberAnimation { duration: Constants.animFast } }
+                            z: 0
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
                         }
 
-                        RowLayout {
-                            id: cardRow
+                        Rectangle {
+                            z: 1
+                            x: 0
+                            y: cardMouse.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: pageCard.isActive
+                                ? Tokens.surfaceAccentWarm
+                                : (cardMouse.containsMouse ? Tokens.surface2 : Tokens.surface1)
+                            border.width: Tokens.outlineWidth
+                            border.color: pageCard.isActive
+                                ? Tokens.outlineActive
+                                : (cardMouse.containsMouse ? Tokens.outlineStrong : Tokens.outlineSubtle)
 
-                            anchors.fill: parent
-                            anchors.leftMargin: Constants.sizeSm + 4
-                            anchors.rightMargin: Constants.sizeSm
-                            anchors.topMargin: 8
-                            anchors.bottomMargin: 8
-                            spacing: Constants.sizeSm
+                            Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
                             Rectangle {
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
-                                Layout.alignment: Qt.AlignVCenter
-                                radius: Chrome.radiusSm
-                                color: pageCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary
-                                border.width: Chrome.borderWidth
-                                border.color: pageCard.isActive ? Chrome.accentTintStrong : Chrome.borderColor
+                                anchors.left: parent.left
+                                anchors.leftMargin: 5
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 4
+                                height: pageCard.isActive ? 22 : 0
+                                radius: 2
+                                color: Tokens.accent
+                                opacity: pageCard.isActive ? 1 : 0
 
-                                SvgIcon {
-                                    anchors.centerIn: parent
-                                    icon: pageCard.modelData.icon
-                                    iconSize: 15
-                                    flat: true
-                                    iconColor: pageCard.isActive ? Theme.accent : (cardHover.hovered ? Theme.fg : Theme.muted)
-                                }
+                                Behavior on height { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
+                                Behavior on opacity { NumberAnimation { duration: Constants.animFast } }
                             }
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                Layout.alignment: Qt.AlignVCenter
-                                spacing: 1
+                            RowLayout {
+                                id: cardRow
 
-                                RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Constants.sizeSm + 5
+                                anchors.rightMargin: Constants.sizeSm
+                                anchors.topMargin: 8
+                                anchors.bottomMargin: 8
+                                spacing: Constants.sizeSm
+
+                                Rectangle {
+                                    Layout.preferredWidth: 30
+                                    Layout.preferredHeight: 30
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: Tokens.radiusSm
+                                    color: pageCard.isActive ? Tokens.accent : Tokens.surface2
+                                    border.width: Tokens.outlineWidth
+                                    border.color: pageCard.isActive ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                                    SvgIcon {
+                                        anchors.centerIn: parent
+                                        icon: pageCard.modelData.icon
+                                        crisp: icon.startsWith("pixel-")
+                                        iconSize: 15
+                                        flat: true
+                                        iconColor: pageCard.isActive
+                                            ? Tokens.surface0
+                                            : (cardMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
+                                    }
+                                }
+
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: Constants.size2Xs
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: 1
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: Constants.size2Xs
+
+                                        ThemedText {
+                                            text: pageCard.modelData.label
+                                            customSize: Constants.sizeSm
+                                            font.weight: pageCard.isActive ? Font.Bold : Font.DemiBold
+                                            color: pageCard.isActive
+                                                ? Tokens.textPrimary
+                                                : (cardMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+
+                                        Rectangle {
+                                            visible: pageCard.statusText !== ""
+                                            implicitHeight: 18
+                                            implicitWidth: Math.max(statusLbl.implicitWidth + 10, 20)
+                                            radius: Tokens.radiusSm
+                                            color: pageCard.isAttentionStatus
+                                                ? Tokens.dangerTint
+                                                : (pageCard.isActive ? Tokens.surfaceAccentStrong : Tokens.surface2)
+                                            border.width: 1
+                                            border.color: pageCard.isAttentionStatus
+                                                ? Tokens.danger
+                                                : (pageCard.isActive ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                            ThemedText {
+                                                id: statusLbl
+
+                                                anchors.centerIn: parent
+                                                text: pageCard.statusText
+                                                customSize: Constants.sizeXs
+                                                font.weight: (pageCard.isActive || pageCard.isAttentionStatus) ? Font.Bold : Font.DemiBold
+                                                font.features: ({ "tnum": 1 })
+                                                color: pageCard.isAttentionStatus
+                                                    ? Tokens.danger
+                                                    : (pageCard.isActive ? Tokens.accent : Tokens.textMuted)
+                                            }
+                                        }
+                                    }
 
                                     ThemedText {
-                                        text: pageCard.modelData.label
-                                        customSize: Constants.sizeSm
-                                        font.weight: pageCard.isActive ? Font.DemiBold : Font.Normal
-                                        color: pageCard.isActive ? Theme.fg : (cardHover.hovered ? Theme.fg : Theme.muted)
+                                        visible: (pageCard.modelData.blurb || "") !== ""
+                                        text: pageCard.modelData.blurb || ""
+                                        customSize: Constants.sizeXs
+                                        color: Tokens.textMuted
+                                        opacity: pageCard.isActive ? 0.92 : 0.8
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
-
-                                    Rectangle {
-                                        visible: pageCard.statusText !== ""
-                                        implicitHeight: 18
-                                        implicitWidth: Math.max(statusLbl.implicitWidth + 10, 20)
-                                        radius: height / 2
-                                        color: pageCard.isAttentionStatus
-                                            ? Chrome.attentionTint
-                                            : (pageCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary)
-                                        border.width: pageCard.isAttentionStatus ? Chrome.borderWidth : 0
-                                        border.color: Chrome.attention
-
-                                        ThemedText {
-                                            id: statusLbl
-                                            anchors.centerIn: parent
-                                            text: pageCard.statusText
-                                            customSize: Constants.sizeXs
-                                            font.weight: (pageCard.isActive || pageCard.isAttentionStatus) ? Font.DemiBold : Font.Normal
-                                            font.features: ({ "tnum": 1 })
-                                            color: pageCard.isAttentionStatus
-                                                ? Chrome.attention
-                                                : (pageCard.isActive ? Theme.accent : Theme.muted)
-                                        }
-                                    }
-                                }
-
-                                ThemedText {
-                                    visible: (pageCard.modelData.blurb || "") !== ""
-                                    text: pageCard.modelData.blurb || ""
-                                    customSize: Constants.sizeXs
-                                    color: Theme.muted
-                                    opacity: pageCard.isActive ? 0.9 : 0.78
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
                                 }
                             }
                         }
 
-                        HoverHandler { id: cardHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { id: cardTap; onTapped: sidebarRoot.tabClicked(pageCard.modelData.id) }
+                        MouseArea {
+                            id: cardMouse
+
+                            z: 2
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: sidebarRoot.tabClicked(pageCard.modelData.id)
+                        }
                     }
                 }
 
@@ -390,14 +432,14 @@ Rectangle {
                 ColumnLayout {
                     Layout.fillWidth: true
                     visible: sidebarRoot.searching && sidebarRoot.globalPageMatches.length > 0
-                    spacing: Constants.size2Xs
+                    spacing: Constants.sizeXs
 
                     ThemedText {
                         text: "PAGES"
                         customSize: Constants.sizeXs
                         font.weight: Font.Bold
                         font.letterSpacing: 0.8
-                        color: Theme.muted
+                        color: Tokens.textMuted
                         Layout.leftMargin: Constants.sizeMd
                         Layout.topMargin: Constants.sizeXs
                         Layout.bottomMargin: Constants.size3Xs
@@ -406,7 +448,7 @@ Rectangle {
                     Repeater {
                         model: sidebarRoot.globalPageMatches
 
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: matchPageCard
 
                             required property var modelData
@@ -415,67 +457,102 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.leftMargin: Constants.sizeSm
                             Layout.rightMargin: Constants.sizeSm
-                            implicitHeight: Math.max(50, matchRow.implicitHeight + 14)
-                            radius: Chrome.radiusMd
-                            scale: matchTap.pressed ? 0.985 : 1
-                            color: isActive ? Chrome.accentTint : (matchHover.hovered ? Theme.bgTertiary : "transparent")
-                            border.width: Chrome.borderWidth
-                            border.color: isActive ? Chrome.accentTintStrong : (matchHover.hovered ? Chrome.borderColor : "transparent")
+                            implicitHeight: Math.max(50, matchRow.implicitHeight + 14) + Tokens.buttonShadowOffset
 
-                            RowLayout {
-                                id: matchRow
+                            Rectangle {
+                                z: 0
+                                x: 0
+                                y: Tokens.buttonShadowOffset
+                                width: parent.width
+                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                radius: Tokens.radiusMd
+                                color: Tokens.hardShadowColor
+                            }
 
-                                anchors.fill: parent
-                                anchors.leftMargin: Constants.sizeSm + 2
-                                anchors.rightMargin: Constants.sizeSm
-                                anchors.topMargin: 7
-                                anchors.bottomMargin: 7
-                                spacing: Constants.sizeSm
+                            Rectangle {
+                                z: 1
+                                x: 0
+                                y: matchMouse.pressed ? Tokens.pressShiftY : 0
+                                width: parent.width
+                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                radius: Tokens.radiusMd
+                                color: matchPageCard.isActive
+                                    ? Tokens.surfaceAccentWarm
+                                    : (matchMouse.containsMouse ? Tokens.surface2 : Tokens.surface1)
+                                border.width: Tokens.outlineWidth
+                                border.color: matchPageCard.isActive
+                                    ? Tokens.outlineActive
+                                    : (matchMouse.containsMouse ? Tokens.outlineStrong : Tokens.outlineSubtle)
 
-                                Rectangle {
-                                    Layout.preferredWidth: 28
-                                    Layout.preferredHeight: 28
-                                    Layout.alignment: Qt.AlignVCenter
-                                    radius: Chrome.radiusSm
-                                    color: matchPageCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary
-                                    border.width: Chrome.borderWidth
-                                    border.color: matchPageCard.isActive ? Chrome.accentTintStrong : Chrome.borderColor
+                                Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
-                                    SvgIcon {
-                                        anchors.centerIn: parent
-                                        icon: matchPageCard.modelData.icon
-                                        iconSize: 14
-                                        flat: true
-                                        iconColor: matchPageCard.isActive ? Theme.accent : (matchHover.hovered ? Theme.fg : Theme.muted)
+                                RowLayout {
+                                    id: matchRow
+
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Constants.sizeSm + 2
+                                    anchors.rightMargin: Constants.sizeSm
+                                    anchors.topMargin: 7
+                                    anchors.bottomMargin: 7
+                                    spacing: Constants.sizeSm
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        Layout.alignment: Qt.AlignVCenter
+                                        radius: Tokens.radiusSm
+                                        color: matchPageCard.isActive ? Tokens.accent : Tokens.surface2
+                                        border.width: Tokens.outlineWidth
+                                        border.color: matchPageCard.isActive ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                                        SvgIcon {
+                                            anchors.centerIn: parent
+                                            icon: matchPageCard.modelData.icon
+                                            crisp: icon.startsWith("pixel-")
+                                            iconSize: 14
+                                            flat: true
+                                            iconColor: matchPageCard.isActive
+                                                ? Tokens.surface0
+                                                : (matchMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
+                                        }
                                     }
-                                }
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    spacing: 1
-
-                                    ThemedText {
-                                        text: matchPageCard.modelData.label
-                                        customSize: Constants.sizeSm
-                                        font.weight: Font.DemiBold
-                                        color: matchPageCard.isActive ? Theme.fg : (matchHover.hovered ? Theme.fg : Theme.muted)
-                                        elide: Text.ElideRight
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                    }
+                                        Layout.minimumWidth: 0
+                                        spacing: 1
 
-                                    ThemedText {
-                                        text: matchPageCard.modelData.sectionLabel
-                                        customSize: Constants.sizeXs
-                                        color: Theme.muted
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
+                                        ThemedText {
+                                            text: matchPageCard.modelData.label
+                                            customSize: Constants.sizeSm
+                                            font.weight: Font.Bold
+                                            color: matchPageCard.isActive || matchMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+
+                                        ThemedText {
+                                            text: matchPageCard.modelData.sectionLabel
+                                            customSize: Constants.sizeXs
+                                            color: Tokens.textMuted
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
                                     }
                                 }
                             }
 
-                            HoverHandler { id: matchHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: matchTap; onTapped: sidebarRoot.tabClicked(matchPageCard.modelData.id) }
+                            MouseArea {
+                                id: matchMouse
+
+                                z: 2
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: sidebarRoot.tabClicked(matchPageCard.modelData.id)
+                            }
                         }
                     }
                 }
@@ -484,14 +561,14 @@ Rectangle {
                 ColumnLayout {
                     Layout.fillWidth: true
                     visible: sidebarRoot.searching && sidebarRoot.settingMatches.length > 0
-                    spacing: Constants.size2Xs
+                    spacing: Constants.sizeXs
 
                     ThemedText {
                         text: "CONTROLS"
                         customSize: Constants.sizeXs
                         font.weight: Font.Bold
                         font.letterSpacing: 0.8
-                        color: Theme.muted
+                        color: Tokens.textMuted
                         Layout.leftMargin: Constants.sizeMd
                         Layout.topMargin: Constants.sizeSm
                         Layout.bottomMargin: Constants.size3Xs
@@ -500,7 +577,7 @@ Rectangle {
                     Repeater {
                         model: sidebarRoot.settingMatches
 
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: controlCard
 
                             required property var modelData
@@ -508,125 +585,175 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.leftMargin: Constants.sizeSm
                             Layout.rightMargin: Constants.sizeSm
-                            implicitHeight: Math.max(48, ctrlRow.implicitHeight + 14)
-                            radius: Chrome.radiusMd
-                            scale: ctrlTap.pressed ? 0.985 : 1
-                            color: ctrlHover.hovered ? Theme.bgTertiary : "transparent"
-                            border.width: Chrome.borderWidth
-                            border.color: ctrlHover.hovered ? Chrome.borderColor : "transparent"
+                            implicitHeight: Math.max(48, ctrlRow.implicitHeight + 14) + Tokens.buttonShadowOffset
 
-                            RowLayout {
-                                id: ctrlRow
+                            Rectangle {
+                                z: 0
+                                x: 0
+                                y: Tokens.buttonShadowOffset
+                                width: parent.width
+                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                radius: Tokens.radiusMd
+                                color: Tokens.hardShadowColor
+                            }
 
-                                anchors.fill: parent
-                                anchors.leftMargin: Constants.sizeSm + 2
-                                anchors.rightMargin: Constants.sizeSm
-                                anchors.topMargin: 7
-                                anchors.bottomMargin: 7
-                                spacing: Constants.sizeSm
+                            Rectangle {
+                                z: 1
+                                x: 0
+                                y: ctrlMouse.pressed ? Tokens.pressShiftY : 0
+                                width: parent.width
+                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                                radius: Tokens.radiusMd
+                                color: ctrlMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1
+                                border.width: Tokens.outlineWidth
+                                border.color: ctrlMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle
 
-                                Rectangle {
-                                    Layout.preferredWidth: 28
-                                    Layout.preferredHeight: 28
-                                    Layout.alignment: Qt.AlignVCenter
-                                    radius: Chrome.radiusSm
-                                    color: Theme.bgTertiary
-                                    border.width: Chrome.borderWidth
-                                    border.color: Chrome.borderColor
+                                Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
-                                    SvgIcon {
-                                        anchors.centerIn: parent
-                                        icon: "sliders"
-                                        iconSize: 13
-                                        flat: true
-                                        iconColor: ctrlHover.hovered ? Theme.accent : Theme.muted
+                                RowLayout {
+                                    id: ctrlRow
+
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Constants.sizeSm + 2
+                                    anchors.rightMargin: Constants.sizeSm
+                                    anchors.topMargin: 7
+                                    anchors.bottomMargin: 7
+                                    spacing: Constants.sizeSm
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        Layout.alignment: Qt.AlignVCenter
+                                        radius: Tokens.radiusSm
+                                        color: Tokens.surface2
+                                        border.width: Tokens.outlineWidth
+                                        border.color: ctrlMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                                        SvgIcon {
+                                            anchors.centerIn: parent
+                                            icon: "pixel-sliders"
+                                            crisp: true
+                                            iconSize: 13
+                                            flat: true
+                                            iconColor: ctrlMouse.containsMouse ? Tokens.accent : Tokens.textMuted
+                                        }
                                     }
-                                }
 
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    spacing: 1
-
-                                    ThemedText {
-                                        text: controlCard.modelData.label
-                                        customSize: Constants.sizeSm
-                                        font.weight: Font.DemiBold
-                                        color: ctrlHover.hovered ? Theme.fg : Theme.muted
-                                        elide: Text.ElideRight
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                    }
+                                        Layout.minimumWidth: 0
+                                        spacing: 1
 
-                                    ThemedText {
-                                        text: controlCard.modelData.pageTitle + (controlCard.modelData.group ? " · " + controlCard.modelData.group : "")
-                                        customSize: Constants.sizeXs
-                                        color: Theme.muted
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
+                                        ThemedText {
+                                            text: controlCard.modelData.label
+                                            customSize: Constants.sizeSm
+                                            font.weight: Font.Bold
+                                            color: ctrlMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+
+                                        ThemedText {
+                                            text: controlCard.modelData.pageTitle + (controlCard.modelData.group ? " · " + controlCard.modelData.group : "")
+                                            customSize: Constants.sizeXs
+                                            color: Tokens.textMuted
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
                                     }
                                 }
                             }
 
-                            HoverHandler { id: ctrlHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                id: ctrlTap
-                                onTapped: sidebarRoot.settingClicked(controlCard.modelData.page, controlCard.modelData.label, controlCard.modelData.group || "")
+                            MouseArea {
+                                id: ctrlMouse
+
+                                z: 2
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: sidebarRoot.settingClicked(
+                                    controlCard.modelData.page,
+                                    controlCard.modelData.label,
+                                    controlCard.modelData.group || "",
+                                    controlCard.modelData.subTab || ""
+                                )
                             }
                         }
                     }
                 }
 
                 // Empty search state
-                Rectangle {
+                Item {
                     visible: sidebarRoot.searching && sidebarRoot.globalPageMatches.length === 0 && sidebarRoot.settingMatches.length === 0
                     Layout.fillWidth: true
                     Layout.margins: Constants.sizeMd
-                    implicitHeight: emptyCol.implicitHeight + Constants.sizeLg * 2
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    implicitHeight: emptyCol.implicitHeight + Constants.sizeLg * 2 + Tokens.buttonShadowOffset
 
-                    ColumnLayout {
-                        id: emptyCol
+                    Rectangle {
+                        z: 0
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: Tokens.hardShadowColor
+                    }
 
-                        anchors.centerIn: parent
-                        width: parent.width - Constants.sizeLg * 2
-                        spacing: Constants.sizeXs
+                    Rectangle {
+                        z: 1
+                        x: 0
+                        y: 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: Tokens.surface1
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineSubtle
 
-                        Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 34
-                            Layout.preferredHeight: 34
-                            radius: Chrome.radiusSm
-                            color: Theme.bgSecondary
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.borderColor
+                        ColumnLayout {
+                            id: emptyCol
 
-                            SvgIcon {
-                                anchors.centerIn: parent
-                                icon: "search"
-                                iconSize: 15
-                                flat: true
-                                iconColor: Theme.muted
+                            anchors.centerIn: parent
+                            width: parent.width - Constants.sizeLg * 2
+                            spacing: Constants.sizeXs
+
+                            Rectangle {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: 34
+                                Layout.preferredHeight: 34
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                SvgIcon {
+                                    anchors.centerIn: parent
+                                    icon: "pixel-search"
+                                    crisp: true
+                                    iconSize: 15
+                                    flat: true
+                                    iconColor: Tokens.accent
+                                }
                             }
-                        }
 
-                        ThemedText {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "No matching settings"
-                            customSize: Constants.sizeSm
-                            font.weight: Font.DemiBold
-                            color: Theme.fg
-                        }
+                            ThemedText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "No matching settings"
+                                customSize: Constants.sizeSm
+                                font.weight: Font.Bold
+                                color: Tokens.textPrimary
+                            }
 
-                        ThemedText {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "Try another keyword"
-                            customSize: Constants.sizeXs
-                            color: Theme.muted
+                            ThemedText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Try another keyword"
+                                customSize: Constants.sizeXs
+                                color: Tokens.textMuted
+                            }
                         }
                     }
                 }
@@ -643,43 +770,63 @@ Rectangle {
         }
 
         // Bottom pinned theme & shortcut footer
-        Rectangle {
+        Item {
             Layout.fillWidth: true
             Layout.margins: Constants.sizeSm
-            implicitHeight: 38
-            radius: Chrome.radiusMd
-            color: Theme.bgTertiary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            implicitHeight: 38 + Tokens.buttonShadowOffset
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Constants.sizeSm + 2
-                anchors.rightMargin: Constants.sizeSm + 2
-                spacing: Constants.sizeXs
+            Rectangle {
+                z: 0
+                x: 0
+                y: Tokens.buttonShadowOffset
+                width: parent.width
+                height: 38
+                radius: Tokens.radiusMd
+                color: Tokens.hardShadowColor
+            }
 
-                Rectangle {
-                    Layout.preferredWidth: 8
-                    Layout.preferredHeight: 8
-                    Layout.alignment: Qt.AlignVCenter
-                    radius: 4
-                    color: Theme.accent
-                }
+            Rectangle {
+                z: 1
+                x: 0
+                y: 0
+                width: parent.width
+                height: 38
+                radius: Tokens.radiusMd
+                color: Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
 
-                ThemedText {
-                    text: Theme.currentScheme || "Default"
-                    customSize: Constants.sizeXs
-                    font.weight: Font.DemiBold
-                    color: Theme.fg
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Constants.sizeSm + 2
+                    anchors.rightMargin: Constants.sizeSm + 2
+                    spacing: Constants.sizeXs
 
-                ThemedText {
-                    text: "Ctrl+Tab"
-                    customSize: Constants.sizeXs
-                    font.features: ({ "tnum": 1 })
-                    color: Theme.muted
+                    Rectangle {
+                        Layout.preferredWidth: 10
+                        Layout.preferredHeight: 10
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 5
+                        color: Theme.accent
+                        border.width: 1
+                        border.color: Tokens.outlineContrast
+                    }
+
+                    ThemedText {
+                        text: Theme.currentScheme || "Default"
+                        customSize: Constants.sizeXs
+                        font.weight: Font.Bold
+                        color: Tokens.textPrimary
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+
+                    ThemedText {
+                        text: "Ctrl+Tab"
+                        customSize: Constants.sizeXs
+                        font.features: ({ "tnum": 1 })
+                        color: Tokens.textMuted
+                    }
                 }
             }
         }

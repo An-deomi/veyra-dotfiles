@@ -17,6 +17,7 @@ Rectangle {
     property bool useOriginalColors: false
     property bool crisp: false
     property bool useShippedFallback: false
+    readonly property bool _effectiveCrisp: root.crisp || (typeof root.icon === "string" && root.icon.startsWith("pixel-"))
     readonly property int scaledIconSize: Math.round(iconSize * SettingsService.fontScale)
     readonly property int status: iconImage.status
 
@@ -66,8 +67,8 @@ Rectangle {
         sourceSize.width: root.scaledIconSize
         sourceSize.height: root.scaledIconSize
         fillMode: Image.PreserveAspectFit
-        smooth: !root.crisp
-        mipmap: !root.crisp
+        smooth: !root._effectiveCrisp
+        mipmap: !root._effectiveCrisp
         defaultColor: "transparent"
         color: root.useOriginalColors ? "transparent" : Qt.rgba(root.iconColor.r, root.iconColor.g, root.iconColor.b, 1)
         opacity: root.useOriginalColors ? 1.0 : root.iconColor.a

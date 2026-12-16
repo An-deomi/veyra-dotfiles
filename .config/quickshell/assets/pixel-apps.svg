@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Top-left tile -->
+  <rect x="3" y="3" width="8" height="8"/>
+  <!-- Top-right tile -->
+  <rect x="13" y="3" width="8" height="8"/>
+  <!-- Bottom-left tile -->
+  <rect x="3" y="13" width="8" height="8"/>
+  <!-- Bottom-right hollow tile -->
+  <rect x="13" y="13" width="8" height="2"/>
+  <rect x="13" y="19" width="8" height="2"/>
+  <rect x="13" y="15" width="2" height="4"/>
+  <rect x="19" y="15" width="2" height="4"/>
+</svg>

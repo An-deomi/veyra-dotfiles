@@ -10,7 +10,7 @@ AppContainer {
 
     pageTitle: "About System"
     pageDescription: "A quick overview of your system, hardware and Veyra session."
-    pageIcon: "info"
+    pageIcon: "pixel-info"
     property string osName: SystemStats.osName
     property string hostModel: SystemStats.hostModel
     property string kernel: SystemStats.kernel
@@ -30,10 +30,10 @@ AppContainer {
     Card {
         Layout.fillWidth: true
         contentPadding: Constants.sizeLg
-        cardRadius: Chrome.radiusXl
+        cardRadius: Tokens.radiusXl
         useBorder: true
-        backgroundColor: Theme.bgAccent
-        borderColor: Chrome.accentTintStrong
+        backgroundColor: Tokens.surfaceAccentWarm
+        borderColor: Tokens.outlineActive
 
         RowLayout {
             anchors.left: parent.left
@@ -53,7 +53,7 @@ AppContainer {
                     text: root.username + "@" + root.hostname
                     font.weight: Font.Bold
                     customSize: Constants.sizeLg + 2
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -61,7 +61,7 @@ AppContainer {
                 ThemedText {
                     text: root.osName + (root.hostModel !== "" ? (" · " + root.hostModel) : "")
                     customSize: Constants.sizeSm
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -76,17 +76,17 @@ AppContainer {
                     implicitWidth: wmLbl.implicitWidth + Constants.sizeSm * 2 + 2
                     implicitHeight: 24
                     radius: height / 2
-                    color: Chrome.accentTint
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.accentTintStrong
+                    color: Tokens.surfaceAccentStrong
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
 
                     ThemedText {
                         id: wmLbl
                         anchors.centerIn: parent
                         text: root.wm
                         customSize: Constants.sizeXs + 1
-                        font.weight: Font.DemiBold
-                        color: Theme.accent
+                        font.weight: Font.Bold
+                        color: Tokens.accent
                     }
                 }
 
@@ -95,111 +95,123 @@ AppContainer {
                     implicitWidth: kernLbl.implicitWidth + Constants.sizeSm * 2 + 2
                     implicitHeight: 24
                     radius: height / 2
-                    color: Theme.bgSecondary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    color: Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
 
                     ThemedText {
                         id: kernLbl
                         anchors.centerIn: parent
                         text: root.kernel
                         customSize: Constants.sizeXs + 1
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Bold
                         font.features: ({ "tnum": 1 })
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                     }
                 }
             }
         }
     }
 
-    AppGroup {
-        collapsible: true
-        title: "System Information"
-        icon: "info"
-        showBadge: true
-        badge: root.osName
+    SettingsBentoGrid {
+        id: sysGrid
 
-        InfoRow {
-            icon: "monitor"
-            label: "Host Model"
-            value: root.hostModel
-            visible: root.hostModel !== ""
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            collapsible: true
+            title: "System Information"
+            icon: "pixel-info"
+            showBadge: true
+            badge: root.osName
+
+            InfoRow {
+                icon: "pixel-monitor"
+                label: "Host Model"
+                value: root.hostModel
+                visible: root.hostModel !== ""
+            }
+
+            InfoRow {
+                icon: "pixel-layers"
+                label: "OS"
+                value: root.osName
+            }
+
+            InfoRow {
+                icon: "pixel-settings"
+                label: "Kernel"
+                value: root.kernel
+            }
+
+            InfoRow {
+                icon: "pixel-window"
+                label: "Desktop / WM"
+                value: root.wm
+            }
+
+            InfoRow {
+                icon: "pixel-terminal"
+                label: "Shell"
+                value: root.shell
+            }
+
+            InfoRow {
+                icon: "pixel-box"
+                label: "Packages"
+                value: root.packages
+            }
+
+            InfoRow {
+                icon: "pixel-monitor"
+                label: "Display"
+                value: root.display
+            }
         }
 
-        InfoRow {
-            icon: "layers"
-            label: "OS"
-            value: root.osName
-        }
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            collapsible: true
+            title: "Hardware Specifications"
+            icon: "pixel-cpu"
+            showBadge: true
+            badge: root.memTotal
 
-        InfoRow {
-            icon: "settings-icon"
-            label: "Kernel"
-            value: root.kernel
-        }
+            InfoRow {
+                icon: "pixel-cpu"
+                label: "Processor"
+                value: root.cpuModel
+            }
 
-        InfoRow {
-            icon: "window"
-            label: "Desktop / WM"
-            value: root.wm
-        }
+            InfoRow {
+                icon: "pixel-sliders"
+                label: "Cores & Threads"
+                value: root.cpuCores
+            }
 
-        InfoRow {
-            icon: "terminal"
-            label: "Shell"
-            value: root.shell
-        }
+            InfoRow {
+                icon: "pixel-layers"
+                label: "Installed Memory"
+                value: root.memTotal
+            }
 
-        InfoRow {
-            icon: "box"
-            label: "Packages"
-            value: root.packages
-        }
+            InfoRow {
+                icon: "pixel-folder"
+                label: "Storage (/)"
+                value: root.diskTotal
+            }
 
-        InfoRow {
-            icon: "monitor"
-            label: "Display"
-            value: root.display
-        }
-    }
-
-    AppGroup {
-        collapsible: true
-        title: "Hardware Specifications"
-        icon: "cpu"
-        showBadge: true
-        badge: root.memTotal
-
-        InfoRow {
-            icon: "cpu"
-            label: "Processor"
-            value: root.cpuModel
-        }
-
-        InfoRow {
-            icon: "sliders"
-            label: "Cores & Threads"
-            value: root.cpuCores
-        }
-
-        InfoRow {
-            icon: "layers"
-            label: "Installed Memory"
-            value: root.memTotal
-        }
-
-        InfoRow {
-            icon: "folder"
-            label: "Storage (/)"
-            value: root.diskTotal
-        }
-
-        InfoRow {
-            icon: "monitor-cog"
-            label: "Graphics"
-            value: root.gpuName
-            visible: root.gpuName !== "" && root.gpuName !== "None"
+            InfoRow {
+                icon: "pixel-monitor"
+                label: "Graphics"
+                value: root.gpuName
+                visible: root.gpuName !== "" && root.gpuName !== "None"
+            }
         }
     }
 }

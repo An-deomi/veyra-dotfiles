@@ -73,7 +73,7 @@ SettingRowTemplate {
         opacity: root.enabled ? 1 : 0.5
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         implicitWidth: root.computedComboWidth
-        implicitHeight: Constants.size3Xl
+        implicitHeight: Math.max(36, Constants.size3Xl)
 
         ToolTip.text: internalCombo.displayText
         ToolTip.visible: internalCombo.hovered && !internalCombo.popup.visible && internalCombo.displayText !== ""
@@ -133,12 +133,21 @@ SettingRowTemplate {
 
         indicator: SvgIcon {
             x: internalCombo.width - width - 10
-            y: (internalCombo.height - height) / 2
+            y: Math.round((Math.max(0, internalCombo.height - 2) - height) / 2) + (internalCombo.down ? Tokens.pressShiftY : 0)
             flat: true
-            icon: "chevron-down"
+            icon: "pixel-chevron-down"
+            crisp: true
             iconSize: 13
-            iconColor: internalCombo.popup.visible ? Theme.accent : Theme.muted
+            iconColor: internalCombo.popup.visible ? Tokens.accent : Tokens.textMuted
             rotation: internalCombo.popup.visible ? 180 : 0
+
+            Behavior on y {
+                NumberAnimation {
+                    duration: Tokens.pressDuration
+                    easing.type: Easing.OutCubic
+                }
+
+            }
 
             Behavior on rotation {
                 NumberAnimation {
@@ -161,7 +170,19 @@ SettingRowTemplate {
             anchors.fill: parent
             anchors.leftMargin: 10
             anchors.rightMargin: 30
+            anchors.bottomMargin: 2
             spacing: Constants.sizeXs
+
+            transform: Translate {
+                y: internalCombo.down ? Tokens.pressShiftY : 0
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Tokens.pressDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
 
             ThemedText {
                 Layout.fillWidth: true
@@ -179,7 +200,7 @@ SettingRowTemplate {
                 }
                 font.weight: Font.DemiBold
                 customSize: root.customSize
-                color: internalCombo.popup.visible ? Theme.accent : Theme.fg
+                color: internalCombo.popup.visible ? Tokens.accent : Tokens.textPrimary
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
 
@@ -194,36 +215,61 @@ SettingRowTemplate {
 
         }
 
-        background: Rectangle {
-            color: internalCombo.down || internalCombo.popup.visible
-                ? Chrome.accentTintStrong
-                : (internalCombo.hovered ? Chrome.accentTint : Theme.bgTertiary)
-            radius: Chrome.radiusMd
-            border.width: Chrome.borderWidth
-            border.color: internalCombo.popup.visible || internalCombo.hovered
-                ? Chrome.accentTintStrong
-                : Chrome.borderColor
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Constants.animFast
-                }
-
+        background: Item {
+            // Hard-offset Neo-Cartoon shadow (contained within ComboBox height)
+            Rectangle {
+                visible: root.enabled
+                x: 0
+                y: 2
+                width: parent.width
+                height: Math.max(0, parent.height - 2)
+                radius: Tokens.radiusMd
+                color: Tokens.hardShadowColor
             }
 
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: Constants.animFast
+            Rectangle {
+                x: 0
+                y: internalCombo.down ? Tokens.pressShiftY : 0
+                width: parent.width
+                height: Math.max(0, parent.height - 2)
+                color: internalCombo.down || internalCombo.popup.visible
+                    ? Tokens.surfaceAccentWarm
+                    : (internalCombo.hovered ? Tokens.surface2 : Tokens.surface1)
+                radius: Tokens.radiusMd
+                border.width: Tokens.outlineWidth
+                border.color: internalCombo.popup.visible
+                    ? Tokens.outlineActive
+                    : (internalCombo.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: Tokens.pressDuration
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Constants.animFast
+                    }
+                }
+
+                Behavior on border.color {
+                    ColorAnimation {
+                        duration: Constants.animFast
+                    }
+                }
             }
 
         }
 
         popup: Popup {
             width: internalCombo.width
-            implicitHeight: Math.min(contentItem.implicitHeight + (padding * 2), 200)
-            padding: Constants.sizeXs
+            implicitHeight: Math.min(contentItem.implicitHeight + topPadding + bottomPadding, 204)
+            topPadding: Constants.sizeXs
+            leftPadding: Constants.sizeXs
+            rightPadding: Constants.sizeXs + 4
+            bottomPadding: Constants.sizeXs + 4
             onAboutToShow: {
                 if (root.searchable) {
                     popupSearchInput.text = "";
@@ -282,14 +328,9 @@ SettingRowTemplate {
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: Constants.size3Xl
-                    leftPadding: Constants.sizeSm
-                    rightPadding: Constants.sizeSm
                     visible: root.searchable
                     placeholderText: "Search..."
-                    font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
-                    color: Theme.fg
-                    selectionColor: Theme.accent
-                    selectedTextColor: Theme.bg
+                    customSize: Constants.sizeSm
                     onTextEdited: {
                         if (root.searchable) {
                             let query = text.toLowerCase();
@@ -325,12 +366,6 @@ SettingRowTemplate {
                         }
                         event.accepted = true;
                     }
-
-                    background: Rectangle {
-                        color: Theme.bgSecondary
-                        radius: Constants.sizeXs
-                    }
-
                 }
 
                 ListView {
@@ -360,11 +395,25 @@ SettingRowTemplate {
 
             }
 
-            background: Rectangle {
-                color: Theme.bg
-                border.width: 1
-                border.color: Theme.border
-                radius: Constants.sizeSm
+            background: Item {
+                Rectangle {
+                    x: Tokens.cardShadowOffset
+                    y: Tokens.cardShadowOffset
+                    width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.rightMargin: Tokens.cardShadowOffset
+                    anchors.bottomMargin: Tokens.cardShadowOffset
+                    color: Tokens.surface0
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineStrong
+                    radius: Tokens.radiusMd
+                }
             }
 
         }
@@ -381,8 +430,12 @@ SettingRowTemplate {
 
             background: Rectangle {
                 anchors.fill: parent
-                radius: Constants.sizeXs
-                color: popupListView.currentIndex === index || delegateItem.hovered || delegateItem.down ? Theme.bgSecondary : "transparent"
+                radius: Tokens.radiusSm
+                color: popupListView.currentIndex === index
+                    ? Tokens.surfaceAccentWarm
+                    : (delegateItem.hovered || delegateItem.down ? Tokens.surface2 : "transparent")
+                border.width: popupListView.currentIndex === index ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
 
                 Behavior on color {
                     ColorAnimation {

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Top loop -->
+  <rect x="4" y="5" width="14" height="2"/>
+  <rect x="3" y="7" width="2" height="5"/>
+  <rect x="17" y="3" width="2" height="2"/>
+  <rect x="19" y="5" width="2" height="2"/>
+  <rect x="17" y="7" width="2" height="2"/>
+  <!-- Bottom loop -->
+  <rect x="6" y="17" width="14" height="2"/>
+  <rect x="19" y="12" width="2" height="5"/>
+  <rect x="5" y="15" width="2" height="2"/>
+  <rect x="3" y="17" width="2" height="2"/>
+  <rect x="5" y="19" width="2" height="2"/>
+</svg>

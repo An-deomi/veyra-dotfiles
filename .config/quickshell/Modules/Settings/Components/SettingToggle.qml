@@ -28,49 +28,45 @@ SettingRowTemplate {
         Layout.alignment: Qt.AlignVCenter
         opacity: root.enabled ? 1 : 0.45
         onToggled: root.toggled(checked)
-        implicitWidth: 46
-        implicitHeight: 26
+        implicitWidth: 48
+        implicitHeight: 28
 
         HoverHandler {
             cursorShape: Qt.PointingHandCursor
         }
 
-        indicator: Rectangle {
-            implicitWidth: 46
-            implicitHeight: 26
-            radius: height / 2
-            color: settingSwitch.checked ? Theme.accent : Theme.bgTertiary
-            border.width: settingSwitch.activeFocus ? Chrome.focusRingWidth : (settingSwitch.checked ? 0 : Chrome.borderWidth)
-            border.color: settingSwitch.activeFocus ? Chrome.focusRingColor : (settingSwitch.hovered && !settingSwitch.checked ? Chrome.accentTintStrong : Chrome.borderColor)
+        indicator: Item {
+            implicitWidth: 48
+            implicitHeight: 28
 
+            // Hard-offset shadow
             Rectangle {
-                id: knob
+                x: 0
+                y: 2
+                width: parent.width
+                height: 26
+                radius: 13
+                color: Tokens.hardShadowColor
+            }
 
-                x: settingSwitch.checked ? parent.width - width - 3 : 3
-                y: (parent.height - height) / 2
-                width: settingSwitch.pressed ? 23 : 20
-                height: 20
-                radius: height / 2
-                color: settingSwitch.checked ? Theme.opaqueBg : (settingSwitch.hovered ? Theme.fg : Theme.muted)
-                scale: settingSwitch.pressed ? 0.94 : (settingSwitch.hovered ? 1.06 : 1)
+            // Chunky Neo-Cartoon switch track
+            Rectangle {
+                x: 0
+                y: settingSwitch.pressed ? 1 : 0
+                width: parent.width
+                height: 26
+                radius: 13
+                color: settingSwitch.checked ? Tokens.accent : Tokens.surface2
+                border.width: Tokens.outlineWidth
+                border.color: settingSwitch.activeFocus
+                    ? Tokens.outlineActive
+                    : (settingSwitch.checked
+                        ? Tokens.outlineContrast
+                        : (settingSwitch.hovered ? Tokens.outlineActive : Tokens.outlineStrong))
 
-                Behavior on width {
+                Behavior on y {
                     NumberAnimation {
-                        duration: Constants.animUltraFast
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Behavior on x {
-                    NumberAnimation {
-                        duration: Constants.animFast
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Constants.animFast
+                        duration: Tokens.pressDuration
                         easing.type: Easing.OutCubic
                     }
                 }
@@ -78,14 +74,41 @@ SettingRowTemplate {
                 Behavior on color {
                     ColorAnimation { duration: Constants.animFast }
                 }
-            }
 
-            Behavior on color {
-                ColorAnimation { duration: Constants.animFast }
-            }
+                Behavior on border.color {
+                    ColorAnimation { duration: Constants.animFast }
+                }
 
-            Behavior on border.color {
-                ColorAnimation { duration: Constants.animFast }
+                Rectangle {
+                    id: knob
+
+                    x: settingSwitch.checked ? parent.width - width - 4 : 4
+                    y: (parent.height - height) / 2
+                    width: settingSwitch.pressed ? 21 : 18
+                    height: 18
+                    radius: 9
+                    color: settingSwitch.checked ? Tokens.surface0 : Tokens.textPrimary
+                    border.width: 2
+                    border.color: Tokens.outlineContrast
+
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: Tokens.pressDuration
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Constants.animFast
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    Behavior on color {
+                        ColorAnimation { duration: Constants.animFast }
+                    }
+                }
             }
         }
     }

@@ -13,7 +13,7 @@ AppContainer {
 
     pageTitle: "Startup Applications"
     pageDescription: "Choose which desktop applications launch automatically when you sign in."
-    pageIcon: "rocket"
+    pageIcon: "pixel-rocket"
 
     property string listOutput: ""
     property string actionOutput: ""
@@ -115,7 +115,7 @@ AppContainer {
 
     AppGroup {
         title: "Login Applications"
-        icon: "rocket"
+        icon: "pixel-rocket"
         summary: root.enabledCount + " active · " + startupModel.count + " total"
         showBadge: true
         badge: startupModel.count + " entries"
@@ -128,7 +128,7 @@ AppContainer {
                 Layout.fillWidth: true
                 text: root.statusText
                 customSize: Constants.sizeXs + 1
-                color: Theme.muted
+                color: Tokens.textMuted
                 wrapMode: Text.WordWrap
             }
 
@@ -139,79 +139,102 @@ AppContainer {
             }
         }
 
-        Repeater {
-            model: startupModel
+        GridLayout {
+            visible: startupModel.count > 0
+            Layout.fillWidth: true
+            columns: width >= 700 ? 2 : 1
+            columnSpacing: Constants.sizeSm
+            rowSpacing: Constants.sizeSm
 
-            delegate: Item {
-                id: entryRoot
-                required property string appId
-                required property string appName
-                required property string appComment
-                required property string appExec
-                required property string appSource
-                required property bool appEnabled
+            Repeater {
+                model: startupModel
 
-                Layout.fillWidth: true
-                implicitHeight: 74
+                delegate: Item {
+                    id: entryRoot
+                    required property string appId
+                    required property string appName
+                    required property string appComment
+                    required property string appExec
+                    required property string appSource
+                    required property bool appEnabled
 
-                Card {
-                    anchors.fill: parent
-                    contentPadding: Constants.sizeMd
-                    cardRadius: Chrome.radiusMd
-                    useBorder: true
-                    borderColor: Chrome.borderColor
-                    backgroundColor: Theme.bgTertiary
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: 92
 
-                    RowLayout {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Constants.sizeMd
-
-                        Rectangle {
-                            Layout.preferredWidth: 40
-                            Layout.preferredHeight: 40
-                            Layout.alignment: Qt.AlignVCenter
-                            radius: Chrome.radiusSm
-                            color: Chrome.accentTint
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.accentTintStrong
-
-                            SvgIcon {
-                                anchors.centerIn: parent
-                                icon: "apps"
-                                iconSize: 18
-                                iconColor: Theme.accent
-                                flat: true
-                            }
-                        }
+                    Card {
+                        anchors.fill: parent
+                        contentPadding: 10
+                        cardRadius: Tokens.radiusMd
+                        useBorder: true
+                        borderColor: entryRoot.appEnabled ? Tokens.outlineActive : Tokens.outlineSubtle
+                        backgroundColor: entryRoot.appEnabled ? Tokens.surfaceAccentWarm : Tokens.surface1
 
                         ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 2
+                            anchors.fill: parent
+                            spacing: 6
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: Constants.sizeXs
+                                spacing: Constants.sizeSm
 
-                                ThemedText {
-                                    Layout.fillWidth: true
-                                    text: entryRoot.appName
-                                    customSize: Constants.sizeSm + 1
-                                    font.weight: Font.DemiBold
-                                    color: Theme.fg
-                                    elide: Text.ElideRight
+                                Rectangle {
+                                    Layout.preferredWidth: 34
+                                    Layout.preferredHeight: 34
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: Tokens.radiusSm
+                                    color: entryRoot.appEnabled ? Tokens.accent : Tokens.surface2
+                                    border.width: Tokens.outlineWidth
+                                    border.color: entryRoot.appEnabled ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                                    SvgIcon {
+                                        anchors.centerIn: parent
+                                        icon: "pixel-apps"
+                                        crisp: true
+                                        iconSize: 16
+                                        iconColor: entryRoot.appEnabled ? Tokens.surface0 : Tokens.textMuted
+                                        flat: true
+                                    }
                                 }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: 1
+
+                                    ThemedText {
+                                        Layout.fillWidth: true
+                                        text: entryRoot.appName
+                                        customSize: Constants.sizeSm
+                                        font.weight: Font.Bold
+                                        color: Tokens.textPrimary
+                                        elide: Text.ElideRight
+                                    }
+
+                                    ThemedText {
+                                        Layout.fillWidth: true
+                                        text: entryRoot.appComment || entryRoot.appExec || entryRoot.appId
+                                        customSize: Constants.sizeXs + 1
+                                        color: Tokens.textMuted
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
 
                                 Rectangle {
                                     implicitWidth: sourcePillLbl.implicitWidth + Constants.sizeSm * 2
                                     implicitHeight: 20
                                     radius: height / 2
-                                    color: Theme.bgSecondary
-                                    border.width: Chrome.borderWidth
-                                    border.color: Chrome.borderColor
+                                    color: Tokens.surface2
+                                    border.width: 1
+                                    border.color: Tokens.outlineSubtle
 
                                     ThemedText {
                                         id: sourcePillLbl
@@ -219,7 +242,7 @@ AppContainer {
                                         text: entryRoot.appSource === "system" ? "System"
                                             : (entryRoot.appSource === "override" ? "Override" : "User")
                                         customSize: Constants.sizeXs
-                                        color: Theme.muted
+                                        color: Tokens.textMuted
                                     }
                                 }
 
@@ -227,35 +250,31 @@ AppContainer {
                                     implicitWidth: statusPillLbl.implicitWidth + Constants.sizeSm * 2
                                     implicitHeight: 20
                                     radius: height / 2
-                                    color: entryRoot.appEnabled ? Chrome.accentTint : Theme.bgSecondary
-                                    border.width: Chrome.borderWidth
-                                    border.color: entryRoot.appEnabled ? Chrome.accentTintStrong : Chrome.borderColor
+                                    color: entryRoot.appEnabled ? Tokens.surfaceAccentStrong : Tokens.surface2
+                                    border.width: 1
+                                    border.color: entryRoot.appEnabled ? Tokens.outlineActive : Tokens.outlineSubtle
 
                                     ThemedText {
                                         id: statusPillLbl
                                         anchors.centerIn: parent
                                         text: entryRoot.appEnabled ? "Enabled" : "Disabled"
                                         customSize: Constants.sizeXs
-                                        font.weight: Font.DemiBold
-                                        color: entryRoot.appEnabled ? Theme.accent : Theme.muted
+                                        font.weight: Font.Bold
+                                        color: entryRoot.appEnabled ? Tokens.accent : Tokens.textMuted
                                     }
                                 }
-                            }
 
-                            ThemedText {
-                                Layout.fillWidth: true
-                                text: entryRoot.appComment || entryRoot.appExec || entryRoot.appId
-                                customSize: Constants.sizeXs + 1
-                                color: Theme.muted
-                                elide: Text.ElideRight
-                            }
-                        }
+                                Item { Layout.fillWidth: true }
 
-                        VeyraButton {
-                            Layout.alignment: Qt.AlignVCenter
-                            text: entryRoot.appEnabled ? "Disable" : "Enable"
-                            enabled: !root.busy
-                            onClicked: root.setEntryEnabled(entryRoot.appId, !entryRoot.appEnabled)
+                                VeyraButton {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitHeight: 28
+                                    variant: entryRoot.appEnabled ? "secondary" : "primary"
+                                    text: entryRoot.appEnabled ? "Disable" : "Enable"
+                                    enabled: !root.busy
+                                    onClicked: root.setEntryEnabled(entryRoot.appId, !entryRoot.appEnabled)
+                                }
+                            }
                         }
                     }
                 }
@@ -265,7 +284,8 @@ AppContainer {
         GhostEmptyState {
             Layout.fillWidth: true
             visible: startupModel.count === 0 && !listProcess.running
-            icon: "rocket"
+            crisp: true
+            icon: "pixel-rocket"
             text: "No startup applications"
             isAnimating: false
         }
@@ -273,7 +293,7 @@ AppContainer {
 
     AppGroup {
         title: "How this works"
-        icon: "info"
+        icon: "pixel-info"
         summary: "XDG Autostart"
 
         ThemedText {

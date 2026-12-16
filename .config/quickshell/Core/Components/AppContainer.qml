@@ -9,6 +9,8 @@ Item {
     id: root
 
     default property alias content: contentLayout.data
+    property alias stickyHeader: stickyHeaderSlot.data
+    property string activeSubTab: ""
     property string pageTitle: ""
     property string pageDescription: ""
     property string pageIcon: ""
@@ -18,6 +20,10 @@ Item {
     // pixels apart. The column stays centred and shrinks on narrow windows.
     property int maxContentWidth: 1080
 
+    function resetScroll() {
+        flickable.contentY = 0;
+    }
+
     // Fold or unfold every AppGroup on this page (headers call this).
     function setAllCollapsed(collapsed) {
         _setGroupsCollapsed(contentLayout, collapsed);
@@ -25,7 +31,7 @@ Item {
 
     function _setGroupsCollapsed(node, collapsed) {
         if (!node || !node.children)
-            return ;
+            return;
         for (let i = 0; i < node.children.length; i++) {
             let child = node.children[i];
             if (!child)
@@ -46,11 +52,15 @@ Item {
         let label = AppState.pendingSettingLabel;
         if (label === "")
             return false;
+        let subTab = AppState.pendingSettingSubTab;
+        if (subTab !== "" && root.activeSubTab !== "" && root.activeSubTab !== subTab)
+            root.activeSubTab = subTab;
         let target = root.findControl(label, AppState.pendingSettingGroup);
         if (!target)
             return false;
         AppState.pendingSettingLabel = "";
         AppState.pendingSettingGroup = "";
+        AppState.pendingSettingSubTab = "";
         root.revealControl(target);
         return true;
     }
@@ -73,7 +83,7 @@ Item {
 
     function collectControls(item, label, found) {
         if (!item || item === highlightRing)
-            return ;
+            return;
         if (item.label !== undefined && item.label === label)
             found.push(item);
         let kids = item.children || [];
@@ -82,9 +92,11 @@ Item {
     }
 
     function revealControl(target) {
-        // Open any folded group the row lives in.
+        // Switch any parent sub-tab and open any folded group the row lives in.
         let node = target.parent;
         while (node && node !== flickable.contentItem) {
+            if (node.subTabKey !== undefined && node.subTabKey !== "" && root.activeSubTab !== node.subTabKey)
+                root.activeSubTab = node.subTabKey;
             if (node.collapsible !== undefined && node.expanded !== undefined)
                 node.expanded = true;
             node = node.parent;
@@ -121,12 +133,12 @@ Item {
 
         property var target: null
 
-        interval: 80
+        interval: 100
 
         onTriggered: {
             if (!target)
-                return ;
-            // Content positions are only final after the group re-expands.
+                return;
+            // Content positions are only final after sub-tab visibility & group expand settle.
             let pos = target.mapToItem(flickable.contentItem, 0, 0);
             let maxY = Math.max(0, flickable.contentHeight - flickable.height);
             flickable.contentY = Math.max(0, Math.min(maxY, pos.y - flickable.height / 3));
@@ -136,10 +148,10 @@ Item {
 
     function showHighlight(target) {
         if (!target || target.height <= 0)
-            return ;
-        // The ring lives in the container, outside the Flickable, so positions
-        // are mapped to the container instead of to the scrolling content.
-        let pos = target.mapToItem(root, 0, 0);
+            return;
+        // The ring lives in scrollHost, outside the Flickable, so coordinates
+        // are clipped to the scrollable viewport rather than bleeding onto stickyHeader.
+        let pos = target.mapToItem(scrollHost, 0, 0);
         const minX = flickable.x + 2;
         const maxRight = flickable.x + flickable.width - 2;
         const left = Math.max(minX, pos.x - 6);
@@ -154,64 +166,109 @@ Item {
     Layout.fillWidth: true
     Layout.fillHeight: true
 
-    Flickable {
-        id: flickable
-
+    ColumnLayout {
         anchors.fill: parent
-        anchors.margins: root.contentPadding
-        clip: true
-        interactive: true
-        contentWidth: width
-        contentHeight: mainCard.implicitHeight + Constants.sizeXl
+        spacing: 0
 
-        ColumnLayout {
-            id: mainCard
+        // Optional sticky sub-tab header bar pinned above the scroll area
+        Item {
+            id: stickyHeaderWrap
 
-            width: Math.min(flickable.width, root.maxContentWidth)
-            x: Math.round((flickable.width - width) / 2)
-            spacing: Constants.sizeLg
+            visible: stickyHeaderSlot.children.length > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: visible ? (stickyHeaderSlot.implicitHeight + Constants.sizeMd + Constants.sizeSm + Tokens.outlineWidth) : 0
+
+            Rectangle {
+                anchors.fill: parent
+                color: Tokens.surface0
+            }
 
             ColumnLayout {
-                id: contentLayout
+                id: stickyHeaderSlot
 
-                Layout.fillWidth: true
-                spacing: Constants.sizeLg
+                width: Math.min(parent.width - root.contentPadding * 2, root.maxContentWidth)
+                x: Math.round((parent.width - width) / 2)
+                anchors.top: parent.top
+                anchors.topMargin: Constants.sizeMd
+                spacing: Tokens.spaceSm
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: Tokens.outlineWidth
+                color: Tokens.outlineSubtle
             }
         }
 
-        ScrollIndicator.vertical: ScrollIndicator {
-            parent: flickable.parent
-            anchors.top: flickable.top
-            anchors.bottom: flickable.bottom
-            anchors.right: flickable.right
+        Item {
+            id: scrollHost
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+
+            Flickable {
+                id: flickable
+
+                anchors.fill: parent
+                anchors.leftMargin: root.contentPadding
+                anchors.rightMargin: root.contentPadding
+                anchors.topMargin: stickyHeaderWrap.visible ? Constants.sizeMd : root.contentPadding
+                anchors.bottomMargin: root.contentPadding
+                clip: true
+                interactive: true
+                contentWidth: width
+                contentHeight: mainCard.implicitHeight + Constants.sizeXl
+
+                ColumnLayout {
+                    id: mainCard
+
+                    width: Math.min(flickable.width, root.maxContentWidth)
+                    x: Math.round((flickable.width - width) / 2)
+                    spacing: Constants.sizeLg
+
+                    ColumnLayout {
+                        id: contentLayout
+
+                        Layout.fillWidth: true
+                        spacing: Constants.sizeLg
+                    }
+                }
+
+                ScrollBar.vertical: VeyraScrollBar {
+                    parent: scrollHost
+                    anchors.top: flickable.top
+                    anchors.bottom: flickable.bottom
+                    anchors.right: flickable.right
+                }
+            }
+
+            // Flashes around the row a search result scrolled to.
+            Rectangle {
+                id: highlightRing
+
+                visible: false
+                color: "transparent"
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
+                radius: Tokens.radiusSm
+                opacity: 0
+                z: 100
+
+                SequentialAnimation {
+                    id: highlightAnim
+
+                    PropertyAction { target: highlightRing; property: "opacity"; value: 0 }
+                    PropertyAction { target: highlightRing; property: "visible"; value: true }
+                    NumberAnimation { target: highlightRing; property: "opacity"; to: 1; duration: 150 }
+                    PauseAnimation { duration: 1500 }
+                    NumberAnimation { target: highlightRing; property: "opacity"; to: 0; duration: 450 }
+                    PropertyAction { target: highlightRing; property: "visible"; value: false }
+                }
+            }
         }
-
     }
-
-    // Flashes around the row a search result scrolled to. It is a sibling of
-    // the Flickable (not a child) so its coordinates are the visible viewport,
-    // not the scrolling content.
-    Rectangle {
-        id: highlightRing
-
-        visible: false
-        color: "transparent"
-        border.width: 1
-        border.color: Theme.accent
-        radius: Constants.sizeXs
-        opacity: 0
-        z: 100
-
-        SequentialAnimation {
-            id: highlightAnim
-
-            PropertyAction { target: highlightRing; property: "opacity"; value: 0 }
-            PropertyAction { target: highlightRing; property: "visible"; value: true }
-            NumberAnimation { target: highlightRing; property: "opacity"; to: 1; duration: 150 }
-            PauseAnimation { duration: 1500 }
-            NumberAnimation { target: highlightRing; property: "opacity"; to: 0; duration: 450 }
-            PropertyAction { target: highlightRing; property: "visible"; value: false }
-        }
-    }
-
 }

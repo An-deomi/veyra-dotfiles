@@ -38,48 +38,61 @@ Item {
                 showHeaderDivider: true
                 eyebrow: "CONNECTIVITY"
                 title: "Adapter & Devices"
-                icon: "bluetooth"
+                icon: "pixel-bluetooth"
 
                 headerActions: [
-                    Rectangle {
+                    Item {
                         visible: btCtrl.isActive && btCtrl.adapterAvailable
                         implicitWidth: scanRow.implicitWidth + Constants.sizeSm * 2 + 6
-                        implicitHeight: 30
-                        radius: Chrome.radiusMd
-                        color: scanHover.hovered ? Chrome.accentTintStrong : Chrome.accentTint
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.accentTintStrong
-
-                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
-
-                        RowLayout {
-                            id: scanRow
-                            anchors.centerIn: parent
-                            spacing: 5
-                            SvgIcon {
-                                icon: "reload"
-                                iconSize: 13
-                                flat: true
-                                iconColor: Theme.accent
-
-                                RotationAnimation on rotation {
-                                    from: 0
-                                    to: 360
-                                    duration: Constants.animExpressive * 2
-                                    loops: Animation.Infinite
-                                    running: btCtrl.isScanning
-                                }
-                            }
-                            ThemedText {
-                                text: btCtrl.isScanning ? "Scanning…" : "Scan"
-                                customSize: Constants.sizeXs + 1
-                                font.weight: Font.DemiBold
-                                color: Theme.accent
-                            }
-                        }
+                        implicitHeight: 32
 
                         HoverHandler { id: scanHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: btCtrl.scan() }
+                        TapHandler { id: scanTap; onTapped: btCtrl.scan() }
+
+                        Rectangle {
+                            x: 0; y: 2
+                            width: parent.width; height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            x: 0; y: scanTap.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width; height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusMd
+                            color: scanHover.hovered ? Tokens.surfaceAccentStrong : Tokens.surfaceAccentWarm
+                            border.width: Tokens.outlineWidth
+                            border.color: Tokens.outlineActive
+
+                            Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+
+                            RowLayout {
+                                id: scanRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                SvgIcon {
+                                    icon: "pixel-refresh"
+                                    iconSize: 13
+                                    flat: true
+                                    iconColor: Tokens.accent
+
+                                    RotationAnimation on rotation {
+                                        from: 0
+                                        to: 360
+                                        duration: Constants.animExpressive * 2
+                                        loops: Animation.Infinite
+                                        running: btCtrl.isScanning
+                                    }
+                                }
+                                ThemedText {
+                                    text: btCtrl.isScanning ? "Scanning…" : "Scan"
+                                    customSize: Constants.sizeXs + 1
+                                    font.weight: Font.Bold
+                                    color: Tokens.accent
+                                }
+                            }
+                        }
                     }
                 ]
 

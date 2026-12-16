@@ -14,6 +14,7 @@ Item {
     // Set by the settings search; the matching page jumps to and highlights it.
     property string pendingSettingLabel: ""
     property string pendingSettingGroup: ""
+    property string pendingSettingSubTab: ""
     property var launcherApps: []
     property var emojiList: []
     property bool socketsCleaned: true
@@ -28,6 +29,8 @@ Item {
     property bool textInputActive: false
     // Keep popup dismissal from cancelling a Polkit route-change request.
     property bool polkitAuthActive: false
+    // True while WlSessionLock holds the Wayland session lock; pauses hot-reload and restart IPC.
+    property bool screenLocked: false
     property real activeNotificationWidth: 0
     property real activeNotificationHeight: 0
     readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "emoji", "screenshot", "powerMenu"]

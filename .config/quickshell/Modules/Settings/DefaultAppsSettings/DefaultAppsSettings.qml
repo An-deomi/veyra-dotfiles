@@ -166,31 +166,32 @@ AppContainer {
         }
     }
 
-    Rectangle {
+    Card {
         Layout.fillWidth: true
-        implicitHeight: 112
-        radius: Constants.sizeLg
-        color: Theme.bgSecondary
-        border.width: 1
-        border.color: Theme.border
+        cardRadius: Tokens.radiusXl
+        contentPadding: Constants.sizeLg
+        backgroundColor: Tokens.surfaceAccentWarm
+        borderColor: Tokens.outlineActive
 
         RowLayout {
-            anchors.fill: parent
-            anchors.margins: Constants.sizeLg
+            anchors.left: parent.left
+            anchors.right: parent.right
             spacing: Constants.sizeMd
 
             Rectangle {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
                 Layout.alignment: Qt.AlignVCenter
-                radius: Constants.sizeMd
-                color: Theme.bgAccent
+                radius: Tokens.radiusMd
+                color: Tokens.accent
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineContrast
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    icon: "apps"
+                    icon: "pixel-apps"
                     iconSize: Constants.sizeXl
-                    iconColor: Theme.accent
+                    iconColor: Tokens.surface0
                     flat: true
                 }
             }
@@ -204,8 +205,8 @@ AppContainer {
                     Layout.fillWidth: true
                     text: "Your apps, your workflow"
                     customSize: Constants.sizeLg
-                    font.weight: Font.DemiBold
-                    color: Theme.fg
+                    font.weight: Font.Bold
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                 }
 
@@ -213,7 +214,7 @@ AppContainer {
                     Layout.fillWidth: true
                     text: "Choose what opens links, projects, folders, documents, and media. Changes save automatically."
                     customSize: Constants.sizeXs + 2
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -226,126 +227,140 @@ AppContainer {
                 radius: height / 2
                 implicitWidth: appCountLabel.implicitWidth + Constants.sizeMd * 2
                 implicitHeight: Constants.sizeXl
-                color: Theme.bgTertiary
-                border.width: 1
-                border.color: Theme.border
+                color: Tokens.surface0
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
                 ThemedText {
                     id: appCountLabel
                     anchors.centerIn: parent
                     text: root.appInfo.apps.length + " apps"
                     customSize: Constants.sizeXs + 1
-                    color: Theme.muted
-                    font.weight: Font.DemiBold
+                    color: Tokens.accent
+                    font.weight: Font.Bold
                 }
             }
         }
     }
 
-    AppGroup {
-        collapsible: true
-        title: "Launch & Work"
-        icon: "terminal"
-        badge: "4"
+    SettingsBentoGrid {
+        id: appsGrid
 
-        ColumnLayout {
+        AppGroup {
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            collapsible: true
+            title: "Launch & Work"
+            icon: "pixel-terminal"
+            badge: "4"
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "terminal"
-                label: "Terminal"
-                iconName: "terminal"
-                description: "Super+T and commands launched inside a terminal."
-            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "coding"
-                label: "Coding app / IDE"
-                iconName: "code"
-                description: "Your editor or IDE, including Super+Enter."
-            }
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "terminal"
+                    label: "Terminal"
+                    iconName: "pixel-terminal"
+                    description: "Super+T and commands launched inside a terminal."
+                }
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "browser"
-                label: "Web browser"
-                iconName: "apps"
-                description: "Web links, HTTP/HTTPS, and Super+W."
-            }
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "coding"
+                    label: "Coding app / IDE"
+                    iconName: "pixel-code"
+                    description: "Your editor or IDE, including Super+Enter."
+                }
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "fileManager"
-                label: "File manager"
-                iconName: "apps"
-                description: "Folders and the Super+E shortcut."
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "browser"
+                    label: "Web browser"
+                    iconName: "pixel-apps"
+                    description: "Web links, HTTP/HTTPS, and Super+W."
+                }
+
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "fileManager"
+                    label: "File manager"
+                    iconName: "pixel-folder"
+                    description: "Folders and the Super+E shortcut."
+                }
             }
         }
-    }
 
-    AppGroup {
-        collapsible: true
-        title: "Documents & Images"
-        icon: "picture"
-        badge: "3"
-
-        ColumnLayout {
+        AppGroup {
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            collapsible: true
+            title: "Documents & Images"
+            icon: "pixel-picture"
+            badge: "3"
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "textEditor"
-                label: "Text editor"
-                iconName: "code"
-                description: "Plain-text files and notes."
-            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "pdfViewer"
-                label: "PDF viewer"
-                iconName: "code"
-                description: "PDF documents opened from the file manager or browser."
-            }
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "textEditor"
+                    label: "Text editor"
+                    iconName: "pixel-note"
+                    description: "Plain-text files and notes."
+                }
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "imageViewer"
-                label: "Image viewer"
-                iconName: "picture"
-                description: "PNG, JPEG, WebP, and other common images."
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "pdfViewer"
+                    label: "PDF viewer"
+                    iconName: "pixel-code"
+                    description: "PDF documents opened from the file manager or browser."
+                }
+
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "imageViewer"
+                    label: "Image viewer"
+                    iconName: "pixel-picture"
+                    description: "PNG, JPEG, WebP, and other common images."
+                }
             }
         }
-    }
 
-    AppGroup {
-        collapsible: true
-        title: "Audio & Video"
-        icon: "music"
-        badge: "2"
-
-        ColumnLayout {
+        AppGroup {
+            Layout.columnSpan: appsGrid.columns
             Layout.fillWidth: true
-            spacing: Constants.sizeSm
+            collapsible: true
+            title: "Audio & Video"
+            icon: "pixel-music"
+            badge: "2"
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "musicPlayer"
-                label: "Music player"
-                iconName: "music"
-                description: "Default app for common audio files. Separate from the MPRIS control setting."
-            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
 
-            DefaultAppSelect {
-                pageRoot: root
-                role: "videoPlayer"
-                label: "Video player"
-                iconName: "monitor"
-                description: "Movies, clips, and other common video files."
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "musicPlayer"
+                    label: "Music player"
+                    iconName: "pixel-music"
+                    description: "Default app for common audio files. Separate from the MPRIS control setting."
+                }
+
+                DefaultAppSelect {
+                    pageRoot: root
+                    role: "videoPlayer"
+                    label: "Video player"
+                    iconName: "pixel-monitor"
+                    description: "Movies, clips, and other common video files."
+                }
             }
         }
     }
@@ -353,10 +368,10 @@ AppContainer {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: statusLabel.implicitHeight + Constants.sizeMd * 2
-        radius: Constants.sizeMd
-        color: Theme.bgTertiary
-        border.width: 1
-        border.color: Theme.border
+        radius: Tokens.radiusMd
+        color: Tokens.surface1
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineSubtle
 
         RowLayout {
             anchors.fill: parent
@@ -365,9 +380,9 @@ AppContainer {
 
             SvgIcon {
                 Layout.alignment: Qt.AlignTop
-                icon: root.statusMessage.toLowerCase().indexOf("could not") !== -1 || root.statusMessage.toLowerCase().indexOf("failed") !== -1 ? "warning" : "info"
+                icon: root.statusMessage.toLowerCase().indexOf("could not") !== -1 || root.statusMessage.toLowerCase().indexOf("failed") !== -1 ? "pixel-warning" : "pixel-info"
                 iconSize: Constants.sizeMd
-                iconColor: root.statusMessage.toLowerCase().indexOf("could not") !== -1 || root.statusMessage.toLowerCase().indexOf("failed") !== -1 ? Theme.accentComplementary : Theme.accent
+                iconColor: root.statusMessage.toLowerCase().indexOf("could not") !== -1 || root.statusMessage.toLowerCase().indexOf("failed") !== -1 ? Tokens.danger : Tokens.accent
                 flat: true
             }
 
@@ -375,7 +390,7 @@ AppContainer {
                 id: statusLabel
                 Layout.fillWidth: true
                 text: root.statusMessage
-                color: Theme.muted
+                color: Tokens.textMuted
                 customSize: Constants.sizeXs + 2
                 wrapMode: Text.WordWrap
             }

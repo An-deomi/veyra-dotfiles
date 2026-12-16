@@ -27,25 +27,7 @@ Scope {
         return prompt
     }
 
-    // Precompute derived colors outside ternary bindings (Qt 6.12 workaround).
-    readonly property color accentBright: Qt.lighter(Theme.accent, 1.35)
-    readonly property color compBright: Qt.lighter(Theme.accentComplementary, 1.35)
-    readonly property color cardFill: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.isDark ? 0.78 : 0.88)
-    readonly property color cardInnerFill: Qt.rgba(Theme.bgSecondary.r, Theme.bgSecondary.g, Theme.bgSecondary.b, Theme.isDark ? 0.48 : 0.58)
-    readonly property color rimSheen: Qt.rgba(1, 1, 1, Theme.isDark ? 0.18 : 0.48)
-    readonly property color haloIdle: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
-    readonly property color haloFocus: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
-    readonly property color haloError: Qt.rgba(Theme.accentComplementary.r, Theme.accentComplementary.g, Theme.accentComplementary.b, 0.40)
-    readonly property color inputFillIdle: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.05)
-    readonly property color inputFillFocus: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.09)
-    readonly property color infoBoxFill: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, Theme.isDark ? 0.045 : 0.04)
-    readonly property color pillBorder: Qt.rgba(Theme.accentComplementary.r, Theme.accentComplementary.g, Theme.accentComplementary.b, 0.35)
-    readonly property color submitIdleFill: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
-    readonly property color cancelIdleFill: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.05)
-    readonly property color cancelHoverFill: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.11)
-    readonly property color scrimColor: Qt.rgba(0, 0, 0, Theme.isDark ? 0.44 : 0.26)
-    readonly property color sparkleColor: Qt.rgba(accentBright.r, accentBright.g, accentBright.b, Theme.isDark ? 0.52 : 0.42)
-    readonly property color sparkleAltColor: Qt.rgba(compBright.r, compBright.g, compBright.b, Theme.isDark ? 0.50 : 0.40)
+    readonly property color scrimColor: Qt.rgba(0, 0, 0, Theme.isDark ? 0.50 : 0.30)
 
     function formatAction(rawMsg) {
         const msg = String(rawMsg || "").trim()
@@ -83,6 +65,7 @@ Scope {
             return
         }
         password.text = ""
+        password.revealPassword = false
         revealPw = false
         authFailed = false
         submitting = true
@@ -94,6 +77,7 @@ Scope {
         if (flow)
             flow.cancelAuthenticationRequest()
         password.text = ""
+        password.revealPassword = false
         revealPw = false
         authFailed = false
         submitting = false
@@ -115,6 +99,7 @@ Scope {
             root.authFailed = false
             root.submitting = false
             root.revealPw = false
+            password.revealPassword = false
             password.text = ""
             Qt.callLater(root.focusInput)
         }
@@ -128,6 +113,7 @@ Scope {
                 root.revealPw = false
                 root.authFailed = false
                 root.submitting = false
+                password.revealPassword = false
                 password.text = ""
                 if (HyprlandService.enableAnimations) {
                     entryAnim.restart()
@@ -145,6 +131,7 @@ Scope {
                 root.revealPw = false
                 root.authFailed = false
                 root.submitting = false
+                password.revealPassword = false
                 password.text = ""
                 if (root._ownedPolkitLock) {
                     root._ownedPolkitLock = false
@@ -207,56 +194,12 @@ Scope {
                 }
             }
 
-            // Delicate floating ambient sparkles around the card (only animated while active)
-            Repeater {
-                model: [
-                    { "glyph": "✦", "dx": -56, "dy": 0.14, "sz": 16, "alt": false, "dur": 2100 },
-                    { "glyph": "✿", "dx": 34,  "dy": 0.08, "sz": 14, "alt": true,  "dur": 2600 },
-                    { "glyph": "✦", "dx": 66,  "dy": 0.44, "sz": 11, "alt": false, "dur": 1900 },
-                    { "glyph": "★", "dx": -74, "dy": 0.56, "sz": 12, "alt": true,  "dur": 2400 },
-                    { "glyph": "✿", "dx": -42, "dy": 0.88, "sz": 13, "alt": true,  "dur": 2500 },
-                    { "glyph": "✦", "dx": 44,  "dy": 0.84, "sz": 15, "alt": false, "dur": 2200 }
-                ]
-
-                ThemedText {
-                    required property var modelData
-
-                    x: modelData.dx < 0
-                        ? cardWrapper.x + modelData.dx
-                        : cardWrapper.x + cardWrapper.width + modelData.dx
-                    y: cardWrapper.y + modelData.dy * cardWrapper.height
-                    text: modelData.glyph
-                    customSize: modelData.sz
-                    color: modelData.alt ? root.sparkleAltColor : root.sparkleColor
-                    opacity: 0.45
-
-                    SequentialAnimation on opacity {
-                        running: agent.isActive && HyprlandService.enableAnimations
-                        loops: Animation.Infinite
-
-                        NumberAnimation {
-                            from: 0.25
-                            to: 0.72
-                            duration: modelData.dur
-                            easing.type: Easing.InOutSine
-                        }
-
-                        NumberAnimation {
-                            from: 0.72
-                            to: 0.25
-                            duration: modelData.dur
-                            easing.type: Easing.InOutSine
-                        }
-                    }
-                }
-            }
-
             Item {
                 id: cardWrapper
 
                 anchors.centerIn: parent
-                width: Math.min(dialog.width - 48, 412)
-                height: cardBg.height + 44
+                width: Math.min(dialog.width - 48, 420)
+                height: cardBg.height + 48
                 opacity: 1
                 scale: 1
 
@@ -296,23 +239,14 @@ Scope {
                     NumberAnimation { target: shakeTranslate; property: "x"; from: 10;  to: 0;   duration: Constants.animFast / 3 }
                 }
 
-                ThemedShadow {
-                    anchors.fill: cardBg
-                    radius: cardBg.radius
-                    active: true
-                    opacity: Theme.isDark ? 0.6 : 0.3
-                }
-
-                // Soft pastel outer halo matching LockScreen's AuthBox
+                // Hard-offset Neo-Cartoon shadow (zero shader/VRAM overhead)
                 Rectangle {
-                    anchors.fill: cardBg
-                    anchors.margins: -3
-                    radius: cardBg.radius + 3
-                    color: "transparent"
-                    border.width: 3
-                    border.color: root.authFailed
-                        ? root.haloError
-                        : (password.activeFocus ? root.haloFocus : root.haloIdle)
+                    x: cardBg.x + 4
+                    y: cardBg.y + 4
+                    width: cardBg.width
+                    height: cardBg.height
+                    radius: cardBg.radius
+                    color: Tokens.cardShadowColor
                 }
 
                 Rectangle {
@@ -320,33 +254,16 @@ Scope {
 
                     anchors.left: parent.left
                     anchors.right: parent.right
+                    anchors.rightMargin: 4
                     anchors.bottom: parent.bottom
-                    height: content.implicitHeight + 70
-                    radius: 30
-                    color: root.cardFill
-                    border.width: 1
+                    anchors.bottomMargin: 4
+                    height: content.implicitHeight + 68
+                    radius: Tokens.radiusLg
+                    color: Tokens.surface0
+                    border.width: Tokens.outlineWidth
                     border.color: root.authFailed
-                        ? root.compBright
-                        : (password.activeFocus ? root.accentBright : Theme.border)
-
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        radius: Math.max(0, parent.radius - 1)
-                        color: root.cardInnerFill
-                    }
-
-                    // Subtle top-rim glass sheen
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.leftMargin: 36
-                        anchors.rightMargin: 36
-                        anchors.topMargin: 1
-                        height: 1
-                        color: root.rimSheen
-                    }
+                        ? Tokens.danger
+                        : (password.activeFocus ? Tokens.outlineActive : Tokens.outlineStrong)
 
                     MouseArea {
                         anchors.fill: parent
@@ -358,55 +275,43 @@ Scope {
                     }
                 }
 
-                // Floating circular avatar overlapping the top border of the card
+                // Floating avatar overlapping the top border + pixel-art shield badge
                 Item {
                     id: avatarHolder
 
-                    property real floatY: 0
-
-                    width: 88
-                    height: 88
+                    width: 84
+                    height: 84
                     anchors.horizontalCenter: cardBg.horizontalCenter
                     anchors.verticalCenter: cardBg.top
                     z: 10
 
-                    transform: Translate {
-                        y: avatarHolder.floatY
-                    }
-
-                    SequentialAnimation on floatY {
-                        running: agent.isActive && HyprlandService.enableAnimations
-                        loops: Animation.Infinite
-
-                        NumberAnimation { from: -2.5; to: 2.5; duration: 2800; easing.type: Easing.InOutSine }
-                        NumberAnimation { from: 2.5; to: -2.5; duration: 2800; easing.type: Easing.InOutSine }
-                    }
-
                     Rectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: root.accentBright }
-                            GradientStop { position: 1.0; color: root.compBright }
-                        }
+                        x: 3
+                        y: 3
+                        width: 80
+                        height: 80
+                        radius: 40
+                        color: Tokens.cardShadowColor
                     }
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 82
-                        height: 82
-                        radius: width / 2
-                        color: Theme.opaqueBg
+                        width: 80
+                        height: 80
+                        radius: 40
+                        color: Tokens.surface0
+                        border.width: Tokens.outlineWidth
+                        border.color: root.authFailed ? Tokens.danger : Tokens.outlineActive
                     }
 
                     ClippingRectangle {
                         id: avatarInner
 
                         anchors.centerIn: parent
-                        width: 78
-                        height: 78
+                        width: 72
+                        height: 72
                         radius: width / 2
-                        color: Theme.bgAccent
+                        color: Tokens.surface1
 
                         Image {
                             id: faceImage
@@ -426,30 +331,31 @@ Scope {
                                 : "U"
                             customSize: Constants.size2Xl
                             font.bold: true
-                            color: Theme.fg
+                            color: Tokens.textPrimary
                             visible: !faceImage.visible
                         }
                     }
 
-                    // Lock badge
+                    // Pixel-art shield badge
                     Rectangle {
-                        width: 26
-                        height: 26
-                        radius: 13
+                        width: 28
+                        height: 28
+                        radius: Tokens.radiusSm
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.rightMargin: 2
-                        anchors.bottomMargin: 2
-                        color: Theme.accentComplementary
-                        border.width: 2
-                        border.color: Theme.opaqueBg
+                        anchors.rightMargin: 0
+                        anchors.bottomMargin: 0
+                        color: root.authFailed ? Tokens.danger : Tokens.accent
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.surface0
 
                         SvgIcon {
                             anchors.centerIn: parent
-                            icon: "lock"
-                            iconSize: 12
+                            icon: "pixel-shield"
+                            crisp: true
+                            iconSize: 15
                             flat: true
-                            iconColor: "#ffffff"
+                            iconColor: Tokens.surface0
                         }
                     }
                 }
@@ -460,12 +366,12 @@ Scope {
                     anchors.left: cardBg.left
                     anchors.right: cardBg.right
                     anchors.bottom: cardBg.bottom
-                    anchors.leftMargin: 26
-                    anchors.rightMargin: 26
-                    anchors.bottomMargin: 22
+                    anchors.leftMargin: 24
+                    anchors.rightMargin: 24
+                    anchors.bottomMargin: 20
                     spacing: 12
 
-                    // Centered header + kaomoji status pill
+                    // Centered title + status pill
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignHCenter
@@ -477,42 +383,42 @@ Scope {
                             text: "Authentication Required"
                             customSize: 17
                             font.bold: true
-                            color: Theme.fg
+                            color: Tokens.textPrimary
                             wrapMode: Text.WordWrap
                         }
 
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             height: 24
-                            width: statusPillLbl.implicitWidth + 20
-                            radius: 12
-                            color: Theme.bgAccentComplementary
-                            border.width: 1
-                            border.color: root.pillBorder
+                            width: statusPillLbl.implicitWidth + 22
+                            radius: Tokens.radiusPill
+                            color: root.authFailed ? Tokens.dangerTint : Tokens.surfaceAccentWarm
+                            border.width: Tokens.outlineWidth
+                            border.color: root.authFailed ? Tokens.danger : Tokens.outlineActive
 
                             ThemedText {
                                 id: statusPillLbl
 
                                 anchors.centerIn: parent
                                 text: root.authFailed
-                                    ? "oops, try again (╥﹏╥)"
-                                    : (root.submitting ? "verifying… ✦" : "admin check ✦  (•ᴗ•)✧")
+                                    ? "Authentication failed — try again"
+                                    : (root.submitting ? "Verifying credentials…" : "Administrator authorization")
                                 customSize: 11
-                                font.weight: Font.Medium
-                                color: Theme.fg
+                                font.bold: true
+                                color: root.authFailed ? Tokens.danger : Tokens.accent
                             }
                         }
                     }
 
-                    // Soft rounded action card
+                    // Neo-Cartoon action details plate
                     Rectangle {
                         Layout.fillWidth: true
                         visible: root.actionInfo.summary !== ""
                         implicitHeight: actionCol.implicitHeight + 18
-                        radius: 16
-                        color: root.infoBoxFill
-                        border.width: 1
-                        border.color: Chrome.borderColor
+                        radius: Tokens.radiusMd
+                        color: Tokens.surface1
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineSubtle
 
                         ColumnLayout {
                             id: actionCol
@@ -529,7 +435,8 @@ Scope {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.actionInfo.summary
                                 customSize: 13
-                                color: Theme.fg
+                                font.weight: Font.DemiBold
+                                color: Tokens.textPrimary
                                 wrapMode: Text.Wrap
                                 maximumLineCount: 4
                                 elide: Text.ElideMiddle
@@ -541,7 +448,7 @@ Scope {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: root.actionInfo.detail
                                 customSize: 11
-                                color: Theme.muted
+                                color: Tokens.textMuted
                                 elide: Text.ElideMiddle
                             }
                         }
@@ -553,253 +460,29 @@ Scope {
                         visible: root.responseReady && root.customInputPrompt !== ""
                         horizontalAlignment: Text.AlignHCenter
                         text: root.customInputPrompt
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                         font.weight: Font.DemiBold
                         customSize: 12
                         wrapMode: Text.WordWrap
                     }
 
-                    // Cute springy pill password box
-                    Rectangle {
-                        id: inputContainer
+                    // Neo-Cartoon Password Field (VeyraTextField)
+                    VeyraTextField {
+                        id: password
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 48
                         visible: root.responseReady || root.submitting
-                        radius: 24
-                        color: password.activeFocus ? root.inputFillFocus : root.inputFillIdle
-                        border.width: password.activeFocus ? 1.5 : 1
-                        border.color: root.authFailed
-                            ? root.compBright
-                            : (password.activeFocus ? root.accentBright : Theme.border)
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 18
-                            anchors.rightMargin: 8
-                            spacing: 8
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-
-                                TextInput {
-                                    id: password
-
-                                    anchors.fill: parent
-                                    verticalAlignment: TextInput.AlignVCenter
-                                    font.family: Constants.fontFamily
-                                    font.pixelSize: Math.round(13 * SettingsService.fontScale)
-                                    color: Theme.fg
-                                    selectionColor: Theme.accent
-                                    selectedTextColor: Theme.bg
-                                    opacity: root.isMasked ? 0 : 1
-                                    echoMode: root.isMasked ? TextInput.Password : TextInput.Normal
-                                    enabled: root.responseReady && !root.submitting
-                                    onTextChanged: {
-                                        if (text.length > 0 && root.authFailed)
-                                            root.authFailed = false
-                                    }
-                                    onAccepted: root.submitResponse()
-                                    Keys.onEscapePressed: (event) => {
-                                        event.accepted = true
-                                        root.cancelRequest()
-                                    }
-                                }
-
-                                Row {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 6
-                                    visible: password.text.length === 0 && !root.submitting
-
-                                    ThemedText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "✦"
-                                        customSize: 11
-                                        color: root.accentBright
-                                        visible: password.activeFocus
-                                        opacity: cursorTimer.cursorVisible ? 1 : 0.25
-
-                                        Behavior on opacity {
-                                            NumberAnimation { duration: Constants.animFast }
-                                        }
-                                    }
-
-                                    ThemedText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: "type secret password… ✿"
-                                        customSize: 13
-                                        color: Theme.muted
-                                        opacity: password.activeFocus ? 0.92 : 0.65
-                                    }
-                                }
-
-                                ThemedText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: "verifying… ✦"
-                                    customSize: 12
-                                    color: root.accentBright
-                                    font.weight: Font.DemiBold
-                                    visible: root.submitting
-                                }
-
-                                Row {
-                                    id: dotsRow
-
-                                    x: implicitWidth > parent.width ? parent.width - implicitWidth : 0
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 7
-                                    visible: root.isMasked && password.text.length > 0 && !root.submitting
-
-                                    Repeater {
-                                        model: Math.min(password.text.length, 32)
-
-                                        Rectangle {
-                                            required property int index
-
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 9
-                                            height: 9
-                                            radius: 4.5
-                                            color: (index % 2 === 0) ? root.accentBright : root.compBright
-                                            scale: 1.0
-
-                                            Component.onCompleted: dotPop.start()
-
-                                            NumberAnimation on scale {
-                                                id: dotPop
-
-                                                from: 0.2
-                                                to: 1.0
-                                                duration: Constants.animFast
-                                                easing.type: Easing.OutBack
-                                            }
-                                        }
-                                    }
-
-                                    ThemedText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "✦"
-                                        customSize: 10
-                                        color: root.accentBright
-                                        visible: password.activeFocus
-                                        opacity: cursorTimer.cursorVisible ? 1 : 0.25
-
-                                        Behavior on opacity {
-                                            NumberAnimation { duration: Constants.animFast }
-                                        }
-                                    }
-                                }
-
-                                Timer {
-                                    id: cursorTimer
-
-                                    property bool cursorVisible: true
-
-                                    interval: 500
-                                    running: agent.isActive && password.activeFocus && !root.submitting
-                                    repeat: true
-                                    onTriggered: cursorVisible = !cursorVisible
-                                }
-                            }
-
-                            SvgIconButton {
-                                visible: root.responseReady && !root.submitting && !(root.flow && root.flow.responseVisible)
-                                icon: root.revealPw ? "eye-off" : "eye"
-                                iconSize: Constants.sizeMd
-                                padding: Constants.size2Xs
-                                flat: true
-                                iconColor: root.revealPw ? root.accentBright : Theme.muted
-                                hoverColor: Theme.accent
-                                onClicked: {
-                                    root.revealPw = !root.revealPw
-                                    root.focusInput()
-                                }
-                            }
-
-                            Item {
-                                Layout.preferredWidth: 34
-                                Layout.preferredHeight: 34
-                                Layout.alignment: Qt.AlignVCenter
-
-                                SvgIcon {
-                                    anchors.centerIn: parent
-                                    icon: "reload"
-                                    iconSize: Constants.sizeLg
-                                    iconColor: root.accentBright
-                                    flat: true
-                                    visible: root.submitting
-
-                                    RotationAnimation on rotation {
-                                        from: 0
-                                        to: 360
-                                        duration: Constants.animExpressive * 2
-                                        loops: Animation.Infinite
-                                        running: root.submitting
-                                    }
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: width / 2
-                                    color: password.text.length > 0 ? Theme.accent : root.submitIdleFill
-                                    scale: submitHover.containsMouse && password.text.length > 0 ? 1.08 : 1.0
-                                    visible: !root.submitting
-
-                                    ThemedText {
-                                        anchors.centerIn: parent
-                                        visible: password.text.length > 0
-                                        text: "♥"
-                                        customSize: 13
-                                        font.bold: true
-                                        color: "#ffffff"
-                                    }
-
-                                    SvgIcon {
-                                        anchors.centerIn: parent
-                                        visible: password.text.length === 0
-                                        icon: "chevron-right"
-                                        iconSize: 15
-                                        iconColor: Theme.muted
-                                        flat: true
-                                    }
-
-                                    MouseArea {
-                                        id: submitHover
-
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.submitResponse()
-                                    }
-
-                                    Behavior on scale {
-                                        NumberAnimation {
-                                            duration: Constants.animFast
-                                            easing.type: Easing.OutBack
-                                        }
-                                    }
-
-                                    Behavior on color {
-                                        ColorAnimation { duration: Constants.animFast }
-                                    }
-                                }
-                            }
+                        isPassword: !(root.flow && root.flow.responseVisible)
+                        placeholderText: root.submitting ? "Verifying…" : "Enter password…"
+                        enabled: root.responseReady && !root.submitting
+                        onTextChanged: {
+                            if (text.length > 0 && root.authFailed)
+                                root.authFailed = false
                         }
-
-                        Behavior on border.color {
-                            ColorAnimation { duration: Constants.animFast }
-                        }
-
-                        Behavior on border.width {
-                            NumberAnimation { duration: Constants.animFast }
-                        }
-
-                        Behavior on color {
-                            ColorAnimation { duration: Constants.animFast }
+                        onAccepted: root.submitResponse()
+                        Keys.onEscapePressed: (event) => {
+                            event.accepted = true
+                            root.cancelRequest()
                         }
                     }
 
@@ -808,10 +491,10 @@ Scope {
                         Layout.fillWidth: true
                         visible: !!root.flow && root.flow.supplementaryMessage.length > 0
                         implicitHeight: suppRow.implicitHeight + 16
-                        radius: 16
-                        color: root.flow && root.flow.supplementaryIsError ? Chrome.attentionTint : root.infoBoxFill
-                        border.width: 1
-                        border.color: root.flow && root.flow.supplementaryIsError ? root.compBright : Chrome.borderColor
+                        radius: Tokens.radiusMd
+                        color: root.flow && root.flow.supplementaryIsError ? Tokens.dangerTint : Tokens.surface1
+                        border.width: Tokens.outlineWidth
+                        border.color: root.flow && root.flow.supplementaryIsError ? Tokens.danger : Tokens.outlineSubtle
 
                         RowLayout {
                             id: suppRow
@@ -821,65 +504,56 @@ Scope {
                             spacing: 8
 
                             SvgIcon {
-                                icon: root.flow && root.flow.supplementaryIsError ? "warning" : "info"
+                                icon: root.flow && root.flow.supplementaryIsError ? "pixel-warning" : "pixel-info"
+                                crisp: true
                                 iconSize: 16
                                 flat: true
-                                iconColor: root.flow && root.flow.supplementaryIsError ? root.compBright : Theme.accent
+                                iconColor: root.flow && root.flow.supplementaryIsError ? Tokens.danger : Tokens.accent
                             }
 
                             ThemedText {
                                 Layout.fillWidth: true
                                 text: root.flow ? root.flow.supplementaryMessage : ""
-                                color: root.flow && root.flow.supplementaryIsError ? root.compBright : Theme.fg
+                                color: root.flow && root.flow.supplementaryIsError ? Tokens.danger : Tokens.textPrimary
                                 customSize: 12
                                 wrapMode: Text.WordWrap
                             }
                         }
                     }
 
-                    // Compact pill Cancel button + keyboard hint
+                    // Footer Actions (VeyraButton) + Hint
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
 
-                        Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            height: 32
-                            width: Math.max(108, cancelLbl.implicitWidth + 32)
-                            radius: 16
-                            color: cancelHover.hovered ? root.cancelHoverFill : root.cancelIdleFill
-                            border.width: 1
-                            border.color: cancelHover.hovered ? root.compBright : Theme.border
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
 
-                            ThemedText {
-                                id: cancelLbl
-
-                                anchors.centerIn: parent
+                            VeyraButton {
+                                Layout.fillWidth: true
                                 text: "Cancel"
-                                customSize: 12
-                                font.weight: Font.DemiBold
-                                color: cancelHover.hovered ? root.compBright : Theme.muted
+                                variant: "secondary"
+                                onClicked: root.cancelRequest()
                             }
 
-                            HoverHandler {
-                                id: cancelHover
-
-                                cursorShape: Qt.PointingHandCursor
+                            VeyraButton {
+                                Layout.fillWidth: true
+                                text: root.submitting ? "Verifying…" : "Authenticate"
+                                variant: "primary"
+                                enabled: root.responseReady && !root.submitting && password.text.length > 0
+                                onClicked: root.submitResponse()
                             }
-
-                            TapHandler {
-                                onTapped: root.cancelRequest()
-                            }
-
-                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
                         }
 
-                        ThemedText {
+                        Row {
                             Layout.alignment: Qt.AlignHCenter
-                            text: "press enter to confirm ✦ esc to cancel"
-                            customSize: 11
-                            color: Theme.muted
+                            spacing: 5
+
+                            KeycapBadge { compact: true; accent: true; text: "Enter"; anchors.verticalCenter: parent.verticalCenter }
+                            ThemedText { text: "confirm"; customSize: 11; color: Tokens.textMuted; anchors.verticalCenter: parent.verticalCenter }
+                            KeycapBadge { compact: true; text: "Esc"; anchors.verticalCenter: parent.verticalCenter }
+                            ThemedText { text: "cancel"; customSize: 11; color: Tokens.textMuted; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
                 }
@@ -893,6 +567,7 @@ Scope {
 
         function onIsResponseRequiredChanged() {
             password.text = ""
+            password.revealPassword = false
             root.revealPw = false
             root.submitting = false
             if (root.flow && root.flow.isResponseRequired) {
@@ -905,6 +580,7 @@ Scope {
             root.submitting = false
             root.authFailed = true
             password.text = ""
+            password.revealPassword = false
             root.revealPw = false
             if (HyprlandService.enableAnimations)
                 shakeAnim.restart()

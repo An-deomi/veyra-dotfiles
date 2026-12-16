@@ -27,39 +27,31 @@ Card {
 
     function signalIcon() {
         if (!root.radioOn)
-            return "wifi-off";
-        if (!root.connected)
-            return "wifi";
-        if (root.signalStrength <= 25)
-            return "wifi-0";
-        if (root.signalStrength <= 50)
-            return "wifi-1";
-        if (root.signalStrength <= 75)
-            return "wifi-2";
-        return "wifi";
+            return "pixel-wifi-off";
+        return "pixel-wifi";
     }
 
-    cardRadius: Chrome.radiusXl
-    contentPadding: Constants.sizeMd
-    backgroundColor: root.radioOn && root.connected ? Theme.bgAccent : Theme.bgSecondary
-    borderColor: root.radioOn && root.connected ? Chrome.accentTintStrong : Chrome.borderColor
+    cardRadius: Tokens.radiusLg
+    contentPadding: 10
+    backgroundColor: root.radioOn && root.connected ? Tokens.surfaceAccentWarm : Tokens.surface1
+    borderColor: root.radioOn && root.connected ? Tokens.outlineActive : Tokens.outlineSubtle
 
     ColumnLayout {
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Constants.sizeSm
+        spacing: 8
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Constants.sizeMd
+            spacing: Constants.sizeSm
 
             Rectangle {
-                Layout.preferredWidth: 50
-                Layout.preferredHeight: 50
-                radius: Chrome.radiusLg
-                color: root.radioOn && root.connected ? Theme.accent : Theme.bgTertiary
-                border.width: root.radioOn && root.connected ? 0 : Chrome.borderWidth
-                border.color: Chrome.borderColor
+                Layout.preferredWidth: 38
+                Layout.preferredHeight: 38
+                radius: Tokens.radiusMd
+                color: root.radioOn && root.connected ? Tokens.accent : Tokens.surface2
+                border.width: Tokens.outlineWidth
+                border.color: root.radioOn && root.connected ? Tokens.outlineContrast : Tokens.outlineSubtle
 
                 Behavior on color {
                     ColorAnimation {
@@ -70,16 +62,16 @@ Card {
                 SvgIcon {
                     anchors.centerIn: parent
                     icon: root.signalIcon()
-                    iconSize: 22
+                    iconSize: 19
                     flat: true
-                    iconColor: root.radioOn && root.connected ? Theme.bg : (root.radioOn ? Theme.accent : Theme.muted)
+                    iconColor: root.radioOn && root.connected ? Tokens.surface0 : (root.radioOn ? Tokens.accent : Tokens.textMuted)
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                spacing: 2
+                spacing: 1
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -90,8 +82,8 @@ Card {
                             ? "Wi-Fi is off"
                             : (root.connected ? (root.ssid || "Connected") : "Not connected")
                         font.bold: true
-                        customSize: Constants.sizeMd + 1
-                        color: Theme.fg
+                        customSize: Constants.sizeSm + 2
+                        color: Tokens.textPrimary
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -101,7 +93,9 @@ Card {
                         implicitWidth: bandLbl.implicitWidth + Constants.sizeSm * 2
                         implicitHeight: 20
                         radius: height / 2
-                        color: Chrome.accentTint
+                        color: Tokens.surfaceAccentStrong
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineActive
 
                         ThemedText {
                             id: bandLbl
@@ -109,7 +103,7 @@ Card {
                             text: root.bandLabel
                             customSize: Constants.sizeXs
                             font.bold: true
-                            color: Theme.accent
+                            color: Tokens.accent
                         }
                     }
                 }
@@ -127,50 +121,18 @@ Card {
                             parts.push(root.signalStrength + "% signal");
                         return parts.length > 0 ? parts.join(" · ") : "Connected";
                     }
-                    color: Theme.muted
-                    customSize: Constants.sizeXs + 2
+                    color: Tokens.textMuted
+                    customSize: Constants.sizeXs + 1
                     font.features: ({ "tnum": 1 })
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
             }
 
-            // Animated Wi-Fi radio switch
-            Rectangle {
-                Layout.preferredWidth: 46
-                Layout.preferredHeight: 26
-                radius: height / 2
-                color: root.radioOn ? Theme.accent : Theme.bgTertiary
-                border.width: root.radioOn ? 0 : Chrome.borderWidth
-                border.color: Chrome.borderColor
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Constants.animFast
-                    }
-                }
-
-                Rectangle {
-                    width: 20
-                    height: 20
-                    radius: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: root.radioOn ? parent.width - width - 3 : 3
-                    color: root.radioOn ? Theme.bg : Theme.muted
-
-                    Behavior on x {
-                        NumberAnimation {
-                            duration: Constants.animFast
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.powerToggled()
-                }
+            VeyraSwitch {
+                compact: true
+                checked: root.radioOn
+                onToggled: root.powerToggled()
             }
         }
 
@@ -178,99 +140,129 @@ Card {
         RowLayout {
             visible: root.radioOn && root.connected
             Layout.fillWidth: true
-            spacing: Constants.sizeXs
+            spacing: 6
 
-            Rectangle {
+            Item {
                 visible: root.canShare
                 Layout.fillWidth: true
-                implicitHeight: 32
-                radius: Chrome.radiusMd
-                color: root.passwordCopied ? Chrome.accentTint : Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: root.passwordCopied ? Theme.accent : Chrome.borderColor
+                implicitHeight: 30
 
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 5
-                    SvgIcon {
-                        icon: root.passwordCopied ? "check" : "clipboard"
-                        iconSize: 13
-                        flat: true
-                        iconColor: root.passwordCopied ? Theme.accent : Theme.fg
-                    }
-                    ThemedText {
-                        text: root.passwordCopied ? "Copied" : "Copy pass"
-                        customSize: Constants.sizeXs + 1
-                        font.bold: root.passwordCopied
-                        color: root.passwordCopied ? Theme.accent : Theme.fg
-                    }
+                HoverHandler { id: copyHeroHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: copyHeroTap; onTapped: root.copyPasswordRequested() }
+
+                Rectangle {
+                    x: 0; y: 2
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.copyPasswordRequested()
+                Rectangle {
+                    x: 0; y: copyHeroTap.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: root.passwordCopied ? Tokens.surfaceAccentWarm : (copyHeroHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface2)
+                    border.width: Tokens.outlineWidth
+                    border.color: root.passwordCopied || copyHeroHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 5
+                        SvgIcon {
+                            icon: root.passwordCopied ? "pixel-check" : "pixel-copy"
+                            iconSize: 13
+                            flat: true
+                            iconColor: root.passwordCopied || copyHeroHover.hovered ? Tokens.accent : Tokens.textPrimary
+                        }
+                        ThemedText {
+                            text: root.passwordCopied ? "Copied" : "Copy pass"
+                            customSize: Constants.sizeXs + 1
+                            font.bold: true
+                            color: root.passwordCopied || copyHeroHover.hovered ? Tokens.accent : Tokens.textPrimary
+                        }
+                    }
                 }
             }
 
-            Rectangle {
+            Item {
                 visible: root.canShare && root.qrAvailable
                 Layout.fillWidth: true
-                implicitHeight: 32
-                radius: Chrome.radiusMd
-                color: root.qrOpen ? Chrome.accentTint : Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: root.qrOpen ? Theme.accent : Chrome.borderColor
+                implicitHeight: 30
 
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 5
-                    SvgIcon {
-                        icon: "wifi"
-                        iconSize: 13
-                        flat: true
-                        iconColor: root.qrOpen ? Theme.accent : Theme.fg
-                    }
-                    ThemedText {
-                        text: root.qrOpen ? "Hide QR" : "Share QR"
-                        customSize: Constants.sizeXs + 1
-                        font.bold: root.qrOpen
-                        color: root.qrOpen ? Theme.accent : Theme.fg
-                    }
+                HoverHandler { id: qrHeroHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: qrHeroTap; onTapped: root.toggleQrRequested() }
+
+                Rectangle {
+                    x: 0; y: 2
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.toggleQrRequested()
+                Rectangle {
+                    x: 0; y: qrHeroTap.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: root.qrOpen || qrHeroHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: root.qrOpen || qrHeroHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 5
+                        SvgIcon {
+                            icon: "pixel-wifi"
+                            iconSize: 13
+                            flat: true
+                            iconColor: root.qrOpen || qrHeroHover.hovered ? Tokens.accent : Tokens.textPrimary
+                        }
+                        ThemedText {
+                            text: root.qrOpen ? "Hide QR" : "Share QR"
+                            customSize: Constants.sizeXs + 1
+                            font.bold: true
+                            color: root.qrOpen || qrHeroHover.hovered ? Tokens.accent : Tokens.textPrimary
+                        }
+                    }
                 }
             }
 
-            Rectangle {
+            Item {
                 Layout.fillWidth: !root.canShare
                 implicitWidth: discLbl.implicitWidth + Constants.sizeMd * 2
-                implicitHeight: 32
-                radius: Chrome.radiusMd
-                color: discHover.hovered ? Chrome.attentionTint : Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: discHover.hovered ? Chrome.attention : Chrome.borderColor
+                implicitHeight: 30
 
-                ThemedText {
-                    id: discLbl
-                    anchors.centerIn: parent
-                    text: "Disconnect"
-                    customSize: Constants.sizeXs + 1
-                    font.bold: true
-                    color: Chrome.attention
+                HoverHandler { id: discHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { id: discTap; onTapped: root.disconnectRequested() }
+
+                Rectangle {
+                    x: 0; y: 2
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
                 }
 
-                HoverHandler {
-                    id: discHover
-                    cursorShape: Qt.PointingHandCursor
-                }
+                Rectangle {
+                    x: 0; y: discTap.pressed ? Tokens.pressShiftY : 0
+                    width: parent.width; height: Math.max(0, parent.height - 2)
+                    radius: Tokens.radiusMd
+                    color: discHover.hovered ? Tokens.surfaceDangerStrong : Tokens.dangerTint
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.danger
 
-                TapHandler {
-                    onTapped: root.disconnectRequested()
+                    Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+
+                    ThemedText {
+                        id: discLbl
+                        anchors.centerIn: parent
+                        text: "Disconnect"
+                        customSize: Constants.sizeXs + 1
+                        font.bold: true
+                        color: Tokens.danger
+                    }
                 }
             }
         }
@@ -280,10 +272,10 @@ Card {
             visible: root.radioOn && root.connected && root.qrOpen
             Layout.fillWidth: true
             implicitHeight: wifiQrCol.implicitHeight + Constants.sizeMd * 2
-            radius: Chrome.radiusMd
-            color: Theme.bgSecondary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            radius: Tokens.radiusMd
+            color: Tokens.surface2
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
 
             ColumnLayout {
                 id: wifiQrCol
@@ -296,10 +288,12 @@ Card {
                 Rectangle {
                     visible: root.qrSource !== "" && !root.qrLoading
                     Layout.alignment: Qt.AlignHCenter
-                    width: 164
-                    height: 164
-                    radius: Chrome.radiusMd
+                    width: 144
+                    height: 144
+                    radius: Tokens.radiusMd
                     color: Qt.rgba(0.98, 0.98, 0.98, 1)
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineStrong
 
                     Image {
                         anchors.fill: parent
@@ -314,7 +308,7 @@ Card {
                 ThemedText {
                     visible: root.qrLoading
                     text: "Generating QR code…"
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     customSize: Constants.sizeXs + 2
                     Layout.alignment: Qt.AlignHCenter
                 }
@@ -322,7 +316,7 @@ Card {
                 ThemedText {
                     visible: root.qrError !== ""
                     text: root.qrError
-                    color: Chrome.attention
+                    color: Tokens.danger
                     customSize: Constants.sizeXs + 1
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
@@ -332,7 +326,7 @@ Card {
                 ThemedText {
                     visible: root.qrSource !== "" && !root.qrLoading
                     text: "Scan with your phone camera to join " + root.ssid
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     customSize: Constants.sizeXs + 1
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter

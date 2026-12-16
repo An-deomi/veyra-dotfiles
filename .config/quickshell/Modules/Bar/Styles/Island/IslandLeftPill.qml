@@ -14,7 +14,7 @@ IslandBackground {
     readonly property bool isTarget: islandBar.activeIslandTarget === "left" && (islandBar.isOpen || islandBar.isRemoving)
     readonly property bool workspaceEventActive: SettingsService.islandLeftWidget === "workspaces" && IslandEventService.eventActive && IslandEventService.eventType === "workspace" && !islandBar.isOpen && !islandBar.hasActiveNotifications
     readonly property bool isHovered: leftHover.hovered && !islandBar.isOpen && openProgress === 0
-    readonly property bool isTranslated: isHovered || isTarget || openProgress > 0
+    readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && (isHovered || isTarget || openProgress > 0)
     readonly property real idleContentW: idleWidgetLoader.item ? Math.max(idleWidgetLoader.item.width, idleWidgetLoader.item.implicitWidth) : 32
     readonly property real idleW: Math.max(44, (idleContentW + 12) * SettingsService.islandLeftWidthScale / 100)
     readonly property real idleH: SettingsService.islandLeftHeight
@@ -28,6 +28,7 @@ IslandBackground {
     // capsule, avoiding the old and new workspace indicators appearing together.
     visible: !workspaceEventActive
     z: isTarget ? 10 : 1
+    activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
     x: Math.max(16, centerPill.x - SettingsService.islandGap - width)
     y: 0
     width: idleW + (panelW - idleW) * openProgress

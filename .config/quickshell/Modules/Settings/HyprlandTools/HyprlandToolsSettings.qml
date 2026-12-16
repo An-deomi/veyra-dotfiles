@@ -13,7 +13,8 @@ AppContainer {
 
     pageTitle: "Window Rules & Displays"
     pageDescription: "Control where apps open and save reliable layouts for each of your displays."
-    pageIcon: "monitor-cog"
+    pageIcon: "pixel-window"
+    activeSubTab: "displays"
 
     property var pendingMonitors: []
     property int selectedMonitorIndex: 0
@@ -184,404 +185,533 @@ AppContainer {
         rulesReadProc.running = true;
     }
 
-    AppGroup {
-        title: "Connected Displays"
-        icon: "monitor"
-        summary: root.pendingMonitors.length > 0
-            ? root.pendingMonitors.length + " detected" + (root.selectedMonitor ? " · " + root.selectedMonitor.output : "")
-            : "Scanning"
-        badge: root.pendingMonitors.length ? root.pendingMonitors.length + " DETECTED" : "SCANNING"
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
-
-            ThemedText {
-                Layout.fillWidth: true
-                text: root.selectedMonitor
-                    ? (root.selectedMonitor.description || root.selectedMonitor.output) + " · " + root.selectedMonitor.output
-                    : "No monitor information loaded"
-                color: Theme.muted
-                customSize: Constants.sizeXs + 1
-                elide: Text.ElideRight
-            }
-            VeyraButton {
-                text: "Refresh"
-                onClicked: root.refreshMonitors()
-            }
-        }
-
-        ThemedSelect {
-            label: "Display"
-            description: "Choose which connected monitor to edit."
-            model: root.monitorNames
-            currentIndex: root.selectedMonitorIndex
-            enabled: root.monitorNames.length > 0
-            comboWidth: 220
-            onActivated: (index) => root.selectedMonitorIndex = index
-        }
-
-        VeyraTextField {
-            id: monitorPositionField
-            Layout.fillWidth: true
-            label: "Position"
-            placeholderText: "auto or 0x0"
-            showSubmitHint: true
-            enabled: !!root.selectedMonitor
-            Component.onCompleted: root.syncMonitorPositionField()
-            onEditingFinished: root.updateSelectedMonitor("position", text.trim() || "auto")
-        }
-
-        ThemedSelect {
-            label: "Resolution & Refresh Rate"
-            description: "Only modes reported by this display are offered."
-            model: root.monitorModes
-            currentIndex: root.selectedMonitor ? Math.max(0, root.monitorModes.indexOf(root.selectedMonitor.mode)) : 0
-            enabled: !!root.selectedMonitor
-            comboWidth: 220
-            fallbackText: "Preferred"
-            onActivated: (index) => root.updateSelectedMonitor("mode", root.monitorModes[index])
-        }
-
-        SettingSpinBox {
-            label: "Display Scale"
-            description: "Fractional scaling for the selected monitor."
-            from: 0.5
-            to: 3.0
-            stepSize: 0.05
-            decimals: 2
-            value: root.selectedMonitor ? root.selectedMonitor.scale : 1
-            defaultValue: 1
-            enabled: !!root.selectedMonitor
-            onMoved: (value) => root.updateSelectedMonitor("scale", value)
-        }
-
-        SettingSegmented {
-            label: "Display Rotation"
-            description: "Rotate or flip the selected output. The saved setting is loaded by Hyprland on reload."
-            model: [
-                { "text": "Normal", "value": 0 },
-                { "text": "90°", "value": 1 },
-                { "text": "180°", "value": 2 },
-                { "text": "270°", "value": 3 }
-            ]
-            currentValue: root.selectedMonitor ? Number(root.selectedMonitor.transform || 0) : 0
-            enabled: !!root.selectedMonitor
-            onActivated: (value) => root.updateSelectedMonitor("transform", value)
-        }
-
-        ThemedSelect {
-            label: "Variable Refresh Rate"
-            description: "Save an adaptive sync mode for this output; it takes effect on the next Hyprland reload."
-            model: ["Follow global", "Off", "On", "Fullscreen", "Fullscreen video / game"]
-            currentIndex: root.selectedMonitor ? Number(root.selectedMonitor.vrr || 0) + 1 : 1
-            enabled: !!root.selectedMonitor
-            comboWidth: 220
-            onActivated: (index) => root.updateSelectedMonitor("vrr", index - 1)
-        }
-
-        InfoRow {
-            label: "Current position"
-            value: root.selectedMonitor ? root.selectedMonitor.position : "—"
-            icon: "move"
-        }
-
-        VeyraButton {
-            text: "Apply Display Settings"
-            enabled: root.pendingMonitors.length > 0
-            Layout.alignment: Qt.AlignRight
-            onClicked: root.applyAndSaveMonitors()
-        }
-
-        ThemedText {
-            text: root.monitorStatus
-            visible: text !== ""
-            color: Theme.accent
-            customSize: Constants.sizeXs + 1
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-        }
-
-        ThemedText {
-            text: "Applying saves the connected display settings directly to ~/.config/hypr/monitors.lua and reloads Hyprland."
-            color: Theme.muted
-            customSize: Constants.sizeXs
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
+    stickyHeader: SettingsSubTabBar {
+        currentTab: root.activeSubTab
+        tabs: [
+            { id: "displays", label: "Displays", icon: "pixel-monitor", badge: root.pendingMonitors.length > 0 ? String(root.pendingMonitors.length) : "" },
+            { id: "rules", label: "Window Rules", icon: "pixel-window", badge: root.customRules.length > 0 ? String(root.customRules.length) : "" }
+        ]
+        onTabSelected: (tabId) => {
+            root.activeSubTab = tabId;
+            root.resetScroll();
         }
     }
 
-    AppGroup {
-        title: "Custom Window Rules"
-        icon: "app-window"
-        summary: root.customRules.length + (root.customRules.length === 1 ? " rule" : " rules")
-        badge: root.customRules.length + " RULES"
+    // ── Sub-Tab 1: Displays ─────────────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: displaysGrid
 
-        ThemedText {
-            text: "Create simple per-application rules. Pick an open window or enter a class/title, then choose floating, centered, opacity, and workspace behavior."
-            color: Theme.muted
-            customSize: Constants.sizeXs + 1
+        subTabKey: "displays"
+        visible: root.activeSubTab === "displays"
+
+        AppGroup {
             Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-        }
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Connected Displays"
+            icon: "pixel-monitor"
+            summary: root.pendingMonitors.length > 0
+                ? root.pendingMonitors.length + " detected" + (root.selectedMonitor ? " · " + root.selectedMonitor.output : "")
+                : "Scanning"
+            badge: root.pendingMonitors.length ? root.pendingMonitors.length + " DETECTED" : "SCANNING"
+            collapsible: false
 
-        ThemedSelect {
-            label: "Pick Open Window"
-            description: "Select a currently open window to fill its application class automatically."
-            model: root.openClientKeys
-            textMap: root.openClientTextMap
-            currentIndex: root.selectedClientIndex
-            comboWidth: 220
-            fallbackText: root.openClientKeys.length > 0 ? "Choose open window…" : "No open windows"
-            enabled: root.openClientKeys.length > 0
-            onActivated: (index) => {
-                if (index < 0 || index >= root.openClients.length)
-                    return;
-                root.selectedClientIndex = index;
-                const picked = root.openClients[index];
-                ruleClassField.text = picked.class || "";
-                if (!picked.class && picked.title)
-                    ruleTitleField.text = picked.title;
-                root.rulesStatus = "Filled from " + (picked.class || picked.title) + ". Adjust options below and click Add Rule.";
-            }
-        }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeSm
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: root.selectedMonitor
+                        ? (root.selectedMonitor.description || root.selectedMonitor.output) + " · " + root.selectedMonitor.output
+                        : "No monitor information loaded"
+                    color: Tokens.textMuted
+                    customSize: Constants.sizeXs + 1
+                    elide: Text.ElideRight
+                }
 
-            VeyraButton {
-                text: "Refresh Windows"
-                onClicked: root.refreshOpenClients()
-            }
-
-            VeyraButton {
-                text: "Also Fill Title"
-                visible: root.selectedClientIndex >= 0
-                    && root.selectedClientIndex < root.openClients.length
-                    && String(root.openClients[root.selectedClientIndex].title || "") !== ""
-                onClicked: {
-                    const picked = root.openClients[root.selectedClientIndex];
-                    ruleTitleField.text = picked.title || "";
+                VeyraButton {
+                    text: "Refresh"
+                    onClicked: root.refreshMonitors()
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            ThemedSelect {
+                label: "Display"
+                description: "Choose which connected monitor to edit."
+                model: root.monitorNames
+                currentIndex: root.selectedMonitorIndex
+                enabled: root.monitorNames.length > 0
+                comboWidth: 200
+                onActivated: (index) => root.selectedMonitorIndex = index
+            }
+
+            ThemedSelect {
+                label: "Resolution & Refresh Rate"
+                description: "Only modes reported by this display are offered."
+                model: root.monitorModes
+                currentIndex: root.selectedMonitor ? Math.max(0, root.monitorModes.indexOf(root.selectedMonitor.mode)) : 0
+                enabled: !!root.selectedMonitor
+                comboWidth: 200
+                fallbackText: "Preferred"
+                onActivated: (index) => root.updateSelectedMonitor("mode", root.monitorModes[index])
+            }
+
+            VeyraTextField {
+                id: monitorPositionField
+
+                Layout.fillWidth: true
+                label: "Position"
+                placeholderText: "auto or 0x0"
+                showSubmitHint: true
+                enabled: !!root.selectedMonitor
+                Component.onCompleted: root.syncMonitorPositionField()
+                onEditingFinished: root.updateSelectedMonitor("position", text.trim() || "auto")
+            }
+
+            InfoRow {
+                label: "Current position"
+                value: root.selectedMonitor ? root.selectedMonitor.position : "—"
+                icon: "pixel-cursor"
+            }
+        }
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Scaling, Rotation & Sync"
+            icon: "pixel-sliders"
+            collapsible: false
+
+            SettingSpinBox {
+                label: "Display Scale"
+                description: "Fractional scaling for the selected monitor."
+                from: 0.5
+                to: 3.0
+                stepSize: 0.05
+                decimals: 2
+                value: root.selectedMonitor ? root.selectedMonitor.scale : 1
+                defaultValue: 1
+                enabled: !!root.selectedMonitor
+                onMoved: (value) => root.updateSelectedMonitor("scale", value)
+            }
+
+            SettingSegmented {
+                label: "Display Rotation"
+                description: "Rotate or flip the selected output. The saved setting is loaded by Hyprland on reload."
+                model: [
+                    { "text": "Normal", "value": 0 },
+                    { "text": "90°", "value": 1 },
+                    { "text": "180°", "value": 2 },
+                    { "text": "270°", "value": 3 }
+                ]
+                currentValue: root.selectedMonitor ? Number(root.selectedMonitor.transform || 0) : 0
+                enabled: !!root.selectedMonitor
+                onActivated: (value) => root.updateSelectedMonitor("transform", value)
+            }
+
+            ThemedSelect {
+                label: "Variable Refresh Rate"
+                description: "Save an adaptive sync mode for this output; it takes effect on the next Hyprland reload."
+                model: ["Follow global", "Off", "On", "Fullscreen", "Fullscreen video / game"]
+                currentIndex: root.selectedMonitor ? Number(root.selectedMonitor.vrr || 0) + 1 : 1
+                enabled: !!root.selectedMonitor
+                comboWidth: 200
+                onActivated: (index) => root.updateSelectedMonitor("vrr", index - 1)
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Item { Layout.fillWidth: true }
+
+                VeyraButton {
+                    variant: "primary"
+                    text: "Apply Display Settings"
+                    enabled: root.pendingMonitors.length > 0
+                    onClicked: root.applyAndSaveMonitors()
+                }
+            }
 
             ThemedText {
-                visible: root.openClients.length > 0
-                text: root.openClients.length + " open"
-                customSize: Constants.sizeXs
-                color: Theme.muted
-            }
-        }
-
-        VeyraTextField {
-            id: ruleClassField
-            Layout.fillWidth: true
-            label: "Application class / app ID"
-            placeholderText: "firefox, kitty, org.kde.dolphin"
-        }
-        VeyraTextField {
-            id: ruleTitleField
-            Layout.fillWidth: true
-            label: "Window title (optional)"
-            placeholderText: "Settings, Picture-in-Picture"
-        }
-
-        SettingToggle {
-            label: "Float window"
-            description: "Open matching windows as floating windows."
-            Binding on checked { value: root.ruleFloat }
-            onToggled: (value) => root.ruleFloat = value
-        }
-        SettingToggle {
-            label: "Center window"
-            description: "Center the window. This also enables floating."
-            Binding on checked { value: root.ruleCenter }
-            onToggled: (value) => {
-                root.ruleCenter = value;
-                if (value)
-                    root.ruleFloat = true;
-            }
-        }
-        SettingSpinBox {
-            label: "Opacity"
-            description: "100% leaves the application fully opaque."
-            from: 50
-            to: 100
-            stepSize: 5
-            value: Math.round(root.ruleOpacity * 100)
-            defaultValue: 100
-            suffix: "%"
-            onMoved: (value) => root.ruleOpacity = value / 100
-        }
-        VeyraTextField {
-            id: ruleWorkspaceField
-            Layout.fillWidth: true
-            label: "Workspace (optional)"
-            placeholderText: "e.g. 3 or name:work"
-        }
-        VeyraTextField {
-            id: ruleMonitorField
-            Layout.fillWidth: true
-            label: "Target monitor (optional)"
-            placeholderText: "e.g. DP-1 or eDP-1"
-        }
-
-        SettingToggle {
-            label: "Pin to all workspaces"
-            description: "Keep a floating window visible across workspaces."
-            Binding on checked { value: root.rulePin }
-            onToggled: (value) => { root.rulePin = value; if (value) root.ruleFloat = true; }
-        }
-        SettingToggle {
-            label: "Maximize window"
-            description: "Open the matching window maximized."
-            Binding on checked { value: root.ruleMaximize }
-            onToggled: (value) => root.ruleMaximize = value
-        }
-        SettingToggle {
-            label: "Disable blur"
-            description: "Keep this application's window background sharp."
-            Binding on checked { value: root.ruleNoBlur }
-            onToggled: (value) => root.ruleNoBlur = value
-        }
-        SettingToggle {
-            label: "Disable shadow"
-            description: "Remove the compositor shadow from this window."
-            Binding on checked { value: root.ruleNoShadow }
-            onToggled: (value) => root.ruleNoShadow = value
-        }
-        SettingToggle {
-            label: "Disable animations"
-            description: "Open and switch this window without window animations."
-            Binding on checked { value: root.ruleNoAnim }
-            onToggled: (value) => root.ruleNoAnim = value
-        }
-        SettingToggle {
-            label: "Do not focus on open"
-            description: "Open the matching window without taking keyboard focus."
-            Binding on checked { value: root.ruleNoFocus }
-            onToggled: (value) => root.ruleNoFocus = value
-        }
-        SettingSpinBox {
-            label: "Window corner radius"
-            description: "Override the global rounding for this application. Zero uses the global setting."
-            from: 0
-            to: 40
-            stepSize: 1
-            value: root.ruleRounding
-            defaultValue: 0
-            suffix: " px"
-            onMoved: (value) => root.ruleRounding = value
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            VeyraButton {
-                text: root.editingRuleIndex >= 0 ? "Update Rule" : "Add Rule"
-                onClicked: root.addWindowRule()
-            }
-            VeyraButton {
-                text: "Cancel Edit"
-                visible: root.editingRuleIndex >= 0
-                onClicked: {
-                    root.editingRuleIndex = -1;
-                    root.selectedClientIndex = -1;
-                    ruleClassField.text = "";
-                    ruleTitleField.text = "";
-                    ruleWorkspaceField.text = "";
-                    root.ruleFloat = true;
-                    root.ruleCenter = false;
-                    root.rulePin = false;
-                    root.ruleMaximize = false;
-                    root.ruleNoBlur = false;
-                    root.ruleNoShadow = false;
-                    root.ruleNoAnim = false;
-                    root.ruleNoFocus = false;
-                    root.ruleOpacity = 1.0;
-                    root.ruleRounding = 0;
-                    root.ruleMonitor = "";
-                    ruleMonitorField.text = "";
-                }
-            }
-            VeyraButton {
-                text: "Save Rules"
-                enabled: root.customRules.length >= 0
-                onClicked: root.saveWindowRules()
-            }
-        }
-
-        Repeater {
-            model: root.customRules
-            delegate: Card {
-                required property var modelData
-                required property int index
+                text: root.monitorStatus
+                visible: text !== ""
+                color: Tokens.accent
+                customSize: Constants.sizeXs + 1
                 Layout.fillWidth: true
-                implicitHeight: 62
-                contentPadding: Constants.sizeSm
-                backgroundColor: Theme.bgSecondary
+                wrapMode: Text.WordWrap
+            }
 
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: Constants.sizeSm
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        ThemedText {
-                            text: modelData.class || ("Title: " + modelData.title)
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        ThemedText {
-                            text: (modelData.float ? "Floating" : "Tiled")
-                                + (modelData.center ? " · Centered" : "")
-                                + (modelData.pin ? " · Pinned" : "")
-                                + (modelData.maximize ? " · Maximized" : "")
-                                + (modelData.no_blur ? " · No blur" : "")
-                                + (modelData.no_shadow ? " · No shadow" : "")
-                                + (modelData.no_anim ? " · No animations" : "")
-                                + (modelData.opacity < 1 ? " · " + Math.round(modelData.opacity * 100) + "% opacity" : "")
-                                + (modelData.rounding ? " · " + modelData.rounding + "px rounding" : "")
-                                + (modelData.workspace ? " · Workspace " + modelData.workspace : "")
-                                + (modelData.monitor ? " · " + modelData.monitor : "")
-                            color: Theme.muted
-                            customSize: Constants.sizeXs
-                            elide: Text.ElideRight
-                        }
-                    }
-                    VeyraButton {
-                        text: "Edit"
-                        onClicked: root.editWindowRule(index)
-                    }
-                    VeyraButton {
-                        text: "Remove"
-                        onClicked: root.removeWindowRule(index)
+            ThemedText {
+                text: "Applying saves the connected display settings directly to ~/.config/hypr/monitors.lua and reloads Hyprland."
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    // ── Sub-Tab 2: Window Rules ─────────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: rulesGrid
+
+        subTabKey: "rules"
+        visible: root.activeSubTab === "rules"
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Match Target & Placement"
+            icon: "pixel-search"
+            collapsible: false
+
+            ThemedText {
+                text: "Create simple per-application rules. Pick an open window or enter a class/title, then choose floating, centered, opacity, and workspace behavior."
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs + 1
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+
+            ThemedSelect {
+                label: "Pick Open Window"
+                description: "Select a currently open window to fill its application class automatically."
+                model: root.openClientKeys
+                textMap: root.openClientTextMap
+                currentIndex: root.selectedClientIndex
+                comboWidth: 200
+                fallbackText: root.openClientKeys.length > 0 ? "Choose open window…" : "No open windows"
+                enabled: root.openClientKeys.length > 0
+                onActivated: (index) => {
+                    if (index < 0 || index >= root.openClients.length)
+                        return;
+                    root.selectedClientIndex = index;
+                    const picked = root.openClients[index];
+                    ruleClassField.text = picked.class || "";
+                    if (!picked.class && picked.title)
+                        ruleTitleField.text = picked.title;
+                    root.rulesStatus = "Filled from " + (picked.class || picked.title) + ". Adjust options and click Add Rule.";
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                VeyraButton {
+                    text: "Refresh Windows"
+                    onClicked: root.refreshOpenClients()
+                }
+
+                VeyraButton {
+                    text: "Also Fill Title"
+                    visible: root.selectedClientIndex >= 0
+                        && root.selectedClientIndex < root.openClients.length
+                        && String(root.openClients[root.selectedClientIndex].title || "") !== ""
+                    onClicked: {
+                        const picked = root.openClients[root.selectedClientIndex];
+                        ruleTitleField.text = picked.title || "";
                     }
                 }
+
+                Item { Layout.fillWidth: true }
+
+                ThemedText {
+                    visible: root.openClients.length > 0
+                    text: root.openClients.length + " open"
+                    customSize: Constants.sizeXs
+                    color: Tokens.textMuted
+                }
+            }
+
+            VeyraTextField {
+                id: ruleClassField
+
+                Layout.fillWidth: true
+                label: "Application class / app ID"
+                placeholderText: "firefox, kitty, org.kde.dolphin"
+            }
+
+            VeyraTextField {
+                id: ruleTitleField
+
+                Layout.fillWidth: true
+                label: "Window title (optional)"
+                placeholderText: "Settings, Picture-in-Picture"
+            }
+
+            VeyraTextField {
+                id: ruleWorkspaceField
+
+                Layout.fillWidth: true
+                label: "Workspace (optional)"
+                placeholderText: "e.g. 3 or name:work"
+            }
+
+            VeyraTextField {
+                id: ruleMonitorField
+
+                Layout.fillWidth: true
+                label: "Target monitor (optional)"
+                placeholderText: "e.g. DP-1 or eDP-1"
             }
         }
 
-        ThemedText {
-            text: root.customRules.length === 0 ? "No custom rules yet." : root.rulesStatus
-            color: Theme.muted
-            customSize: Constants.sizeXs + 1
+        AppGroup {
             Layout.fillWidth: true
-            wrapMode: Text.WordWrap
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Custom Window Rules"
+            icon: "pixel-sliders"
+            summary: root.customRules.length + (root.customRules.length === 1 ? " rule" : " rules")
+            badge: root.customRules.length + " RULES"
+            collapsible: false
+
+            SettingToggle {
+                label: "Float window"
+                description: "Open matching windows as floating windows."
+                Binding on checked { value: root.ruleFloat }
+                onToggled: (value) => root.ruleFloat = value
+            }
+
+            SettingToggle {
+                label: "Center window"
+                description: "Center the window. This also enables floating."
+                Binding on checked { value: root.ruleCenter }
+                onToggled: (value) => {
+                    root.ruleCenter = value;
+                    if (value)
+                        root.ruleFloat = true;
+                }
+            }
+
+            SettingToggle {
+                label: "Pin to all workspaces"
+                description: "Keep a floating window visible across workspaces."
+                Binding on checked { value: root.rulePin }
+                onToggled: (value) => { root.rulePin = value; if (value) root.ruleFloat = true; }
+            }
+
+            SettingToggle {
+                label: "Maximize window"
+                description: "Open the matching window maximized."
+                Binding on checked { value: root.ruleMaximize }
+                onToggled: (value) => root.ruleMaximize = value
+            }
+
+            SettingSpinBox {
+                label: "Opacity"
+                description: "100% leaves the application fully opaque."
+                from: 50
+                to: 100
+                stepSize: 5
+                value: Math.round(root.ruleOpacity * 100)
+                defaultValue: 100
+                suffix: "%"
+                onMoved: (value) => root.ruleOpacity = value / 100
+            }
+
+            SettingSpinBox {
+                label: "Window corner radius"
+                description: "Override the global rounding for this application. Zero uses the global setting."
+                from: 0
+                to: 40
+                stepSize: 1
+                value: root.ruleRounding
+                defaultValue: 0
+                suffix: " px"
+                onMoved: (value) => root.ruleRounding = value
+            }
+
+            SettingToggle {
+                label: "Disable blur"
+                description: "Keep this application's window background sharp."
+                Binding on checked { value: root.ruleNoBlur }
+                onToggled: (value) => root.ruleNoBlur = value
+            }
+
+            SettingToggle {
+                label: "Disable shadow"
+                description: "Remove the compositor shadow from this window."
+                Binding on checked { value: root.ruleNoShadow }
+                onToggled: (value) => root.ruleNoShadow = value
+            }
+
+            SettingToggle {
+                label: "Disable animations"
+                description: "Open and switch this window without window animations."
+                Binding on checked { value: root.ruleNoAnim }
+                onToggled: (value) => root.ruleNoAnim = value
+            }
+
+            SettingToggle {
+                label: "Do not focus on open"
+                description: "Open the matching window without taking keyboard focus."
+                Binding on checked { value: root.ruleNoFocus }
+                onToggled: (value) => root.ruleNoFocus = value
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
+
+                VeyraButton {
+                    variant: "primary"
+                    text: root.editingRuleIndex >= 0 ? "Update Rule" : "Add Rule"
+                    onClicked: root.addWindowRule()
+                }
+
+                VeyraButton {
+                    text: "Cancel Edit"
+                    visible: root.editingRuleIndex >= 0
+                    onClicked: {
+                        root.editingRuleIndex = -1;
+                        root.selectedClientIndex = -1;
+                        ruleClassField.text = "";
+                        ruleTitleField.text = "";
+                        ruleWorkspaceField.text = "";
+                        root.ruleFloat = true;
+                        root.ruleCenter = false;
+                        root.rulePin = false;
+                        root.ruleMaximize = false;
+                        root.ruleNoBlur = false;
+                        root.ruleNoShadow = false;
+                        root.ruleNoAnim = false;
+                        root.ruleNoFocus = false;
+                        root.ruleOpacity = 1.0;
+                        root.ruleRounding = 0;
+                        root.ruleMonitor = "";
+                        ruleMonitorField.text = "";
+                    }
+                }
+
+                VeyraButton {
+                    text: "Save Rules"
+                    enabled: root.customRules.length >= 0
+                    onClicked: root.saveWindowRules()
+                }
+            }
+
+            ThemedText {
+                text: root.rulesStatus
+                visible: text !== ""
+                color: Tokens.accent
+                customSize: Constants.sizeXs + 1
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
         }
 
-        ThemedText {
-            text: "Saved rules are written to ~/.config/hypr/windowrules.local.lua. They take effect after the updated Veyra Hyprland rules module is installed and Hyprland is reloaded."
-            color: Theme.muted
-            customSize: Constants.sizeXs
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
+        AppGroup {
+            Layout.columnSpan: rulesGrid.columns
+            title: "Saved Window Rules"
+            icon: "pixel-window"
+            summary: root.customRules.length + (root.customRules.length === 1 ? " saved" : " saved")
+            collapsible: false
+            showDividers: false
+
+            SettingsBentoGrid {
+                visible: root.customRules.length > 0
+                Layout.fillWidth: true
+
+                Repeater {
+                    model: root.customRules
+
+                    delegate: Card {
+                        required property var modelData
+                        required property int index
+
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        implicitHeight: 66
+                        contentPadding: Constants.sizeSm
+                        cardRadius: Tokens.radiusMd
+                        shadowOffset: Tokens.buttonShadowOffset
+                        backgroundColor: Tokens.surface2
+                        borderColor: root.editingRuleIndex === index ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: Constants.sizeSm
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 2
+
+                                ThemedText {
+                                    text: modelData.class || ("Title: " + modelData.title)
+                                    font.bold: true
+                                    color: Tokens.textPrimary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+
+                                ThemedText {
+                                    text: (modelData.float ? "Floating" : "Tiled")
+                                        + (modelData.center ? " · Centered" : "")
+                                        + (modelData.pin ? " · Pinned" : "")
+                                        + (modelData.maximize ? " · Maximized" : "")
+                                        + (modelData.no_blur ? " · No blur" : "")
+                                        + (modelData.no_shadow ? " · No shadow" : "")
+                                        + (modelData.no_anim ? " · No animations" : "")
+                                        + (modelData.opacity < 1 ? " · " + Math.round(modelData.opacity * 100) + "% opacity" : "")
+                                        + (modelData.rounding ? " · " + modelData.rounding + "px rounding" : "")
+                                        + (modelData.workspace ? " · Workspace " + modelData.workspace : "")
+                                        + (modelData.monitor ? " · " + modelData.monitor : "")
+                                    color: Tokens.textMuted
+                                    customSize: Constants.sizeXs
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            VeyraButton {
+                                text: "Edit"
+                                onClicked: root.editWindowRule(index)
+                            }
+
+                            VeyraButton {
+                                variant: "danger"
+                                text: "Remove"
+                                onClicked: root.removeWindowRule(index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            ThemedText {
+                visible: root.customRules.length === 0
+                text: "No custom rules yet."
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs + 1
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+
+            ThemedText {
+                text: "Saved rules are written to ~/.config/hypr/windowrules.local.lua. They take effect after the updated Veyra Hyprland rules module is installed and Hyprland is reloaded."
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
         }
     }
 
     Dialog {
         id: applyCurrentDialog
+
         width: 440
         title: "Apply current display setup?"
         modal: true
@@ -589,13 +719,15 @@ AppContainer {
         contentItem: Item {
             implicitWidth: 400
             implicitHeight: applyCurrentMessage.implicitHeight + 20
+
             ThemedText {
                 id: applyCurrentMessage
+
                 anchors.fill: parent
                 anchors.margins: 10
                 text: "The selected resolution, position and scale will be applied to your active displays. If the result is not right, reopen this page and restore the previous setup."
                 wrapMode: Text.WordWrap
-                color: Theme.fg
+                color: Tokens.textPrimary
             }
         }
         onAccepted: root.commitApplyAndSaveMonitors()
@@ -603,6 +735,7 @@ AppContainer {
 
     Process {
         id: monitorReadProc
+
         command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector { id: monitorReadOutput }
         onExited: (code) => {
@@ -642,6 +775,7 @@ AppContainer {
 
     Process {
         id: saveMonitorProc
+
         stdinEnabled: true
         stdout: StdioCollector { id: saveMonitorOutput }
         stderr: StdioCollector { id: saveMonitorError }
@@ -662,6 +796,7 @@ AppContainer {
 
     Process {
         id: clientsReadProc
+
         command: ["hyprctl", "clients", "-j"]
         stdout: StdioCollector { id: clientsReadOutput }
         onExited: (code) => {
@@ -736,6 +871,7 @@ AppContainer {
 
     Process {
         id: rulesReadProc
+
         command: ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "list-rules"]
         stdout: StdioCollector { id: rulesReadOutput }
         onExited: (code) => {
@@ -748,6 +884,7 @@ AppContainer {
 
     Process {
         id: saveRulesProc
+
         stdout: StdioCollector { id: saveRulesOutput }
         onExited: (code) => {
             try {

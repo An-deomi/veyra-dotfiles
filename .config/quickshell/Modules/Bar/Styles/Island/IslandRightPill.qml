@@ -13,10 +13,11 @@ IslandBackground {
     property real openProgress: 0
     readonly property bool isTarget: islandBar.activeIslandTarget === "right" && (islandBar.isOpen || islandBar.isRemoving)
     readonly property bool isHovered: rightHover.hovered && !islandBar.isOpen && openProgress === 0
-    readonly property bool isTranslated: isHovered || isTarget || openProgress > 0
+    readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && (isHovered || isTarget || openProgress > 0)
     readonly property bool hasPlayingMedia: MprisService.activePlayer !== null && (((MprisService.activePlayer.trackTitle || "").trim() !== "") || ((MprisService.activePlayer.trackArtist || "").trim() !== ""))
     readonly property bool showMedia: SettingsService.islandRightMode === "music" || (SettingsService.islandRightMode === "auto" && hasPlayingMedia)
-    readonly property real targetIdleW: ((showMedia && hasPlayingMedia) ? Constants.size5Xl + 10 : Constants.size3Xl + 10) * SettingsService.islandRightWidthScale / 100
+    readonly property bool showWorkspace: SettingsService.islandRightMode === "auto" && !hasPlayingMedia
+    readonly property real targetIdleW: mediaArt.preferredIdleWidth * SettingsService.islandRightWidthScale / 100
     property real smoothIdleW: targetIdleW
     readonly property real idleW: smoothIdleW
     readonly property real idleH: SettingsService.islandRightHeight
@@ -27,6 +28,7 @@ IslandBackground {
     readonly property alias activeItem: rightLoader.item
 
     z: isTarget ? 10 : 1
+    activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
     x: Math.min(islandContainer.width - width - 16, centerPill.x + centerPill.width + SettingsService.islandGap)
     y: 0
     width: idleW + (panelW - idleW) * openProgress
@@ -47,8 +49,11 @@ IslandBackground {
     }
 
     IslandMediaArt {
+        id: mediaArt
+
         anchors.fill: parent
         showMedia: root.showMedia
+        showWorkspace: root.showWorkspace
         opacity: Math.min(1, Math.max(0, 1 - root.openProgress / 0.15))
         visible: opacity > 0.001
         clickable: !islandBar.isOpen

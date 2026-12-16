@@ -29,8 +29,8 @@ Item {
     property int visibleItems: targetVisibleItems
     property int preferredContentWidth: 700
     readonly property int searchBarHeight: Constants.size4Xl
-    readonly property int filterBarHeight: 34
-    readonly property int itemHeight: 44
+    readonly property int filterBarHeight: 36
+    readonly property int itemHeight: 48
     readonly property int listSpacing: Constants.sizeXs
     readonly property int layoutSpacing: Constants.sizeSm
     readonly property int visibleListHeight: (targetVisibleItems * itemHeight) + Math.max(0, (targetVisibleItems - 1) * listSpacing)
@@ -100,7 +100,9 @@ Item {
         RowLayout {
             id: filterBar
             Layout.fillWidth: true
+            Layout.fillHeight: false
             Layout.preferredHeight: root.filterBarHeight
+            Layout.maximumHeight: root.filterBarHeight
             spacing: Constants.sizeXs
 
             Repeater {
@@ -111,65 +113,82 @@ Item {
                     { "key": "images", "label": "Images" }
                 ]
 
-                delegate: Rectangle {
+                delegate: Item {
                     id: filterChip
                     property var filterData: modelData
                     readonly property bool isActive: ClipboardService.currentFilter === filterData.key
                     implicitWidth: chipRow.implicitWidth + Constants.sizeMd * 2
                     Layout.preferredHeight: root.filterBarHeight
-                    radius: Chrome.radiusMd
-                    color: isActive ? Theme.accent : (chipHover.hovered ? Chrome.accentTint : Theme.bgSecondary)
-                    border.width: isActive ? 0 : Chrome.borderWidth
-                    border.color: chipHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor
 
                     HoverHandler {
                         id: chipHover
                         cursorShape: Qt.PointingHandCursor
                     }
 
-                    Row {
-                        id: chipRow
-                        anchors.centerIn: parent
-                        spacing: 6
+                    Rectangle {
+                        x: 0
+                        y: Tokens.buttonShadowOffset
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: Tokens.hardShadowColor
+                    }
 
-                        Text {
-                            id: filterLabel
-                            text: filterChip.filterData.label
-                            color: filterChip.isActive ? Theme.bg : (chipHover.hovered ? Theme.accent : Theme.fg)
-                            font.family: Constants.fontFamily
-                            font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
-                            font.weight: filterChip.isActive ? Font.Bold : Font.Medium
-                            verticalAlignment: Text.AlignVCenter
+                    Rectangle {
+                        x: 0
+                        y: chipTap.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                        radius: Tokens.radiusMd
+                        color: filterChip.isActive
+                            ? Tokens.accent
+                            : (chipHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                        border.width: Tokens.outlineWidth
+                        border.color: filterChip.isActive
+                            ? Tokens.outlineContrast
+                            : (chipHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle)
 
-                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                        }
+                        Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                        Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
 
-                        Text {
-                            id: countLabel
-                            text: root.filterCount(filterChip.filterData.key)
-                            color: filterChip.isActive ? Theme.bg : Theme.muted
-                            opacity: filterChip.isActive ? 0.85 : 1
-                            font.family: Constants.fontFamily
-                            font.pixelSize: Math.round((Constants.sizeXs + 1) * SettingsService.fontScale)
-                            font.features: ({ "tnum": 1 })
-                            verticalAlignment: Text.AlignVCenter
+                        Row {
+                            id: chipRow
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Text {
+                                id: filterLabel
+                                text: filterChip.filterData.label
+                                color: filterChip.isActive ? Tokens.surface0 : (chipHover.hovered ? Tokens.accent : Tokens.textPrimary)
+                                font.family: Tokens.fontFamily
+                                font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
+                                font.weight: filterChip.isActive ? Font.Bold : Font.DemiBold
+                                verticalAlignment: Text.AlignVCenter
+
+                                Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                            }
+
+                            Text {
+                                id: countLabel
+                                text: root.filterCount(filterChip.filterData.key)
+                                color: filterChip.isActive ? Tokens.surface0 : Tokens.textMuted
+                                opacity: filterChip.isActive ? 0.85 : 1
+                                font.family: Tokens.fontFamily
+                                font.pixelSize: Math.round((Constants.sizeXs + 1) * SettingsService.fontScale)
+                                font.features: ({ "tnum": 1 })
+                                verticalAlignment: Text.AlignVCenter
+                            }
                         }
                     }
 
                     TapHandler {
+                        id: chipTap
                         onTapped: {
                             ClipboardService.filterClipboard(searchField.text, filterChip.filterData.key);
                             clipboardView.currentIndex = ClipboardService.filteredModel.count > 0 ? 0 : -1;
                             root.isClearingAll = false;
                         }
-                    }
-
-                    Behavior on color {
-                        ColorAnimation { duration: Constants.animFast }
-                    }
-
-                    Behavior on border.color {
-                        ColorAnimation { duration: Constants.animFast }
                     }
                 }
             }
@@ -276,16 +295,28 @@ Item {
 
                     highlight: Item {
                         width: clipboardView.width
-                        height: clipboardView.currentItem ? clipboardView.currentItem.height : 44
+                        height: clipboardView.currentItem ? clipboardView.currentItem.height : 48
                         z: 1
                         opacity: (clipboardView.currentItem && clipboardView.currentItem.isDeletingAnim) ? 0 : 1
 
                         Rectangle {
-                            anchors.fill: parent
-                            radius: Chrome.radiusMd
-                            color: Chrome.accentTint
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.accentTintStrong
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            x: 0
+                            y: 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.surfaceAccentWarm
+                            border.width: Tokens.outlineWidth
+                            border.color: Tokens.outlineActive
                         }
 
                         Behavior on opacity {
@@ -437,8 +468,10 @@ Item {
 
             Layout.fillWidth: true
             preferredHeight: Constants.size4Xl
-            backgroundColor: Theme.bgSecondary
-            backgroundRadius: Chrome.radiusMd
+            searchIcon: "pixel-search"
+            crispIcon: true
+            backgroundColor: Tokens.surface1
+            backgroundRadius: Tokens.radiusMd
             placeholderText: "Search clipboard history and pinned snippets..."
             onSearchRequested: (text) => {
                 return ClipboardService.filterClipboard(text, ClipboardService.currentFilter);
@@ -482,14 +515,64 @@ Item {
             }
         }
 
-        SvgIconButton {
-            icon: "trash"
-            iconColor: Theme.muted
-            hoverColor: Chrome.attention
-            iconSize: Constants.sizeXl
+        Item {
+            id: clearAllPill
+
+            implicitWidth: 40
+            implicitHeight: Constants.size4Xl
+            Layout.preferredWidth: 40
+            Layout.preferredHeight: Constants.size4Xl
             visible: ClipboardService.filteredModel.count > 0 || root.isClearingAll
-            disabled: root.isClearingAll
-            onClicked: root.startClearAllAnimation()
+            enabled: !root.isClearingAll
+
+            Rectangle {
+                x: 0
+                y: Tokens.buttonShadowOffset
+                width: parent.width
+                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                radius: Tokens.radiusMd
+                color: Tokens.hardShadowColor
+            }
+
+            Rectangle {
+                x: 0
+                y: clearAllMouse.pressed ? Tokens.pressShiftY : 0
+                width: parent.width
+                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                radius: Tokens.radiusMd
+                color: clearAllMouse.pressed
+                    ? Tokens.surfaceDangerStrong
+                    : (clearAllMouse.containsMouse ? Tokens.dangerTint : Tokens.surface1)
+                border.width: Tokens.outlineWidth
+                border.color: clearAllMouse.containsMouse ? Tokens.danger : Tokens.outlineSubtle
+
+                Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                SvgIcon {
+                    anchors.centerIn: parent
+                    icon: "pixel-trash"
+                    crisp: true
+                    iconSize: 18
+                    flat: true
+                    iconColor: clearAllMouse.containsMouse ? Tokens.danger : Tokens.textMuted
+                }
+            }
+
+            MouseArea {
+                id: clearAllMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.startClearAllAnimation()
+            }
+
+            ThemedTooltip {
+                visible: clearAllMouse.containsMouse
+                text: "Clear history"
+            }
         }
 
     }

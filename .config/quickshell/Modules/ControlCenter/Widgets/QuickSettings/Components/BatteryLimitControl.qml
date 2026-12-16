@@ -23,7 +23,10 @@ QuickSettingsTile {
     }
 
     isActive: root.isLimitActive
-    icon: (SystemInfoService.batteryStatus === "Charging" || root.isActive) ? "charger-filled" : "charger"
+    icon: root.isLimitActive
+        ? "pixel-battery-shield"
+        : (SystemInfoService.batteryStatus === "Charging" ? "pixel-battery-charging" : "pixel-battery")
+    crispIcon: true
     label: "Battery"
     pillLabel: root.isLimitActive ? "80% On" : "Battery"
     tileDisabled: root.disabled

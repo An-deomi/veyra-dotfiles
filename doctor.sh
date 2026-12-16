@@ -577,7 +577,10 @@ fi
 # 4g3. Veyra Glass SDDM theme & Steam CEF live theming
 SDDM_STAGE="$DATA_HOME/veyra/sddm-theme"
 if [[ -s "$SDDM_STAGE/Main.qml" && -x "$SDDM_STAGE/install-sddm.sh" ]]; then
-    if [[ -d /usr/share/sddm/themes/veyra-glass && -f /etc/sddm.conf.d/zzz-veyra-theme.conf ]]; then
+    if ! compgen -G "$SDDM_STAGE/assets/*.svg" >/dev/null 2>&1; then
+        record_check "$CAT_CFG" "Veyra Glass SDDM theme" "WARN" \
+            "Staged at $(pretty_path "$SDDM_STAGE"), but pixel SVG assets/ are missing" "./install.sh"
+    elif [[ -d /usr/share/sddm/themes/veyra-glass && -f /etc/sddm.conf.d/zzz-veyra-theme.conf ]]; then
         record_check "$CAT_CFG" "Veyra Glass SDDM theme" "PASS" \
             "Staged + active in /usr/share/sddm/themes/veyra-glass" ""
     else
@@ -599,18 +602,22 @@ else
         "Missing steam-veyra-theme script or systemd user unit" "./install.sh"
 fi
 
-# 4h. Veyra custom_templates & themed/sound assets
-VEYRA_TEMPLATES="$DATA_HOME/veyra/custom_templates"
+# 4h. Veyra custom_templates / templates & themed/sound assets
+VEYRA_TEMPLATES="$DATA_HOME/veyra/templates"
+VEYRA_CUSTOM_TEMPLATES="$DATA_HOME/veyra/custom_templates"
 VEYRA_ASSETS="$DATA_HOME/veyra/assets"
 QS_BUNDLED_ASSETS="$CONFIG_HOME/quickshell/assets"
 
-if [[ -d "$VEYRA_TEMPLATES" ]]; then
-    TPL_COUNT="$(find "$VEYRA_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')"
+TPL_COUNT=0
+[[ -d "$VEYRA_TEMPLATES" ]] && TPL_COUNT=$((TPL_COUNT + $(find "$VEYRA_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')))
+[[ -d "$VEYRA_CUSTOM_TEMPLATES" ]] && TPL_COUNT=$((TPL_COUNT + $(find "$VEYRA_CUSTOM_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')))
+
+if [[ -d "$VEYRA_TEMPLATES" || -d "$VEYRA_CUSTOM_TEMPLATES" ]]; then
     record_check "$CAT_CFG" "Veyra custom templates" "PASS" \
-        "$(pretty_path "$VEYRA_TEMPLATES") ($TPL_COUNT template packs)" ""
+        "$TPL_COUNT template pack(s) across templates/ & custom_templates/" ""
 else
     record_check "$CAT_CFG" "Veyra custom templates" "FAIL" \
-        "Missing $(pretty_path "$VEYRA_TEMPLATES")" "./install.sh"
+        "Missing $(pretty_path "$VEYRA_CUSTOM_TEMPLATES") (and templates/)" "./install.sh"
 fi
 
 ASSET_DETAIL=""
@@ -690,6 +697,7 @@ if (( ${#SCAN_ROOTS[@]} > 0 )); then
         grep -rnI \
             --exclude-dir=.git \
             --exclude-dir=__pycache__ \
+            --exclude-dir=backups \
             --exclude-dir=docs \
             --exclude='*.bak*' \
             --exclude='*backup*' \

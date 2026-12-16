@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Top crown -->
+  <rect x="9" y="2" width="6" height="2"/>
+  <rect x="11" y="4" width="2" height="2"/>
+  <!-- Watch ring -->
+  <rect x="7" y="5" width="10" height="2"/>
+  <rect x="5" y="7" width="2" height="2"/>
+  <rect x="17" y="7" width="2" height="2"/>
+  <rect x="4" y="9" width="2" height="8"/>
+  <rect x="18" y="9" width="2" height="8"/>
+  <rect x="5" y="17" width="2" height="2"/>
+  <rect x="17" y="17" width="2" height="2"/>
+  <rect x="7" y="19" width="10" height="2"/>
+  <!-- Clock hands -->
+  <rect x="11" y="9" width="2" height="5"/>
+  <rect x="13" y="12" width="3" height="2"/>
+</svg>

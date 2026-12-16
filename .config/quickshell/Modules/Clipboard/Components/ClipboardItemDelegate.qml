@@ -16,7 +16,7 @@ Item {
     property bool isPinned: false
     property bool isPinnedSnapshot: false
     property string pinnedText: ""
-    readonly property real baseHeight: isImg ? 108 : 44
+    readonly property real baseHeight: isImg ? 112 : 48
 
     signal copyRequested(string itemId, string pinnedText, bool isPinnedSnapshot)
     signal pinRequested(string itemId, string itemText, string itemFullLine, bool isImage)
@@ -44,19 +44,51 @@ Item {
         transformOrigin: Item.Center
 
         Rectangle {
-            anchors.fill: parent
-            radius: Chrome.radiusMd
-            color: Theme.bgSecondary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            x: 0
+            y: Tokens.buttonShadowOffset
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.hardShadowColor
             visible: hoverHandler.hovered && !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim
         }
 
+        Rectangle {
+            x: 0
+            y: cardTap.pressed ? Tokens.pressShiftY : 0
+            width: parent.width
+            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineStrong
+            visible: hoverHandler.hovered && !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim
+
+            Behavior on y {
+                NumberAnimation {
+                    duration: Tokens.pressDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+
         RowLayout {
+            readonly property int _rowPressShift: (hoverHandler.hovered && !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim && cardTap.pressed) ? Tokens.pressShiftY : 0
+
             anchors.fill: parent
             anchors.leftMargin: Constants.sizeLg
             anchors.rightMargin: Constants.sizeLg
+            anchors.topMargin: _rowPressShift
+            anchors.bottomMargin: Tokens.buttonShadowOffset - _rowPressShift
             spacing: Constants.sizeLg
+
+            Behavior on anchors.topMargin {
+                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+            }
+
+            Behavior on anchors.bottomMargin {
+                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+            }
 
             ThemedText {
                 text: delegateRoot.itemText
@@ -89,13 +121,13 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 88
+                Layout.preferredHeight: 90
                 Layout.alignment: Qt.AlignVCenter
                 visible: delegateRoot.isImg
-                radius: Chrome.radiusSm
-                color: Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
+                radius: Tokens.radiusSm
+                color: Tokens.surface0
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
                 clip: true
 
                 Image {
@@ -115,9 +147,10 @@ Item {
             }
 
             SvgIconButton {
-                icon: delegateRoot.isPinned ? "star-filled" : "star"
-                iconColor: delegateRoot.isPinned ? Theme.accent : Theme.muted
-                hoverColor: Theme.accent
+                icon: delegateRoot.isPinned ? "pixel-star-filled" : "pixel-star"
+                crisp: true
+                iconColor: delegateRoot.isPinned ? Tokens.accent : Tokens.textMuted
+                hoverColor: Tokens.accent
                 iconSize: Constants.sizeMd
                 flat: true
                 visible: !delegateRoot.isImg
@@ -127,9 +160,10 @@ Item {
             }
 
             SvgIconButton {
-                icon: "trash"
-                iconColor: Theme.muted
-                hoverColor: Chrome.attention
+                icon: "pixel-trash"
+                crisp: true
+                iconColor: Tokens.textMuted
+                hoverColor: Tokens.danger
                 iconSize: Constants.sizeMd
                 flat: true
                 visible: !delegateRoot.isPinnedSnapshot
@@ -147,6 +181,8 @@ Item {
         }
 
         TapHandler {
+            id: cardTap
+
             enabled: !delegateRoot.isDeletingAnim
             onTapped: delegateRoot.copyRequested(delegateRoot.itemId, delegateRoot.pinnedText, delegateRoot.isPinnedSnapshot)
         }

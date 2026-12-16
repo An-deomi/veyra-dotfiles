@@ -226,6 +226,7 @@ Item {
         anchors.fill: parent
         contentWidth: availableWidth
         clip: true
+        ScrollBar.vertical: VeyraScrollBar {}
 
         ColumnLayout {
             width: parent.width
@@ -249,35 +250,63 @@ Item {
                 }
             }
 
-            // Segmented Output | Input navigation matching Hotspot & Wi-Fi
-            Rectangle {
+            // Segmented Output | Input navigation pills matching Neo-Cartoon controls
+            RowLayout {
                 Layout.fillWidth: true
-                implicitHeight: 40
-                radius: Chrome.radiusMd
-                color: Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
+                Layout.fillHeight: false
+                Layout.preferredHeight: 36
+                Layout.maximumHeight: 36
+                spacing: 8
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    spacing: 4
+                Repeater {
+                    model: [
+                        { "label": "Output", "value": "out", "icon": "pixel-volume" },
+                        { "label": "Input", "value": "in", "icon": "pixel-mic" }
+                    ]
 
-                    Repeater {
-                        model: [
-                            { "label": "Output", "value": "out", "icon": "volume" },
-                            { "label": "Input", "value": "in", "icon": "microphone" }
-                        ]
+                    delegate: Item {
+                        id: modePill
 
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property bool selected: root.mode === modelData.value
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            radius: Chrome.radiusSm
-                            color: selected ? Theme.accent : "transparent"
+                        required property var modelData
+                        readonly property bool selected: root.mode === modelData.value
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: false
+                        Layout.preferredHeight: 36
+                        Layout.maximumHeight: 36
+
+                        Rectangle {
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            x: 0
+                            y: modeMouse.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
+                            radius: Tokens.radiusMd
+                            color: modePill.selected
+                                ? Tokens.accent
+                                : (modeMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                            border.width: Tokens.outlineWidth
+                            border.color: modePill.selected
+                                ? Tokens.outlineContrast
+                                : (modeMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                            Behavior on y {
+                                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                            }
 
                             Behavior on color {
+                                ColorAnimation { duration: Constants.animFast }
+                            }
+
+                            Behavior on border.color {
                                 ColorAnimation { duration: Constants.animFast }
                             }
 
@@ -286,27 +315,35 @@ Item {
                                 spacing: Constants.sizeXs
 
                                 SvgIcon {
-                                    icon: modelData.icon
+                                    icon: modePill.modelData.icon
+                                    crisp: true
                                     iconSize: 15
-                                    iconColor: parent.parent.selected ? Theme.bg : Theme.fg
+                                    iconColor: modePill.selected
+                                        ? Tokens.surface0
+                                        : (modeMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
                                     flat: true
                                 }
 
                                 ThemedText {
-                                    text: modelData.label
+                                    text: modePill.modelData.label
                                     customSize: Constants.sizeXs + 2
-                                    font.bold: parent.parent.selected
-                                    color: parent.parent.selected ? Theme.bg : Theme.fg
+                                    font.bold: true
+                                    color: modePill.selected
+                                        ? Tokens.surface0
+                                        : (modeMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
                                 }
                             }
+                        }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (!parent.selected)
-                                        root.modeRequested(modelData.value);
-                                }
+                        MouseArea {
+                            id: modeMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!modePill.selected)
+                                    root.modeRequested(modePill.modelData.value);
                             }
                         }
                     }
@@ -316,22 +353,22 @@ Item {
             // Master level & default device routing card
             Card {
                 Layout.fillWidth: true
-                cardRadius: Chrome.radiusLg
-                backgroundColor: Theme.bgSecondary
-                borderColor: Chrome.borderColor
-                contentPadding: Constants.sizeMd
+                cardRadius: Tokens.radiusLg
+                backgroundColor: Tokens.surface1
+                borderColor: Tokens.outlineSubtle
+                contentPadding: 10
 
                 ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    spacing: Constants.sizeSm
+                    spacing: Constants.sizeXs
 
                     ThemedText {
                         text: "MASTER & ROUTING"
                         customSize: Constants.sizeXs + 1
                         font.bold: true
                         font.letterSpacing: 0.7
-                        color: Theme.muted
+                        color: Tokens.textMuted
                     }
 
                     VolumeSlider {
@@ -344,31 +381,32 @@ Item {
                     Rectangle {
                         visible: root.isOut && masterOutputSlider.volume > 100
                         Layout.fillWidth: true
-                        implicitHeight: boostRow.implicitHeight + Constants.sizeSm * 2
-                        radius: Chrome.radiusSm
-                        color: Chrome.attentionTint
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.attention
+                        implicitHeight: boostRow.implicitHeight + Constants.sizeXs * 2
+                        radius: Tokens.radiusSm
+                        color: Tokens.dangerTint
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.danger
 
                         RowLayout {
                             id: boostRow
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            anchors.margins: Constants.sizeSm
+                            anchors.margins: Constants.sizeXs
                             spacing: Constants.sizeXs
 
                             SvgIcon {
-                                icon: "warning"
+                                icon: "pixel-warning"
+                                crisp: true
                                 iconSize: 14
                                 flat: true
-                                iconColor: Chrome.attention
+                                iconColor: Tokens.danger
                             }
 
                             ThemedText {
                                 text: "Volume boost (>100%) is active and may clip audio."
                                 customSize: Constants.sizeXs + 1
-                                color: Theme.fg
+                                color: Tokens.textPrimary
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
                             }
@@ -381,7 +419,8 @@ Item {
                         label: "Microphone input"
                         enabled: AudioService.hasPhysicalMic
                         value: AudioService.micVolume
-                        icon: AudioService.micMuted ? "microphone-off" : "microphone"
+                        icon: AudioService.micMuted ? "pixel-mic-off" : "pixel-mic"
+                        crispIcon: true
                         onMoved: (val) => AudioService.setMicVolume(val)
                         onIconClicked: AudioService.setMicMuted(!AudioService.micMuted)
                     }
@@ -390,7 +429,7 @@ Item {
                         visible: !root.isOut && !AudioService.hasPhysicalMic
                         text: "No physical microphone detected"
                         customSize: Constants.sizeXs + 1
-                        color: Theme.muted
+                        color: Tokens.textMuted
                     }
 
                     ThemedSelect {
@@ -422,7 +461,7 @@ Item {
                     customSize: Constants.sizeXs + 1
                     font.weight: Font.Bold
                     font.letterSpacing: 0.7
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     Layout.fillWidth: true
                 }
 
@@ -430,7 +469,9 @@ Item {
                     implicitWidth: Math.max(24, streamCntLbl.implicitWidth + Constants.sizeSm * 2)
                     implicitHeight: 20
                     radius: height / 2
-                    color: root.streams.length > 0 ? Chrome.accentTint : Theme.bgSecondary
+                    color: root.streams.length > 0 ? Tokens.surfaceAccentWarm : Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: root.streams.length > 0 ? Tokens.outlineActive : Tokens.outlineSubtle
 
                     ThemedText {
                         id: streamCntLbl
@@ -439,7 +480,7 @@ Item {
                         customSize: Constants.sizeXs
                         font.bold: true
                         font.features: ({ "tnum": 1 })
-                        color: root.streams.length > 0 ? Theme.accent : Theme.muted
+                        color: root.streams.length > 0 ? Tokens.accent : Tokens.textMuted
                     }
                 }
             }
@@ -447,61 +488,78 @@ Item {
             Card {
                 visible: root.streams.length === 0
                 Layout.fillWidth: true
-                cardRadius: Chrome.radiusLg
-                backgroundColor: Theme.bgSecondary
-                borderColor: Chrome.borderColor
-                contentPadding: Constants.sizeLg
+                cardRadius: Tokens.radiusLg
+                backgroundColor: Tokens.surface1
+                borderColor: Tokens.outlineSubtle
+                contentPadding: Constants.sizeMd
 
                 GhostEmptyState {
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    icon: root.isOut ? "volume-off" : "microphone-off"
+                    iconSize: 36
+                    spacing: Constants.sizeXs
+                    crisp: true
+                    icon: root.isOut ? "pixel-volume-off" : "pixel-mic-off"
                     text: root.isOut ? "No apps playing audio" : "No apps recording audio"
                 }
             }
 
-            Repeater {
-                model: root.streams
+            GridLayout {
+                visible: root.streams.length > 0
+                Layout.fillWidth: true
+                columns: width >= 480 ? 2 : 1
+                columnSpacing: 8
+                rowSpacing: 8
 
-                Card {
-                    Layout.fillWidth: true
-                    cardRadius: Chrome.radiusLg
-                    useBorder: true
-                    borderColor: Chrome.borderColor
-                    backgroundColor: Theme.bgSecondary
-                    contentPadding: Constants.sizeMd
+                Repeater {
+                    model: root.streams
 
-                    ColumnLayout {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        spacing: Constants.sizeSm
+                    Card {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 1
+                        Layout.alignment: Qt.AlignTop
+                        cardRadius: Tokens.radiusMd
+                        useBorder: true
+                        borderColor: Tokens.outlineSubtle
+                        backgroundColor: Tokens.surface1
+                        contentPadding: 10
 
-                        ThemedSelect {
-                            id: appSel
+                        ColumnLayout {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            spacing: Constants.sizeXs
 
-                            Layout.fillWidth: true
-                            label: modelData.app
-                            description: modelData.media
-                            comboWidth: 180
-                            model: root.deviceLabels
-                            onActivated: (index) => root.moveStream(modelData.id, index)
+                            ThemedSelect {
+                                id: appSel
 
-                            Binding {
-                                target: appSel
-                                property: "currentIndex"
-                                value: root.deviceIndexFor(modelData.device)
+                                Layout.fillWidth: true
+                                label: modelData.app
+                                description: modelData.media
+                                autoFitWidth: false
+                                comboWidth: root.width >= 760 ? 180 : 120
+                                model: root.deviceLabels
+                                onActivated: (index) => root.moveStream(modelData.id, index)
+
+                                Binding {
+                                    target: appSel
+                                    property: "currentIndex"
+                                    value: root.deviceIndexFor(modelData.device)
+                                }
                             }
-                        }
 
-                        ThemedSlider {
-                            readonly property var pipeNode: root.pipeNodeForStream(modelData.id)
-                            Layout.fillWidth: true
-                            enabled: true
-                            to: root.isOut ? 150 : 100
-                            value: pipeNode && pipeNode.audio ? pipeNode.audio.volume * 100 : modelData.volume
-                            icon: (pipeNode && pipeNode.audio ? pipeNode.audio.muted : modelData.muted) ? (root.isOut ? "volume-off" : "microphone-off") : (root.isOut ? "volume" : "microphone")
-                            onMoved: (val) => root.setStreamVolume(modelData.id, val)
-                            onIconClicked: root.toggleMute(modelData.id)
+                            ThemedSlider {
+                                readonly property var pipeNode: root.pipeNodeForStream(modelData.id)
+                                Layout.fillWidth: true
+                                enabled: true
+                                to: root.isOut ? 150 : 100
+                                value: pipeNode && pipeNode.audio ? pipeNode.audio.volume * 100 : modelData.volume
+                                icon: (pipeNode && pipeNode.audio ? pipeNode.audio.muted : modelData.muted) ? (root.isOut ? "pixel-volume-off" : "pixel-mic-off") : (root.isOut ? "pixel-volume" : "pixel-mic")
+                                crispIcon: true
+                                onMoved: (val) => root.setStreamVolume(modelData.id, val)
+                                onIconClicked: root.toggleMute(modelData.id)
+                            }
                         }
                     }
                 }

@@ -8,8 +8,10 @@ ColumnLayout {
 
     property string text: "Nothing here..."
     property bool isAnimating: visible
-    property string icon: "ghost"
-    property string iconColor: Theme.muted
+    property string icon: "pixel-ghost"
+    property string iconColor: Tokens.textMuted
+    property bool crisp: true
+    property int iconSize: 72
 
     spacing: Constants.sizeMd
 
@@ -17,8 +19,9 @@ ColumnLayout {
         id: ghostIcon
 
         icon: root.icon
+        crisp: root.crisp
         iconColor: root.iconColor
-        iconSize: 72
+        iconSize: root.iconSize
         flat: true
         Layout.alignment: Qt.AlignHCenter
 
@@ -58,7 +61,7 @@ ColumnLayout {
         id: msgText
 
         text: root.text
-        color: Theme.muted
+        color: Tokens.textMuted
         customSize: Constants.sizeMd
         Layout.alignment: Qt.AlignHCenter
 

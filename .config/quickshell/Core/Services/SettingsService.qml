@@ -57,6 +57,7 @@ Item {
     readonly property alias barConvexMode: barConfig.barConvexMode
     property alias barIslandExpanded: barConfig.barIslandExpanded
     property alias islandRightMode: barConfig.islandRightMode
+    property alias islandAttachment: barConfig.islandAttachment
     property alias islandWidthScale: barConfig.islandWidthScale
     property alias islandHeight: barConfig.islandHeight
     property alias islandLeftWidthScale: barConfig.islandLeftWidthScale
@@ -283,6 +284,8 @@ Item {
 
     SettingsStorage {
         id: storage
+
+        restartBlocked: AppState.screenLocked
 
         onCollectPayload: function(data) {
             systemConfig.writeToPrefs(data);

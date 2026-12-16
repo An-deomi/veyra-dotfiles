@@ -19,13 +19,16 @@ RowLayout {
         Layout.fillWidth: true
         text: root.processName
         customSize: 10
+        font.weight: Font.DemiBold
+        color: Tokens.textPrimary
         elide: Text.ElideRight
     }
 
     ThemedText {
         text: root.pidText.length ? "#" + root.pidText : ""
         customSize: 8
-        color: Theme.muted
+        color: Tokens.textMuted
+        font.features: ({ "tnum": 1 })
         horizontalAlignment: Text.AlignRight
         Layout.preferredWidth: 34
     }
@@ -33,7 +36,9 @@ RowLayout {
     ThemedText {
         text: root.cpuText
         customSize: 10
-        color: Theme.accent
+        font.bold: true
+        font.features: ({ "tnum": 1 })
+        color: Tokens.accent
         horizontalAlignment: Text.AlignRight
         Layout.preferredWidth: 42
     }
@@ -41,7 +46,8 @@ RowLayout {
     ThemedText {
         text: root.memoryText
         customSize: 10
-        color: Theme.muted
+        font.features: ({ "tnum": 1 })
+        color: Tokens.textMuted
         horizontalAlignment: Text.AlignRight
         Layout.preferredWidth: 42
     }

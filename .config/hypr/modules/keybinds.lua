@@ -262,6 +262,8 @@ hl.bind(mainMod .. " + ALT + C", hl.dsp.exec_cmd("qs ipc call widgets toggle pow
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs ipc call widgets toggle clipboard"))
 -- # Toggle Wallpaper Selector
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("qs ipc call widgets toggle wallpaper"))
+-- # Toggle Emoji Picker
+hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd("qs ipc call widgets toggle emoji"))
 -- # Toggle Screenshot Widget
 hl.bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd("qs ipc call widgets toggle screenshot"))
 -- # Toggle Notifications Center
@@ -318,6 +320,4 @@ hl.bind("XF86AudioNext", hl.dsp.exec_cmd(scriptCommand("media_player.sh", "next"
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(scriptCommand("media_player.sh", "prev")), { locked = true })
 -- # Stop
 hl.bind("XF86AudioStop", hl.dsp.exec_cmd(scriptCommand("media_player.sh", "stop")), { locked = true })
--- # Emoji Picker
-hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(string.format("%q", hyprScripts .. "emoji-toggle.sh")))
 hl.bind = origHlBind

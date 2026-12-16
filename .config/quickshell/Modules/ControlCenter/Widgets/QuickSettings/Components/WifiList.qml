@@ -220,14 +220,7 @@ Rectangle {
     }
 
     function getWifiIcon(signal) {
-        const sig = parseInt(signal) || 0;
-        if (sig <= 25)
-            return "wifi-0";
-        if (sig <= 50)
-            return "wifi-1";
-        if (sig <= 75)
-            return "wifi-2";
-        return "wifi";
+        return "pixel-wifi";
     }
 
     function bandBadge(net) {
@@ -364,15 +357,15 @@ Rectangle {
             id: connStatusCard
             visible: root.connectionStatus !== ""
             Layout.fillWidth: true
-            cardRadius: Chrome.radiusMd
+            cardRadius: Tokens.radiusMd
             contentPadding: Constants.sizeSm + 2
             readonly property bool isWorking: root.connectionStatus.startsWith("Connecting to ")
             backgroundColor: isWorking
-                ? Theme.bgSecondary
-                : (root.connectionStatusSuccess ? Chrome.accentTint : Chrome.attentionTint)
+                ? Tokens.surface1
+                : (root.connectionStatusSuccess ? Tokens.surfaceAccentWarm : Tokens.dangerTint)
             borderColor: isWorking
-                ? Chrome.borderColor
-                : (root.connectionStatusSuccess ? Chrome.accentTintStrong : Chrome.attention)
+                ? Tokens.outlineSubtle
+                : (root.connectionStatusSuccess ? Tokens.outlineActive : Tokens.danger)
 
             RowLayout {
                 anchors.left: parent.left
@@ -381,20 +374,20 @@ Rectangle {
 
                 SvgIcon {
                     icon: connStatusCard.isWorking
-                        ? "reload"
-                        : (root.connectionStatusSuccess ? "check" : "warning")
+                        ? "pixel-refresh"
+                        : (root.connectionStatusSuccess ? "pixel-check" : "pixel-warning")
                     iconSize: 15
                     flat: true
                     iconColor: connStatusCard.isWorking
-                        ? Theme.accent
-                        : (root.connectionStatusSuccess ? Theme.accent : Chrome.attention)
+                        ? Tokens.accent
+                        : (root.connectionStatusSuccess ? Tokens.accent : Tokens.danger)
                     Layout.alignment: Qt.AlignTop
                     Layout.topMargin: 2
                 }
 
                 ThemedText {
                     text: root.connectionStatus
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                     customSize: Constants.sizeXs + 2
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
@@ -406,10 +399,10 @@ Rectangle {
         Card {
             visible: root.forgetProfileUuid !== "" || root.forgetProfileSsid !== ""
             Layout.fillWidth: true
-            cardRadius: Chrome.radiusLg
+            cardRadius: Tokens.radiusLg
             contentPadding: Constants.sizeMd
-            backgroundColor: Chrome.attentionTint
-            borderColor: Chrome.attention
+            backgroundColor: Tokens.dangerTint
+            borderColor: Tokens.danger
 
             ColumnLayout {
                 anchors.left: parent.left
@@ -419,10 +412,10 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Constants.sizeXs
-                    SvgIcon { icon: "warning"; iconSize: 16; flat: true; iconColor: Chrome.attention }
+                    SvgIcon { icon: "pixel-warning"; iconSize: 16; flat: true; iconColor: Tokens.danger }
                     ThemedText {
                         text: "Forget saved Wi-Fi?"
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                         customSize: Constants.sizeSm + 1
                         font.bold: true
                         Layout.fillWidth: true
@@ -431,7 +424,7 @@ Rectangle {
 
                 ThemedText {
                     text: 'Remove "' + root.forgetProfileSsid + '" from saved Wi-Fi networks?'
-                    color: Theme.muted
+                    color: Tokens.textMuted
                     customSize: Constants.sizeXs + 2
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
@@ -440,7 +433,7 @@ Rectangle {
                 ThemedText {
                     visible: root.savedActionMessage !== "" && !root.savedActionSuccess
                     text: root.savedActionMessage
-                    color: Chrome.attention
+                    color: Tokens.danger
                     customSize: Constants.sizeXs + 1
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
@@ -451,66 +444,187 @@ Rectangle {
                     spacing: Constants.sizeXs
                     Item { Layout.fillWidth: true }
 
-                    Rectangle {
-                        implicitWidth: forgetCancelLabel.implicitWidth + Constants.sizeMd * 2
-                        implicitHeight: 32
-                        radius: Chrome.radiusSm
-                        color: Theme.bgSecondary
-                        border.width: Chrome.borderWidth
-                        border.color: Chrome.borderColor
-                        opacity: forgetSavedProc.running ? 0.5 : 1
-
-                        ThemedText {
-                            id: forgetCancelLabel
-                            anchors.centerIn: parent
-                            text: "Cancel"
-                            color: Theme.fg
-                            customSize: Constants.sizeXs + 1
-                        }
-
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                        TapHandler {
-                            enabled: !forgetSavedProc.running
-                            onTapped: {
-                                root.forgetProfileUuid = "";
-                                root.forgetProfileSsid = "";
-                                root.savedActionMessage = "";
-                                root.savedActionSuccess = false;
-                            }
+                    VeyraButton {
+                        text: "Cancel"
+                        variant: "secondary"
+                        enabled: !forgetSavedProc.running
+                        onClicked: {
+                            root.forgetProfileUuid = "";
+                            root.forgetProfileSsid = "";
+                            root.savedActionMessage = "";
+                            root.savedActionSuccess = false;
                         }
                     }
 
-                    Rectangle {
-                        implicitWidth: forgetConfirmLabel.implicitWidth + Constants.sizeMd * 2
-                        implicitHeight: 32
-                        radius: Chrome.radiusSm
-                        color: Chrome.attention
-                        opacity: forgetSavedProc.running ? 0.5 : 1
-
-                        ThemedText {
-                            id: forgetConfirmLabel
-                            anchors.centerIn: parent
-                            text: forgetSavedProc.running ? "Removing…" : "Forget"
-                            color: Theme.bg
-                            customSize: Constants.sizeXs + 1
-                            font.bold: true
+                    VeyraButton {
+                        text: forgetSavedProc.running ? "Removing…" : "Forget"
+                        variant: "danger"
+                        enabled: !forgetSavedProc.running
+                        onClicked: {
+                            root.savedActionMessage = "";
+                            root.savedActionSuccess = false;
+                            const target = root.forgetProfileUuid !== ""
+                                ? ("uuid:" + root.forgetProfileUuid)
+                                : root.forgetProfileSsid;
+                            forgetSavedProc.command = ["python3", root.script, "forget", target];
+                            forgetSavedProc.running = true;
                         }
+                    }
+                }
+            }
+        }
 
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        // Lifted inline password prompt (full width, visible without scrolling)
+        Card {
+            id: pwPromptCard
+
+            property bool showPassword: false
+
+            visible: root.pendingSsid !== ""
+            Layout.fillWidth: true
+            cardRadius: Tokens.radiusLg
+            contentPadding: 10
+            backgroundColor: Tokens.surface1
+            borderColor: Tokens.outlineActive
+
+            Connections {
+                target: root
+
+                function onFocusPasswordRequested() {
+                    if (root.pendingSsid !== "")
+                        pwField.forceActiveFocus();
+                }
+
+                function onPendingSsidChanged() {
+                    pwField.text = "";
+                    pwPromptCard.showPassword = false;
+                }
+            }
+
+            ColumnLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Constants.sizeXs
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeXs
+
+                    SvgIcon {
+                        icon: "pixel-lock"
+                        crisp: true
+                        iconSize: 14
+                        flat: true
+                        iconColor: Tokens.accent
+                    }
+
+                    ThemedText {
+                        text: "Connect to " + root.pendingSsid
+                        color: Tokens.textPrimary
+                        customSize: Constants.sizeSm
+                        font.bold: true
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeXs
+
+                    VeyraTextField {
+                        id: pwField
+
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        echoMode: pwPromptCard.showPassword ? TextInput.Normal : TextInput.Password
+                        placeholderText: "Wi-Fi password"
+                        enabled: !root.connecting
+                        onTextChanged: root.passwordInput = text
+                        onAccepted: root.submitPassword()
+                        Keys.onEscapePressed: root.cancelPassword()
+                    }
+
+                    Item {
+                        implicitWidth: 36
+                        implicitHeight: 38
+
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
 
                         TapHandler {
-                            enabled: !forgetSavedProc.running
-                            onTapped: {
-                                root.savedActionMessage = "";
-                                root.savedActionSuccess = false;
-                                const target = root.forgetProfileUuid !== ""
-                                    ? ("uuid:" + root.forgetProfileUuid)
-                                    : root.forgetProfileSsid;
-                                forgetSavedProc.command = ["python3", root.script, "forget", target];
-                                forgetSavedProc.running = true;
+                            id: pwEyeTap
+
+                            onTapped: pwPromptCard.showPassword = !pwPromptCard.showPassword
+                        }
+
+                        Rectangle {
+                            x: 0
+                            y: 2
+                            width: parent.width
+                            height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusSm
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            x: 0
+                            y: pwEyeTap.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusSm
+                            color: pwPromptCard.showPassword ? Tokens.surfaceAccentWarm : Tokens.surface2
+                            border.width: Tokens.outlineWidth
+                            border.color: pwPromptCard.showPassword ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                            Behavior on y {
+                                NumberAnimation {
+                                    duration: Tokens.pressDuration
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                icon: pwPromptCard.showPassword ? "pixel-eye-off" : "pixel-eye"
+                                crisp: true
+                                iconSize: 15
+                                flat: true
+                                iconColor: pwPromptCard.showPassword ? Tokens.accent : Tokens.textMuted
                             }
                         }
+                    }
+                }
+
+                ThemedText {
+                    visible: root.connectError !== "" && root.connectErrorSsid === root.pendingSsid
+                    text: root.connectError
+                    color: Tokens.danger
+                    customSize: Constants.sizeXs + 1
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeXs
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    VeyraButton {
+                        text: "Cancel"
+                        variant: "secondary"
+                        onClicked: root.cancelPassword()
+                    }
+
+                    VeyraButton {
+                        text: root.connecting ? "Connecting…" : "Connect"
+                        variant: "primary"
+                        enabled: !root.connecting
+                        onClicked: root.submitPassword()
                     }
                 }
             }
@@ -519,48 +633,31 @@ Rectangle {
         // Segmented navigation: Nearby | Saved
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 38
-            radius: Chrome.radiusMd
-            color: Theme.bgSecondary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            Layout.fillHeight: false
+            implicitHeight: 36
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: 4
+                anchors.margins: 3
                 spacing: 4
 
                 Repeater {
                     model: ["Nearby", "Saved"]
-                    delegate: Rectangle {
+                    delegate: Item {
                         required property int index
                         required property string modelData
                         readonly property bool selected: (index === 0 && !root.showSavedProfiles) || (index === 1 && root.showSavedProfiles)
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: Chrome.radiusSm
-                        color: selected ? Theme.accent : "transparent"
 
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Constants.animFast
-                            }
-                        }
-
-                        ThemedText {
-                            anchors.centerIn: parent
-                            text: index === 1 && root.savedProfiles.length > 0
-                                ? ("Saved (" + root.savedProfiles.length + ")")
-                                : modelData
-                            customSize: Constants.sizeXs + 2
-                            font.bold: parent.selected
-                            color: parent.selected ? Theme.bg : Theme.fg
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
+                        HoverHandler { id: wifiTabHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            id: wifiTabTap
+                            onTapped: {
                                 if (index === 0) {
                                     root.showSavedProfiles = false;
                                     root.editingProfileUuid = "";
@@ -569,6 +666,36 @@ Rectangle {
                                 } else {
                                     root.openSavedProfiles();
                                 }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: selected
+                            x: 0; y: 2
+                            width: parent.width; height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusSm
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            x: 0; y: wifiTabTap.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width; height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusSm
+                            color: selected ? Tokens.accent : (wifiTabHover.hovered ? Tokens.surface2 : "transparent")
+                            border.width: selected || wifiTabHover.hovered ? Tokens.outlineWidth : 0
+                            border.color: selected ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                            Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Constants.animFast } }
+
+                            ThemedText {
+                                anchors.centerIn: parent
+                                text: index === 1 && root.savedProfiles.length > 0
+                                    ? ("Saved (" + root.savedProfiles.length + ")")
+                                    : modelData
+                                customSize: Constants.sizeXs + 2
+                                font.bold: true
+                                color: selected ? Tokens.surface0 : Tokens.textPrimary
                             }
                         }
                     }
@@ -581,11 +708,11 @@ Rectangle {
             Layout.fillHeight: true
             contentWidth: availableWidth
             clip: true
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical: VeyraScrollBar {}
 
             ColumnLayout {
                 width: parent.width
-                spacing: Constants.sizeMd
+                spacing: Constants.sizeSm
 
                 // SAVED PROFILES TAB
                 ColumnLayout {
@@ -596,16 +723,16 @@ Rectangle {
                     Card {
                         visible: root.savedActionMessage !== ""
                         Layout.fillWidth: true
-                        cardRadius: Chrome.radiusMd
+                        cardRadius: Tokens.radiusMd
                         contentPadding: Constants.sizeSm
-                        backgroundColor: root.savedActionSuccess ? Chrome.accentTint : Chrome.attentionTint
-                        borderColor: root.savedActionSuccess ? Chrome.accentTintStrong : Chrome.attention
+                        backgroundColor: root.savedActionSuccess ? Tokens.surfaceAccentWarm : Tokens.dangerTint
+                        borderColor: root.savedActionSuccess ? Tokens.outlineActive : Tokens.danger
 
                         ThemedText {
                             anchors.left: parent.left
                             anchors.right: parent.right
                             text: root.savedActionMessage
-                            color: Theme.fg
+                            color: Tokens.textPrimary
                             customSize: Constants.sizeXs + 1
                             wrapMode: Text.WordWrap
                         }
@@ -614,7 +741,7 @@ Rectangle {
                     ThemedText {
                         visible: savedProfilesProc.running
                         text: "Loading saved networks…"
-                        color: Theme.muted
+                        color: Tokens.textMuted
                         customSize: Constants.sizeXs + 2
                         Layout.fillWidth: true
                     }
@@ -622,24 +749,35 @@ Rectangle {
                     Card {
                         visible: !savedProfilesProc.running && root.savedProfiles.length === 0
                         Layout.fillWidth: true
-                        cardRadius: Chrome.radiusLg
-                        contentPadding: Constants.sizeLg
-                        backgroundColor: Theme.bgSecondary
-                        borderColor: Chrome.borderColor
+                        cardRadius: Tokens.radiusLg
+                        contentPadding: Constants.sizeMd
+                        backgroundColor: Tokens.surface1
+                        borderColor: Tokens.outlineSubtle
 
                         GhostEmptyState {
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            icon: "wifi-off"
+                            crisp: true
+                            icon: "pixel-wifi-off"
                             text: "No saved Wi-Fi profiles found"
                         }
                     }
 
-                    Repeater {
-                        model: root.savedProfiles
-                        delegate: SavedWifiProfileDelegate {
-                            controller: root
-                            profileData: modelData
+                    GridLayout {
+                        id: savedProfilesGrid
+
+                        Layout.fillWidth: true
+                        columns: width >= 480 ? 2 : 1
+                        columnSpacing: 8
+                        rowSpacing: 8
+
+                        Repeater {
+                            model: root.savedProfiles
+                            delegate: SavedWifiProfileDelegate {
+                                controller: root
+                                profileData: modelData
+                                expandedSpan: savedProfilesGrid.columns
+                            }
                         }
                     }
                 }
@@ -648,10 +786,10 @@ Rectangle {
                 Card {
                     visible: !root.showSavedProfiles && (!root.isActive || root.wifiList.length === 0)
                     Layout.fillWidth: true
-                    cardRadius: Chrome.radiusLg
-                    contentPadding: Constants.sizeLg
-                    backgroundColor: Theme.bgSecondary
-                    borderColor: Chrome.borderColor
+                    cardRadius: Tokens.radiusLg
+                    contentPadding: Constants.sizeMd
+                    backgroundColor: Tokens.surface1
+                    borderColor: Tokens.outlineSubtle
 
                     ColumnLayout {
                         anchors.left: parent.left
@@ -666,8 +804,8 @@ Rectangle {
 
                             SvgIcon {
                                 anchors.centerIn: parent
-                                icon: "reload"
-                                iconColor: Theme.accent
+                                icon: "pixel-refresh"
+                                iconColor: Tokens.accent
                                 iconSize: Constants.sizeLg
                                 flat: true
                             }
@@ -684,7 +822,8 @@ Rectangle {
                         GhostEmptyState {
                             visible: !root.isActive || !root.isScanning
                             Layout.fillWidth: true
-                            icon: "wifi-off"
+                            crisp: true
+                            icon: "pixel-wifi-off"
                             text: !root.isActive
                                 ? "Wi-Fi is turned off"
                                 : "No nearby networks found"
@@ -694,7 +833,7 @@ Rectangle {
                             visible: root.isActive && root.isScanning
                             Layout.alignment: Qt.AlignHCenter
                             text: "Scanning for nearby networks…"
-                            color: Theme.fg
+                            color: Tokens.textPrimary
                             font.bold: true
                             customSize: Constants.sizeSm
                         }
@@ -714,14 +853,16 @@ Rectangle {
                             customSize: Constants.sizeXs + 1
                             font.bold: true
                             font.letterSpacing: 0.7
-                            color: Theme.muted
+                            color: Tokens.textMuted
                             Layout.fillWidth: true
                         }
                         Rectangle {
                             implicitWidth: Math.max(24, knownCnt.implicitWidth + Constants.sizeSm * 2)
                             implicitHeight: 20
                             radius: height / 2
-                            color: Theme.bgSecondary
+                            color: Tokens.surface2
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
                             ThemedText {
                                 id: knownCnt
                                 anchors.centerIn: parent
@@ -729,35 +870,46 @@ Rectangle {
                                 customSize: Constants.sizeXs
                                 font.bold: true
                                 font.features: ({ "tnum": 1 })
-                                color: Theme.muted
+                                color: Tokens.textMuted
                             }
                         }
                     }
 
-                    Repeater {
-                        model: root.savedList
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width >= 480 ? 2 : 1
+                        columnSpacing: 8
+                        rowSpacing: 8
 
-                        ControlCenterListDelegate {
-                            wifiStyle: true
-                            isConnecting: root.connecting && root.connectErrorSsid === modelData.ssid
-                            Layout.fillWidth: true
-                            titleText: modelData.ssid
-                            badgeText: root.bandBadge(modelData)
-                            locked: Boolean(modelData.security)
-                            subtitleText: root.connecting && root.connectErrorSsid === modelData.ssid
-                                ? "Connecting…"
-                                : (modelData.active
-                                    ? ("Connected · " + root.signalLabel(modelData.signal))
-                                    : root.signalLabel(modelData.signal))
-                            iconName: root.getWifiIcon(modelData.signal)
-                            isActive: modelData.active
-                            canForget: true
-                            onClicked: root.requestConnect(modelData)
-                            onDisconnectClicked: {
-                                disconnectProc.command = ["python3", root.script, "disconnect", modelData.ssid];
-                                disconnectProc.running = true;
+                        Repeater {
+                            model: root.savedList
+
+                            ControlCenterListDelegate {
+                                bentoTile: true
+                                wifiStyle: true
+                                isConnecting: root.connecting && root.connectErrorSsid === modelData.ssid
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.alignment: Qt.AlignTop
+                                titleText: modelData.ssid
+                                badgeText: root.bandBadge(modelData)
+                                locked: Boolean(modelData.security)
+                                subtitleText: root.connecting && root.connectErrorSsid === modelData.ssid
+                                    ? "Connecting…"
+                                    : (modelData.active
+                                        ? ("Connected · " + root.signalLabel(modelData.signal))
+                                        : root.signalLabel(modelData.signal))
+                                iconName: root.getWifiIcon(modelData.signal)
+                                isActive: modelData.active
+                                canForget: true
+                                onClicked: root.requestConnect(modelData)
+                                onDisconnectClicked: {
+                                    disconnectProc.command = ["python3", root.script, "disconnect", modelData.ssid];
+                                    disconnectProc.running = true;
+                                }
+                                onForgetClicked: root.askForgetProfile(modelData.ssid, modelData.profile_uuid || "")
                             }
-                            onForgetClicked: root.askForgetProfile(modelData.ssid, modelData.profile_uuid || "")
                         }
                     }
                 }
@@ -775,14 +927,16 @@ Rectangle {
                             customSize: Constants.sizeXs + 1
                             font.bold: true
                             font.letterSpacing: 0.7
-                            color: Theme.muted
+                            color: Tokens.textMuted
                             Layout.fillWidth: true
                         }
                         Rectangle {
                             implicitWidth: Math.max(24, availCnt.implicitWidth + Constants.sizeSm * 2)
                             implicitHeight: 20
                             radius: height / 2
-                            color: Theme.bgSecondary
+                            color: Tokens.surface2
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
                             ThemedText {
                                 id: availCnt
                                 anchors.centerIn: parent
@@ -790,27 +944,29 @@ Rectangle {
                                 customSize: Constants.sizeXs
                                 font.bold: true
                                 font.features: ({ "tnum": 1 })
-                                color: Theme.muted
+                                color: Tokens.textMuted
                             }
                         }
                     }
 
-                    Repeater {
-                        model: root.availableList
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: width >= 480 ? 2 : 1
+                        columnSpacing: 8
+                        rowSpacing: 8
 
-                        ColumnLayout {
-                            id: netItem
-
-                            readonly property bool isPending: root.pendingSsid === modelData.ssid
-                            property bool showPassword: false
-
-                            Layout.fillWidth: true
-                            spacing: Constants.sizeXs
+                        Repeater {
+                            model: root.availableList
 
                             ControlCenterListDelegate {
+                                bentoTile: true
+                                highlighted: root.pendingSsid === modelData.ssid
                                 wifiStyle: true
                                 isConnecting: root.connecting && root.connectErrorSsid === modelData.ssid
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.alignment: Qt.AlignTop
                                 titleText: modelData.ssid
                                 badgeText: root.bandBadge(modelData)
                                 locked: Boolean(modelData.security)
@@ -820,153 +976,6 @@ Rectangle {
                                 iconName: root.getWifiIcon(modelData.signal)
                                 isActive: false
                                 onClicked: root.requestConnect(modelData)
-                            }
-
-                            Rectangle {
-                                id: pwBlock
-
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: netItem.isPending ? pwCol.implicitHeight + Constants.sizeMd * 2 : 0
-                                opacity: netItem.isPending ? 1 : 0
-                                visible: opacity > 0.001
-                                clip: true
-                                radius: Chrome.radiusLg
-                                color: Theme.bgSecondary
-                                border.width: Chrome.borderWidth
-                                border.color: Chrome.accentTintStrong
-
-                                Connections {
-                                    target: root
-                                    function onFocusPasswordRequested() {
-                                        if (netItem.isPending)
-                                            pwField.forceActiveFocus();
-                                    }
-                                    function onPendingSsidChanged() {
-                                        pwField.text = "";
-                                        netItem.showPassword = false;
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    id: pwCol
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.margins: Constants.sizeMd
-                                    spacing: Constants.sizeSm
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: Constants.sizeXs
-
-                                        VeyraTextField {
-                                            id: pwField
-                                            Layout.fillWidth: true
-                                            Layout.minimumWidth: 0
-                                            echoMode: netItem.showPassword ? TextInput.Normal : TextInput.Password
-                                            placeholderText: "Wi-Fi password"
-                                            enabled: !root.connecting
-                                            onTextChanged: root.passwordInput = text
-                                            onAccepted: root.submitPassword()
-                                            Keys.onEscapePressed: root.cancelPassword()
-                                        }
-
-                                        Rectangle {
-                                            implicitWidth: 38
-                                            implicitHeight: 38
-                                            radius: Chrome.radiusSm
-                                            color: Theme.bgTertiary
-                                            border.width: Chrome.borderWidth
-                                            border.color: Chrome.borderColor
-
-                                            SvgIcon {
-                                                anchors.centerIn: parent
-                                                icon: netItem.showPassword ? "eye-off" : "eye"
-                                                iconSize: 16
-                                                flat: true
-                                                iconColor: netItem.showPassword ? Theme.accent : Theme.muted
-                                            }
-
-                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                            TapHandler { onTapped: netItem.showPassword = !netItem.showPassword }
-                                        }
-                                    }
-
-                                    ThemedText {
-                                        visible: root.connectError !== "" && root.connectErrorSsid === modelData.ssid
-                                        text: root.connectError
-                                        color: Chrome.attention
-                                        customSize: Constants.sizeXs + 1
-                                        wrapMode: Text.WordWrap
-                                        Layout.fillWidth: true
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: Constants.sizeXs
-                                        Item { Layout.fillWidth: true }
-
-                                        Rectangle {
-                                            implicitWidth: cancelLbl.implicitWidth + Constants.sizeMd * 2
-                                            implicitHeight: 32
-                                            radius: Chrome.radiusSm
-                                            color: Theme.bgTertiary
-                                            border.width: Chrome.borderWidth
-                                            border.color: Chrome.borderColor
-
-                                            ThemedText {
-                                                id: cancelLbl
-                                                anchors.centerIn: parent
-                                                text: "Cancel"
-                                                color: Theme.fg
-                                                customSize: Constants.sizeXs + 1
-                                            }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.cancelPassword()
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            implicitWidth: connectLbl.implicitWidth + Constants.sizeLg * 2
-                                            implicitHeight: 32
-                                            radius: Chrome.radiusSm
-                                            color: Theme.accent
-                                            opacity: root.connecting ? 0.5 : 1
-
-                                            ThemedText {
-                                                id: connectLbl
-                                                anchors.centerIn: parent
-                                                text: root.connecting ? "Connecting…" : "Connect"
-                                                color: Theme.bg
-                                                font.bold: true
-                                                customSize: Constants.sizeXs + 1
-                                            }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                enabled: !root.connecting
-                                                onClicked: root.submitPassword()
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Behavior on Layout.preferredHeight {
-                                    NumberAnimation {
-                                        duration: Constants.animNormal
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-
-                                Behavior on opacity {
-                                    NumberAnimation {
-                                        duration: Constants.animNormal
-                                    }
-                                }
                             }
                         }
                     }

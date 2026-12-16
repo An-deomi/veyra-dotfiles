@@ -11,7 +11,7 @@ QuickSettingsTile {
     readonly property bool enforcedByMedia: NotificationService.mediaDndActive === true
 
     isActive: SettingsService.notificationsDndEnabled
-    icon: isActive ? "moon-filled" : "moon"
+    icon: "pixel-moon"
     label: "Do Not Disturb"
     pillLabel: "DND"
     subtitle: {

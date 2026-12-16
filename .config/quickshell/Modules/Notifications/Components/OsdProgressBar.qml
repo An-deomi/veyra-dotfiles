@@ -7,17 +7,17 @@ Rectangle {
 
     property var notifData
 
-    height: Constants.size2Xs + 2
+    height: 10
     radius: height / 2
-    color: Theme.bgSecondary
-    visible: notifData && (notifData.summary === "Volume" || notifData.summary === "Brightness")
+    color: Tokens.surface1
+    visible: notifData && (notifData.summary === "Volume" || notifData.summary === "Brightness" || notifData.summary === "Microphone")
 
     Rectangle {
         id: levelBar
 
         height: parent.height
         radius: parent.radius
-        color: Theme.accent
+        color: Tokens.accent
         width: {
             if (!notifData)
                 return 0;
@@ -34,9 +34,15 @@ Rectangle {
                 duration: Constants.animFast
                 easing.type: Easing.OutQuad
             }
-
         }
-
     }
 
+    Rectangle {
+        z: 2
+        anchors.fill: parent
+        radius: parent.radius
+        color: "transparent"
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineSubtle
+    }
 }

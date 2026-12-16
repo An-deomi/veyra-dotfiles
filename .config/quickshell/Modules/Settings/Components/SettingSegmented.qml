@@ -27,14 +27,18 @@ SettingRowTemplate {
         property real indicatorWidth: 0
 
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-        implicitHeight: 36
-        implicitWidth: row.implicitWidth + 6
-        radius: Chrome.radiusMd
-        color: Theme.bgTertiary
-        border.width: controlContainer.activeFocus ? Chrome.focusRingWidth : Chrome.borderWidth
-        border.color: controlContainer.activeFocus ? Chrome.focusRingColor : Chrome.borderColor
+        implicitHeight: 38
+        implicitWidth: row.implicitWidth + 8
+        radius: Tokens.radiusMd
+        color: Tokens.surface0
+        border.width: Tokens.outlineWidth
+        border.color: controlContainer.activeFocus ? Tokens.outlineActive : Tokens.outlineSubtle
         opacity: root.enabled ? 1 : 0.45
         activeFocusOnTab: root.enabled
+
+        Behavior on border.color {
+            ColorAnimation { duration: Constants.animFast }
+        }
 
         Keys.onLeftPressed: (event) => {
             if (!root.model || root.model.length === 0)
@@ -60,15 +64,43 @@ SettingRowTemplate {
             event.accepted = true;
         }
 
+        // Active pill hard-offset shadow
+        Rectangle {
+            x: controlContainer.indicatorX + 4
+            y: 5
+            width: Math.max(0, controlContainer.indicatorWidth)
+            height: controlContainer.height - 10
+            radius: Tokens.radiusSm
+            color: Tokens.hardShadowColor
+            visible: width > 0
+
+            Behavior on x {
+                NumberAnimation {
+                    duration: Constants.animNormal
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Behavior on width {
+                NumberAnimation {
+                    duration: Constants.animNormal
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+
+        // Active pill chunky accent face
         Rectangle {
             id: activeIndicator
 
-            x: controlContainer.indicatorX + 3
+            x: controlContainer.indicatorX + 4
             y: 3
             width: Math.max(0, controlContainer.indicatorWidth)
-            height: controlContainer.height - 6
-            radius: Chrome.radiusSm
-            color: Theme.accent
+            height: controlContainer.height - 10
+            radius: Tokens.radiusSm
+            color: Tokens.accent
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineContrast
             visible: width > 0
 
             Behavior on x {
@@ -89,17 +121,21 @@ SettingRowTemplate {
         Row {
             id: row
 
-            anchors.verticalCenter: parent.verticalCenter
-            x: 3
+            y: 3
+            height: controlContainer.height - 8
+            x: 4
 
             Repeater {
                 model: root.model
 
                 delegate: Item {
-                    property bool isActive: root.currentValue === modelData.value
+                    id: segItem
 
-                    width: Math.max(58, textItem.implicitWidth + 22)
-                    height: controlContainer.height - 6
+                    required property var modelData
+                    readonly property bool isActive: root.currentValue === modelData.value
+
+                    width: Math.max(50, textItem.implicitWidth + 18)
+                    height: controlContainer.height - 10
 
                     onIsActiveChanged: {
                         if (isActive) {
@@ -124,8 +160,8 @@ SettingRowTemplate {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Chrome.radiusSm
-                        color: mouseArea.containsMouse && !isActive ? Chrome.accentTint : "transparent"
+                        radius: Tokens.radiusSm
+                        color: mouseArea.containsMouse && !segItem.isActive ? Tokens.surfaceAccentWarm : "transparent"
 
                         Behavior on color {
                             ColorAnimation { duration: Constants.animFast }
@@ -135,10 +171,13 @@ SettingRowTemplate {
                             id: textItem
 
                             anchors.centerIn: parent
-                            text: modelData.text
-                            font.weight: isActive ? Font.DemiBold : Font.Normal
+                            anchors.verticalCenterOffset: mouseArea.pressed && !segItem.isActive ? 1 : 0
+                            text: segItem.modelData.text
+                            font.weight: segItem.isActive ? Font.Bold : Font.DemiBold
                             customSize: Constants.sizeXs + 1
-                            color: isActive ? Theme.opaqueBg : (mouseArea.containsMouse ? Theme.fg : Theme.muted)
+                            color: segItem.isActive
+                                ? Tokens.surface0
+                                : (mouseArea.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
 
                             Behavior on color {
                                 ColorAnimation { duration: Constants.animFast }
@@ -153,8 +192,8 @@ SettingRowTemplate {
                             cursorShape: Qt.PointingHandCursor
                             enabled: root.enabled
                             onClicked: {
-                                if (!isActive)
-                                    root.activated(modelData.value);
+                                if (!segItem.isActive)
+                                    root.activated(segItem.modelData.value);
                             }
                         }
                     }

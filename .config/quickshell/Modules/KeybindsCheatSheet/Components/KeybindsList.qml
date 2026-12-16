@@ -66,7 +66,7 @@ ColumnLayout {
             rowSpacing: Constants.sizeMd
 
             BentoStatTile {
-                icon: "keyboard"
+                icon: "pixel-keyboard"
                 label: "ACTIVE BINDS"
                 value: String(keybindsRoot.activeKeybinds)
                 detail: keybindsRoot.totalKeybinds + " total configured"
@@ -76,7 +76,7 @@ ColumnLayout {
             }
 
             BentoStatTile {
-                icon: "plus"
+                icon: "pixel-plus"
                 label: "CUSTOM"
                 value: String(keybindsRoot.customKeybinds)
                 detail: "User commands"
@@ -86,7 +86,7 @@ ColumnLayout {
             }
 
             BentoStatTile {
-                icon: "tune"
+                icon: "pixel-sliders"
                 label: "MODIFIED"
                 value: String(keybindsRoot.modifiedKeybinds)
                 detail: "Rebound or overridden"
@@ -96,7 +96,7 @@ ColumnLayout {
             }
 
             BentoStatTile {
-                icon: "eye-off"
+                icon: "pixel-eye-off"
                 label: "DISABLED"
                 value: String(keybindsRoot.disabledKeybinds)
                 detail: "Suppressed built-ins"
@@ -120,10 +120,10 @@ ColumnLayout {
                 spacing: Constants.sizeSm
 
                 SvgIcon {
-                    icon: keybindsRoot.statusBannerError ? "info" : "check"
+                    icon: keybindsRoot.statusBannerError ? "pixel-info" : "pixel-check"
                     iconSize: 16
                     flat: true
-                    iconColor: keybindsRoot.statusBannerError ? Chrome.attention : Theme.accent
+                    iconColor: keybindsRoot.statusBannerError ? Tokens.danger : Tokens.accent
                     Layout.alignment: Qt.AlignVCenter
                 }
 
@@ -132,12 +132,12 @@ ColumnLayout {
                     text: keybindsRoot.statusBannerText
                     customSize: Constants.sizeXs + 1
                     font.weight: Font.DemiBold
-                    color: keybindsRoot.statusBannerError ? Chrome.attention : Theme.fg
+                    color: keybindsRoot.statusBannerError ? Tokens.danger : Tokens.textPrimary
                     wrapMode: Text.WordWrap
                 }
 
                 SvgIconButton {
-                    icon: "x"
+                    icon: "pixel-close"
                     iconSize: 13
                     padding: Constants.size2Xs
                     flat: true
@@ -193,7 +193,7 @@ ColumnLayout {
             subtitle: keybindsRoot.searchText.trim() !== "" || keybindsRoot.filterMode !== "all"
                 ? "Try clearing your search or switching back to All shortcuts."
                 : "Add a custom shortcut or reload Hyprland keybinds."
-            icon: "keyboard"
+            icon: "pixel-keyboard"
 
             headerActions: [
                 VeyraButton {

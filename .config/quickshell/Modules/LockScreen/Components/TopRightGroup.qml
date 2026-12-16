@@ -13,30 +13,28 @@ RowLayout {
     // System stats chip (CPU, RAM, Uptime)
     Item {
         implicitWidth: statsLayout.implicitWidth + Constants.sizeLg
-        implicitHeight: 36
+        implicitHeight: 39
 
-        ThemedShadow {
-            anchors.fill: statsBg
-            radius: statsBg.radius
-            active: true
-            opacity: Theme.isDark ? 0.5 : 0.25
+        Rectangle {
+            x: 0
+            y: 3
+            width: parent.width
+            height: 36
+            radius: height / 2
+            color: Tokens.hardShadowColor
         }
 
         Rectangle {
             id: statsBg
 
-            anchors.fill: parent
+            x: 0
+            y: 0
+            width: parent.width
+            height: 36
             radius: height / 2
-            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.isDark ? 0.72 : 0.82)
-            border.color: Theme.border
-            border.width: 1
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: Math.max(0, parent.radius - 1)
-                color: Qt.rgba(Theme.bgSecondary.r, Theme.bgSecondary.g, Theme.bgSecondary.b, Theme.isDark ? 0.45 : 0.55)
-            }
+            color: Tokens.surface0
+            border.color: Tokens.outlineStrong
+            border.width: Tokens.outlineWidth
 
             RowLayout {
                 id: statsLayout
@@ -48,9 +46,9 @@ RowLayout {
                     spacing: Constants.sizeXs
 
                     SvgIcon {
-                        icon: "cpu"
+                        icon: "pixel-cpu"
                         iconSize: 13
-                        iconColor: Theme.accent
+                        iconColor: Tokens.accent
                         flat: true
                     }
 
@@ -58,33 +56,33 @@ RowLayout {
                         text: Math.round(SystemStats.cpuUsage) + "%"
                         customSize: 11
                         font.bold: true
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                     }
 
                 }
 
                 Rectangle {
-                    width: 1
+                    width: Tokens.outlineWidth
                     height: Constants.sizeMd
-                    color: Theme.border
+                    color: Tokens.outlineSubtle
                 }
 
                 ThemedText {
                     text: "RAM " + SystemStats.memUsed.toFixed(1) + "G"
                     customSize: 11
-                    color: Theme.muted
+                    color: Tokens.textMuted
                 }
 
                 Rectangle {
-                    width: 1
+                    width: Tokens.outlineWidth
                     height: Constants.sizeMd
-                    color: Theme.border
+                    color: Tokens.outlineSubtle
                 }
 
                 ThemedText {
                     text: "UP " + SystemStats.uptime
                     customSize: 11
-                    color: Theme.muted
+                    color: Tokens.textMuted
                 }
 
             }
@@ -96,30 +94,28 @@ RowLayout {
     // Power buttons chip
     Item {
         implicitWidth: powerLayout.implicitWidth + Constants.sizeSm
-        implicitHeight: 36
+        implicitHeight: 39
 
-        ThemedShadow {
-            anchors.fill: powerBg
-            radius: powerBg.radius
-            active: true
-            opacity: Theme.isDark ? 0.5 : 0.25
+        Rectangle {
+            x: 0
+            y: 3
+            width: parent.width
+            height: 36
+            radius: height / 2
+            color: Tokens.hardShadowColor
         }
 
         Rectangle {
             id: powerBg
 
-            anchors.fill: parent
+            x: 0
+            y: 0
+            width: parent.width
+            height: 36
             radius: height / 2
-            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Theme.isDark ? 0.72 : 0.82)
-            border.color: Theme.border
-            border.width: 1
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: 1
-                radius: Math.max(0, parent.radius - 1)
-                color: Qt.rgba(Theme.bgSecondary.r, Theme.bgSecondary.g, Theme.bgSecondary.b, Theme.isDark ? 0.45 : 0.55)
-            }
+            color: Tokens.surface0
+            border.color: Tokens.outlineStrong
+            border.width: Tokens.outlineWidth
 
             RowLayout {
                 id: powerLayout
@@ -130,9 +126,9 @@ RowLayout {
                 SvgIconButton {
                     id: suspendBtn
 
-                    icon: "moon"
+                    icon: "pixel-moon"
                     iconSize: Constants.sizeMd
-                    iconColor: Theme.fg
+                    iconColor: Tokens.textPrimary
                     flat: true
                     onClicked: {
                         suspendProc.running = true;
@@ -148,9 +144,9 @@ RowLayout {
                 SvgIconButton {
                     id: powerBtn
 
-                    icon: "power"
+                    icon: "pixel-power"
                     iconSize: Constants.sizeMd
-                    iconColor: Theme.accentComplementary
+                    iconColor: Tokens.danger
                     flat: true
                     onClicked: {
                         powerProc.running = true;

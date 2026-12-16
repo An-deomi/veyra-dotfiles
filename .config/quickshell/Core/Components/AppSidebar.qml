@@ -9,7 +9,7 @@ Rectangle {
 
     property string title: ""
     property string subtitle: ""
-    property string brandIcon: "settings-icon"
+    property string brandIcon: "pixel-settings"
     property int sidebarWidth: 256
     property alias contentSpacing: contentCol.spacing
     default property alias content: contentCol.data
@@ -40,22 +40,36 @@ Rectangle {
             spacing: Constants.sizeSm
             visible: root.title !== "" || root.subtitle !== ""
 
-            Rectangle {
+            Item {
                 visible: root.brandIcon !== ""
                 Layout.preferredWidth: 36
-                Layout.preferredHeight: 36
+                Layout.preferredHeight: 38
                 Layout.alignment: Qt.AlignVCenter
-                radius: Chrome.radiusMd
-                color: Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
 
-                SvgIcon {
-                    anchors.centerIn: parent
-                    icon: root.brandIcon
-                    iconSize: 18
-                    flat: true
-                    iconColor: Theme.accent
+                Rectangle {
+                    x: 0
+                    y: 2
+                    width: 36
+                    height: 36
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    width: 36
+                    height: 36
+                    radius: Tokens.radiusMd
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
+
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: root.brandIcon
+                        iconSize: 18
+                        flat: true
+                        iconColor: Tokens.accent
+                    }
                 }
             }
 
@@ -90,10 +104,11 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
+            Layout.fillHeight: false
             Layout.leftMargin: Constants.sizeMd
             Layout.rightMargin: Constants.sizeMd
-            Layout.preferredHeight: 1
-            color: Chrome.borderColor
+            Layout.preferredHeight: Tokens.outlineWidth
+            color: Tokens.outlineSubtle
         }
 
         Flickable {

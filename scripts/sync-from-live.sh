@@ -131,7 +131,8 @@ sync_dir "$HOME/.config/cava" "$REPO_DIR/.config/cava" \
     --exclude='/themes/'
 sync_dir "$HOME/.config/uwsm" "$REPO_DIR/.config/uwsm"
 sync_dir "$HOME/.config/fontconfig" "$REPO_DIR/.config/fontconfig"
-sync_dir "$HOME/.config/autostart" "$REPO_DIR/.config/autostart"
+sync_dir "$HOME/.config/autostart" "$REPO_DIR/.config/autostart" \
+    --exclude='/luatools-overlay.desktop'
 
 # Systemd user units, Steam CEF script & Xresources
 sync_file "$HOME/.config/systemd/user/steam-veyra-theme.service" \
@@ -151,6 +152,11 @@ sync_dir "$HOME/.local/share/veyra/sddm-theme" \
     --exclude='/background.jpg' \
     --exclude='/avatar.jpg' \
     --exclude='/theme.conf'
+
+if [[ -f "$REPO_DIR/.config/quickshell/docs/COMMUNITY_EXTENSIONS.md" ]]; then
+    sync_file "$REPO_DIR/.config/quickshell/docs/COMMUNITY_EXTENSIONS.md" \
+        "$REPO_DIR/docs/COMMUNITY_EXTENSIONS.md"
+fi
 
 printf '  [ OK ] Live file sync complete%s\n' "$([[ "$DRY_RUN" -eq 1 ]] && printf ' (dry-run)' || true)"
 
@@ -195,23 +201,30 @@ if [[ "$RUN_CHECKS" -eq 1 ]]; then
 
     # 2. Shell script syntax checks
     bash -n "$REPO_DIR/install.sh" "$REPO_DIR/doctor.sh" "$REPO_DIR/scripts/sync-from-live.sh"
+    if [[ -f "$REPO_DIR/.local/share/veyra/sddm-theme/install-sddm.sh" ]]; then
+        bash -n "$REPO_DIR/.local/share/veyra/sddm-theme/install-sddm.sh"
+    fi
     printf '  [ OK ] Bash syntax check passed (install.sh, doctor.sh, sync-from-live.sh)\n'
 
-    # 3. Python unit tests
-    if [[ -d "$HOME/.config/quickshell/Tests" ]]; then
-        PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$HOME/.config/quickshell/Tests"
-        printf '  [ OK ] Python unit tests passed\n'
-    fi
+    # 3 & 4. Full Veyra check suite on the synced repository copy (falls back to $HOME checks)
+    if [[ -x "$REPO_DIR/.config/quickshell/scripts/check.sh" ]]; then
+        PYTHONDONTWRITEBYTECODE=1 "$REPO_DIR/.config/quickshell/scripts/check.sh"
+        printf '  [ OK ] Synced repository check.sh passed\n'
+    else
+        if [[ -d "$HOME/.config/quickshell/Tests" ]]; then
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s "$HOME/.config/quickshell/Tests"
+            printf '  [ OK ] Python unit tests passed\n'
+        fi
 
-    # 4. qmllint across all Quickshell QML files
-    if command -v qmllint >/dev/null 2>&1 && [[ -d "$HOME/.config/quickshell" ]]; then
-        mapfile -t QML_FILES < <(find "$HOME/.config/quickshell" -type f -name '*.qml' | sort)
-        if (( ${#QML_FILES[@]} > 0 )); then
-            QML_OUT="$(qmllint "${QML_FILES[@]}" 2>&1)" || {
-                printf '%s\n' "$QML_OUT" >&2
-                exit 1
-            }
-            printf '  [ OK ] qmllint passed (%d QML files)\n' "${#QML_FILES[@]}"
+        if command -v qmllint >/dev/null 2>&1 && [[ -d "$HOME/.config/quickshell" ]]; then
+            mapfile -t QML_FILES < <(find "$HOME/.config/quickshell" -type f -name '*.qml' | sort)
+            if (( ${#QML_FILES[@]} > 0 )); then
+                QML_OUT="$(qmllint "${QML_FILES[@]}" 2>&1)" || {
+                    printf '%s\n' "$QML_OUT" >&2
+                    exit 1
+                }
+                printf '  [ OK ] qmllint passed (%d QML files)\n' "${#QML_FILES[@]}"
+            fi
         fi
     fi
 

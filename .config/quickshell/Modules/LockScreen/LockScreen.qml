@@ -34,20 +34,29 @@ Item {
         onLockRequested: {
             if (!lockManager.locked) {
                 AppState.closeAllWidgets();
+                AppState.screenLocked = true;
                 ipcController.reset();
                 lockManager.locked = true;
+                if (!lockManager.locked)
+                    AppState.screenLocked = false;
             } else {
                 ipcController.refocusRequested();
             }
         }
     }
 
-    Component.onCompleted: SystemStats.active = lockManager.locked
+    Component.onCompleted: {
+        SystemStats.active = lockManager.locked;
+        AppState.screenLocked = lockManager.locked;
+    }
+    Component.onDestruction: AppState.screenLocked = false
 
     WlSessionLock {
         id: lockManager
+        reloadableId: "veyra-session-lock"
 
         onLockedChanged: {
+            AppState.screenLocked = locked;
             SystemStats.active = locked;
             SettingsService.playUiSound(locked ? "lock" : "unlock");
             if (locked) {

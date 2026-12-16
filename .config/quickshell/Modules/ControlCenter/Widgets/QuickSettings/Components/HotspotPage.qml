@@ -430,10 +430,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
 
-        ScrollBar.vertical: ScrollBar {
-            policy: ScrollBar.AsNeeded
-            width: 5
-        }
+        ScrollBar.vertical: VeyraScrollBar {}
 
         ColumnLayout {
             id: settingsContent
@@ -456,10 +453,10 @@ Item {
             Card {
                 visible: root.showNotice
                 Layout.fillWidth: true
-                cardRadius: Chrome.radiusMd
-                contentPadding: Constants.sizeMd
-                backgroundColor: root.noticeIsAttention ? Chrome.attentionTint : Theme.bgSecondary
-                borderColor: root.noticeIsAttention ? Chrome.attention : Chrome.borderColor
+                cardRadius: Tokens.radiusMd
+                contentPadding: 10
+                backgroundColor: root.noticeIsAttention ? Tokens.dangerTint : Tokens.surface1
+                borderColor: root.noticeIsAttention ? Tokens.danger : Tokens.outlineSubtle
 
                 ColumnLayout {
                     anchors.left: parent.left
@@ -471,10 +468,10 @@ Item {
                         spacing: Constants.sizeSm
 
                         SvgIcon {
-                            icon: root.noticeIsAttention ? "warning" : "info"
+                            icon: root.noticeIsAttention ? "pixel-warning" : "pixel-info"
                             iconSize: 16
                             flat: true
-                            iconColor: root.noticeIsAttention ? Chrome.attention : Theme.muted
+                            iconColor: root.noticeIsAttention ? Tokens.danger : Tokens.textMuted
                             Layout.alignment: Qt.AlignTop
                             Layout.topMargin: 2
                         }
@@ -489,35 +486,20 @@ Item {
                                     return "Wi-Fi is on " + (root.channelStatus.band || "5 GHz") + " channel " + (root.channelStatus.channel || "?") + ", where your adapter blocks AP mode (no-IR). Switch to 2.4 GHz or Ethernet to start the hotspot.";
                                 return "";
                             }
-                            color: root.noticeIsAttention ? Theme.fg : Theme.muted
+                            color: root.noticeIsAttention ? Tokens.textPrimary : Tokens.textMuted
                             wrapMode: Text.WordWrap
                             customSize: Constants.sizeXs + 2
                             Layout.fillWidth: true
                         }
                     }
 
-                    Rectangle {
+                    VeyraButton {
                         visible: root.canSwitch24GHz
                         Layout.fillWidth: true
-                        implicitHeight: 34
-                        radius: Chrome.radiusSm
-                        color: Theme.accent
-                        opacity: root.busy ? 0.55 : 1
-
-                        ThemedText {
-                            anchors.centerIn: parent
-                            text: root.busy ? "Switching to 2.4 GHz…" : "Switch Wi-Fi to 2.4 GHz & Start"
-                            color: Theme.bg
-                            font.bold: true
-                            customSize: Constants.sizeXs + 2
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            enabled: !root.busy
-                            onClicked: root.switch24GHzStartRequested()
-                        }
+                        variant: "primary"
+                        text: root.busy ? "Switching to 2.4 GHz…" : "Switch Wi-Fi to 2.4 GHz & Start"
+                        enabled: !root.busy
+                        onClicked: root.switch24GHzStartRequested()
                     }
                 }
             }
@@ -525,47 +507,61 @@ Item {
             // Segmented navigation
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 40
-                radius: Chrome.radiusMd
-                color: Theme.bgSecondary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
+                Layout.fillHeight: false
+                implicitHeight: 36
+                radius: Tokens.radiusMd
+                color: Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 4
+                    anchors.margins: 3
                     spacing: 4
 
                     Repeater {
                         model: ["Overview", "Devices", "Settings"]
-                        delegate: Rectangle {
+                        delegate: Item {
                             required property int index
                             required property string modelData
+                            readonly property bool selected: root.currentTab === index
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: Chrome.radiusSm
-                            color: root.currentTab === index ? Theme.accent : "transparent"
 
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Constants.animFast
+                            HoverHandler { id: hsTabHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                id: hsTabTap
+                                onTapped: {
+                                    root.currentTab = index;
+                                    settingsFlickable.contentY = 0;
                                 }
                             }
 
-                            ThemedText {
-                                anchors.centerIn: parent
-                                text: index === 1 && root.clients.length > 0 ? ("Devices (" + root.clients.length + ")") : modelData
-                                customSize: Constants.sizeXs + 2
-                                font.bold: root.currentTab === index
-                                color: root.currentTab === index ? Theme.bg : Theme.fg
+                            Rectangle {
+                                visible: selected
+                                x: 0; y: 2
+                                width: parent.width; height: Math.max(0, parent.height - 2)
+                                radius: Tokens.radiusSm
+                                color: Tokens.hardShadowColor
                             }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.currentTab = index;
-                                    settingsFlickable.contentY = 0;
+                            Rectangle {
+                                x: 0; y: hsTabTap.pressed ? Tokens.pressShiftY : 0
+                                width: parent.width; height: Math.max(0, parent.height - 2)
+                                radius: Tokens.radiusSm
+                                color: selected ? Tokens.accent : (hsTabHover.hovered ? Tokens.surface2 : "transparent")
+                                border.width: selected || hsTabHover.hovered ? Tokens.outlineWidth : 0
+                                border.color: selected ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                                Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: Constants.animFast } }
+
+                                ThemedText {
+                                    anchors.centerIn: parent
+                                    text: index === 1 && root.clients.length > 0 ? ("Devices (" + root.clients.length + ")") : modelData
+                                    customSize: Constants.sizeXs + 2
+                                    font.bold: true
+                                    color: selected ? Tokens.surface0 : Tokens.textPrimary
                                 }
                             }
                         }

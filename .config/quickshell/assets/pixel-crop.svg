@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Top-left corner -->
+  <rect x="3" y="3" width="6" height="2"/>
+  <rect x="3" y="5" width="2" height="4"/>
+  <!-- Top-right corner -->
+  <rect x="15" y="3" width="6" height="2"/>
+  <rect x="19" y="5" width="2" height="4"/>
+  <!-- Bottom-left corner -->
+  <rect x="3" y="15" width="2" height="4"/>
+  <rect x="3" y="19" width="6" height="2"/>
+  <!-- Bottom-right corner -->
+  <rect x="19" y="15" width="2" height="4"/>
+  <rect x="15" y="19" width="6" height="2"/>
+  <!-- Inner dashed crosshair -->
+  <rect x="11" y="9" width="2" height="6"/>
+  <rect x="9" y="11" width="6" height="2"/>
+</svg>

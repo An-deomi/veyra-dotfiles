@@ -38,9 +38,9 @@ Item {
     readonly property int cellW: 48
     readonly property int cellH: 44
     readonly property int searchBarHeight: Constants.size4Xl
-    readonly property int tabsHeight: 32
+    readonly property int tabsHeight: 36
     readonly property int gridHeight: cellH * 6
-    readonly property int footerHeight: 20
+    readonly property int footerHeight: 22
     readonly property int layoutSpacing: Constants.sizeSm
 
     implicitWidth: cols * cellW
@@ -205,6 +205,7 @@ Item {
             id: topSearchContainer
 
             Layout.fillWidth: true
+            Layout.fillHeight: false
             Layout.preferredHeight: root.searchBarHeight
             visible: !SettingsService.barConvexMode
         }
@@ -213,6 +214,7 @@ Item {
             id: tabs
 
             Layout.fillWidth: true
+            Layout.fillHeight: false
             Layout.preferredHeight: root.tabsHeight
 
             Repeater {
@@ -229,37 +231,60 @@ Item {
                     width: tabs.width / root.categories.length
                     height: tabs.height
 
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        radius: Chrome.radiusSm
-                        color: tabItem.isActive ? Chrome.accentTint : (tabHover.hovered ? Theme.bgSecondary : "transparent")
-                        border.width: tabItem.isActive ? 1 : 0
-                        border.color: tabItem.isActive ? Theme.accent : "transparent"
-
-                        Behavior on color {
-                            ColorAnimation { duration: Constants.animFast }
-                        }
-                    }
-
-                    ThemedText {
-                        anchors.centerIn: parent
-                        text: tabItem.modelData.label
-                        customSize: tabItem.index === 0 ? Constants.sizeXs : Constants.sizeLg
-                        font.family: tabItem.index === 0 ? Constants.fontFamily : "Noto Color Emoji"
-                        font.weight: tabItem.isActive ? Font.DemiBold : Font.Normal
-                        color: tabItem.isActive ? Theme.accent : Theme.fg
-                    }
-
                     HoverHandler {
                         id: tabHover
                         cursorShape: Qt.PointingHandCursor
                     }
 
                     TapHandler {
+                        id: tabTap
                         onTapped: {
                             root.setCat(tabItem.index);
                             searchField.textField.forceActiveFocus();
+                        }
+                    }
+
+                    Rectangle {
+                        visible: tabItem.isActive
+                        x: 2
+                        y: 4
+                        width: Math.max(0, parent.width - 4)
+                        height: Math.max(0, parent.height - 6)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        x: 2
+                        y: tabTap.pressed ? 4 : 2
+                        width: Math.max(0, parent.width - 4)
+                        height: Math.max(0, parent.height - 6)
+                        radius: Tokens.radiusSm
+                        color: tabItem.isActive
+                            ? Tokens.accent
+                            : (tabHover.hovered ? Tokens.surface2 : "transparent")
+                        border.width: (tabItem.isActive || tabHover.hovered) ? Tokens.outlineWidth : 0
+                        border.color: tabItem.isActive ? Tokens.outlineContrast : Tokens.outlineSubtle
+
+                        Behavior on y {
+                            NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                        }
+
+                        Behavior on color {
+                            ColorAnimation { duration: Constants.animFast }
+                        }
+
+                        Behavior on border.color {
+                            ColorAnimation { duration: Constants.animFast }
+                        }
+
+                        ThemedText {
+                            anchors.centerIn: parent
+                            text: tabItem.modelData.label
+                            customSize: tabItem.index === 0 ? Constants.sizeXs : Constants.sizeLg
+                            font.family: tabItem.index === 0 ? Constants.fontFamily : "Noto Color Emoji"
+                            font.weight: tabItem.isActive ? Font.Bold : Font.Normal
+                            color: tabItem.isActive ? Tokens.surface0 : Tokens.textPrimary
                         }
                     }
                 }
@@ -279,11 +304,26 @@ Item {
             highlightMoveDuration: 0
             boundsBehavior: Flickable.StopAtBounds
 
-            highlight: Rectangle {
-                radius: Chrome.radiusMd
-                color: Chrome.accentTint
-                border.color: Theme.accent
-                border.width: 1
+            highlight: Item {
+                Rectangle {
+                    x: 2
+                    y: 4
+                    width: Math.max(0, parent.width - 4)
+                    height: Math.max(0, parent.height - 4)
+                    radius: Tokens.radiusMd
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: Math.max(0, parent.width - 4)
+                    height: Math.max(0, parent.height - 4)
+                    radius: Tokens.radiusMd
+                    color: Tokens.surfaceAccentWarm
+                    border.color: Tokens.outlineActive
+                    border.width: Tokens.outlineWidth
+                }
             }
 
             delegate: Item {
@@ -315,13 +355,15 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.fillHeight: false
             Layout.preferredHeight: root.footerHeight
             spacing: Constants.sizeSm
 
             ThemedText {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                color: Theme.muted
+                color: Tokens.accent
+                font.weight: Font.DemiBold
                 customSize: Constants.sizeXs
                 text: (root.results.length > 0 && grid.currentIndex >= 0 && grid.currentIndex < root.results.length)
                     ? root.results[grid.currentIndex].n.replace(/_/g, " ")
@@ -329,7 +371,7 @@ Item {
             }
 
             ThemedText {
-                color: Theme.muted
+                color: Tokens.textMuted
                 customSize: Constants.sizeXs
                 text: "Tab category  ·  Esc close"
             }
@@ -339,6 +381,7 @@ Item {
             id: bottomSearchContainer
 
             Layout.fillWidth: true
+            Layout.fillHeight: false
             Layout.preferredHeight: root.searchBarHeight
             visible: SettingsService.barConvexMode
         }
@@ -356,8 +399,8 @@ Item {
 
             Layout.fillWidth: true
             preferredHeight: root.searchBarHeight
-            backgroundColor: Theme.bgSecondary
-            backgroundRadius: Chrome.radiusMd
+            backgroundColor: Tokens.surface1
+            backgroundRadius: Tokens.radiusMd
             placeholderText: "Search emoji..."
             customSize: Constants.sizeMd
             onSearchRequested: (text) => {

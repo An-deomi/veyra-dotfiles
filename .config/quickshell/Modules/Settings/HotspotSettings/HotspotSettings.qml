@@ -37,7 +37,7 @@ Item {
                 showHeaderDivider: true
                 eyebrow: "CONNECTIVITY"
                 title: "Hotspot Management"
-                icon: "network"
+                icon: "pixel-hotspot"
 
                 headerActions: [
                     VeyraButton {

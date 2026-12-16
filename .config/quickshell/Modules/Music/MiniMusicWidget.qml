@@ -15,8 +15,8 @@ Item {
 
     property var widget: null
     property var cavaData: CavaService.cavaData
-    readonly property real artSize: metadataColumn.implicitHeight
-    readonly property real playerWidth: 436
+    readonly property real artSize: Math.max(120, metadataColumn.implicitHeight)
+    readonly property real playerWidth: 452
     readonly property bool isVisibleOnScreen: widget !== null && widget.isOpen !== undefined ? widget.isOpen : true
 
     implicitWidth: playerWidth
@@ -38,70 +38,100 @@ Item {
             Layout.fillHeight: false
             spacing: Constants.sizeLg
 
-            // COVER ART
+            // COVER ART (1:1 square face + chunky 2px accent frame + 4px hard-offset shadow)
             Item {
                 id: artSection
 
-                Layout.preferredWidth: root.artSize
+                Layout.preferredWidth: Math.max(116, root.artSize - Tokens.cardShadowOffset)
                 Layout.preferredHeight: root.artSize
-                Layout.alignment: Qt.AlignHCenter
+                Layout.alignment: Qt.AlignVCenter
 
-                ClippingRectangle {
-                    anchors.fill: parent
-                    radius: Constants.sizeLg
-                    color: "transparent"
+                Rectangle {
+                    x: 0
+                    y: Tokens.cardShadowOffset
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                    radius: Tokens.radiusLg
+                    color: Tokens.hardShadowColor
+                }
 
-                    Image {
-                        id: artImage
+                Item {
+                    x: 0
+                    y: 0
+                    width: parent.width
+                    height: Math.max(0, parent.height - Tokens.cardShadowOffset)
 
+                    ClippingRectangle {
                         anchors.fill: parent
-                        source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
-                        fillMode: Image.PreserveAspectCrop
-                        mipmap: true
-                        asynchronous: true
-                        visible: status === Image.Ready && MprisService.activePlayer !== null
+                        anchors.margins: Tokens.outlineWidth
+                        radius: Math.max(0, Tokens.radiusLg - Tokens.outlineWidth)
+                        color: "transparent"
+
+                        Image {
+                            id: artImage
+
+                            anchors.fill: parent
+                            source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
+                            fillMode: Image.PreserveAspectCrop
+                            mipmap: true
+                            asynchronous: true
+                            visible: status === Image.Ready && MprisService.activePlayer !== null
+                        }
                     }
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Constants.sizeLg
-                    visible: artImage.status !== Image.Ready || MprisService.activePlayer === null
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.bgAccent }
-                        GradientStop { position: 1.0; color: Theme.bgSecondary }
-                    }
-
-                    SvgIcon {
-                        anchors.centerIn: parent
-                        icon: "music"
-                        iconSize: parent.width * 0.4
-                        iconColor: Theme.accent
-                        flat: true
-                    }
-
-                }
-
-                // Soft cover-art glass frame + top sheen
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Constants.sizeLg
-                    color: "transparent"
-                    border.width: 1
-                    border.color: MprisService.isPlaying ? Chrome.accentTintStrong : Chrome.borderColor
 
                     Rectangle {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.topMargin: 1
-                        anchors.leftMargin: Constants.sizeMd
-                        anchors.rightMargin: Constants.sizeMd
-                        height: 1
-                        color: Qt.rgba(1, 1, 1, Theme.isDark ? 0.16 : 0.35)
+                        anchors.fill: parent
+                        anchors.margins: Tokens.outlineWidth
+                        radius: Math.max(0, Tokens.radiusLg - Tokens.outlineWidth)
+                        visible: artImage.status !== Image.Ready || MprisService.activePlayer === null
+                        color: Tokens.surface1
+
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            SvgIcon {
+                                Layout.alignment: Qt.AlignHCenter
+                                icon: MprisService.activePlayer === null ? "pixel-cassette" : "pixel-music"
+                                crisp: true
+                                iconSize: MprisService.activePlayer === null ? 48 : 44
+                                iconColor: Tokens.accent
+                                flat: true
+                            }
+
+                            Rectangle {
+                                visible: MprisService.activePlayer === null
+                                Layout.alignment: Qt.AlignHCenter
+                                implicitWidth: noTapeLabel.implicitWidth + 12
+                                implicitHeight: 18
+                                radius: Tokens.radiusSm
+                                color: Tokens.surfaceAccentWarm
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineActive
+
+                                ThemedText {
+                                    id: noTapeLabel
+
+                                    anchors.centerIn: parent
+                                    text: "NO TAPE"
+                                    customSize: 9
+                                    font.bold: true
+                                    font.letterSpacing: 0.6
+                                    color: Tokens.accent
+                                }
+                            }
+                        }
+                    }
+
+                    // Chunky 2px Neo-Cartoon accent cover-art outline
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Tokens.radiusLg
+                        color: "transparent"
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineActive
                     }
                 }
-
             }
 
             // METADATA
@@ -109,84 +139,180 @@ Item {
                 id: metadataColumn
 
                 Layout.fillWidth: true
-                spacing: Constants.size2Xs
+                spacing: 4
 
                 RowLayout {
-                    Rectangle {
-                        id: playerBadge
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+
+                    Item {
+                        id: playerBadgeWrap
 
                         readonly property bool needsSetup: !SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none"
 
-                        visible: true
-                        color: playerBadge.needsSetup ? Theme.accent : Theme.bgSecondary
-                        border.width: Chrome.borderWidth
-                        border.color: playerBadge.needsSetup ? Theme.accent : (MprisService.isPlaying ? Chrome.accentTintStrong : Chrome.borderColor)
-                        radius: Constants.sizeSm
-                        Layout.preferredHeight: Constants.size2Xl
-                        Layout.preferredWidth: badgeRow.implicitWidth + 20
+                        Layout.preferredHeight: 26
+                        Layout.preferredWidth: badgeRow.implicitWidth + 18
 
-                        Row {
-                            id: badgeRow
+                        Rectangle {
+                            x: 0
+                            y: 2
+                            width: parent.width
+                            height: Math.max(0, parent.height - 2)
+                            radius: Tokens.radiusMd
+                            color: Tokens.hardShadowColor
+                        }
 
-                            anchors.centerIn: parent
-                            spacing: 6
+                        Rectangle {
+                            id: playerBadge
 
-                            Rectangle {
-                                visible: !playerBadge.needsSetup
-                                width: 6
-                                height: 6
-                                radius: 3
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: MprisService.isPlaying ? Theme.accent : Theme.muted
+                            x: 0
+                            y: (badgeMouse.pressed && playerBadgeWrap.needsSetup) ? 2 : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - 2)
+                            color: playerBadgeWrap.needsSetup ? Tokens.accent : Tokens.surface1
+                            border.width: Tokens.outlineWidth
+                            border.color: playerBadgeWrap.needsSetup
+                                ? Tokens.outlineContrast
+                                : (MprisService.isPlaying ? Tokens.outlineActive : Tokens.outlineSubtle)
+                            radius: Tokens.radiusMd
+
+                            Behavior on y {
+                                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
                             }
 
-                            ThemedText {
-                                id: badgeLbl
+                            Row {
+                                id: badgeRow
 
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: playerBadge.needsSetup ? "Configure Player" : (MprisService.activePlayerName !== "" ? MprisService.activePlayerName : MprisService.getDisplayName(SettingsService.musicPlayer))
-                                customSize: Constants.sizeXs + 2
-                                font.bold: true
-                                color: playerBadge.needsSetup ? Theme.bg : Theme.fg
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Rectangle {
+                                    visible: !playerBadgeWrap.needsSetup
+                                    width: 6
+                                    height: 6
+                                    radius: 3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: MprisService.isPlaying ? Tokens.accent : Tokens.textMuted
+                                }
+
+                                ThemedText {
+                                    id: badgeLbl
+
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: playerBadgeWrap.needsSetup
+                                        ? "Configure Player"
+                                        : (MprisService.activePlayerName !== "" ? MprisService.activePlayerName : MprisService.getDisplayName(SettingsService.musicPlayer))
+                                    customSize: Constants.sizeXs + 2
+                                    font.bold: true
+                                    color: playerBadgeWrap.needsSetup ? Tokens.surface0 : Tokens.textPrimary
+                                }
                             }
                         }
 
                         MouseArea {
+                            id: badgeMouse
+
                             anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            enabled: (!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none")
+                            cursorShape: playerBadgeWrap.needsSetup ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            enabled: playerBadgeWrap.needsSetup
                             onClicked: {
                                 AppState.pendingSettingsTab = 4;
                                 AppState.openWidget("veyra_settings");
                             }
                         }
-
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                    }
-
+                    Item { Layout.fillWidth: true }
                 }
 
                 TypewriterText {
-                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackTitle || "Not Playing") : "No Music"
+                    visible: MprisService.activePlayer !== null
+                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackTitle || "Not Playing") : ""
                     customSize: Constants.sizeMd
                     font.weight: Font.Bold
-                    color: Theme.fg
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
 
+                RowLayout {
+                    visible: MprisService.activePlayer === null
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    spacing: 8
+
+                    Item {
+                        Layout.preferredWidth: idleBadgeRow.implicitWidth + 14
+                        Layout.preferredHeight: 24
+
+                        Rectangle {
+                            x: 0
+                            y: 2
+                            width: parent.width
+                            height: 22
+                            radius: Tokens.radiusSm
+                            color: Tokens.hardShadowColor
+                        }
+
+                        Rectangle {
+                            x: 0
+                            y: 0
+                            width: parent.width
+                            height: 22
+                            radius: Tokens.radiusSm
+                            color: Tokens.surfaceAccentWarm
+                            border.width: Tokens.outlineWidth
+                            border.color: Tokens.outlineActive
+
+                            RowLayout {
+                                id: idleBadgeRow
+
+                                anchors.centerIn: parent
+                                spacing: 4
+
+                                SvgIcon {
+                                    icon: "pixel-music"
+                                    crisp: true
+                                    iconSize: 12
+                                    iconColor: Tokens.accent
+                                    flat: true
+                                }
+
+                                ThemedText {
+                                    text: "IDLE DECK"
+                                    customSize: 10
+                                    font.bold: true
+                                    font.letterSpacing: 0.5
+                                    color: Tokens.accent
+                                }
+                            }
+                        }
+                    }
+
+                    ThemedText {
+                        text: "No Music"
+                        customSize: Constants.sizeMd
+                        font.weight: Font.Bold
+                        color: Tokens.textPrimary
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+
                 TypewriterText {
-                    text: MprisService.activePlayer ? (MprisService.activePlayer.trackArtist || "Unknown Artist") : ((!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none") ? "Click below to configure" : (SettingsService.musicPlayer === "all" ? "Start playing in any music app" : "Open a music player to get started"))
+                    text: MprisService.activePlayer
+                        ? (MprisService.activePlayer.trackArtist || "Unknown Artist")
+                        : ((!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none")
+                            ? "Click above to configure"
+                            : (SettingsService.musicPlayer === "all" ? "Start playing in any music app" : "Open a music player to get started"))
                     customSize: Constants.sizeSm
-                    color: Theme.accentComplementary
+                    color: Tokens.accentComplementary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
 
                 MusicProgressBar {
+                    isVisibleOnScreen: root.isVisibleOnScreen
                 }
 
                 // CONTROLS
@@ -194,13 +320,11 @@ Item {
                     currentLoopState: {
                         if (!MprisService.activePlayer || !MprisService.activePlayer.loopSupported)
                             return 0;
-
                         return MprisService.activePlayer.loopState;
                     }
                     isShuffleActive: {
                         if (!MprisService.activePlayer || !MprisService.activePlayer.shuffleSupported)
                             return false;
-
                         return MprisService.activePlayer.shuffle;
                     }
                 }
@@ -218,11 +342,7 @@ Item {
                     minBarHeight: Tokens.space3Xs
                     useGradient: true
                 }
-
             }
-
         }
-
     }
-
 }

@@ -31,9 +31,11 @@ Rectangle {
     signal resetRequested(var data)
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(44, contentRow.implicitHeight + 16)
-    radius: Chrome.radiusMd
-    color: rowHover.hovered ? Theme.bgTertiary : "transparent"
+    implicitHeight: Math.max(46, contentRow.implicitHeight + 16)
+    radius: Tokens.radiusMd
+    color: rowHover.hovered ? Tokens.surface1 : "transparent"
+    border.width: rowHover.hovered ? Tokens.outlineWidth : 0
+    border.color: Tokens.outlineSubtle
 
     Behavior on color { ColorAnimation { duration: Constants.animFast } }
 
@@ -77,12 +79,12 @@ Rectangle {
 
                 Rectangle {
                     visible: root.custom
-                    implicitHeight: 18
-                    implicitWidth: customBadgeText.implicitWidth + 10
+                    implicitHeight: 20
+                    implicitWidth: customBadgeText.implicitWidth + 12
                     radius: height / 2
-                    color: Chrome.accentTint
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.accentTintStrong
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
@@ -90,7 +92,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: "CUSTOM"
                         customSize: Constants.sizeXs
-                        color: Theme.accent
+                        color: Tokens.accent
                         font.weight: Font.Bold
                         font.letterSpacing: 0.5
                     }
@@ -98,12 +100,12 @@ Rectangle {
 
                 Rectangle {
                     visible: !root.custom && root.modified && !root.disabled
-                    implicitHeight: 18
-                    implicitWidth: modBadgeText.implicitWidth + 10
+                    implicitHeight: 20
+                    implicitWidth: modBadgeText.implicitWidth + 12
                     radius: height / 2
-                    color: Chrome.accentTint
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.accentTintStrong
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
@@ -111,7 +113,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: "MODIFIED"
                         customSize: Constants.sizeXs
-                        color: Theme.accent
+                        color: Tokens.accent
                         font.weight: Font.Bold
                         font.letterSpacing: 0.5
                     }
@@ -119,12 +121,12 @@ Rectangle {
 
                 Rectangle {
                     visible: root.disabled
-                    implicitHeight: 18
-                    implicitWidth: disBadgeText.implicitWidth + 10
+                    implicitHeight: 20
+                    implicitWidth: disBadgeText.implicitWidth + 12
                     radius: height / 2
-                    color: Chrome.attentionTint
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.attention
+                    color: Tokens.dangerTint
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.danger
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
@@ -132,7 +134,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: "DISABLED"
                         customSize: Constants.sizeXs
-                        color: Chrome.attention
+                        color: Tokens.danger
                         font.weight: Font.Bold
                         font.letterSpacing: 0.5
                     }
@@ -140,12 +142,12 @@ Rectangle {
 
                 Rectangle {
                     visible: !root.editable
-                    implicitHeight: 18
-                    implicitWidth: grpBadgeText.implicitWidth + 10
+                    implicitHeight: 20
+                    implicitWidth: grpBadgeText.implicitWidth + 12
                     radius: height / 2
-                    color: Theme.bgSecondary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    color: Tokens.surface1
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
@@ -153,7 +155,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: "GROUPED"
                         customSize: Constants.sizeXs
-                        color: Theme.muted
+                        color: Tokens.textMuted
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.5
                     }
@@ -182,41 +184,16 @@ Rectangle {
                     required property var modelData
                     readonly property bool isSuperCap: modelData.isKey && String(modelData.text || "").toLowerCase() === "super"
 
-                    width: modelData.isKey ? keyCapBase.width : sepText.implicitWidth
-                    height: 26
+                    width: modelData.isKey ? keyCapBadge.implicitWidth : sepText.implicitWidth
+                    height: 28
 
-                    Rectangle {
-                        id: keyCapBase
+                    KeycapBadge {
+                        id: keyCapBadge
 
                         visible: modelData.isKey
-                        width: Math.max(capText.implicitWidth + Constants.sizeMd, Constants.size2Xl + 2)
-                        height: Constants.size2Xl + 2
-                        radius: Chrome.radiusSm
-                        color: Theme.border
                         anchors.verticalCenter: parent.verticalCenter
-
-                        Rectangle {
-                            id: keyCapSurface
-
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            height: parent.height - 2
-                            radius: Chrome.radiusSm
-                            color: isSuperCap ? Chrome.accentTint : Theme.bgTertiary
-                            border.color: isSuperCap ? Chrome.accentTintStrong : Chrome.borderColor
-                            border.width: Chrome.borderWidth
-
-                            ThemedText {
-                                id: capText
-
-                                anchors.centerIn: parent
-                                text: modelData.isKey ? modelData.text : ""
-                                color: isSuperCap ? Theme.accent : Theme.fg
-                                customSize: Constants.sizeXs + 1
-                                font.bold: true
-                            }
-                        }
+                        text: modelData.isKey ? modelData.text : ""
+                        accent: isSuperCap
                     }
 
                     ThemedText {
@@ -224,7 +201,7 @@ Rectangle {
 
                         visible: !modelData.isKey
                         text: !modelData.isKey ? modelData.text : ""
-                        color: Theme.muted
+                        color: Tokens.textMuted
                         customSize: Constants.sizeXs + 1
                         font.bold: true
                         anchors.verticalCenter: parent.verticalCenter
@@ -242,7 +219,7 @@ Rectangle {
             Behavior on opacity { NumberAnimation { duration: Constants.animFast } }
 
             SvgIconButton {
-                icon: "tune"
+                icon: "pixel-sliders"
                 iconSize: Constants.sizeSm
                 padding: Constants.size2Xs
                 flat: true
@@ -258,12 +235,12 @@ Rectangle {
 
             SvgIconButton {
                 visible: !root.custom
-                icon: root.disabled ? "eye" : "eye-off"
+                icon: root.disabled ? "pixel-eye" : "pixel-eye-off"
                 iconSize: Constants.sizeSm
                 padding: Constants.size2Xs
                 flat: true
-                iconColor: root.disabled ? Chrome.attention : Theme.muted
-                hoverColor: root.disabled ? Theme.accent : Chrome.attention
+                iconColor: root.disabled ? Tokens.danger : Tokens.textMuted
+                hoverColor: root.disabled ? Tokens.accent : Tokens.danger
                 onClicked: root.toggleDisabledRequested(root.bindData)
 
                 ThemedTooltip {
@@ -274,7 +251,7 @@ Rectangle {
 
             SvgIconButton {
                 visible: !root.custom && root.modified
-                icon: "refresh-cw"
+                icon: "pixel-refresh"
                 iconSize: Constants.sizeSm
                 padding: Constants.size2Xs
                 flat: true
@@ -290,12 +267,13 @@ Rectangle {
 
             SvgIconButton {
                 visible: root.custom
-                icon: "trash"
+                icon: "pixel-trash"
+                crisp: true
                 iconSize: Constants.sizeSm
                 padding: Constants.size2Xs
                 flat: true
-                iconColor: Theme.muted
-                hoverColor: Chrome.attention
+                iconColor: Tokens.textMuted
+                hoverColor: Tokens.danger
                 onClicked: root.deleteRequested(root.bindData)
 
                 ThemedTooltip {

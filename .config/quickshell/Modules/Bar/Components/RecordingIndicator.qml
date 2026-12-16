@@ -57,18 +57,38 @@ Item {
         Item {
             id: container
             width: innerRect.width
-            height: innerRect.height
+            height: root.actualHeight
             anchors.centerIn: parent
+
+            Rectangle {
+                x: 0
+                y: 2
+                width: innerRect.width
+                height: Math.max(0, parent.height - 2)
+                radius: innerRect.radius
+                color: Tokens.hardShadowColor
+            }
 
             Rectangle {
                 id: innerRect
                 property bool isHovered: pauseMouse.containsMouse || stopMouse.containsMouse
                 property bool isPressed: pauseMouse.pressed || stopMouse.pressed
+                x: 0
+                y: isPressed ? 1 : 0
                 width: contentRow.implicitWidth + 16
-                height: root.actualHeight
-                color: (isHovered || isPressed) ? Theme.bgTertiary : Theme.bgSecondary
+                height: Math.max(0, parent.height - 2)
+                color: isHovered ? Tokens.surface2 : Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: RecorderService.paused ? Tokens.outlineActive : Tokens.danger
                 radius: height / 2
-                scale: isPressed ? 0.98 : (isHovered ? 1.01 : 1)
+
+                Behavior on y {
+                    NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+                }
+
+                Behavior on color {
+                    ColorAnimation { duration: Constants.animFast }
+                }
 
                 Row {
                     id: contentRow
@@ -79,7 +99,7 @@ Item {
                         width: Constants.sizeXs
                         height: Constants.sizeXs
                         radius: height / 2
-                        color: RecorderService.paused ? Theme.accent : Theme.accentComplementary
+                        color: RecorderService.paused ? Tokens.accent : Tokens.danger
                         anchors.verticalCenter: parent.verticalCenter
 
                         SequentialAnimation on opacity {
@@ -93,23 +113,26 @@ Item {
 
                     ThemedText {
                         text: RecorderService.paused ? ("PAUSED " + RecorderService.formattedTime()) : RecorderService.formattedTime()
-                        color: Theme.fg
+                        color: Tokens.textPrimary
                         font.bold: true
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
                     Rectangle {
                         id: pauseButton
-                        width: root.actualHeight - 6
-                        height: root.actualHeight - 6
+                        width: Math.max(16, innerRect.height - 6)
+                        height: Math.max(16, innerRect.height - 6)
                         radius: height / 2
-                        color: pauseMouse.containsMouse ? Theme.accent : Theme.bgTertiary
+                        color: pauseMouse.containsMouse ? Tokens.accent : Tokens.surface2
+                        border.width: Tokens.outlineWidth
+                        border.color: pauseMouse.containsMouse ? Tokens.outlineContrast : Tokens.outlineSubtle
                         anchors.verticalCenter: parent.verticalCenter
 
                         SvgIcon {
                             anchors.centerIn: parent
-                            icon: RecorderService.paused ? "player-play" : "player-pause"
-                            iconColor: Theme.fg
+                            icon: RecorderService.paused ? "pixel-play" : "pixel-pause"
+                            crisp: true
+                            iconColor: pauseMouse.containsMouse ? Tokens.surface0 : Tokens.textPrimary
                             iconSize: Constants.sizeSm
                             flat: true
                         }
@@ -125,16 +148,19 @@ Item {
 
                     Rectangle {
                         id: stopButton
-                        width: root.actualHeight - 6
-                        height: root.actualHeight - 6
+                        width: Math.max(16, innerRect.height - 6)
+                        height: Math.max(16, innerRect.height - 6)
                         radius: height / 2
-                        color: stopMouse.containsMouse ? Theme.accentComplementary : Theme.bgTertiary
+                        color: stopMouse.containsMouse ? Tokens.danger : Tokens.dangerTint
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.danger
                         anchors.verticalCenter: parent.verticalCenter
 
                         SvgIcon {
                             anchors.centerIn: parent
-                            icon: "player-stop"
-                            iconColor: Theme.fg
+                            icon: "pixel-stop"
+                            crisp: true
+                            iconColor: stopMouse.containsMouse ? Tokens.surface0 : Tokens.danger
                             iconSize: Constants.sizeSm
                             flat: true
                         }

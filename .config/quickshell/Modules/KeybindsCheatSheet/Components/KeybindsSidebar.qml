@@ -32,7 +32,7 @@ Rectangle {
     Layout.minimumWidth: 228
     Layout.maximumWidth: 264
     Layout.fillHeight: true
-    color: Theme.bgSecondary
+    color: Tokens.surface1
 
     Divider {
         anchors.right: parent.right
@@ -58,17 +58,18 @@ Rectangle {
                 Layout.preferredWidth: 36
                 Layout.preferredHeight: 36
                 Layout.alignment: Qt.AlignVCenter
-                radius: Chrome.radiusMd
-                color: Chrome.accentTint
-                border.width: Chrome.borderWidth
-                border.color: Chrome.accentTintStrong
+                radius: Tokens.radiusMd
+                color: Tokens.surfaceAccentWarm
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
 
                 SvgIcon {
                     anchors.centerIn: parent
-                    icon: "keybinds-icon"
+                    icon: "pixel-keyboard"
+                    crisp: true
                     iconSize: 18
                     flat: true
-                    iconColor: Theme.accent
+                    iconColor: Tokens.accent
                 }
             }
 
@@ -103,9 +104,9 @@ Rectangle {
                 implicitHeight: 20
                 implicitWidth: Math.max(24, totalCntLbl.implicitWidth + 12)
                 radius: height / 2
-                color: Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
+                color: Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
                 Layout.alignment: Qt.AlignVCenter
 
                 ThemedText {
@@ -129,8 +130,10 @@ Rectangle {
             Layout.rightMargin: Constants.sizeSm + 2
             Layout.bottomMargin: Constants.sizeSm
             preferredHeight: 36
-            backgroundColor: Theme.bgTertiary
-            backgroundRadius: Chrome.radiusMd
+            searchIcon: "pixel-search"
+            crispIcon: true
+            backgroundColor: Tokens.surface1
+            backgroundRadius: Tokens.radiusMd
             autoFocus: false
             customSize: Constants.sizeXs + 2
             placeholderText: "Search…  Ctrl+K"
@@ -175,19 +178,19 @@ Rectangle {
                     Layout.minimumWidth: 0
                     Layout.preferredWidth: 1
                     implicitHeight: 28
-                    radius: Chrome.radiusSm
+                    radius: Tokens.radiusSm
                     color: useAttention
-                        ? Chrome.attentionTint
-                        : (isActive ? Chrome.accentTint : (pillHover.hovered ? Theme.bgSecondary : Theme.bgTertiary))
-                    border.width: Chrome.borderWidth
+                        ? Tokens.dangerTint
+                        : (isActive ? Tokens.surfaceAccentWarm : (pillHover.hovered ? Tokens.surface1 : Tokens.surface0))
+                    border.width: Tokens.outlineWidth
                     border.color: useAttention
-                        ? Chrome.attention
-                        : (isActive ? Chrome.accentTintStrong : (pillHover.hovered ? Chrome.accentTintStrong : Chrome.borderColor))
-                    scale: pillTap.pressed ? 0.97 : 1
+                        ? Tokens.danger
+                        : (isActive ? Tokens.outlineActive : (pillHover.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle))
+                    scale: pillTap.pressed ? Tokens.pressScale : 1
 
                     Behavior on color { ColorAnimation { duration: Constants.animFast } }
                     Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
-                    Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
 
                     RowLayout {
                         anchors.fill: parent
@@ -200,8 +203,8 @@ Rectangle {
                             customSize: Constants.sizeXs
                             font.weight: filterPill.isActive ? Font.DemiBold : Font.Normal
                             color: filterPill.useAttention
-                                ? Chrome.attention
-                                : (filterPill.isActive ? Theme.accent : (pillHover.hovered ? Theme.fg : Theme.muted))
+                                ? Tokens.danger
+                                : (filterPill.isActive ? Tokens.accent : (pillHover.hovered ? Tokens.textPrimary : Tokens.textMuted))
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -212,8 +215,8 @@ Rectangle {
                             font.weight: Font.DemiBold
                             font.features: ({ "tnum": 1 })
                             color: filterPill.useAttention
-                                ? Chrome.attention
-                                : (filterPill.isActive ? Theme.accent : Theme.muted)
+                                ? Tokens.danger
+                                : (filterPill.isActive ? Tokens.accent : Tokens.textMuted)
                         }
                     }
 
@@ -268,15 +271,15 @@ Rectangle {
                         Layout.leftMargin: Constants.sizeSm
                         Layout.rightMargin: Constants.sizeSm
                         implicitHeight: Math.max(52, catRow.implicitHeight + 14)
-                        radius: Chrome.radiusMd
-                        scale: catTap.pressed ? 0.985 : 1
-                        color: isActive ? Chrome.accentTint : (catHover.hovered ? Theme.bgTertiary : "transparent")
-                        border.width: Chrome.borderWidth
-                        border.color: isActive ? Chrome.accentTintStrong : (catHover.hovered ? Chrome.borderColor : "transparent")
+                        radius: Tokens.radiusMd
+                        scale: catTap.pressed ? Tokens.pressScale : 1
+                        color: isActive ? Tokens.surfaceAccentWarm : (catHover.hovered ? Tokens.surface1 : "transparent")
+                        border.width: (isActive || catHover.hovered) ? Tokens.outlineWidth : 0
+                        border.color: isActive ? Tokens.outlineActive : (catHover.hovered ? Tokens.outlineSubtle : "transparent")
 
                         Behavior on color { ColorAnimation { duration: Constants.animFast } }
                         Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
-                        Behavior on scale { NumberAnimation { duration: Constants.animUltraFast; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
 
                         Rectangle {
                             anchors.left: parent.left
@@ -306,17 +309,18 @@ Rectangle {
                                 Layout.preferredWidth: 30
                                 Layout.preferredHeight: 30
                                 Layout.alignment: Qt.AlignVCenter
-                                radius: Chrome.radiusSm
-                                color: catCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary
-                                border.width: Chrome.borderWidth
-                                border.color: catCard.isActive ? Chrome.accentTintStrong : Chrome.borderColor
+                                radius: Tokens.radiusSm
+                                color: catCard.isActive ? Tokens.accent : Tokens.surface0
+                                border.width: Tokens.outlineWidth
+                                border.color: catCard.isActive ? Tokens.outlineActive : Tokens.outlineSubtle
 
                                 SvgIcon {
                                     anchors.centerIn: parent
-                                    icon: catCard.modelData === "All" ? "keyboard" : keybindsRoot.categoryIcon(catCard.modelData)
+                                    icon: catCard.modelData === "All" ? "pixel-keyboard" : keybindsRoot.categoryIcon(catCard.modelData)
+                                    crisp: catCard.modelData === "All"
                                     iconSize: 15
                                     flat: true
-                                    iconColor: catCard.isActive ? Theme.accent : (catHover.hovered ? Theme.fg : Theme.muted)
+                                    iconColor: catCard.isActive ? Tokens.surface0 : (catHover.hovered ? Tokens.textPrimary : Tokens.textMuted)
                                 }
                             }
 
@@ -344,7 +348,7 @@ Rectangle {
                                         implicitHeight: 18
                                         implicitWidth: Math.max(catCntLbl.implicitWidth + 10, 20)
                                         radius: height / 2
-                                        color: catCard.isActive ? Chrome.accentTintStrong : Theme.bgTertiary
+                                        color: catCard.isActive ? Tokens.surfaceAccentStrong : Tokens.surface2
 
                                         ThemedText {
                                             id: catCntLbl
@@ -375,13 +379,11 @@ Rectangle {
                 }
             }
 
-            ScrollBar.vertical: ScrollBar {
+            ScrollBar.vertical: VeyraScrollBar {
                 parent: navFlickable
                 anchors.right: navFlickable.right
                 anchors.top: navFlickable.top
                 anchors.bottom: navFlickable.bottom
-                policy: ScrollBar.AsNeeded
-                width: Constants.size2Xs
             }
         }
 
@@ -390,10 +392,10 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: Constants.sizeSm
             implicitHeight: footerBody.implicitHeight + 14
-            radius: Chrome.radiusMd
-            color: Theme.bgTertiary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            radius: Tokens.radiusMd
+            color: Tokens.surface1
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
 
             Item {
                 id: footerBody

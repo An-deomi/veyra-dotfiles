@@ -15,6 +15,10 @@ import qs.Modules.Music
 ShellRoot {
     id: root
 
+    // Never hot-reload QML while the session lock is held; tearing down an active
+    // WlSessionLock drops ext_session_lock_v1 and triggers Hyprland's crashed-lockscreen UI.
+    settings.watchFiles: !AppState.screenLocked
+
     readonly property bool isGaming: DisplayProfileService.gameModeActive
     readonly property bool isConvex: SettingsService.barStyle === "convex"
     readonly property bool onGamingWorkspace: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.name === "gaming"

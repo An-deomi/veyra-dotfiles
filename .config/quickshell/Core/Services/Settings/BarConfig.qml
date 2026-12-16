@@ -54,6 +54,7 @@ QtObject {
     readonly property bool barConvexMode: barStyle === "convex"
     property bool barIslandExpanded: false
     property string islandRightMode: "auto"
+    property string islandAttachment: "floating"
     // Shared Island geometry and independent idle-capsule dimensions.
     // islandWidthScale/islandHeight are retained for migration from older prefs.
     property int islandWidthScale: 100
@@ -129,6 +130,7 @@ QtObject {
         data.barStyle = cfg.barStyle;
         data.barIslandExpanded = cfg.barIslandExpanded;
         data.islandRightMode = cfg.islandRightMode;
+        data.islandAttachment = cfg.islandAttachment;
         data.islandLeftWidget = cfg.islandLeftWidget;
         data.islandCenterWidget = cfg.islandCenterWidget;
         data.islandWidthScale = cfg.islandWidthScale;
@@ -308,6 +310,8 @@ QtObject {
             cfg.barIslandExpanded = prefs.barIslandExpanded;
         if (prefs.islandRightMode !== undefined)
             cfg.islandRightMode = prefs.islandRightMode;
+        if (prefs.islandAttachment === "floating" || prefs.islandAttachment === "attached")
+            cfg.islandAttachment = prefs.islandAttachment;
         if (prefs.islandLeftWidget !== undefined && ["sysmon", "workspaces"].includes(prefs.islandLeftWidget))
             cfg.islandLeftWidget = prefs.islandLeftWidget;
         if (prefs.islandCenterWidget !== undefined && ["clock", "workspaces", "clock_workspaces"].includes(prefs.islandCenterWidget))
@@ -404,6 +408,7 @@ QtObject {
     onBarStyleChanged: { if (loaded) dirty(); }
     onBarIslandExpandedChanged: { if (loaded) dirty(); }
     onIslandRightModeChanged: { if (loaded) dirty(); }
+    onIslandAttachmentChanged: { if (loaded) dirty(); }
     onIslandLeftWidgetChanged: { if (loaded) dirty(); }
     onIslandCenterWidgetChanged: { if (loaded) dirty(); }
     onBarSlotL1Changed: { if (loaded) dirty(); }

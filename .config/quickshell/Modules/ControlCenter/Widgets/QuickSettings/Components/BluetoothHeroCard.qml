@@ -18,23 +18,23 @@ Card {
 
     signal powerRequested()
 
-    cardRadius: Chrome.radiusXl
-    contentPadding: Constants.sizeMd
-    backgroundColor: root.powered ? Theme.bgAccent : Theme.bgSecondary
-    borderColor: root.powered ? Chrome.accentTintStrong : Chrome.borderColor
+    cardRadius: Tokens.radiusLg
+    contentPadding: 10
+    backgroundColor: root.powered ? Tokens.surfaceAccentWarm : Tokens.surface1
+    borderColor: root.powered ? Tokens.outlineActive : Tokens.outlineSubtle
 
     RowLayout {
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Constants.sizeMd
+        spacing: Constants.sizeSm
 
         Rectangle {
-            Layout.preferredWidth: 50
-            Layout.preferredHeight: 50
-            radius: Chrome.radiusLg
-            color: root.powered ? Theme.accent : Theme.bgTertiary
-            border.width: root.powered ? 0 : Chrome.borderWidth
-            border.color: Chrome.borderColor
+            Layout.preferredWidth: 38
+            Layout.preferredHeight: 38
+            radius: Tokens.radiusMd
+            color: root.powered ? Tokens.accent : Tokens.surface2
+            border.width: Tokens.outlineWidth
+            border.color: root.powered ? Tokens.outlineContrast : Tokens.outlineSubtle
 
             Behavior on color {
                 ColorAnimation {
@@ -45,20 +45,20 @@ Card {
             SvgIcon {
                 anchors.centerIn: parent
                 icon: !root.adapterAvailable || root.hardBlocked
-                    ? "warning"
-                    : (root.powered ? "bluetooth" : "bluetooth-off")
-                iconSize: 22
+                    ? "pixel-warning"
+                    : (root.powered ? "pixel-bluetooth" : "pixel-bluetooth-off")
+                iconSize: 19
                 flat: true
                 iconColor: root.powered
-                    ? Theme.bg
-                    : (!root.adapterAvailable || root.hardBlocked ? Chrome.attention : Theme.muted)
+                    ? Tokens.surface0
+                    : (!root.adapterAvailable || root.hardBlocked ? Tokens.danger : Tokens.textMuted)
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 2
+            spacing: 1
 
             RowLayout {
                 Layout.fillWidth: true
@@ -75,8 +75,8 @@ Card {
                         return root.powered ? "Bluetooth is on" : "Bluetooth is off";
                     }
                     font.bold: true
-                    customSize: Constants.sizeMd + 1
-                    color: Theme.fg
+                    customSize: Constants.sizeSm + 2
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -86,7 +86,9 @@ Card {
                     implicitWidth: scanPillLbl.implicitWidth + Constants.sizeSm * 2
                     implicitHeight: 20
                     radius: height / 2
-                    color: Chrome.accentTint
+                    color: Tokens.surfaceAccentStrong
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
 
                     ThemedText {
                         id: scanPillLbl
@@ -94,7 +96,7 @@ Card {
                         text: "SCANNING"
                         customSize: Constants.sizeXs
                         font.bold: true
-                        color: Theme.accent
+                        color: Tokens.accent
                     }
                 }
             }
@@ -111,53 +113,20 @@ Card {
                     }
                     return "Turn Bluetooth on to connect or discover devices";
                 }
-                color: Theme.muted
-                customSize: Constants.sizeXs + 2
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs + 1
                 font.features: ({ "tnum": 1 })
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
         }
 
-        // Animated Bluetooth power toggle matching Wi-Fi & Hotspot
-        Rectangle {
+        VeyraSwitch {
             visible: root.adapterAvailable && !root.hardBlocked
-            Layout.preferredWidth: 46
-            Layout.preferredHeight: 26
-            radius: height / 2
-            color: root.powered ? Theme.accent : Theme.bgTertiary
-            border.width: root.powered ? 0 : Chrome.borderWidth
-            border.color: Chrome.borderColor
-            opacity: root.powerBusy ? 0.5 : 1
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Constants.animFast
-                }
-            }
-
-            Rectangle {
-                width: 20
-                height: 20
-                radius: 10
-                anchors.verticalCenter: parent.verticalCenter
-                x: root.powered ? parent.width - width - 3 : 3
-                color: root.powered ? Theme.bg : Theme.muted
-
-                Behavior on x {
-                    NumberAnimation {
-                        duration: Constants.animFast
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                enabled: !root.powerBusy
-                onClicked: root.powerRequested()
-            }
+            compact: true
+            checked: root.powered
+            enabled: !root.powerBusy
+            onToggled: root.powerRequested()
         }
     }
 }

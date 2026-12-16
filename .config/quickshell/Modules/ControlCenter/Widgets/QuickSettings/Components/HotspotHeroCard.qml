@@ -16,23 +16,23 @@ Card {
 
     signal toggleRequested()
 
-    cardRadius: Chrome.radiusXl
-    contentPadding: Constants.sizeMd
-    backgroundColor: root.hotspotActive ? Theme.bgAccent : Theme.bgSecondary
-    borderColor: root.hotspotActive ? Chrome.accentTintStrong : Chrome.borderColor
+    cardRadius: Tokens.radiusLg
+    contentPadding: 10
+    backgroundColor: root.hotspotActive ? Tokens.surfaceAccentWarm : Tokens.surface1
+    borderColor: root.hotspotActive ? Tokens.outlineActive : Tokens.outlineSubtle
 
     RowLayout {
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Constants.sizeMd
+        spacing: Constants.sizeSm
 
         Rectangle {
-            Layout.preferredWidth: 50
-            Layout.preferredHeight: 50
-            radius: Chrome.radiusLg
-            color: root.hotspotActive ? Theme.accent : Theme.bgTertiary
-            border.width: root.hotspotActive ? 0 : Chrome.borderWidth
-            border.color: Chrome.borderColor
+            Layout.preferredWidth: 38
+            Layout.preferredHeight: 38
+            radius: Tokens.radiusMd
+            color: root.hotspotActive ? Tokens.accent : Tokens.surface2
+            border.width: Tokens.outlineWidth
+            border.color: root.hotspotActive ? Tokens.outlineContrast : Tokens.outlineSubtle
 
             Behavior on color {
                 ColorAnimation {
@@ -42,17 +42,17 @@ Card {
 
             SvgIcon {
                 anchors.centerIn: parent
-                icon: root.hotspotActive ? "wifi" : (root.backendAvailable ? "wifi-off" : "warning")
-                iconSize: 22
+                icon: root.hotspotActive ? "pixel-hotspot" : (root.backendAvailable ? "pixel-wifi-off" : "pixel-warning")
+                iconSize: 19
                 flat: true
-                iconColor: root.hotspotActive ? Theme.bg : (root.backendAvailable ? Theme.muted : Chrome.attention)
+                iconColor: root.hotspotActive ? Tokens.surface0 : (root.backendAvailable ? Tokens.textMuted : Tokens.danger)
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: 2
+            spacing: 1
 
             RowLayout {
                 Layout.fillWidth: true
@@ -61,8 +61,8 @@ Card {
                 ThemedText {
                     text: root.hotspotActive ? "Hotspot is on" : (root.busy ? "Working…" : "Hotspot is off")
                     font.bold: true
-                    customSize: Constants.sizeMd + 1
-                    color: Theme.fg
+                    customSize: Constants.sizeSm + 2
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -72,7 +72,9 @@ Card {
                     implicitWidth: bandText.implicitWidth + Constants.sizeSm * 2
                     implicitHeight: 20
                     radius: height / 2
-                    color: Chrome.accentTint
+                    color: Tokens.surfaceAccentStrong
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
 
                     ThemedText {
                         id: bandText
@@ -80,7 +82,7 @@ Card {
                         text: root.bandLabel
                         customSize: Constants.sizeXs
                         font.bold: true
-                        color: Theme.accent
+                        color: Tokens.accent
                     }
                 }
             }
@@ -95,50 +97,18 @@ Card {
                         return "Hotspot service unavailable";
                     return root.ssid ? ("Ready · " + root.ssid) : "Ready when you are";
                 }
-                color: Theme.muted
-                customSize: Constants.sizeXs + 2
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs + 1
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
         }
 
-        Rectangle {
-            Layout.preferredWidth: 46
-            Layout.preferredHeight: 26
-            radius: height / 2
-            color: root.hotspotActive ? Theme.accent : Theme.bgTertiary
-            border.width: root.hotspotActive ? 0 : Chrome.borderWidth
-            border.color: Chrome.borderColor
-            opacity: root.busy || (!root.hotspotActive && !root.backendAvailable) ? 0.5 : 1
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Constants.animFast
-                }
-            }
-
-            Rectangle {
-                width: 20
-                height: 20
-                radius: 10
-                anchors.verticalCenter: parent.verticalCenter
-                x: root.hotspotActive ? parent.width - width - 3 : 3
-                color: root.hotspotActive ? Theme.bg : Theme.muted
-
-                Behavior on x {
-                    NumberAnimation {
-                        duration: Constants.animFast
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                enabled: !root.busy && (root.hotspotActive || root.backendAvailable)
-                onClicked: root.toggleRequested()
-            }
+        VeyraSwitch {
+            compact: true
+            checked: root.hotspotActive
+            enabled: !root.busy && (root.hotspotActive || root.backendAvailable)
+            onToggled: root.toggleRequested()
         }
     }
 }

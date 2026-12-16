@@ -14,7 +14,9 @@ AppContainer {
 
     pageTitle: "Appearance"
     pageDescription: "Manage system typography and application theme integrations."
-    pageIcon: "color-palette"
+    pageIcon: "pixel-palette"
+    activeSubTab: "typography"
+
     property var availableFonts: ["Geist"]
     property string currentFontName: SettingsService.fontFamily || "Geist"
     property int currentFontSize: Math.round(11 * SettingsService.fontScale) || 11
@@ -134,6 +136,7 @@ AppContainer {
 
     FileView {
         id: themeStatusWatcher
+
         path: XdgPaths.stateDir + "/theme_apply_status.json"
         watchChanges: true
         onFileChanged: reload()
@@ -173,7 +176,6 @@ AppContainer {
         function onFontFamilyChanged() {
             if (appearanceRoot.currentFontName !== SettingsService.fontFamily)
                 appearanceRoot.currentFontName = SettingsService.fontFamily || "Geist";
-
         }
 
         function onFontScaleChanged() {
@@ -211,11 +213,9 @@ AppContainer {
                     }
                     if (changed)
                         appearanceRoot.availableFonts = arr;
-
                 }
             }
         }
-
     }
 
     function refreshAppThemes() {
@@ -224,6 +224,7 @@ AppContainer {
 
     Timer {
         id: appThemeRefreshTimer
+
         interval: 500
         repeat: false
         onTriggered: {
@@ -234,6 +235,7 @@ AppContainer {
 
     Process {
         id: appThemeRefreshProcess
+
         command: ["python3", Quickshell.shellDir + "/Scripts/theme/apply_theme.py"]
     }
 
@@ -243,6 +245,7 @@ AppContainer {
 
     Process {
         id: customTemplateListProcess
+
         command: ["python3", Quickshell.shellDir + "/Scripts/theme/custom_template_manager.py", "list"]
 
         stdout: SplitParser {
@@ -260,6 +263,7 @@ AppContainer {
 
     Process {
         id: customTemplateActionProcess
+
         command: []
 
         stdout: SplitParser {
@@ -291,6 +295,7 @@ AppContainer {
 
     FileDialog {
         id: customTemplateFileDialog
+
         title: "Select a custom theme template file"
         fileMode: FileDialog.OpenFile
         nameFilters: ["Template files (*.toml *.css *.conf *.ini *.json *.yaml *.yml *.txt)", "All files (*)"]
@@ -299,13 +304,14 @@ AppContainer {
 
     FolderDialog {
         id: customTemplateFolderDialog
+
         title: "Select a Noctalia template folder"
         onAccepted: customTemplateSourceField.text = selectedFolder.toString()
     }
 
-
     Dialog {
         id: customTemplatePreviewDialog
+
         title: "Generated theme preview"
         modal: true
         anchors.centerIn: Overlay.overlay
@@ -314,14 +320,15 @@ AppContainer {
         standardButtons: Dialog.Close
 
         background: Rectangle {
-            color: Theme.opaqueBg
-            radius: Chrome.radiusLg
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            color: Tokens.surface0
+            radius: Tokens.radiusLg
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
         }
 
         contentItem: ScrollView {
             id: customTemplatePreviewScroll
+
             clip: true
             contentWidth: availableWidth
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
@@ -329,7 +336,7 @@ AppContainer {
             Text {
                 width: customTemplatePreviewScroll.availableWidth
                 text: appearanceRoot.customTemplatePreviewText
-                color: Theme.fg
+                color: Tokens.textPrimary
                 wrapMode: Text.WrapAnywhere
                 textFormat: Text.PlainText
                 font.family: "monospace"
@@ -338,203 +345,222 @@ AppContainer {
         }
     }
 
-    // Hero specimen + live status Bento strip
-    GridLayout {
-        id: heroGrid
+    stickyHeader: SettingsSubTabBar {
+        currentTab: appearanceRoot.activeSubTab
+        tabs: [
+            { id: "typography", label: "Typography & Core", icon: "pixel-palette" },
+            { id: "apps", label: "App Themes", icon: "pixel-apps", badge: appearanceRoot.enabledAppThemeCount + "/7" },
+            { id: "custom", label: "Custom Templates", icon: "pixel-folder", badge: customTemplateModel.count > 0 ? String(customTemplateModel.count) : "" }
+        ]
+        onTabSelected: (tabId) => {
+            appearanceRoot.activeSubTab = tabId;
+            appearanceRoot.resetScroll();
+        }
+    }
 
-        Layout.fillWidth: true
-        columns: width >= 760 ? 2 : 1
-        columnSpacing: Constants.sizeMd
-        rowSpacing: Constants.sizeMd
+    // ── Sub-Tab 1: Typography & Core ────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: typoGrid
 
-        BentoCard {
+        subTabKey: "typography"
+        visible: appearanceRoot.activeSubTab === "typography"
+
+        // Hero specimen + live status Bento strip
+        GridLayout {
+            id: heroGrid
+
+            Layout.columnSpan: typoGrid.columns
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.preferredWidth: heroGrid.columns >= 2 ? Math.round((heroGrid.width - heroGrid.columnSpacing) * 0.63) : heroGrid.width
-            Layout.fillHeight: true
-            eyebrow: "LIVE SPECIMEN"
-            title: appearanceRoot.currentFontName
-            icon: "font"
+            columns: width >= 720 ? 2 : 1
+            columnSpacing: Tokens.spaceMd
+            rowSpacing: Tokens.spaceMd
 
-            headerActions: [
-                VeyraButton {
-                    variant: "primary"
-                    text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
-                    enabled: !appThemeRefreshProcess.running
-                    onClicked: appearanceRoot.refreshAppThemes()
-                }
-            ]
-
-            ThemedText {
+            BentoCard {
                 Layout.fillWidth: true
-                text: "Aa Bb Cc  0123"
-                customSize: Constants.size2Xl + 4
-                font.family: appearanceRoot.currentFontName
-                font.weight: Font.Bold
-                font.features: ({ "tnum": 1 })
-                color: Theme.fg
-                elide: Text.ElideRight
-            }
-
-            Item {
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: heroGrid.columns >= 2 ? Math.round((heroGrid.width - heroGrid.columnSpacing) * 0.63) : heroGrid.width
                 Layout.fillHeight: true
-            }
+                eyebrow: "LIVE SPECIMEN"
+                title: appearanceRoot.currentFontName
+                icon: "pixel-palette"
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Constants.sizeSm
+                headerActions: [
+                    VeyraButton {
+                        variant: "primary"
+                        text: appThemeRefreshProcess.running ? "Applying…" : "Re-apply Now"
+                        enabled: !appThemeRefreshProcess.running
+                        onClicked: appearanceRoot.refreshAppThemes()
+                    }
+                ]
 
                 ThemedText {
                     Layout.fillWidth: true
-                    text: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x · " + appearanceRoot.currentFontSize + " pt"
-                    customSize: Constants.sizeXs + 1
+                    text: "Aa Bb Cc  0123"
+                    customSize: Constants.size2Xl + 4
+                    font.family: appearanceRoot.currentFontName
+                    font.weight: Font.Bold
                     font.features: ({ "tnum": 1 })
-                    color: Theme.muted
+                    color: Tokens.textPrimary
                     elide: Text.ElideRight
                 }
 
-                Row {
-                    spacing: 5
-                    Layout.alignment: Qt.AlignVCenter
+                Item {
+                    Layout.fillHeight: true
+                }
 
-                    Repeater {
-                        model: [Theme.opaqueBg, Theme.fg, Theme.accent, Theme.accentComplementary]
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeSm
 
-                        delegate: Rectangle {
-                            required property color modelData
+                    ThemedText {
+                        Layout.fillWidth: true
+                        text: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x · " + appearanceRoot.currentFontSize + " pt"
+                        customSize: Constants.sizeXs + 1
+                        font.features: ({ "tnum": 1 })
+                        color: Tokens.textMuted
+                        elide: Text.ElideRight
+                    }
 
-                            width: 16
-                            height: 16
-                            radius: 5
-                            color: modelData
-                            border.width: Chrome.borderWidth
-                            border.color: Chrome.borderColor
+                    Row {
+                        spacing: 5
+                        Layout.alignment: Qt.AlignVCenter
+
+                        Repeater {
+                            model: [Theme.opaqueBg, Theme.fg, Theme.accent, Theme.accentComplementary]
+
+                            delegate: Rectangle {
+                                required property color modelData
+
+                                width: 16
+                                height: 16
+                                radius: 5
+                                color: modelData
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+                            }
                         }
                     }
                 }
             }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.preferredWidth: heroGrid.columns >= 2 ? Math.round((heroGrid.width - heroGrid.columnSpacing) * 0.37) : heroGrid.width
-            Layout.fillHeight: true
-            spacing: Constants.sizeMd
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredWidth: heroGrid.columns >= 2 ? Math.round((heroGrid.width - heroGrid.columnSpacing) * 0.37) : heroGrid.width
+                Layout.fillHeight: true
+                spacing: Tokens.spaceMd
 
-            BentoStatTile {
-                icon: "refresh-cw"
-                label: "SYNC STATUS"
-                value: appearanceRoot.themeStatusFailedCount > 0
-                    ? (appearanceRoot.themeStatusFailedCount + " failed")
-                    : (appearanceRoot.themeStatusSummary !== "" ? "Synced" : "Ready")
-                detail: appearanceRoot.themeStatusFailedCount > 0
-                    ? appearanceRoot.themeStatusFailedNames
-                    : (appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "Wallpaper palette active")
-                active: appearanceRoot.themeStatusFailedCount === 0 && appearanceRoot.themeStatusSummary !== ""
-                attention: appearanceRoot.themeStatusFailedCount > 0
-            }
+                BentoStatTile {
+                    icon: "pixel-refresh"
+                    label: "SYNC STATUS"
+                    value: appearanceRoot.themeStatusFailedCount > 0
+                        ? (appearanceRoot.themeStatusFailedCount + " failed")
+                        : (appearanceRoot.themeStatusSummary !== "" ? "Synced" : "Ready")
+                    detail: appearanceRoot.themeStatusFailedCount > 0
+                        ? appearanceRoot.themeStatusFailedNames
+                        : (appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "Wallpaper palette active")
+                    active: appearanceRoot.themeStatusFailedCount === 0 && appearanceRoot.themeStatusSummary !== ""
+                    attention: appearanceRoot.themeStatusFailedCount > 0
+                }
 
-            BentoStatTile {
-                icon: "palette"
-                label: "INTEGRATIONS"
-                value: (appearanceRoot.enabledDynamicThemeCount + appearanceRoot.enabledAppThemeCount) + " enabled"
-                detail: appearanceRoot.enabledDynamicThemeCount + "/10 core · " + appearanceRoot.enabledAppThemeCount + "/7 apps"
-                active: true
-                clickable: true
-                onClicked: appThemesGroup.expanded = !appThemesGroup.expanded
-            }
-        }
-    }
-
-    AppGroup {
-        id: fontsGroup
-        title: "System Fonts"
-        icon: "font"
-        summary: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x"
-        expanded: true
-
-        ThemedSelect {
-            id: fontSelect
-
-            function updateSelection() {
-                for (let i = 0; i < appearanceRoot.availableFonts.length; i++) {
-                    if (appearanceRoot.availableFonts[i] === appearanceRoot.currentFontName) {
-                        fontSelect.currentIndex = i;
-                        return ;
+                BentoStatTile {
+                    icon: "pixel-apps"
+                    label: "INTEGRATIONS"
+                    value: (appearanceRoot.enabledDynamicThemeCount + appearanceRoot.enabledAppThemeCount) + " enabled"
+                    detail: appearanceRoot.enabledDynamicThemeCount + "/10 core · " + appearanceRoot.enabledAppThemeCount + "/7 apps"
+                    active: true
+                    clickable: true
+                    onClicked: {
+                        appearanceRoot.activeSubTab = "apps";
+                        appearanceRoot.resetScroll();
                     }
                 }
-                fontSelect.currentIndex = 0;
-            }
-
-            label: "System Font"
-            description: "Global font for GTK, Qt and Shell"
-            comboWidth: 260
-            searchable: true
-            model: appearanceRoot.availableFonts
-            Component.onCompleted: updateSelection()
-            onModelChanged: updateSelection()
-            onActivated: (index) => {
-                let newFont = model[index];
-                if (appearanceRoot.currentFontName !== newFont) {
-                    appearanceRoot.currentFontName = newFont;
-                    appearanceRoot.applyFont();
-                }
-            }
-
-            Connections {
-                function onCurrentFontNameChanged() {
-                    fontSelect.updateSelection();
-                }
-
-                target: appearanceRoot
-            }
-
-        }
-
-        SettingSpinBox {
-            label: "Global Font Scale"
-            description: "Scales fonts across Quickshell, GTK and Qt"
-            from: 0.7
-            to: 2.5
-            stepSize: 0.05
-            value: SettingsService.fontScale
-            suffix: "x"
-            decimals: 2
-            onMoved: (val) => {
-                let newSize = Math.round(11 * val);
-                if (appearanceRoot.currentFontSize !== newSize) {
-                    appearanceRoot.currentFontSize = newSize;
-                    SettingsService.fontScale = val;
-                    appearanceRoot.applyFont();
-                } else {
-                    SettingsService.fontScale = val;
-                }
             }
         }
 
-    }
+        AppGroup {
+            id: fontsGroup
 
-    AppGroup {
-        id: dynamicAppliersGroup
-        title: "Dynamic Theme Appliers"
-        icon: "palette"
-        badge: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : "10 controls"
-        summary: appearanceRoot.themeStatusSummary !== "" ? appearanceRoot.themeStatusSummary : (appearanceRoot.enabledDynamicThemeCount + " / 10 active")
-        expanded: true
-        showDividers: false
+            Layout.columnSpan: typoGrid.columns
+            title: "System Fonts"
+            icon: "pixel-palette"
+            summary: appearanceRoot.currentFontName + " · " + SettingsService.fontScale.toFixed(2) + "x"
+            collapsible: false
+            columns: typoGrid.columns
+            showDividers: false
+
+            ThemedSelect {
+                id: fontSelect
+
+                function updateSelection() {
+                    for (let i = 0; i < appearanceRoot.availableFonts.length; i++) {
+                        if (appearanceRoot.availableFonts[i] === appearanceRoot.currentFontName) {
+                            fontSelect.currentIndex = i;
+                            return;
+                        }
+                    }
+                    fontSelect.currentIndex = 0;
+                }
+
+                label: "System Font"
+                description: "Global font for GTK, Qt and Shell"
+                comboWidth: 220
+                searchable: true
+                model: appearanceRoot.availableFonts
+                Component.onCompleted: updateSelection()
+                onModelChanged: updateSelection()
+                onActivated: (index) => {
+                    let newFont = model[index];
+                    if (appearanceRoot.currentFontName !== newFont) {
+                        appearanceRoot.currentFontName = newFont;
+                        appearanceRoot.applyFont();
+                    }
+                }
+
+                Connections {
+                    function onCurrentFontNameChanged() {
+                        fontSelect.updateSelection();
+                    }
+
+                    target: appearanceRoot
+                }
+            }
+
+            SettingSpinBox {
+                label: "Global Font Scale"
+                description: "Scales fonts across Quickshell, GTK and Qt"
+                from: 0.7
+                to: 2.5
+                stepSize: 0.05
+                value: SettingsService.fontScale
+                suffix: "x"
+                decimals: 2
+                onMoved: (val) => {
+                    let newSize = Math.round(11 * val);
+                    if (appearanceRoot.currentFontSize !== newSize) {
+                        appearanceRoot.currentFontSize = newSize;
+                        SettingsService.fontScale = val;
+                        appearanceRoot.applyFont();
+                    } else {
+                        SettingsService.fontScale = val;
+                    }
+                }
+            }
+        }
 
         Rectangle {
+            Layout.columnSpan: typoGrid.columns
             Layout.fillWidth: true
             visible: appearanceRoot.themeStatusFailedCount > 0
             implicitHeight: failedRow.implicitHeight + Constants.sizeSm * 2
-            radius: Chrome.radiusMd
-            color: Chrome.attentionTint
-            border.width: Chrome.borderWidth
-            border.color: Chrome.attention
+            radius: Tokens.radiusMd
+            color: Tokens.dangerTint
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.danger
 
             RowLayout {
                 id: failedRow
+
                 anchors.fill: parent
                 anchors.margins: Constants.sizeSm
                 spacing: Constants.sizeXs
@@ -543,8 +569,8 @@ AppContainer {
                     Layout.fillWidth: true
                     text: "Last sync had errors: " + appearanceRoot.themeStatusFailedNames
                     customSize: Constants.sizeXs + 1
-                    font.weight: Font.DemiBold
-                    color: Chrome.attention
+                    font.weight: Font.Bold
+                    color: Tokens.danger
                     wrapMode: Text.WordWrap
                 }
 
@@ -556,443 +582,431 @@ AppContainer {
             }
         }
 
-        BentoSectionRow {
-            breakpoint: 780
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Desktop & Appearance"
+            icon: "pixel-palette"
+            badge: "5"
+            showBadge: true
+            collapsible: false
+            showDividers: true
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: 1
-                Layout.alignment: Qt.AlignTop
-                implicitHeight: desktopGroupCol.implicitHeight + Constants.sizeMd * 2
-                radius: Chrome.radiusMd
-                color: Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
-
-                ColumnLayout {
-                    id: desktopGroupCol
-                    anchors.fill: parent
-                    anchors.margins: Constants.sizeMd
-
-                    AppGroup {
-                        title: "Desktop & Appearance"
-                        icon: "color-palette"
-                        badge: "5"
-                        showBadge: true
-                        columns: 1
-                        flat: true
-                        collapsible: false
-                        showDividers: true
-
-                        SettingToggle {
-                            label: "GTK"
-                            description: "Update generated GTK 3 and GTK 4 colors."
-                            checked: SettingsService.dynamicThemeGtkEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeGtkEnabled) {
-                                    SettingsService.dynamicThemeGtkEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
-
-                        SettingToggle {
-                            label: "KDE Color Scheme"
-                            description: "Update the generated KDE color scheme."
-                            checked: SettingsService.dynamicThemeKColorSchemeEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeKColorSchemeEnabled) {
-                                    SettingsService.dynamicThemeKColorSchemeEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
-
-                        SettingToggle {
-                            label: "Qt Applications"
-                            description: "Update the qt6ct palette and color settings."
-                            checked: SettingsService.dynamicThemeQtEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeQtEnabled) {
-                                    SettingsService.dynamicThemeQtEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
-
-                        SettingToggle {
-                            label: "Hyprland"
-                            description: "Update generated compositor colors."
-                            checked: SettingsService.dynamicThemeHyprlandEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeHyprlandEnabled) {
-                                    SettingsService.dynamicThemeHyprlandEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
-
-                        SettingToggle {
-                            label: "Shell SVG Assets"
-                            description: "Update supported SVG assets with palette colors."
-                            checked: SettingsService.dynamicThemeSvgAssetsEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeSvgAssetsEnabled) {
-                                    SettingsService.dynamicThemeSvgAssetsEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
+            SettingToggle {
+                label: "GTK"
+                description: "Update generated GTK 3 and GTK 4 colors."
+                checked: SettingsService.dynamicThemeGtkEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeGtkEnabled) {
+                        SettingsService.dynamicThemeGtkEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
                     }
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: 1
-                Layout.alignment: Qt.AlignTop
-                implicitHeight: devGroupCol.implicitHeight + Constants.sizeMd * 2
-                radius: Chrome.radiusMd
-                color: Theme.bgTertiary
-                border.width: Chrome.borderWidth
-                border.color: Chrome.borderColor
+            SettingToggle {
+                label: "KDE Color Scheme"
+                description: "Update the generated KDE color scheme."
+                checked: SettingsService.dynamicThemeKColorSchemeEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeKColorSchemeEnabled) {
+                        SettingsService.dynamicThemeKColorSchemeEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
 
-                ColumnLayout {
-                    id: devGroupCol
-                    anchors.fill: parent
-                    anchors.margins: Constants.sizeMd
+            SettingToggle {
+                label: "Qt Applications"
+                description: "Update the qt6ct palette and color settings."
+                checked: SettingsService.dynamicThemeQtEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeQtEnabled) {
+                        SettingsService.dynamicThemeQtEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
 
-                    AppGroup {
-                        title: "Terminal & Developer"
-                        icon: "terminal"
-                        badge: "5"
-                        showBadge: true
-                        columns: 1
-                        flat: true
-                        collapsible: false
-                        showDividers: true
+            SettingToggle {
+                label: "Hyprland"
+                description: "Update generated compositor colors."
+                checked: SettingsService.dynamicThemeHyprlandEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeHyprlandEnabled) {
+                        SettingsService.dynamicThemeHyprlandEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
 
-                        SettingToggle {
-                            label: "Kitty Terminal"
-                            description: "Update the generated Kitty terminal palette."
-                            checked: SettingsService.dynamicThemeKittyEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeKittyEnabled) {
-                                    SettingsService.dynamicThemeKittyEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
+            SettingToggle {
+                label: "Shell SVG Assets"
+                description: "Update supported SVG assets with palette colors."
+                checked: SettingsService.dynamicThemeSvgAssetsEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeSvgAssetsEnabled) {
+                        SettingsService.dynamicThemeSvgAssetsEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
+        }
 
-                        SettingToggle {
-                            label: "Neovim"
-                            description: "Update Veyra's generated Neovim theme."
-                            checked: SettingsService.dynamicThemeNeovimEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeNeovimEnabled) {
-                                    SettingsService.dynamicThemeNeovimEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Terminal & Developer"
+            icon: "pixel-sliders"
+            badge: "5"
+            showBadge: true
+            collapsible: false
+            showDividers: true
 
-                        SettingToggle {
-                            label: "Starship"
-                            description: "Update generated prompt colors in Starship's config."
-                            checked: SettingsService.dynamicThemeStarshipEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeStarshipEnabled) {
-                                    SettingsService.dynamicThemeStarshipEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
+            SettingToggle {
+                label: "Kitty Terminal"
+                description: "Update the generated Kitty terminal palette."
+                checked: SettingsService.dynamicThemeKittyEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeKittyEnabled) {
+                        SettingsService.dynamicThemeKittyEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
 
-                        SettingToggle {
-                            label: "btop"
-                            description: "Update the generated btop theme."
-                            checked: SettingsService.dynamicThemeBtopEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeBtopEnabled) {
-                                    SettingsService.dynamicThemeBtopEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
+            SettingToggle {
+                label: "Neovim"
+                description: "Update Veyra's generated Neovim theme."
+                checked: SettingsService.dynamicThemeNeovimEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeNeovimEnabled) {
+                        SettingsService.dynamicThemeNeovimEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
 
-                        SettingToggle {
-                            label: "lazygit"
-                            description: "Update the generated lazygit theme section."
-                            checked: SettingsService.dynamicThemeLazygitEnabled
-                            onCheckedChanged: {
-                                if (checked !== SettingsService.dynamicThemeLazygitEnabled) {
-                                    SettingsService.dynamicThemeLazygitEnabled = checked;
-                                    appearanceRoot.refreshAppThemes();
-                                }
-                            }
-                        }
+            SettingToggle {
+                label: "Starship"
+                description: "Update generated prompt colors in Starship's config."
+                checked: SettingsService.dynamicThemeStarshipEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeStarshipEnabled) {
+                        SettingsService.dynamicThemeStarshipEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
+
+            SettingToggle {
+                label: "btop"
+                description: "Update the generated btop theme."
+                checked: SettingsService.dynamicThemeBtopEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeBtopEnabled) {
+                        SettingsService.dynamicThemeBtopEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
+                }
+            }
+
+            SettingToggle {
+                label: "lazygit"
+                description: "Update the generated lazygit theme section."
+                checked: SettingsService.dynamicThemeLazygitEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.dynamicThemeLazygitEnabled) {
+                        SettingsService.dynamicThemeLazygitEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
                     }
                 }
             }
         }
     }
 
-    AppGroup {
-        id: appThemesGroup
-        title: "App Themes"
-        icon: "color-palette"
-        badge: appearanceRoot.enabledAppThemeCount + " / 7"
-        summary: appearanceRoot.enabledAppThemeCount + " / 7 active"
-        columns: appearanceRoot.width >= 760 ? 2 : 1
-        collapsible: true
-        expanded: false
-        showDividers: false
+    // ── Sub-Tab 2: App Themes ───────────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: appsGrid
 
-        SettingToggle {
-            label: "Zen Browser"
-            description: "Apply Matugen CSS to detected Zen profiles"
-            checked: SettingsService.appThemeZenBrowserEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemeZenBrowserEnabled) {
-                    SettingsService.appThemeZenBrowserEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+        subTabKey: "apps"
+        visible: appearanceRoot.activeSubTab === "apps"
+
+        AppGroup {
+            id: appThemesGroup
+
+            Layout.columnSpan: appsGrid.columns
+            title: "App Themes"
+            icon: "pixel-apps"
+            badge: appearanceRoot.enabledAppThemeCount + " / 7"
+            summary: appearanceRoot.enabledAppThemeCount + " / 7 active"
+            columns: appsGrid.columns
+            collapsible: false
+            showDividers: false
+
+            SettingToggle {
+                label: "Zen Browser"
+                description: "Apply Matugen CSS to detected Zen profiles"
+                checked: SettingsService.appThemeZenBrowserEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemeZenBrowserEnabled) {
+                        SettingsService.appThemeZenBrowserEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
-        }
 
-        SettingToggle {
-            label: "Spotify / Spicetify"
-            description: "Generate Comfy and Colorful palettes and apply Spicetify"
-            checked: SettingsService.appThemeSpicetifyEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemeSpicetifyEnabled) {
-                    SettingsService.appThemeSpicetifyEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+            SettingToggle {
+                label: "Spotify / Spicetify"
+                description: "Generate Comfy and Colorful palettes and apply Spicetify"
+                checked: SettingsService.appThemeSpicetifyEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemeSpicetifyEnabled) {
+                        SettingsService.appThemeSpicetifyEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
-        }
 
-        SettingToggle {
-            label: "Heroic Launcher"
-            description: "Generate Matugen CSS; select the theme in Heroic once"
-            checked: SettingsService.appThemeHeroicEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemeHeroicEnabled) {
-                    SettingsService.appThemeHeroicEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+            SettingToggle {
+                label: "Heroic Launcher"
+                description: "Generate Matugen CSS; select the theme in Heroic once"
+                checked: SettingsService.appThemeHeroicEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemeHeroicEnabled) {
+                        SettingsService.appThemeHeroicEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
-        }
 
-        SettingToggle {
-            label: "Papirus Icons"
-            description: "Match folder colors and dark/light variant to the palette"
-            checked: SettingsService.appThemePapirusEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemePapirusEnabled) {
-                    SettingsService.appThemePapirusEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+            SettingToggle {
+                label: "Papirus Icons"
+                description: "Match folder colors and dark/light variant to the palette"
+                checked: SettingsService.appThemePapirusEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemePapirusEnabled) {
+                        SettingsService.appThemePapirusEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
-        }
 
-        SettingToggle {
-            label: "Telegram Desktop"
-            description: "Generate a Veyra theme file; import/select it in Telegram"
-            checked: SettingsService.appThemeTelegramEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemeTelegramEnabled) {
-                    SettingsService.appThemeTelegramEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+            SettingToggle {
+                label: "Telegram Desktop"
+                description: "Generate a Veyra theme file; import/select it in Telegram"
+                checked: SettingsService.appThemeTelegramEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemeTelegramEnabled) {
+                        SettingsService.appThemeTelegramEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
-        }
 
-        SettingToggle {
-            label: "VSCodium"
-            description: "Match NoctaliaTheme UI colors to the Veyra wallpaper palette"
-            checked: SettingsService.appThemeVSCodiumEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemeVSCodiumEnabled) {
-                    SettingsService.appThemeVSCodiumEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+            SettingToggle {
+                label: "VSCodium"
+                description: "Match NoctaliaTheme UI colors to the Veyra wallpaper palette"
+                checked: SettingsService.appThemeVSCodiumEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemeVSCodiumEnabled) {
+                        SettingsService.appThemeVSCodiumEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
-        }
 
-        SettingToggle {
-            label: "Steam"
-            description: "Sync Steam UI colors live over CEF to match the Veyra palette"
-            checked: SettingsService.appThemeSteamEnabled
-            onCheckedChanged: {
-                if (checked !== SettingsService.appThemeSteamEnabled) {
-                    SettingsService.appThemeSteamEnabled = checked;
-                    appearanceRoot.refreshAppThemes();
+            SettingToggle {
+                label: "Steam"
+                description: "Sync Steam UI colors live over CEF to match the Veyra palette"
+                checked: SettingsService.appThemeSteamEnabled
+                onCheckedChanged: {
+                    if (checked !== SettingsService.appThemeSteamEnabled) {
+                        SettingsService.appThemeSteamEnabled = checked;
+                        appearanceRoot.refreshAppThemes();
+                    }
                 }
             }
         }
     }
 
-    AppGroup {
-        id: customTemplatesGroup
-        title: "Custom App Templates"
-        icon: "code"
-        badge: "GitHub + local"
-        summary: customTemplateModel.count + " imported"
-        collapsible: true
-        expanded: false
-        showDividers: false
+    // ── Sub-Tab 3: Custom Templates ─────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: customGrid
 
-        ThemedText {
-            text: "Import Noctalia community templates or a file from your device. Leave the name blank to detect it from the template manifest or filename. Imports start disabled; previewing never writes app files."
-            customSize: 11
-            color: Theme.muted
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-        }
+        subTabKey: "custom"
+        visible: appearanceRoot.activeSubTab === "custom"
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
+        AppGroup {
+            id: customTemplatesGroup
 
-            VeyraTextField {
-                id: customTemplateSourceField
-                Layout.fillWidth: true
-                enabled: !customTemplateActionProcess.running
-                placeholderText: "GitHub template-folder URL or local path"
-                showSubmitHint: false
-            }
-
-            VeyraButton {
-                text: "File"
-                enabled: !customTemplateActionProcess.running
-                onClicked: customTemplateFileDialog.open()
-            }
-
-            VeyraButton {
-                text: "Folder"
-                enabled: !customTemplateActionProcess.running
-                onClicked: customTemplateFolderDialog.open()
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-
-            VeyraTextField {
-                id: customTemplateNameField
-                Layout.fillWidth: true
-                enabled: !customTemplateActionProcess.running
-                placeholderText: "Name (optional — auto-detected)"
-                showSubmitHint: false
-            }
-
-            VeyraTextField {
-                id: customTemplateOutputField
-                Layout.fillWidth: true
-                enabled: !customTemplateActionProcess.running
-                placeholderText: "Output path (standalone file only)"
-                showSubmitHint: false
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-
-            BusyIndicator {
-                visible: customTemplateActionProcess.running
-                    && appearanceRoot.customTemplateActionMode === "import"
-                running: visible
-                implicitWidth: 26
-                implicitHeight: 26
-                Accessible.name: "Importing custom template"
-            }
-
-            VeyraButton {
-                variant: "primary"
-                text: customTemplateActionProcess.running && appearanceRoot.customTemplateActionMode === "import"
-                    ? (customTemplateSourceField.text.trim().startsWith("http") ? "Downloading…" : "Importing…")
-                    : "Import Template"
-                enabled: !customTemplateActionProcess.running
-                onClicked: appearanceRoot.importCustomTemplate()
-            }
-
-            Item { Layout.fillWidth: true }
+            Layout.columnSpan: customGrid.columns
+            title: "Custom App Templates"
+            icon: "pixel-folder"
+            badge: "GitHub + local"
+            summary: customTemplateModel.count + " imported"
+            collapsible: false
+            showDividers: false
 
             ThemedText {
-                text: customTemplateModel.count + " imported"
-                customSize: 10
-                color: Theme.muted
+                text: "Import Noctalia community templates or a file from your device. Leave the name blank to detect it from the template manifest or filename. Imports start disabled; previewing never writes app files."
+                customSize: 11
+                color: Tokens.textMuted
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
             }
-        }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Constants.sizeXs
-            visible: customTemplateModel.count > 0
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
 
-            Repeater {
-                model: customTemplateModel
-                delegate: Rectangle {
-                    required property string templateId
-                    required property string templateName
-                    required property bool templateEnabled
-                    required property string templateSummary
+                VeyraTextField {
+                    id: customTemplateSourceField
+
                     Layout.fillWidth: true
-                    implicitHeight: tplRow.implicitHeight + Constants.sizeSm * 2
-                    radius: Chrome.radiusMd
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    enabled: !customTemplateActionProcess.running
+                    placeholderText: "GitHub template-folder URL or local path"
+                    showSubmitHint: false
+                }
 
-                    RowLayout {
-                        id: tplRow
-                        anchors.fill: parent
-                        anchors.margins: Constants.sizeSm
-                        spacing: Constants.sizeXs
+                VeyraButton {
+                    text: "File"
+                    enabled: !customTemplateActionProcess.running
+                    onClicked: customTemplateFileDialog.open()
+                }
 
-                        SettingToggle {
-                            Layout.fillWidth: true
-                            enabled: !customTemplateActionProcess.running
-                            label: templateName
-                            description: templateSummary
-                            checked: templateEnabled
-                            onToggled: (checked) => appearanceRoot.setCustomTemplateEnabled(templateId, checked)
-                        }
+                VeyraButton {
+                    text: "Folder"
+                    enabled: !customTemplateActionProcess.running
+                    onClicked: customTemplateFolderDialog.open()
+                }
+            }
 
-                        VeyraButton {
-                            text: "Preview"
-                            enabled: !customTemplateActionProcess.running
-                            onClicked: appearanceRoot.previewCustomTemplate(templateId)
-                        }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
 
-                        VeyraButton {
-                            text: "Restore"
-                            enabled: !customTemplateActionProcess.running
-                            onClicked: appearanceRoot.restoreCustomTemplate(templateId)
-                        }
+                VeyraTextField {
+                    id: customTemplateNameField
 
-                        VeyraButton {
-                            text: "Remove"
-                            enabled: !customTemplateActionProcess.running
-                            onClicked: appearanceRoot.removeCustomTemplate(templateId)
+                    Layout.fillWidth: true
+                    enabled: !customTemplateActionProcess.running
+                    placeholderText: "Name (optional — auto-detected)"
+                    showSubmitHint: false
+                }
+
+                VeyraTextField {
+                    id: customTemplateOutputField
+
+                    Layout.fillWidth: true
+                    enabled: !customTemplateActionProcess.running
+                    placeholderText: "Output path (standalone file only)"
+                    showSubmitHint: false
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
+
+                BusyIndicator {
+                    visible: customTemplateActionProcess.running
+                        && appearanceRoot.customTemplateActionMode === "import"
+                    running: visible
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    Accessible.name: "Importing custom template"
+                }
+
+                VeyraButton {
+                    variant: "primary"
+                    text: customTemplateActionProcess.running && appearanceRoot.customTemplateActionMode === "import"
+                        ? (customTemplateSourceField.text.trim().startsWith("http") ? "Downloading…" : "Importing…")
+                        : "Import Template"
+                    enabled: !customTemplateActionProcess.running
+                    onClicked: appearanceRoot.importCustomTemplate()
+                }
+
+                Item { Layout.fillWidth: true }
+
+                ThemedText {
+                    text: customTemplateModel.count + " imported"
+                    customSize: 10
+                    color: Tokens.textMuted
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
+                visible: customTemplateModel.count > 0
+
+                Repeater {
+                    model: customTemplateModel
+
+                    delegate: Card {
+                        required property string templateId
+                        required property string templateName
+                        required property bool templateEnabled
+                        required property string templateSummary
+
+                        Layout.fillWidth: true
+                        implicitHeight: tplRow.implicitHeight + Constants.sizeSm * 2 + Tokens.buttonShadowOffset
+                        contentPadding: Constants.sizeSm
+                        cardRadius: Tokens.radiusMd
+                        shadowOffset: Tokens.buttonShadowOffset
+                        backgroundColor: Tokens.surface2
+                        borderColor: templateEnabled ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                        RowLayout {
+                            id: tplRow
+
+                            anchors.fill: parent
+                            spacing: Constants.sizeXs
+
+                            SettingToggle {
+                                Layout.fillWidth: true
+                                enabled: !customTemplateActionProcess.running
+                                label: templateName
+                                description: templateSummary
+                                checked: templateEnabled
+                                onToggled: (checked) => appearanceRoot.setCustomTemplateEnabled(templateId, checked)
+                            }
+
+                            VeyraButton {
+                                text: "Preview"
+                                enabled: !customTemplateActionProcess.running
+                                onClicked: appearanceRoot.previewCustomTemplate(templateId)
+                            }
+
+                            VeyraButton {
+                                text: "Restore"
+                                enabled: !customTemplateActionProcess.running
+                                onClicked: appearanceRoot.restoreCustomTemplate(templateId)
+                            }
+
+                            VeyraButton {
+                                variant: "danger"
+                                text: "Remove"
+                                enabled: !customTemplateActionProcess.running
+                                onClicked: appearanceRoot.removeCustomTemplate(templateId)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        ThemedText {
-            text: appearanceRoot.customTemplateStatus
-            color: Theme.muted
-            customSize: Constants.sizeXs
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
+            ThemedText {
+                text: appearanceRoot.customTemplateStatus
+                color: Tokens.textMuted
+                customSize: Constants.sizeXs
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
         }
     }
-
 }

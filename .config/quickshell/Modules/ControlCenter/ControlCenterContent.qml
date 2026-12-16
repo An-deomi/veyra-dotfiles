@@ -12,14 +12,18 @@ Item {
     property var widget: null
     property var notificationService: null
     readonly property bool isWidgetOpen: widget ? (widget.isOpen !== undefined ? widget.isOpen : true) : true
+    property bool frameless: Boolean(
+        (root.widget && (root.widget.activeBarStyle === "island" || root.widget.isHostPanel !== undefined))
+        || (root.parent && root.parent.activeTrayItem !== undefined)
+    )
 
     function resetViews() {
         if (quickSettings && typeof quickSettings.resetView === "function")
             quickSettings.resetView();
     }
 
-    implicitWidth: 620
-    implicitHeight: innerCol.implicitHeight + 28 + Tokens.cardShadowOffset
+    implicitWidth: root.frameless ? 592 : 620
+    implicitHeight: innerCol.implicitHeight + (root.frameless ? 0 : (28 + Tokens.cardShadowOffset))
     Layout.fillWidth: true
     Layout.fillHeight: true
 
@@ -34,31 +38,32 @@ Item {
 
     // Hard-offset Neo-Cartoon outer shadow (zero shader/VRAM overhead)
     Rectangle {
-        x: Tokens.cardShadowOffset
+        visible: !root.frameless
+        x: 0
         y: Tokens.cardShadowOffset
         width: cardFrame.width
         height: cardFrame.height
         radius: cardFrame.radius
-        color: Tokens.cardShadowColor
+        color: Tokens.hardShadowColor
     }
 
-    // Outer Neo-Cartoon Bento Frame
+    // Outer Neo-Cartoon Bento Frame (omitted when hosted inside Island/BarOverlayWindow)
     Rectangle {
         id: cardFrame
 
         anchors.fill: parent
-        anchors.rightMargin: Tokens.cardShadowOffset
-        anchors.bottomMargin: Tokens.cardShadowOffset
-        color: Tokens.surface0
-        radius: Tokens.radiusLg
-        border.width: Tokens.outlineWidth
-        border.color: Tokens.outlineActive
+        anchors.rightMargin: 0
+        anchors.bottomMargin: root.frameless ? 0 : Tokens.cardShadowOffset
+        color: root.frameless ? "transparent" : Tokens.surface0
+        radius: root.frameless ? 0 : Tokens.radiusLg
+        border.width: root.frameless ? 0 : Tokens.outlineWidth
+        border.color: root.frameless ? "transparent" : Tokens.outlineActive
 
         ColumnLayout {
             id: innerCol
 
             anchors.fill: parent
-            anchors.margins: 14
+            anchors.margins: root.frameless ? 0 : 14
             spacing: 10
 
             QuickSettings {
@@ -76,6 +81,7 @@ Item {
                 id: footerRow
 
                 Layout.fillWidth: true
+                Layout.fillHeight: false
                 spacing: 8
                 visible: quickSettings.activePageIndex === 0
 
@@ -87,8 +93,8 @@ Item {
 
                 Repeater {
                     model: [
-                        { icon: "settings-icon", tooltip: "Settings", danger: false, targetWidget: "veyra_settings" },
-                        { icon: "power", tooltip: "Power Menu", danger: true, targetWidget: "powerMenu" }
+                        { icon: "pixel-settings", tooltip: "Settings", danger: false, targetWidget: "veyra_settings" },
+                        { icon: "pixel-power", tooltip: "Power Menu", danger: true, targetWidget: "powerMenu" }
                     ]
 
                     delegate: Item {
@@ -97,43 +103,35 @@ Item {
                         required property var modelData
 
                         implicitWidth: 38
-                        implicitHeight: 38
+                        implicitHeight: 39
                         Layout.preferredWidth: 38
-                        Layout.preferredHeight: 38
-                        scale: pillMouse.pressed ? Tokens.pressScale : 1.0
-
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: Tokens.pressDuration
-                                easing.type: Easing.OutCubic
-                            }
-                        }
+                        Layout.preferredHeight: 39
 
                         Rectangle {
-                            x: 2
-                            y: 2
-                            width: 36
-                            height: 36
+                            x: 0
+                            y: Tokens.buttonShadowOffset
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
                             radius: Tokens.radiusMd
-                            color: Tokens.cardShadowColor
+                            color: Tokens.hardShadowColor
                         }
 
                         Rectangle {
-                            x: pillMouse.pressed ? 2 : 0
-                            y: pillMouse.pressed ? 2 : 0
-                            width: 36
-                            height: 36
+                            x: 0
+                            y: pillMouse.pressed ? Tokens.pressShiftY : 0
+                            width: parent.width
+                            height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
                             radius: Tokens.radiusMd
                             color: {
                                 if (footerPill.modelData.danger) {
                                     if (pillMouse.pressed)
-                                        return Qt.rgba(Tokens.danger.r, Tokens.danger.g, Tokens.danger.b, 0.28);
+                                        return Tokens.surfaceDangerStrong;
                                     if (pillMouse.containsMouse)
                                         return Tokens.dangerTint;
                                     return Tokens.surface1;
                                 }
                                 if (pillMouse.pressed)
-                                    return Chrome.accentTintStrong;
+                                    return Tokens.surfaceAccentStrong;
                                 if (pillMouse.containsMouse)
                                     return Tokens.surfaceAccentWarm;
                                 return Tokens.surface1;
@@ -142,10 +140,6 @@ Item {
                             border.color: pillMouse.containsMouse
                                 ? (footerPill.modelData.danger ? Tokens.danger : Tokens.outlineActive)
                                 : Tokens.outlineSubtle
-
-                            Behavior on x {
-                                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
-                            }
 
                             Behavior on y {
                                 NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
@@ -162,6 +156,7 @@ Item {
                             SvgIcon {
                                 anchors.centerIn: parent
                                 icon: footerPill.modelData.icon
+                                crisp: true
                                 iconSize: 18
                                 flat: true
                                 iconColor: pillMouse.containsMouse

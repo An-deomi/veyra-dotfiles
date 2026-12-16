@@ -9,7 +9,7 @@ QuickSettingsTile {
     id: root
 
     isActive: DisplayProfileService.nightLightActive
-    icon: isActive ? "moon-filled" : "moon"
+    icon: isActive ? "pixel-moon" : "pixel-sun"
     label: "Night Light"
     pillLabel: "Night"
     subtitle: isActive ? "On" : "Off"

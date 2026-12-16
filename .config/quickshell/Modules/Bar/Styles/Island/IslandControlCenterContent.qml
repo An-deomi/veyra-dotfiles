@@ -70,7 +70,7 @@ ColumnLayout {
             height: Constants.sizeXl
             SvgIcon {
                 anchors.centerIn: parent
-                icon: "arrow-left"
+                icon: "pixel-chevron-left"
                 iconSize: Constants.sizeLg
                 iconColor: backHover.hovered ? Theme.accent : Theme.muted
                 flat: true

@@ -12,7 +12,7 @@ Rectangle {
     property int iconSize: Constants.sizeLg
     property bool flat: false
     property bool isActive: false
-    property color bgColor: isActive ? Theme.accent : (flat ? "transparent" : Theme.bgSecondary)
+    property color bgColor: isActive ? Theme.accent : (flat ? "transparent" : Tokens.surface1)
     property color iconColor: isActive ? Theme.fg : Theme.fg
     property color hoverColor: "transparent"
     property alias hovered: mouseArea.containsMouse
@@ -21,6 +21,8 @@ Rectangle {
     property bool disabled: false
     property bool useCustomWidth: false
     property bool useOriginalColors: false
+    property bool crisp: false
+    readonly property bool _effectiveCrisp: root.crisp || (typeof root.icon === "string" && root.icon.startsWith("pixel-"))
     readonly property int scaledIconSize: Math.round(iconSize * SettingsService.fontScale)
     readonly property int scaledTextIconSize: Math.round(textIconSize * SettingsService.fontScale)
     property int padding: Constants.sizeSm
@@ -30,14 +32,16 @@ Rectangle {
 
     color: {
         if (disabled)
-            return flat ? "transparent" : Theme.bgSecondary;
+            return flat ? "transparent" : Tokens.surface1;
 
         if (mouseArea.pressed || mouseArea.containsMouse)
-            return isActive ? Theme.accent : Theme.bgSecondary;
+            return isActive ? Theme.accent : (flat ? Theme.bgSecondary : Tokens.surface2);
 
         return bgColor;
     }
-    scale: disabled ? 1 : mouseArea.pressed ? 0.95 : 1
+    border.width: root.flat ? 0 : Tokens.outlineWidth
+    border.color: root.flat ? "transparent" : (isActive ? Tokens.outlineContrast : (mouseArea.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle))
+    scale: disabled ? 1 : (mouseArea.pressed ? Tokens.pressScale : 1)
     radius: height / 2
     implicitWidth: useCustomWidth ? container.width + Constants.sizeLg * 2 : scaledIconSize + padding * 2
     implicitHeight: (scaledIconSize) + padding * 2
@@ -73,6 +77,8 @@ Rectangle {
                 source: root.icon ? `${Quickshell.shellDir}/assets/${root.icon}.svg` : ""
                 sourceSize.width: root.scaledIconSize
                 sourceSize.height: root.scaledIconSize
+                smooth: !root._effectiveCrisp
+                mipmap: !root._effectiveCrisp
                 defaultColor: "transparent"
                 color: root.useOriginalColors ? "transparent" : Qt.rgba(targetColor.r, targetColor.g, targetColor.b, 1)
                 opacity: root.useOriginalColors ? 1.0 : targetColor.a
@@ -134,10 +140,17 @@ Rectangle {
 
     }
 
+    Behavior on border.color {
+        ColorAnimation {
+            duration: Constants.animFast
+        }
+
+    }
+
     Behavior on scale {
         NumberAnimation {
-            duration: Constants.animFast
-            easing.type: Easing.OutBack
+            duration: Tokens.pressDuration
+            easing.type: Easing.OutCubic
         }
 
     }

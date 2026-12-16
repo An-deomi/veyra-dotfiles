@@ -17,25 +17,33 @@ Item {
         return modes;
     }
 
-    implicitHeight: 38
-    implicitWidth: Math.max(240, contentRow.implicitWidth + 18)
+    function profileIcon(mode) {
+        if (mode === "power-saver")
+            return "pixel-power-eco";
+        if (mode === "performance")
+            return "pixel-power-perf";
+        return "pixel-power-balanced";
+    }
+
+    implicitHeight: 39
+    implicitWidth: Math.max(260, contentRow.implicitWidth + 14)
 
     // Hard-offset shadow
     Rectangle {
-        x: 2
-        y: 2
-        width: Math.max(0, parent.width - 2)
-        height: Math.max(0, parent.height - 2)
+        x: 0
+        y: Tokens.buttonShadowOffset
+        width: parent.width
+        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
         radius: pillFrame.radius
-        color: Tokens.cardShadowColor
+        color: Tokens.hardShadowColor
     }
 
     Rectangle {
         id: pillFrame
 
         anchors.fill: parent
-        anchors.rightMargin: 2
-        anchors.bottomMargin: 2
+        anchors.rightMargin: 0
+        anchors.bottomMargin: Tokens.buttonShadowOffset
         radius: Tokens.radiusMd
         color: Tokens.surface1
         border.width: Tokens.outlineWidth
@@ -45,51 +53,46 @@ Item {
             id: contentRow
 
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 6
-            spacing: 6
+            anchors.leftMargin: 5
+            anchors.rightMargin: 5
+            spacing: 4
 
-            SvgIcon {
-                icon: {
-                    if (root.powerProfile === "power-saver")
-                        return "pixel-power-saver";
-                    if (root.powerProfile === "performance")
-                        return "rocket";
-                    return "sparkles";
-                }
-                crisp: root.powerProfile === "power-saver"
-                iconSize: 16
-                flat: true
-                iconColor: Tokens.accent
-                Layout.alignment: Qt.AlignVCenter
-            }
+            Repeater {
+                model: root.profilesList
 
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 4
+                delegate: Item {
+                    id: segPill
 
-                Repeater {
-                    model: root.profilesList
+                    required property string modelData
+                    readonly property bool active: root.powerProfile === modelData
 
-                    delegate: Rectangle {
-                        id: segPill
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 27
+                    Layout.alignment: Qt.AlignVCenter
 
-                        required property string modelData
-                        readonly property bool active: root.powerProfile === modelData
+                    Rectangle {
+                        visible: segPill.active || segHover.hovered
+                        x: 0
+                        y: 2
+                        width: parent.width
+                        height: Math.max(0, parent.height - 2)
+                        radius: Tokens.radiusSm
+                        color: Tokens.hardShadowColor
+                    }
 
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 24
-                        Layout.alignment: Qt.AlignVCenter
+                    Rectangle {
+                        x: 0
+                        y: segMouse.pressed ? Tokens.pressShiftY : 0
+                        width: parent.width
+                        height: Math.max(0, parent.height - 2)
                         radius: Tokens.radiusSm
                         color: segPill.active
                             ? Tokens.accent
-                            : (segHover.hovered ? Chrome.accentTint : "transparent")
-                        border.width: segPill.active ? 0 : (segHover.hovered ? 1 : 0)
-                        border.color: Tokens.outlineActive
-                        scale: segMouse.pressed ? Tokens.pressScale : 1.0
+                            : (segHover.hovered ? Tokens.surfaceAccentWarm : "transparent")
+                        border.width: (segPill.active || segHover.hovered) ? Tokens.outlineWidth : 0
+                        border.color: segPill.active ? Tokens.outlineContrast : Tokens.outlineActive
 
-                        Behavior on scale {
+                        Behavior on y {
                             NumberAnimation {
                                 duration: Tokens.pressDuration
                                 easing.type: Easing.OutCubic
@@ -102,39 +105,59 @@ Item {
                             }
                         }
 
-                        ThemedText {
+                        RowLayout {
                             anchors.centerIn: parent
-                            text: {
-                                if (segPill.modelData === "power-saver")
-                                    return "Eco";
-                                if (segPill.modelData === "performance")
-                                    return "Perf";
-                                return "Balanced";
-                            }
-                            font.bold: true
-                            customSize: Constants.sizeXs + 2
-                            color: segPill.active
-                                ? Tokens.surface0
-                                : (segHover.hovered ? Tokens.accent : Tokens.textPrimary)
+                            spacing: 5
 
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Constants.animFast
+                            SvgIcon {
+                                icon: root.profileIcon(segPill.modelData)
+                                crisp: true
+                                iconSize: 15
+                                flat: true
+                                iconColor: segPill.active
+                                    ? Tokens.surface0
+                                    : (segHover.hovered ? Tokens.accent : Tokens.textPrimary)
+
+                                Behavior on iconColor {
+                                    ColorAnimation {
+                                        duration: Constants.animFast
+                                    }
+                                }
+                            }
+
+                            ThemedText {
+                                text: {
+                                    if (segPill.modelData === "power-saver")
+                                        return "Eco";
+                                    if (segPill.modelData === "performance")
+                                        return "Perf";
+                                    return "Balanced";
+                                }
+                                font.bold: true
+                                customSize: Constants.sizeXs + 2
+                                color: segPill.active
+                                    ? Tokens.surface0
+                                    : (segHover.hovered ? Tokens.accent : Tokens.textPrimary)
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Constants.animFast
+                                    }
                                 }
                             }
                         }
+                    }
 
-                        HoverHandler {
-                            id: segHover
-                            cursorShape: Qt.PointingHandCursor
-                        }
+                    HoverHandler {
+                        id: segHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
-                        MouseArea {
-                            id: segMouse
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: SystemInfoService.applyProfile(segPill.modelData)
-                        }
+                    MouseArea {
+                        id: segMouse
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: SystemInfoService.applyProfile(segPill.modelData)
                     }
                 }
             }

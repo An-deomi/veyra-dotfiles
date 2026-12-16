@@ -7,9 +7,9 @@ Rectangle {
 
     property var notifData
 
-    height: 3
+    height: 5
     radius: height / 2
-    color: Theme.bgSecondary
+    color: Tokens.surface1
     visible: notifData && notifData.summary !== "Volume" && notifData.summary !== "Brightness" && notifData.summary !== "Microphone"
 
     Rectangle {
@@ -17,19 +17,7 @@ Rectangle {
 
         height: parent.height
         radius: height / 2
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-
-            GradientStop {
-                position: 0.0
-                color: Theme.accent
-            }
-
-            GradientStop {
-                position: 1.0
-                color: Theme.accentComplementary
-            }
-        }
+        color: Tokens.accent
         // Notification progress arrives from untrusted IPC and can be NaN or
         // out of range; NaN would otherwise propagate into the width.
         width: {
@@ -45,8 +33,15 @@ Rectangle {
                 duration: Constants.animFast
                 easing.type: Easing.OutQuad
             }
-
         }
     }
 
+    Rectangle {
+        z: 2
+        anchors.fill: parent
+        radius: parent.radius
+        color: "transparent"
+        border.width: Tokens.outlineWidth
+        border.color: Tokens.outlineSubtle
+    }
 }

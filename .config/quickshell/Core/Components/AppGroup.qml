@@ -11,28 +11,20 @@ Card {
     property string subtitle: ""
     property string icon: ""
     property string badge: ""
-    // Concise live state shown on the header (ideal when sections start collapsed),
-    // e.g. "Island", "Auto · Standard", "Geist · 1.00x", "22 synced".
+    // Concise live state shown on the header (ideal when sections start collapsed).
     property string summary: ""
     property bool showDividers: true
-    // Gap around each divider. Kept as one value so the dividers cannot drift
-    // away from the rows they separate.
+    // Gap around each divider. Kept as one value so dividers stay aligned.
     property int rowGap: Constants.sizeLg
     property int columns: 1
-    // Titled groups fold like folders by default; pages that want a fixed
-    // section can still set collapsible: false.
+    // Titled groups fold like folders by default; pages can set collapsible: false.
     property bool collapsible: root.title !== ""
     property bool expanded: !root.collapsible
-    // Opt-in per group: only worth showing where the children declare defaults.
     property bool showReset: false
-    // Flat groups render as plain sub-sections (no card/border) inside a parent group.
     property bool flat: false
-    // Count badges ("10 controls") are hidden by default to reduce clutter.
     property bool showBadge: false
     default property alias groupContent: contentLayout.data
 
-    // Children reset through their own signals, which keeps the value bindings
-    // on the page intact (assigning to a bound property would break them).
     function resetAll() {
         for (let i = 0; i < contentLayout.children.length; i++) {
             let child = contentLayout.children[i];
@@ -42,29 +34,16 @@ Card {
     }
 
     Layout.fillWidth: true
+    Layout.minimumWidth: 0
     contentPadding: root.flat ? 0 : (root.collapsible && !root.expanded ? Constants.sizeMd : Constants.sizeLg)
-    cardRadius: Chrome.radiusLg
+    cardRadius: Tokens.radiusLg
     useBorder: !root.flat
-    borderColor: (root.collapsible && root.expanded) ? Chrome.accentTintStrong : (headerHover.hovered && root.collapsible ? Chrome.accentTintStrong : Chrome.borderColor)
-    backgroundColor: root.flat ? "transparent" : Theme.bgSecondary
-
-    Behavior on borderColor {
-        ColorAnimation { duration: Constants.animFast }
-    }
-
-    // Subtle top glass sheen hairline
-    Rectangle {
-        visible: !root.flat
-        z: 1
-        anchors.top: parent.top
-        anchors.topMargin: -root.contentPadding
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.leftMargin: Math.max(0, root.cardRadius - root.contentPadding)
-        anchors.rightMargin: Math.max(0, root.cardRadius - root.contentPadding)
-        height: 1
-        color: Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, Theme.isDark ? 0.06 : 0.16)
-    }
+    useShadow: !root.flat
+    shadowOffset: Tokens.cardShadowOffset
+    borderColor: (root.collapsible && root.expanded)
+        ? Tokens.outlineStrong
+        : (headerMouse.containsMouse && root.collapsible ? Tokens.outlineActive : Tokens.outlineSubtle)
+    backgroundColor: root.flat ? "transparent" : Tokens.surface1
 
     ColumnLayout {
         id: mainLayout
@@ -82,16 +61,30 @@ Card {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: headerRow.implicitHeight + (root.collapsible ? Constants.sizeXs * 2 : 0)
-            radius: Chrome.radiusMd
-            color: root.collapsible && headerHover.hovered ? Theme.bgTertiary : "transparent"
+            radius: Tokens.radiusMd
+            color: root.collapsible && headerMouse.containsMouse ? Tokens.surface2 : "transparent"
             visible: root.title !== ""
 
             Behavior on color {
                 ColorAnimation { duration: Constants.animFast }
             }
 
+            // Stationary header hitbox behind action buttons
+            MouseArea {
+                id: headerMouse
+
+                z: 0
+                anchors.fill: parent
+                enabled: root.collapsible
+                hoverEnabled: true
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.expanded = !root.expanded
+            }
+
             RowLayout {
                 id: headerRow
+
+                z: 1
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -101,13 +94,14 @@ Card {
 
                 Rectangle {
                     readonly property bool chipActive: !root.collapsible || root.expanded
+
                     visible: root.icon !== "" && root.icon !== "ghost"
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
-                    radius: Chrome.radiusSm
-                    color: chipActive ? Chrome.accentTint : Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: chipActive ? Chrome.accentTintStrong : Chrome.borderColor
+                    radius: Tokens.radiusSm
+                    color: chipActive ? Tokens.surfaceAccentWarm : Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: chipActive ? Tokens.outlineActive : Tokens.outlineSubtle
 
                     Behavior on color {
                         ColorAnimation { duration: Constants.animFast }
@@ -120,8 +114,11 @@ Card {
                     SvgIcon {
                         anchors.centerIn: parent
                         icon: root.icon
+                        crisp: icon.startsWith("pixel-")
                         iconSize: 15
-                        iconColor: parent.chipActive ? Theme.accent : (headerHover.hovered ? Theme.fg : Theme.muted)
+                        iconColor: parent.chipActive
+                            ? Tokens.accent
+                            : (headerMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
                         flat: true
 
                         Behavior on iconColor {
@@ -138,8 +135,8 @@ Card {
                     ThemedText {
                         text: root.title
                         customSize: Constants.sizeMd
-                        font.weight: Font.DemiBold
-                        color: Theme.fg
+                        font.weight: Font.Bold
+                        color: Tokens.textPrimary
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -148,7 +145,7 @@ Card {
                         visible: root.subtitle !== ""
                         text: root.subtitle
                         customSize: Constants.sizeXs
-                        color: Theme.muted
+                        color: Tokens.textMuted
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -156,22 +153,23 @@ Card {
 
                 Rectangle {
                     visible: root.summary !== "" && (!root.collapsible || !root.expanded)
-                    radius: height / 2
+                    radius: Tokens.radiusSm
                     implicitWidth: Math.min(240, summaryLabel.implicitWidth + Constants.sizeSm * 2)
                     implicitHeight: 24
-                    color: Theme.bgTertiary
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.borderColor
+                    color: Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
                         id: summaryLabel
+
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, parent.width - Constants.sizeSm * 2)
                         text: root.summary
                         customSize: Constants.sizeXs + 1
-                        color: Theme.muted
-                        font.weight: Font.Medium
+                        color: Tokens.textMuted
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                         font.features: ({ "tnum": 1 })
                     }
@@ -179,8 +177,11 @@ Card {
 
                 SvgIconButton {
                     visible: root.showReset
-                    icon: "refresh-cw"
+                    icon: "pixel-refresh"
+                    crisp: true
                     iconSize: Constants.sizeSm
+                    iconColor: Tokens.textMuted
+                    hoverColor: Tokens.accent
                     flat: true
                     Layout.alignment: Qt.AlignVCenter
                     onClicked: root.resetAll()
@@ -188,30 +189,32 @@ Card {
 
                 Rectangle {
                     visible: root.showBadge && root.badge !== ""
-                    radius: height / 2
+                    radius: Tokens.radiusSm
                     implicitWidth: badgeLabel.implicitWidth + Constants.sizeSm * 2 + 2
                     implicitHeight: 22
-                    color: Chrome.accentTint
-                    border.width: Chrome.borderWidth
-                    border.color: Chrome.accentTintStrong
+                    color: Tokens.surfaceAccentWarm
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineActive
 
                     ThemedText {
                         id: badgeLabel
+
                         anchors.centerIn: parent
                         text: root.badge
                         customSize: Constants.sizeXs + 1
-                        color: Theme.accent
-                        font.weight: Font.DemiBold
+                        color: Tokens.accent
+                        font.weight: Font.Bold
                         font.features: ({ "tnum": 1 })
                     }
                 }
 
                 SvgIcon {
                     visible: root.collapsible
-                    icon: "chevron-down"
+                    icon: "pixel-chevron-down"
+                    crisp: true
                     iconSize: 15
                     flat: true
-                    iconColor: headerHover.hovered ? Theme.fg : Theme.muted
+                    iconColor: headerMouse.containsMouse ? Tokens.accent : Tokens.textMuted
                     rotation: root.expanded ? 0 : -90
                     Layout.alignment: Qt.AlignVCenter
 
@@ -227,25 +230,20 @@ Card {
                     }
                 }
             }
-
-            TapHandler {
-                enabled: root.collapsible
-                onTapped: root.expanded = !root.expanded
-            }
-
-            HoverHandler {
-                id: headerHover
-                cursorShape: root.collapsible ? Qt.PointingHandCursor : Qt.ArrowCursor
-            }
         }
 
-        Divider {
+        Rectangle {
             visible: !root.flat && root.title !== "" && (!root.collapsible || root.expanded)
-            opacity: 0.7
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: Tokens.outlineWidth
+            radius: 1
+            color: Tokens.outlineSubtle
         }
 
         Item {
             id: bodyDrawer
+
             readonly property bool isOpen: !root.collapsible || root.expanded
 
             Layout.fillWidth: true

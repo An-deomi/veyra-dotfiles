@@ -9,12 +9,12 @@ Rectangle {
     property string icon: ""
     property string label: ""
     property string value: ""
-    property color labelColor: Theme.muted
+    property color labelColor: Tokens.textMuted
 
     implicitHeight: Math.max(38, rowContent.implicitHeight + Constants.sizeXs * 2)
     Layout.fillWidth: true
-    radius: Chrome.radiusSm
-    color: rowHover.hovered ? Theme.bgTertiary : "transparent"
+    radius: Tokens.radiusSm
+    color: rowHover.hovered ? Tokens.surface2 : "transparent"
 
     Behavior on color {
         ColorAnimation { duration: Constants.animFast }
@@ -35,16 +35,16 @@ Rectangle {
             visible: root.icon !== ""
             Layout.preferredWidth: 28
             Layout.preferredHeight: 28
-            radius: Chrome.radiusSm
-            color: Theme.bgTertiary
-            border.width: Chrome.borderWidth
-            border.color: Chrome.borderColor
+            radius: Tokens.radiusSm
+            color: Tokens.surface2
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
 
             SvgIcon {
                 anchors.centerIn: parent
                 icon: root.icon
                 flat: true
-                iconColor: Theme.accent
+                iconColor: Tokens.accent
                 iconSize: 14
             }
         }
@@ -62,7 +62,7 @@ Rectangle {
             customSize: Constants.sizeSm
             font.weight: Font.DemiBold
             font.features: ({ "tnum": 1 })
-            color: Theme.fg
+            color: Tokens.textPrimary
             elide: Text.ElideRight
         }
     }
