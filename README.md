@@ -12,11 +12,36 @@ Everything pulls its palette straight from whatever wallpaper I'm using via `mat
 
 | Convex Bar & Frame | Live Island Overview (`SUPER + Tab`) |
 | :---: | :---: |
-| <img src="assets/screenshots/convex-desktop.png" alt="Veyra Convex Mode" width="100%" /> | <img src="assets/screenshots/island-overview.png" alt="Veyra Island Overview" width="100%" /> |
+| <img src="assets/screenshots/convex-desktop.png" alt="Veyra Convex Bar and Frame" width="100%" /> | <img src="assets/screenshots/island-overview.png" alt="Veyra Live Island Overview" width="100%" /> |
 
-| Settings Studio (`SUPER + Z`) | Control Center (`SUPER + X`) |
+| Control Center (`SUPER + X`) | Settings Studio (`SUPER + Z`) |
 | :---: | :---: |
-| <img src="assets/screenshots/settings-studio.png" alt="Veyra Settings Studio" width="100%" /> | <img src="assets/screenshots/control-center.png" alt="Veyra Control Center" width="100%" /> |
+| <img src="assets/screenshots/control-center.png" alt="Veyra Control Center" width="100%" /> | <img src="assets/screenshots/settings-studio.png" alt="Veyra Settings Studio" width="100%" /> |
+
+| App Launcher (`SUPER + Space`) | Wallpaper Carousel (`SUPER + SHIFT + W`) |
+| :---: | :---: |
+| <img src="assets/screenshots/launcher.png" alt="Veyra App Launcher" width="100%" /> | <img src="assets/screenshots/wallpaper-selector.png" alt="Veyra Wallpaper Carousel" width="100%" /> |
+
+| Clock, Weather & Pomodoro | QuickNote Scratchpad (`CTRL + ALT + D`) |
+| :---: | :---: |
+| <img src="assets/screenshots/clock-pomodoro.png" alt="Veyra Clock, Weather and Pomodoro" width="100%" /> | <img src="assets/screenshots/quicknote.png" alt="Veyra QuickNote Scratchpad" width="100%" /> |
+
+| Mini Music Widget | Notifications Center (`SUPER + A`) |
+| :---: | :---: |
+| <img src="assets/screenshots/music-widget.png" alt="Veyra Mini Music Widget" width="100%" /> | <img src="assets/screenshots/notifications-center.png" alt="Veyra Notifications Center" width="100%" /> |
+
+| System Monitor Panel | Power Menu (`SUPER + ALT + C`) |
+| :---: | :---: |
+| <img src="assets/screenshots/sysmon-panel.png" alt="Veyra System Monitor Panel" width="100%" /> | <img src="assets/screenshots/power-menu.png" alt="Veyra Power Menu" width="100%" /> |
+
+| Keybinds Manager (`SUPER + K`) | Hardened Lock Screen (`SUPER + L`) |
+| :---: | :---: |
+| <img src="assets/screenshots/keybinds.png" alt="Veyra Keybinds Manager" width="100%" /> | <img src="assets/screenshots/lock-screen.png" alt="Veyra Lock Screen" width="100%" /> |
+
+<p align="center">
+  <strong>Pixel Art SDDM Login Theme (<code>veyra-glass</code>)</strong><br />
+  <img src="assets/screenshots/sddm-pixel.png" alt="Veyra Pixel Art SDDM Login Theme" width="85%" />
+</p>
 
 ---
 
