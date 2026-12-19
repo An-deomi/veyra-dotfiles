@@ -184,7 +184,17 @@ print(f"{initial}|{after}")
 
             gtk3_colors = (cfg_dir / "gtk-3.0" / "colors.css").read_text(encoding="utf-8")
             self.assertIn("Veyra GTK3", gtk3_colors)
+            self.assertIn("window.popup, .background.popup { background-color: transparent; }", gtk3_colors)
             self.assertTrue((cfg_dir / "gtk-4.0" / "colors.css").is_file())
+
+            gtk4_veyra = (gtk4_dir / "veyra.css").read_text(encoding="utf-8")
+            self.assertIn(
+                "popover, popover.background, popover.menu, dialog-host > dialog.background { background-color: transparent; }",
+                gtk4_veyra,
+            )
+            self.assertIn("popover:not(.osd) > contents, popover:not(.osd) > arrow, menu, .menu:not(popover) {", gtk4_veyra)
+            self.assertNotIn("popover, popover > contents, popover.background, menu, .menu {", gtk4_veyra)
+            self.assertIn("window:not(.popup), .background:not(popover):not(tooltip):not(.popup):not(dialog) {", gtk4_veyra)
 
             for slot in ("Veyra-A", "Veyra-B"):
                 self.assertTrue((data_dir / "themes" / slot / "gtk-3.0" / "gtk.css").is_file())

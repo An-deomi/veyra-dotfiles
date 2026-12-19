@@ -319,7 +319,7 @@ def apply(home, colors):
     gtk3_lines.extend([
         "",
         "/* Veyra GTK3 widget palette overrides (colors only). */",
-        f"window, .background {{ color: {gtk3_fg}; background-color: {gtk3_surface}; }}",
+        f"window:not(.popup), .background:not(.popup):not(tooltip) {{ color: {gtk3_fg}; background-color: {gtk3_surface}; }}",
         f"headerbar, .titlebar {{ color: {gtk3_fg}; background-color: {gtk3_surface_container}; }}",
         f"headerbar title, headerbar .title, .titlebar title {{ color: {gtk3_fg}; }}",
         f"button {{ color: {gtk3_fg}; border-color: {gtk3_outline}; }}",
@@ -328,6 +328,7 @@ def apply(home, colors):
         f"button:checked, button:active, button.suggested-action, .suggested-action {{ color: {gtk3_on_accent}; background-color: {gtk3_accent}; }}",
         f"entry, spinbutton, combobox, textview, treeview.view, .view {{ color: {gtk3_fg}; background-color: {gtk3_surface}; }}",
         f"*:selected, selection {{ color: {gtk3_on_accent}; background-color: {gtk3_accent}; }}",
+        "window.popup, .background.popup { background-color: transparent; }",
         f"popover, popover.background, menu, .menu, .context-menu {{ color: {gtk3_fg}; background-color: {gtk3_popover}; }}",
         f".sidebar, .navigation-sidebar {{ color: {gtk3_fg}; background-color: {gtk3_sidebar}; }}",
         f"tooltip, tooltip.background {{ color: {gtk3_fg}; background-color: {gtk3_popover}; }}",
@@ -372,7 +373,7 @@ def apply(home, colors):
     gtk4_lines.extend([
         "",
         "/* Veyra GTK4/libadwaita widget palette overrides (colors only). */",
-        f"window, .background {{ color: {gtk4_fg}; background-color: {gtk4_surface}; }}",
+        f"window:not(.popup), .background:not(popover):not(tooltip):not(.popup):not(dialog) {{ color: {gtk4_fg}; background-color: {gtk4_surface}; }}",
         f"headerbar, .titlebar {{ color: {gtk4_fg}; background-color: {gtk4_surface_container}; }}",
         f"headerbar title, headerbar .title, .titlebar title {{ color: {gtk4_fg}; }}",
         f"button {{ color: {gtk4_fg}; border-color: {gtk4_outline}; }}",
@@ -384,7 +385,8 @@ def apply(home, colors):
         f"switch:checked {{ color: {gtk4_on_accent}; background-color: {gtk4_accent}; }}",
         f"progressbar > trough > progress, scale > trough > highlight {{ background-color: {gtk4_accent}; }}",
         f"*:selected, selection {{ color: {gtk4_on_accent}; background-color: {gtk4_accent}; }}",
-        f"popover, popover > contents, popover.background, menu, .menu {{ color: {gtk4_fg}; background-color: {gtk4_surface_container}; }}",
+        "popover, popover.background, popover.menu, dialog-host > dialog.background { background-color: transparent; }",
+        f"popover:not(.osd) > contents, popover:not(.osd) > arrow, menu, .menu:not(popover) {{ color: {gtk4_fg}; background-color: {gtk4_surface_container}; }}",
         f".sidebar, .navigation-sidebar {{ color: {gtk4_fg}; background-color: {gtk4_surface_container}; }}",
     ])
     gtk4_css = "\n".join(gtk4_lines) + "\n"
