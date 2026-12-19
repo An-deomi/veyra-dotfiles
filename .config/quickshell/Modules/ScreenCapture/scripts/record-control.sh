@@ -23,6 +23,7 @@ write_state() {
   chmod 600 "$tmp"
   mv -f -- "$tmp" "$STATE_FILE"
   STATUS="$next"
+  command -v qs >/dev/null 2>&1 && qs ipc call recorder sync >/dev/null 2>&1 &
 }
 
 if [[ "$ACTION" == status ]]; then
@@ -68,6 +69,7 @@ case "$ACTION" in
       sleep 0.15
     fi
     kill -INT "$PID"
+    command -v qs >/dev/null 2>&1 && qs ipc call recorder sync >/dev/null 2>&1 &
     printf 'stopping\n'
     ;;
   *)

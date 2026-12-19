@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Core
 
 Item {
@@ -63,7 +64,7 @@ Item {
         y: root._effectiveShadowOffset
         width: parent.width
         height: Math.max(0, parent.height - root._effectiveShadowOffset)
-        radius: root.cardRadius
+        radius: Tokens.pixelMode ? 0 : root.cardRadius
         color: Tokens.hardShadowColor
     }
 
@@ -75,15 +76,32 @@ Item {
         width: parent.width
         height: Math.max(0, parent.height - root._effectiveShadowOffset)
         color: root._faceColor
-        radius: root.cardRadius
-        border.width: root.useBorder ? Tokens.outlineWidth : 0
-        border.color: root.useBorder ? root._effectiveBorderColor : "transparent"
+        radius: Tokens.pixelMode ? 0 : root.cardRadius
+        border.width: (root.useBorder && !Tokens.pixelMode) ? Tokens.outlineWidth : 0
+        border.color: (root.useBorder && !Tokens.pixelMode) ? root._effectiveBorderColor : "transparent"
 
         Item {
             id: innerContainer
 
             anchors.fill: parent
             anchors.margins: root.contentPadding
+        }
+
+        LazyLoader {
+            id: pixelCardBorderLoader
+
+            active: Tokens.pixelMode && root.useBorder
+
+            component: Component {
+                PixelBorderFrame {
+                    parent: cardFace
+                    anchors.fill: parent
+                    z: 4
+                    tintColor: Qt.colorEqual(root._effectiveBorderColor, Tokens.outlineActive)
+                        ? Theme.accent
+                        : Qt.tint(Theme.accent, Qt.rgba(Tokens.surface0.r, Tokens.surface0.g, Tokens.surface0.b, 0.35))
+                }
+            }
         }
 
         Behavior on color {

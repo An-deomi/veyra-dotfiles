@@ -31,6 +31,7 @@ Rectangle {
                 const m = t.getMinutes().toString().padStart(2, "0");
                 return h + ":" + m;
             }
+            font.family: Tokens.displayFontFamily
             font.bold: true
         }
 
@@ -38,6 +39,7 @@ Rectangle {
             id: secondsText
 
             text: Qt.formatDateTime(SystemInfoService.currentTime, ":ss")
+            font.family: Tokens.displayFontFamily
             font.bold: true
             opacity: SettingsService.clockSeconds ? 1 : 0
             Layout.preferredWidth: SettingsService.clockSeconds ? implicitWidth : 0
@@ -64,6 +66,7 @@ Rectangle {
             id: apText
 
             text: " " + (SystemInfoService.currentTime.getHours() >= 12 ? "PM" : "AM")
+            font.family: Tokens.displayFontFamily
             font.bold: true
             visible: !SettingsService.clock24h
         }
@@ -122,6 +125,7 @@ Rectangle {
             id: dateText
 
             text: Qt.formatDateTime(SystemInfoService.currentTime, "ddd, d MMM")
+            font.family: Tokens.displayFontFamily
             color: Theme.muted
             opacity: SettingsService.clockShowDate ? 1 : 0
             Layout.preferredWidth: SettingsService.clockShowDate ? implicitWidth : 0

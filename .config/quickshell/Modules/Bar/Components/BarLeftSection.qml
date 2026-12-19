@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Modules.Bar
 import qs.Modules.Bar.Components
+import qs.Modules.Pixel
 
 Rectangle {
     id: root
@@ -50,6 +52,30 @@ Rectangle {
             widgetType: SettingsService.barSlotL3
             mainBar: root.mainBar
             Layout.alignment: Qt.AlignVCenter
+        }
+
+        Item {
+            id: shieroSlot
+
+            visible: SettingsService.pixelShieroEnabled
+            Layout.preferredWidth: visible ? 28 : 0
+            Layout.preferredHeight: visible ? SettingsService.barWidgetHeight : 0
+            Layout.alignment: Qt.AlignVCenter
+
+            LazyLoader {
+                id: shieroConvexLoader
+
+                active: SettingsService.pixelShieroEnabled
+
+                component: Component {
+                    PixelShiero {
+                        parent: shieroSlot
+                        anchors.centerIn: parent
+                        barAnchor: "convex-left"
+                        barBottomY: BarStyleConfig.barHeight("convex")
+                    }
+                }
+            }
         }
 
     }

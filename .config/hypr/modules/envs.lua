@@ -58,3 +58,14 @@ hl.env("QT_QPA_PLATFORMTHEME_QT6", "kde")
 hl.env("GTK_MODULES", "colorreload-gtk-module")
 -- Load Veyra's GIO module in GTK 4 / Libadwaita apps to watch and live-reload gtk-4.0/veyra.css.
 hl.env("GIO_EXTRA_MODULES", home .. "/.local/lib/veyra-gio-modules")
+
+-- Pin Hyprland to Intel iGPU (all display outputs are wired to 0000:00:02.0)
+-- so the NVIDIA MX130 dGPU can stay asleep until explicitly offloaded.
+local igpuHandle = io.popen("readlink -f /dev/dri/by-path/pci-0000:00:02.0-card 2>/dev/null")
+if igpuHandle then
+    local igpuCard = igpuHandle:read("*l")
+    igpuHandle:close()
+    if igpuCard and igpuCard:match("^/dev/dri/card%d+$") then
+        hl.env("AQ_DRM_DEVICES", igpuCard)
+    end
+end

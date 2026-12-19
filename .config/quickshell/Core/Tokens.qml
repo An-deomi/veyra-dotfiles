@@ -61,13 +61,36 @@ QtObject {
     readonly property color focusRing: Theme.accent
     readonly property color shadow: Theme.shadow
 
+    // Pixel UI mode & crisp display font (used only for clocks, badges, and headers)
+    readonly property bool pixelMode: SettingsService.pixelModeEnabled
+    readonly property string pixelDisplayFontFamily: {
+        const families = Qt.fontFamilies();
+        const preferred = [
+            "Departure Mono",
+            "Silkscreen",
+            "Press Start 2P",
+            "VT323",
+            "Pixelify Sans",
+            "Terminus",
+            "JetBrainsMono Nerd Font Mono",
+            "JetBrainsMono Nerd Font",
+            "monospace"
+        ];
+        for (let i = 0; i < preferred.length; i++) {
+            if (families.indexOf(preferred[i]) !== -1)
+                return preferred[i];
+        }
+        return Constants.fontFamily;
+    }
+    readonly property string displayFontFamily: pixelMode ? pixelDisplayFontFamily : Constants.fontFamily
+
     // Radii
-    readonly property int radiusXs: 4
-    readonly property int radiusSm: 8
-    readonly property int radiusMd: 12
-    readonly property int radiusLg: 16
-    readonly property int radiusXl: 22
-    readonly property int radiusPill: 9999
+    readonly property int radiusXs: pixelMode ? 0 : 4
+    readonly property int radiusSm: pixelMode ? 0 : 8
+    readonly property int radiusMd: pixelMode ? 0 : 12
+    readonly property int radiusLg: pixelMode ? 0 : 16
+    readonly property int radiusXl: pixelMode ? 0 : 22
+    readonly property int radiusPill: pixelMode ? 0 : 9999
 
     // Spacing scale
     readonly property int space3Xs: Constants.size3Xs

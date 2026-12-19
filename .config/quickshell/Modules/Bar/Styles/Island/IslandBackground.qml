@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import Quickshell
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -63,7 +64,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         height: parent.height + root.shadowOffset
-        visible: root.showHardShadow
+        visible: root.showHardShadow && !Tokens.pixelMode
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -87,19 +88,30 @@ Item {
         }
     }
 
+    // Crisp pixel hard-offset shadow when Pixel Mode is active
+    Rectangle {
+        visible: root.showHardShadow && Tokens.pixelMode && !root.attachedTop
+        x: 3
+        y: 3
+        width: parent.width
+        height: parent.height
+        radius: 0
+        color: Tokens.hardShadowColor
+    }
+
     // Floating capsule background & solid 2px outline
     Rectangle {
         id: shape
 
         visible: !root.attachedTop
         anchors.fill: parent
-        anchors.margins: root.useGradientBorder ? 1 : 0
-        radius: Math.max(0, root.radius - anchors.margins)
+        anchors.margins: (root.useGradientBorder && !Tokens.pixelMode) ? 1 : 0
+        radius: Tokens.pixelMode ? 0 : Math.max(0, root.radius - anchors.margins)
         color: Theme.opaqueBg
         opacity: root.surfaceOpacity
-        border.width: root.useGradientBorder ? 0 : root.effectiveBorderWidth
+        border.width: Tokens.pixelMode ? 0 : (root.useGradientBorder ? 0 : root.effectiveBorderWidth)
         border.color: root.effectiveBorderColor
-        antialiasing: true
+        antialiasing: !Tokens.pixelMode
 
         Behavior on color {
             ColorAnimation {
@@ -139,7 +151,7 @@ Item {
         readonly property real dy: Math.sin(root.borderAngle) * cy
 
         anchors.fill: parent
-        visible: !root.attachedTop && root.useGradientBorder && bw > 0
+        visible: !Tokens.pixelMode && !root.attachedTop && root.useGradientBorder && bw > 0
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -215,7 +227,7 @@ Item {
                     const h = attachedFillShape.height;
                     if (w <= 0 || h <= 0)
                         return "";
-                    const r = Math.max(0, Math.min(root.radius, w / 2, h));
+                    const r = Tokens.pixelMode ? 0 : Math.max(0, Math.min(root.radius, w / 2, h));
                     if (r <= 0.1)
                         return `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
                     return `M 0 0 L ${w} 0 L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
@@ -229,7 +241,7 @@ Item {
         id: attachedSolidBorder
 
         anchors.fill: parent
-        visible: root.attachedTop && !root.useGradientBorder && root.attachedBorderPath !== ""
+        visible: !Tokens.pixelMode && root.attachedTop && !root.useGradientBorder && root.attachedBorderPath !== ""
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -261,7 +273,7 @@ Item {
         readonly property real dy: Math.sin(root.borderAngle) * cy
 
         anchors.fill: parent
-        visible: root.attachedTop && root.useGradientBorder && root.attachedBorderPath !== ""
+        visible: !Tokens.pixelMode && root.attachedTop && root.useGradientBorder && root.attachedBorderPath !== ""
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -298,5 +310,22 @@ Item {
         id: contentSlot
 
         anchors.fill: parent
+    }
+
+    LazyLoader {
+        id: pixelBorderLoader
+
+        active: Tokens.pixelMode
+
+        component: Component {
+            PixelBorderFrame {
+                parent: root
+                anchors.fill: parent
+                z: 5
+                tintColor: root.activeOutline
+                    ? Theme.accent
+                    : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.78)
+            }
+        }
     }
 }

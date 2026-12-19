@@ -104,6 +104,7 @@ QtObject {
     property string barSlotR2: "control_center"
     property string barSlotR3: "tray"
     readonly property int barWidgetHeight: 28
+    property bool pixelShieroEnabled: true
 
     function cycleDesktopVisualizerStyle() {
         const order = ["wave", "bars", "mirror", "radial"];
@@ -184,6 +185,7 @@ QtObject {
         data.desktopCavaAnyAudio = cfg.desktopCavaAnyAudio;
         data.desktopCavaOpacity = cfg.desktopCavaOpacity;
         data.desktopCavaBottomMargin = cfg.desktopCavaBottomMargin;
+        data.pixelShieroEnabled = cfg.pixelShieroEnabled;
     }
 
     function loadFromPrefs(prefs) {
@@ -382,6 +384,8 @@ QtObject {
             cfg.barSlotR2 = prefs.barSlotR2;
         if (prefs.barSlotR3 !== undefined)
             cfg.barSlotR3 = prefs.barSlotR3;
+        if (prefs.pixelShieroEnabled !== undefined)
+            cfg.pixelShieroEnabled = Boolean(prefs.pixelShieroEnabled);
     }
 
     onShellBackgroundOpacityChanged: { if (loaded) dirty(); }
@@ -448,4 +452,5 @@ QtObject {
     onConvexShadowEnabledChanged: { if (loaded) dirty(); }
     onConvexFrameEnabledChanged: { if (loaded) dirty(); }
     onConvexFrameSizeChanged: { if (loaded) dirty(); }
+    onPixelShieroEnabledChanged: { if (loaded) dirty(); }
 }

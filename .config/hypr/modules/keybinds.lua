@@ -215,7 +215,7 @@ hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special())
 -- # Send to Scratchpad
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special" }))
 -- # Gaming Workspace
-hl.bind(mainMod .. " + G", hl.dsp.focus({ workspace = "name:gaming" }))
+hl.bind(mainMod .. " + G", hl.dsp.exec_cmd([=[sh -c 'if hyprctl activeworkspace 2>/dev/null | head -n1 | grep -Fq "(gaming)"; then hyprctl dispatch "hl.dsp.focus({ workspace = [[previous]] })"; else hyprctl dispatch "hl.dsp.focus({ workspace = [[name:gaming]] })"; fi']=]))
 
 -- ## Window Groups
 

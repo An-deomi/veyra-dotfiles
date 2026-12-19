@@ -120,6 +120,7 @@ def clean_settings(raw: Any) -> dict[str, Any]:
         "terminalOpacityKitty": _clamp_int(raw.get("terminalOpacityKitty"), 40, 100, 90),
         "enableAnimations": _bool(raw.get("enableAnimations"), True),
         "animationSpeedFactor": _clamp_float(raw.get("animationSpeedFactor"), 0.1, 2.0, 1.0, 1),
+        "pixelModeEnabled": _bool(raw.get("pixelModeEnabled"), False),
     }
 
 
@@ -127,7 +128,8 @@ def summarize_settings(settings: dict[str, Any]) -> str:
     bar = "Island" if settings["barStyle"] == "island" else "Convex"
     blur = "Blur on" if settings["hyprBlur"] else "Blur off"
     shadow = "Glow" if (settings["hyprShadow"] and settings["shadowGlowEnabled"]) else ("Shadow" if settings["hyprShadow"] else "Flat")
-    return f"{bar} · {settings['hyprBorderSize']}px border · {settings['hyprRounding']}px round · {blur} · {shadow}"
+    pixel = " · Pixel UI" if settings.get("pixelModeEnabled") else ""
+    return f"{bar} · {settings['hyprBorderSize']}px border · {settings['hyprRounding']}px round · {blur} · {shadow}{pixel}"
 
 
 BUILTIN_PROFILES: tuple[dict[str, Any], ...] = (
@@ -228,6 +230,41 @@ BUILTIN_PROFILES: tuple[dict[str, Any], ...] = (
             "terminalOpacityKitty": 95,
             "enableAnimations": True,
             "animationSpeedFactor": 1.4,
+            "pixelModeEnabled": False,
+        }),
+    },
+    {
+        "id": "veyra-pixel",
+        "name": "Veyra Pixel",
+        "builtin": True,
+        "settings": clean_settings({
+            "barStyle": "island",
+            "shellBackgroundOpacity": 0.96,
+            "matugenSchemeType": "scheme-tonal-spot",
+            "matugenContrast": 0.5,
+            "hyprBorderSize": 2,
+            "hyprBorderStyle": "accent",
+            "hyprBorderAngle": 45,
+            "hyprAnimBorderSpin": False,
+            "hyprSmartBorderless": False,
+            "hyprRounding": 0,
+            "hyprRoundingPower": 1.0,
+            "hyprGapsIn": 4,
+            "hyprGapsOut": 8,
+            "hyprSmartGaps": False,
+            "hyprBlur": False,
+            "hyprBlurSize": 2,
+            "hyprBlurPasses": 1,
+            "hyprBlurXray": False,
+            "hyprShadow": False,
+            "shadowGlowEnabled": False,
+            "hyprActiveOpacity": 100,
+            "hyprInactiveOpacity": 100,
+            "terminalOpacityFoot": 96,
+            "terminalOpacityKitty": 96,
+            "enableAnimations": True,
+            "animationSpeedFactor": 1.3,
+            "pixelModeEnabled": True,
         }),
     },
 )

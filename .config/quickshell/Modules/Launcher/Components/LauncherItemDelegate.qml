@@ -10,31 +10,32 @@ Item {
 
     property var modelData
     property bool isCurrent: false
-    property bool isExpanded: false
     property bool isPinned: false
-    property int currentActionIndex: -1
-    readonly property bool hasActions: modelData.actions && modelData.actions.length > 0
-    readonly property int actionCount: modelData.actions ? modelData.actions.length : 0
+    readonly property bool hasActions: Boolean(modelData && modelData.actions && modelData.actions.length > 0)
+    readonly property bool isSpecialRow: Boolean(modelData && modelData.id && String(modelData.id).startsWith("__"))
+    readonly property string subtitleText: {
+        if (!modelData)
+            return "";
+        if (modelData.genericName && modelData.genericName !== modelData.name)
+            return modelData.genericName;
+        return modelData.comment || "";
+    }
 
-    signal toggleExpanded()
+    signal selected()
     signal launchRequested(string exec, bool inTerminal, string appId)
     signal pinToggleRequested(string appId)
 
-    onIsExpandedChanged: {
-        if (!isExpanded)
-            currentActionIndex = -1;
-
-    }
-    width: ListView.view ? ListView.view.width : 400
-    height: 46 + (isExpanded ? actionsColumn.implicitHeight + Constants.sizeXs : 0)
-    z: 2
-    clip: true
+    width: GridView.view ? GridView.view.cellWidth : 310
+    height: GridView.view ? GridView.view.cellHeight : 55
 
     Item {
-        id: mainContent
+        id: tileWrapper
 
-        width: parent.width
-        height: 46
+        anchors.fill: parent
+        anchors.leftMargin: 3
+        anchors.rightMargin: 3
+        anchors.topMargin: 2
+        anchors.bottomMargin: 4
 
         Rectangle {
             x: 0
@@ -43,19 +44,24 @@ Item {
             height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
             radius: Tokens.radiusMd
             color: Tokens.hardShadowColor
-            visible: hoverHandler.hovered && !isCurrent
+            visible: delegateRoot.isCurrent || hoverHandler.hovered
         }
 
         Rectangle {
+            id: tileFace
+
             x: 0
-            y: cardMouseArea.pressed ? Tokens.pressShiftY : 0
+            y: (tileMouseArea.pressed && hoverHandler.hovered) ? Tokens.pressShiftY : 0
             width: parent.width
             height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
             radius: Tokens.radiusMd
-            color: Tokens.surface1
-            border.width: Tokens.outlineWidth
-            border.color: Tokens.outlineStrong
-            visible: hoverHandler.hovered && !isCurrent
+            color: delegateRoot.isCurrent
+                ? Tokens.surfaceAccentWarm
+                : (hoverHandler.hovered ? Tokens.surface2 : Tokens.surface0)
+            border.width: (delegateRoot.isCurrent || hoverHandler.hovered) ? Tokens.outlineWidth : 1
+            border.color: delegateRoot.isCurrent
+                ? Tokens.outlineActive
+                : (hoverHandler.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
 
             Behavior on y {
                 NumberAnimation {
@@ -63,339 +69,185 @@ Item {
                     easing.type: Easing.OutCubic
                 }
             }
-        }
 
-        RowLayout {
-            readonly property int _rowPressShift: (hoverHandler.hovered && !isCurrent && cardMouseArea.pressed) ? Tokens.pressShiftY : 0
-
-            anchors.fill: parent
-            anchors.leftMargin: Constants.sizeLg
-            anchors.rightMargin: Constants.size4Xl + Constants.sizeXl
-            anchors.topMargin: _rowPressShift
-            anchors.bottomMargin: Tokens.buttonShadowOffset - _rowPressShift
-            spacing: Constants.sizeLg
-
-            Behavior on anchors.topMargin {
-                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
-            }
-
-            Behavior on anchors.bottomMargin {
-                NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
-            }
-
-            Item {
-                Layout.preferredWidth: Constants.size2Xl
-                Layout.preferredHeight: Constants.size2Xl
-
-                Image {
-                    id: appIcon
-
-                    anchors.fill: parent
-                    sourceSize: Qt.size(64, 64)
-                    source: {
-                        if (!modelData.icon)
-                            return "";
-
-                        let path = modelData.icon;
-                        let home = Quickshell.env("HOME");
-                        if (path.startsWith("$HOME"))
-                            path = home + path.substring(5);
-                        else if (path.startsWith("~"))
-                            path = home + path.substring(1);
-                        if (path.startsWith("/") || path.startsWith("file://"))
-                            return path.startsWith("file://") ? path : "file://" + path;
-
-                        return Quickshell.iconPath(path, true);
-                    }
-                    fillMode: Image.PreserveAspectFit
-                    visible: status === Image.Ready
-                }
-
-                SvgIcon {
-                    anchors.fill: parent
-                    icon: "pixel-rocket"
-                    iconSize: Constants.size2Xl
-                    flat: true
-                    iconColor: isCurrent ? Theme.accent : Theme.muted
-                    visible: !appIcon.visible
-                }
-
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 1
-
-                ThemedText {
-                    text: modelData.name
-                    color: isCurrent ? Theme.accent : Theme.fg
-                    font.bold: isCurrent
-                    customSize: Constants.sizeMd
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    scale: isCurrent ? 1.02 : 1
-                    transformOrigin: Item.Left
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Constants.animNormal
-                        }
-
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Constants.animNormal
-                            easing.type: Easing.OutQuint
-                        }
-
-                    }
-
-                }
-
-                ThemedText {
-                    readonly property string subtitleText: (modelData.genericName && modelData.genericName !== modelData.name) ? modelData.genericName : (modelData.comment || "")
-
-                    text: subtitleText
-                    customSize: 10
-                    color: Theme.muted
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    visible: subtitleText !== "" && (isCurrent || hoverHandler.hovered)
-                }
-
-            }
-
-        }
-
-        HoverHandler {
-            id: hoverHandler
-        }
-
-        MouseArea {
-            id: cardMouseArea
-
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: function(mouse) {
-                if (mouse.button === Qt.RightButton) {
-                    appContextMenu.popup(mainContent, mouse.x, mouse.y);
-                } else {
-                    delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id);
-                }
-            }
-        }
-
-        SvgIconButton {
-            id: pinButton
-            icon: delegateRoot.isPinned ? "pixel-star-filled" : "pixel-star"
-            crisp: true
-            iconSize: Constants.sizeMd
-            padding: Constants.size2Xs
-            flat: true
-            iconColor: delegateRoot.isPinned ? Tokens.accent : Tokens.textMuted
-            hoverColor: Tokens.accent
-            opacity: (delegateRoot.isPinned || delegateRoot.isCurrent || hoverHandler.hovered) ? 1.0 : 0.35
-            anchors.right: parent.right
-            anchors.rightMargin: delegateRoot.hasActions ? Constants.size4Xl : Constants.sizeXs
-            anchors.verticalCenter: mainContent.verticalCenter
-            anchors.verticalCenterOffset: -Math.floor(Tokens.buttonShadowOffset / 2) + ((hoverHandler.hovered && !isCurrent && cardMouseArea.pressed) ? Tokens.pressShiftY : 0)
-            z: 5
-            onClicked: delegateRoot.pinToggleRequested(modelData.id)
-
-            Behavior on anchors.verticalCenterOffset {
-                NumberAnimation {
-                    duration: Tokens.pressDuration
-                    easing.type: Easing.OutCubic
-                }
-            }
-
-            Behavior on opacity {
-                NumberAnimation {
+            Behavior on color {
+                ColorAnimation {
                     duration: Constants.animFast
                 }
             }
-        }
 
-        SvgIconButton {
-            icon: "pixel-chevron-right"
-            crisp: true
-            iconSize: Constants.sizeMd
-            visible: delegateRoot.hasActions
-            iconColor: delegateRoot.isExpanded ? Tokens.textPrimary : Tokens.textMuted
-            anchors.right: parent.right
-            anchors.rightMargin: Constants.sizeXs
-            anchors.verticalCenter: mainContent.verticalCenter
-            anchors.verticalCenterOffset: -Math.floor(Tokens.buttonShadowOffset / 2) + ((hoverHandler.hovered && !isCurrent && cardMouseArea.pressed) ? Tokens.pressShiftY : 0)
-            rotation: delegateRoot.isExpanded ? 90 : 0
-            flat: true
-            onClicked: {
-                delegateRoot.toggleExpanded();
-            }
-
-            Behavior on anchors.verticalCenterOffset {
-                NumberAnimation {
-                    duration: Tokens.pressDuration
-                    easing.type: Easing.OutCubic
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: Constants.animFast
                 }
             }
-
-            Behavior on rotation {
-                NumberAnimation {
-                    duration: Constants.animNormal
-                    easing.type: Easing.OutQuint
-                }
-
-            }
-
-        }
-
-    }
-
-    Item {
-        id: connectorLines
-
-        y: 44 + Constants.sizeXs / 2
-        width: parent.width
-        height: actionsColumn.implicitHeight
-        visible: delegateRoot.isExpanded
-
-        Rectangle {
-            x: Constants.sizeLg + 11
-            y: -Constants.sizeXs / 2
-            width: Constants.size3Xs
-            height: parent.height - 12
-            color: Tokens.outlineSubtle
-            radius: width / 2
-        }
-
-        Repeater {
-            model: modelData.actions || []
 
             Rectangle {
-                x: Constants.sizeLg + 11
-                y: index * (34 + actionsColumn.spacing) + 16
-                width: Constants.sizeLg
-                height: Constants.size3Xs
-                color: Tokens.outlineSubtle
-                radius: height / 2
+                visible: delegateRoot.isCurrent
+                width: 3
+                height: 22
+                radius: Tokens.pixelMode ? 0 : 2
+                anchors.left: parent.left
+                anchors.leftMargin: 5
+                anchors.verticalCenter: parent.verticalCenter
+                color: Tokens.accent
             }
 
-        }
+            HoverHandler {
+                id: hoverHandler
+            }
 
-    }
+            MouseArea {
+                id: tileMouseArea
 
-    ColumnLayout {
-        id: actionsColumn
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: function(mouse) {
+                    delegateRoot.selected();
+                    if (mouse.button === Qt.RightButton)
+                        appContextMenu.popup(tileFace, mouse.x, mouse.y);
+                    else if (delegateRoot.modelData)
+                        delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id);
+                }
+            }
 
-        y: 44 + Constants.sizeXs / 2
-        width: parent.width
-        spacing: Constants.size2Xs
-        visible: delegateRoot.isExpanded
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: delegateRoot.isCurrent ? 12 : 8
+                anchors.rightMargin: 6
+                spacing: 8
 
-        Repeater {
-            model: modelData.actions || []
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Tokens.radiusSm
+                    color: delegateRoot.isCurrent ? Tokens.surface0 : Tokens.surface1
+                    border.width: 1
+                    border.color: delegateRoot.isCurrent ? Tokens.outlineActive : Tokens.outlineSubtle
 
-            delegate: Rectangle {
-                readonly property bool actionHighlighted: (delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse
+                    Image {
+                        id: appIcon
 
-                Layout.fillWidth: true
-                Layout.preferredHeight: 34
-                Layout.leftMargin: Constants.size4Xl
-                color: actionHighlighted ? Tokens.surfaceAccentWarm : "transparent"
-                border.width: actionHighlighted ? Tokens.outlineWidth : 0
-                border.color: Tokens.outlineActive
-                radius: Tokens.radiusSm
+                        width: 24
+                        height: 24
+                        anchors.centerIn: parent
+                        sourceSize: Qt.size(48, 48)
+                        source: {
+                            if (!delegateRoot.modelData || !delegateRoot.modelData.icon)
+                                return "";
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Constants.sizeMd
-                    anchors.rightMargin: Constants.sizeLg
-                    spacing: Constants.sizeXs
+                            let path = delegateRoot.modelData.icon;
+                            const home = Quickshell.env("HOME");
+                            if (path.startsWith("$HOME"))
+                                path = home + path.substring(5);
+                            else if (path.startsWith("~"))
+                                path = home + path.substring(1);
+                            if (path.startsWith("/") || path.startsWith("file://"))
+                                return path.startsWith("file://") ? path : "file://" + path;
 
-                    Item {
-                        Layout.preferredWidth: Constants.sizeXs
-                        Layout.preferredHeight: Constants.sizeXs
-                        Layout.alignment: Qt.AlignVCenter
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 6
-                            height: 6
-                            radius: width / 2
-                            color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Tokens.accent : Tokens.textMuted
-                            scale: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? 1.5 : 1
-
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Constants.animFast
-                                }
-
-                            }
-
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: Constants.animFast
-                                    easing.type: Easing.OutBack
-                                }
-
-                            }
-
+                            return Quickshell.iconPath(path, true);
                         }
+                        fillMode: Image.PreserveAspectFit
+                        visible: status === Image.Ready
+                    }
 
+                    SvgIcon {
+                        anchors.centerIn: parent
+                        icon: "pixel-rocket"
+                        crisp: true
+                        iconSize: 18
+                        flat: true
+                        iconColor: delegateRoot.isCurrent ? Theme.accent : Theme.muted
+                        visible: !appIcon.visible
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 1
+
+                    ThemedText {
+                        Layout.fillWidth: true
+                        text: delegateRoot.modelData ? (delegateRoot.modelData.name || "") : ""
+                        color: delegateRoot.isCurrent ? Theme.accent : Tokens.textPrimary
+                        font.bold: delegateRoot.isCurrent
+                        customSize: Constants.sizeSm + 1
+                        elide: Text.ElideRight
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Constants.animNormal
+                            }
+                        }
                     }
 
                     ThemedText {
                         Layout.fillWidth: true
-                        text: modelData.name
-                        color: ((delegateRoot.isExpanded && delegateRoot.currentActionIndex === index) || actionMouseArea.containsMouse) ? Tokens.accent : Tokens.textPrimary
-                        customSize: Constants.sizeMd
-                        Layout.alignment: Qt.AlignVCenter
+                        text: delegateRoot.subtitleText
+                        customSize: 10
+                        color: Tokens.textMuted
+                        elide: Text.ElideRight
+                        visible: delegateRoot.subtitleText !== ""
+                    }
+                }
 
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Constants.animFast
-                            }
+                Row {
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 2
+                    z: 5
 
+                    SvgIconButton {
+                        id: pinButton
+
+                        visible: !delegateRoot.isSpecialRow
+                        icon: delegateRoot.isPinned ? "pixel-star-filled" : "pixel-star"
+                        crisp: true
+                        iconSize: Constants.sizeSm + 1
+                        padding: Constants.size2Xs
+                        flat: true
+                        iconColor: delegateRoot.isPinned ? Tokens.accent : Tokens.textMuted
+                        hoverColor: Tokens.accent
+                        opacity: (delegateRoot.isPinned || delegateRoot.isCurrent || hoverHandler.hovered) ? 1.0 : 0.3
+                        onClicked: {
+                            if (delegateRoot.modelData)
+                                delegateRoot.pinToggleRequested(delegateRoot.modelData.id);
                         }
 
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Constants.animFast
+                            }
+                        }
                     }
 
-                }
+                    SvgIconButton {
+                        id: actionsButton
 
-                MouseArea {
-                    id: actionMouseArea
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: delegateRoot.launchRequested(modelData.exec, false, delegateRoot.modelData.id)
-                }
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Constants.animFast
+                        visible: delegateRoot.hasActions
+                        icon: "pixel-chevron-right"
+                        crisp: true
+                        iconSize: Constants.sizeSm + 1
+                        padding: Constants.size2Xs
+                        flat: true
+                        iconColor: (delegateRoot.isCurrent || hoverHandler.hovered) ? Tokens.textPrimary : Tokens.textMuted
+                        hoverColor: Tokens.accent
+                        onClicked: {
+                            delegateRoot.selected();
+                            appContextMenu.popup(tileFace, tileFace.width - 236, tileFace.height);
+                        }
                     }
-
                 }
-
-                Behavior on border.color {
-                    ColorAnimation {
-                        duration: Constants.animFast
-                    }
-
-                }
-
             }
-
         }
-
     }
 
     Menu {
         id: appContextMenu
+
         width: 236
         leftPadding: Constants.sizeXs
         topPadding: Constants.sizeXs
@@ -406,6 +258,7 @@ Item {
 
         delegate: MenuItem {
             id: contextMenuItem
+
             implicitWidth: 220
             implicitHeight: 34
             hoverEnabled: true
@@ -458,6 +311,7 @@ Item {
 
         MenuItem {
             id: launchMenuItem
+
             hoverEnabled: true
             implicitHeight: 34
             text: "Launch"
@@ -496,11 +350,15 @@ Item {
                 border.color: Tokens.outlineActive
             }
 
-            onTriggered: delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id)
+            onTriggered: {
+                if (delegateRoot.modelData)
+                    delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id);
+            }
         }
 
         MenuItem {
             id: terminalMenuItem
+
             hoverEnabled: true
             implicitHeight: 34
             text: "Launch in Terminal"
@@ -539,10 +397,16 @@ Item {
                 border.color: Tokens.outlineActive
             }
 
-            onTriggered: delegateRoot.launchRequested(delegateRoot.modelData.exec, true, delegateRoot.modelData.id)
+            onTriggered: {
+                if (delegateRoot.modelData)
+                    delegateRoot.launchRequested(delegateRoot.modelData.exec, true, delegateRoot.modelData.id);
+            }
         }
 
         MenuSeparator {
+            visible: !delegateRoot.isSpecialRow
+            height: visible ? implicitHeight : 0
+
             contentItem: Rectangle {
                 implicitHeight: Tokens.outlineWidth
                 color: Tokens.outlineSubtle
@@ -551,6 +415,9 @@ Item {
 
         MenuItem {
             id: pinMenuItem
+
+            visible: !delegateRoot.isSpecialRow
+            height: visible ? implicitHeight : 0
             hoverEnabled: true
             implicitHeight: 34
             text: delegateRoot.isPinned ? "Unpin from Favorites" : "Pin to Favorites"
@@ -589,11 +456,16 @@ Item {
                 border.color: Tokens.outlineActive
             }
 
-            onTriggered: delegateRoot.pinToggleRequested(delegateRoot.modelData.id)
+            onTriggered: {
+                if (delegateRoot.modelData)
+                    delegateRoot.pinToggleRequested(delegateRoot.modelData.id);
+            }
         }
 
         MenuSeparator {
             visible: delegateRoot.hasActions
+            height: visible ? implicitHeight : 0
+
             contentItem: Rectangle {
                 implicitHeight: Tokens.outlineWidth
                 color: Tokens.outlineSubtle
@@ -601,21 +473,15 @@ Item {
         }
 
         Repeater {
-            model: delegateRoot.modelData.actions || []
+            model: (delegateRoot.modelData && delegateRoot.modelData.actions) ? delegateRoot.modelData.actions : []
 
             delegate: MenuItem {
                 text: modelData.name
-                onTriggered: delegateRoot.launchRequested(modelData.exec, false, delegateRoot.modelData.id)
+                onTriggered: {
+                    if (delegateRoot.modelData)
+                        delegateRoot.launchRequested(modelData.exec, false, delegateRoot.modelData.id);
+                }
             }
         }
     }
-
-    Behavior on height {
-        NumberAnimation {
-            duration: Constants.animNormal
-            easing.type: Easing.OutQuint
-        }
-
-    }
-
 }

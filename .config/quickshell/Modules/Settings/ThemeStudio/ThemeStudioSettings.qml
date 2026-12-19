@@ -352,7 +352,8 @@ AppContainer {
             terminalOpacityFoot: SettingsService.terminalOpacityFoot,
             terminalOpacityKitty: SettingsService.terminalOpacityKitty,
             enableAnimations: HyprlandService.enableAnimations,
-            animationSpeedFactor: Number(HyprlandService.animationSpeedFactor.toFixed(1))
+            animationSpeedFactor: Number(HyprlandService.animationSpeedFactor.toFixed(1)),
+            pixelModeEnabled: SettingsService.pixelModeEnabled
         };
     }
 
@@ -430,8 +431,15 @@ AppContainer {
             HyprlandService.hyprGapsIn = Number(s.hyprGapsIn);
         if (s.hyprGapsOut !== undefined)
             HyprlandService.hyprGapsOut = Number(s.hyprGapsOut);
-        if (s.hyprBlur !== undefined)
+        if (s.hyprBlur !== undefined) {
             HyprlandService.hyprBlur = Boolean(s.hyprBlur);
+            SettingsService.islandBackdropBlur = Boolean(s.hyprBlur);
+            SettingsService.convexBackdropBlur = Boolean(s.hyprBlur);
+        }
+        if (s.pixelModeEnabled !== undefined)
+            SettingsService.pixelModeEnabled = Boolean(s.pixelModeEnabled);
+        else
+            SettingsService.pixelModeEnabled = false;
         if (s.hyprBlurSize !== undefined)
             HyprlandService.hyprBlurSize = Number(s.hyprBlurSize);
         if (s.hyprBlurPasses !== undefined)
@@ -1038,6 +1046,7 @@ AppContainer {
                                     Layout.fillWidth: true
                                     text: modelData.name
                                     customSize: Constants.sizeSm
+                                    font.family: Tokens.displayFontFamily
                                     font.weight: Font.Bold
                                     color: Tokens.textPrimary
                                     elide: Text.ElideRight
@@ -1057,6 +1066,7 @@ AppContainer {
                                         anchors.centerIn: parent
                                         text: modelData.builtin ? "Built-in" : "Custom"
                                         customSize: Constants.sizeXs
+                                        font.family: Tokens.displayFontFamily
                                         font.weight: Font.Bold
                                         color: modelData.builtin ? Tokens.accent : Tokens.textMuted
                                     }
@@ -1110,6 +1120,62 @@ AppContainer {
                 color: Tokens.accent
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
+            }
+        }
+
+        AppGroup {
+            Layout.columnSpan: riceGrid.columns
+            title: "Pixel Art & Indie Extras"
+            icon: "pixel-sparkles"
+            summary: (SettingsService.pixelModeEnabled ? "Pixel UI on" : "Standard UI")
+            collapsible: false
+
+            SettingToggle {
+                label: "Pixel Shiero (Bar Companion)"
+                description: "Show a tiny 24x24 pixel tabby cat on the bar that reacts to Eco mode, media playback, and system load."
+                checked: SettingsService.pixelShieroEnabled
+                defaultValue: true
+                onToggled: (checked) => SettingsService.pixelShieroEnabled = checked
+            }
+
+            SettingToggle {
+                label: "Boss Arena Transition (SUPER + G)"
+                description: "Play a retro chime and show a crisp HUD banner on entering Gaming mode, plus survival duration on exit."
+                checked: SettingsService.bossArenaBannerEnabled
+                defaultValue: true
+                onToggled: (checked) => SettingsService.bossArenaBannerEnabled = checked
+            }
+
+            SettingSpinBox {
+                label: "Boss Arena Banner Duration"
+                description: "How long the 'ENTERING ARENA' HUD banner stays on screen after pressing SUPER + G."
+                from: 0.5
+                to: 10.0
+                stepSize: 0.5
+                decimals: 1
+                value: SettingsService.bossArenaBannerDuration
+                defaultValue: 2.0
+                suffix: "s"
+                enabled: SettingsService.bossArenaBannerEnabled
+                onMoved: (val) => {
+                    SettingsService.bossArenaBannerDuration = Math.max(0.5, Math.min(10.0, Math.round(val * 10) / 10));
+                }
+            }
+
+            SettingToggle {
+                label: "Launcher Pixel Clerk (SUPER + Space)"
+                description: "Add a reactive 24x24 pixel shopkeeper to the App Launcher header that responds to =math, >cmd, :emoji, and idle browsing."
+                checked: SettingsService.launcherNpcEnabled
+                defaultValue: true
+                onToggled: (checked) => SettingsService.launcherNpcEnabled = checked
+            }
+
+            SettingToggle {
+                label: "Veyra Pixel UI Mode"
+                description: "Switch Veyra to crisp 0px corners, stepped 9-slice accent borders, RPG segmented progress bars, and pixel display headers."
+                checked: SettingsService.pixelModeEnabled
+                defaultValue: false
+                onToggled: (checked) => SettingsService.pixelModeEnabled = checked
             }
         }
     }

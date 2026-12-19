@@ -73,6 +73,11 @@ QtObject {
     property string screenRecordResolution: "source"
     property bool screenCaptureIncludeCursor: false
 
+    // Indie pixel-art extras
+    property bool bossArenaBannerEnabled: true
+    property real bossArenaBannerDuration: 2.0
+    property bool launcherNpcEnabled: true
+
     function notificationAppKey(appName) {
         return String(appName || "").trim().toLowerCase();
     }
@@ -136,7 +141,9 @@ QtObject {
             "record-stop":  [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/outcome-success.oga", "/usr/share/sounds/freedesktop/stereo/complete.oga"],
             "lock":         [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/service-logout.oga"],
             "unlock":       [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/service-login.oga"],
-            "timer-done":   [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"]
+            "timer-done":   [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"],
+            "shiero-chirp": [userSoundBase + ".oga", userSoundBase + ".wav", Quickshell.shellDir + "/assets/pixel/sfx/shiero_chirp.wav", "/usr/share/sounds/ocean/stereo/button-pressed.oga"],
+            "arena-chime":  [userSoundBase + ".oga", userSoundBase + ".wav", Quickshell.shellDir + "/assets/pixel/sfx/arena_chime.wav", "/usr/share/sounds/ocean/stereo/completion-success.oga"]
         };
         const candidates = sounds[kind];
         if (!candidates || candidates.length === 0)
@@ -197,6 +204,9 @@ QtObject {
         data.autoBatteryEyeCandy = cfg.autoBatteryEyeCandy;
         data.autoBatteryEcoLevel = cfg.autoBatteryEcoLevel;
         data.autoBatteryDim = cfg.autoBatteryDim;
+        data.bossArenaBannerEnabled = cfg.bossArenaBannerEnabled;
+        data.bossArenaBannerDuration = cfg.bossArenaBannerDuration;
+        data.launcherNpcEnabled = cfg.launcherNpcEnabled;
     }
 
     function loadFromPrefs(prefs) {
@@ -308,6 +318,12 @@ QtObject {
             }
             cfg.notificationAppPopupRules = validRules;
         }
+        if (prefs.bossArenaBannerEnabled !== undefined)
+            cfg.bossArenaBannerEnabled = Boolean(prefs.bossArenaBannerEnabled);
+        if (prefs.bossArenaBannerDuration !== undefined && !isNaN(Number(prefs.bossArenaBannerDuration)))
+            cfg.bossArenaBannerDuration = Math.max(0.5, Math.min(10.0, Math.round(Number(prefs.bossArenaBannerDuration) * 10) / 10));
+        if (prefs.launcherNpcEnabled !== undefined)
+            cfg.launcherNpcEnabled = Boolean(prefs.launcherNpcEnabled);
     }
 
     onAdaptivePowerEnabledChanged: {
@@ -371,4 +387,7 @@ QtObject {
     onNotificationQuietHoursStartHourChanged: { if (loaded) dirty(); }
     onNotificationQuietHoursEndHourChanged: { if (loaded) dirty(); }
     onNotificationAppPopupRulesChanged: { if (loaded) dirty(); }
+    onBossArenaBannerEnabledChanged: { if (loaded) dirty(); }
+    onBossArenaBannerDurationChanged: { if (loaded) dirty(); }
+    onLauncherNpcEnabledChanged: { if (loaded) dirty(); }
 }

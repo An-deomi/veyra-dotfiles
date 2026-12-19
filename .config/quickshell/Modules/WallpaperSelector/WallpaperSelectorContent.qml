@@ -20,16 +20,27 @@ Item {
     readonly property int cardItemHeight: 164
     readonly property int carouselHeight: 206
     readonly property int searchBarHeight: 38
-    readonly property int footerHeight: 30
+    readonly property int footerHeight: 42
     readonly property int cardSpacing: 22
     readonly property int layoutSpacing: 12
 
     property var favoriteNames: []
+    property var favoriteEntries: []
     property bool favoritesOnly: false
     readonly property string favoritesPath: XdgPaths.stateDir + "/wallpaper_favorites.json"
 
     function isFavorite(name) {
         return root.favoriteNames.indexOf(name) !== -1;
+    }
+
+    function rebuildFavoriteEntries() {
+        const entries = [];
+        for (let i = 0; i < filteredModel.count; i++) {
+            const item = filteredModel.get(i);
+            if (item && root.isFavorite(item.name))
+                entries.push({ index: i, name: item.name });
+        }
+        root.favoriteEntries = entries;
     }
 
     function saveFavorites(list) {
@@ -60,6 +71,8 @@ Item {
         root.saveFavorites(next);
         if (root.favoritesOnly)
             root.filterWallpapers(searchField.text);
+        else
+            root.rebuildFavoriteEntries();
     }
 
     function toggleMatugenPolarity() {
@@ -180,6 +193,7 @@ Item {
         }
         wallView.currentIndex = targetIdx;
         wallView.contentX = root.centeredContentX(targetIdx);
+        root.rebuildFavoriteEntries();
         Qt.callLater(() => {
             if (wallView.currentIndex >= 0 && !scrollAnim.running)
                 wallView.contentX = root.centeredContentX(wallView.currentIndex);
@@ -238,6 +252,8 @@ Item {
                     root.favoriteNames = parsed;
                     if (root.favoritesOnly && wallModel.count > 0)
                         root.filterWallpapers(searchField.text);
+                    else
+                        root.rebuildFavoriteEntries();
                 }
             } catch (e) {
             }
@@ -482,10 +498,11 @@ Item {
             }
         }
 
-        // Footer Bar: Counter + Pagination Dots + Enter Hint
+        // Footer Bar: Counter + Shiero Platformer Track + Enter Hint
         RowLayout {
             id: footerBar
 
+            z: 10
             Layout.fillWidth: true
             Layout.preferredHeight: root.footerHeight
             spacing: 10
@@ -514,47 +531,26 @@ Item {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            ShieroPlatformTrack {
+                id: shieroTrack
 
-            // Windowed Pagination Dots
-            Row {
-                id: dotsRow
-
-                readonly property int totalCount: filteredModel.count
-                readonly property int windowCount: Math.min(totalCount, 9)
-                readonly property int curIdx: Math.max(0, wallView.currentIndex)
-                readonly property int windowStart: totalCount <= 9
-                    ? 0
-                    : Math.max(0, Math.min(totalCount - 9, curIdx - 4))
-
-                spacing: 6
-                visible: totalCount > 1
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.footerHeight
+                Layout.leftMargin: 6
+                Layout.rightMargin: 6
                 Layout.alignment: Qt.AlignVCenter
-
-                Repeater {
-                    model: dotsRow.windowCount
-
-                    delegate: Rectangle {
-                        required property int index
-                        readonly property int targetIdx: dotsRow.windowStart + index
-                        readonly property bool active: targetIdx === dotsRow.curIdx
-
-                        width: active ? 20 : 8
-                        height: 8
-                        radius: 4
-                        color: active ? Tokens.accent : (dotHover.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Behavior on width { NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: Constants.animFast } }
-
-                        HoverHandler { id: dotHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: root.selectIndex(parent.targetIdx) }
-                    }
-                }
+                totalCount: filteredModel.count
+                currentIndex: Math.max(0, wallView.currentIndex)
+                favoriteEntries: root.favoriteEntries
+                modelRef: filteredModel
+                visible: filteredModel.count > 1
+                onSeekRequested: (idx) => root.selectIndex(idx)
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+                visible: filteredModel.count <= 1
+            }
 
             // Enter keycap + "to apply" hint
             RowLayout {

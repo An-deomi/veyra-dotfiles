@@ -51,7 +51,7 @@ AppWindow {
             icon: "pixel-palette",
             items: [
                 { id: 0, label: "Appearance", icon: "pixel-palette", blurb: "Fonts & theme sync", keywords: "font typography app templates" },
-                { id: 17, label: "Theme Studio", icon: "pixel-sparkles", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export" },
+                { id: 17, label: "Theme Studio", icon: "pixel-sparkles", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export pixel shiero boss arena launcher npc" },
                 { id: 8, label: "Wallpaper", icon: "pixel-picture", blurb: "Crop, motion & shuffle", keywords: "background image transition shuffle" }
             ]
         },

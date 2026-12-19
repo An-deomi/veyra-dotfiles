@@ -1,7 +1,6 @@
 import QtQml
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -20,57 +19,45 @@ Item {
     readonly property var categories: ["All", "Favorites", "Recent", "Internet", "Games", "Development", "Multimedia", "Office", "Graphics", "System", "Utilities"]
     property var allApps: []
     property var filteredApps: []
+    property var categoryCounts: ({})
     property alias initialFocusItem: searchField
-    property int maxVisibleItems: 8
     readonly property bool isSearching: searchField.text.trim() !== ""
-    readonly property int currentResultsCount: root.filteredApps ? root.filteredApps.length : 0
-    readonly property int targetVisibleItems: {
-        if (!isSearching)
-            return maxVisibleItems;
-
-        if (currentResultsCount === 0)
-            return maxVisibleItems;
-
-        return Math.min(currentResultsCount, maxVisibleItems);
+    readonly property bool singleColumnMode: {
+        if (!root.filteredApps || root.filteredApps.length !== 1)
+            return false;
+        const firstId = String(root.filteredApps[0].id || "");
+        return firstId.startsWith("__") && !firstId.startsWith("__emoji__");
     }
-    property int visibleItems: targetVisibleItems
-    property int preferredContentWidth: 700
-    readonly property int searchBarHeight: Constants.size4Xl
-    readonly property int categoryBarHeight: 36
-    readonly property int itemHeight: 46
-    readonly property int listSpacing: Constants.sizeXs
+    readonly property int gridColumns: singleColumnMode ? 1 : 2
+    readonly property string activeSectionTitle: {
+        const raw = searchField.text.trim();
+        if (raw.startsWith("="))
+            return "CALCULATOR";
+        if (raw.startsWith(">"))
+            return "RUN COMMAND";
+        if (raw.startsWith(":"))
+            return "EMOJI PICKER";
+        if (raw === "cb" || raw.startsWith("cb "))
+            return "CLIPBOARD";
+        if (raw.startsWith("!"))
+            return "WEB SEARCH";
+        if (raw !== "")
+            return "SEARCH RESULTS";
+        return root.selectedCategory.toUpperCase();
+    }
+    property int preferredContentWidth: 840
+    readonly property int topRowHeight: SettingsService.launcherNpcEnabled ? 64 : 56
+    readonly property int bentoBodyHeight: 332
+    readonly property int bottomSearchHeight: SettingsService.barConvexMode ? 56 : 0
     readonly property int layoutSpacing: Constants.sizeSm
-    readonly property int maxListHeight: (maxVisibleItems * itemHeight) + Math.max(0, (maxVisibleItems - 1) * listSpacing)
-    readonly property int baseListHeight: (targetVisibleItems * itemHeight) + Math.max(0, (targetVisibleItems - 1) * listSpacing)
-    readonly property int expandedExtraHeight: {
-        if (typeof appsView !== "undefined" && appsView && appsView.expandedIndex >= 0 && root.filteredApps && appsView.expandedIndex < root.filteredApps.length) {
-            let app = root.filteredApps[appsView.expandedIndex];
-            if (app && app.actions && app.actions.length > 0) {
-                let n = app.actions.length;
-                return (n * 34) + Math.max(0, (n - 1) * 4) + Constants.sizeXs;
-            }
-        }
-        return 0;
-    }
-    readonly property int visibleListHeight: {
-        if (!isSearching)
-            return maxListHeight + Math.min(expandedExtraHeight, 200);
 
-        if (currentResultsCount === 0)
-            return maxListHeight;
-
-        let needed = baseListHeight + expandedExtraHeight;
-        let maxAllowed = maxListHeight + Math.min(expandedExtraHeight, 200);
-        return Math.min(needed, maxAllowed);
-    }
-
-    function appMatchesCategory(app) {
-        if (root.selectedCategory === "All")
+    function appMatchesCategoryName(app, categoryName) {
+        if (categoryName === "All")
             return true;
         const pinned = SettingsService.pinnedLauncherApps || [];
-        if (root.selectedCategory === "Favorites")
+        if (categoryName === "Favorites")
             return app.id && pinned.indexOf(app.id) !== -1;
-        if (root.selectedCategory === "Recent") {
+        if (categoryName === "Recent") {
             const recent = SettingsService.recentLauncherApps || [];
             return app.id && recent.indexOf(app.id) !== -1;
         }
@@ -86,10 +73,29 @@ Item {
             "System": ["System", "Settings", "Monitor", "FileManager", "TerminalEmulator", "FileSystem"],
             "Utilities": ["Utility", "Accessories", "TextEditor", "Archiving", "Compression", "Calculator", "Security"]
         };
-        const accepted = groups[root.selectedCategory] || [];
+        const accepted = groups[categoryName] || [];
         return accepted.some(function(category) {
             return appCategories.indexOf(category) !== -1;
         });
+    }
+
+    function appMatchesCategory(app) {
+        return root.appMatchesCategoryName(app, root.selectedCategory);
+    }
+
+    function updateCategoryCounts() {
+        let counts = {};
+        for (let c = 0; c < root.categories.length; c++)
+            counts[root.categories[c]] = 0;
+        for (let i = 0; i < root.allApps.length; i++) {
+            const app = root.allApps[i];
+            for (let c = 0; c < root.categories.length; c++) {
+                const cat = root.categories[c];
+                if (root.appMatchesCategoryName(app, cat))
+                    counts[cat] = (counts[cat] || 0) + 1;
+            }
+        }
+        root.categoryCounts = counts;
     }
 
     property var emojiList: []
@@ -361,7 +367,6 @@ Item {
 
         root.filteredApps = results;
         if (appsView) {
-            appsView.expandedIndex = -1;
             if (root.filteredApps.length > 0)
                 appsView.currentIndex = 0;
             else
@@ -370,46 +375,68 @@ Item {
     }
 
     function handleKeyPress(event, fromSearch) {
-        let currentDelegate = appsView.currentItem;
-        if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-            if (currentDelegate && currentDelegate.isExpanded && currentDelegate.currentActionIndex < currentDelegate.actionCount - 1) {
-                currentDelegate.currentActionIndex++;
-                event.accepted = true;
-            } else if (appsView.count > 0) {
-                appsView.expandedIndex = -1;
-                appsView.currentIndex = (appsView.currentIndex + 1) % appsView.count;
+        const count = appsView.count;
+        if (event.key === Qt.Key_Tab) {
+            if (count > 0) {
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+                appsView.currentIndex = (idx + 1) % count;
+                appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
                 event.accepted = true;
             }
-        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-            if (currentDelegate && currentDelegate.isExpanded && currentDelegate.currentActionIndex >= 0) {
-                currentDelegate.currentActionIndex--;
-                event.accepted = true;
-            } else if (appsView.count > 0) {
-                appsView.expandedIndex = -1;
-                appsView.currentIndex = (appsView.currentIndex - 1 + appsView.count) % appsView.count;
+        } else if (event.key === Qt.Key_Backtab) {
+            if (count > 0) {
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+                appsView.currentIndex = (idx - 1 + count) % count;
+                appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
                 event.accepted = true;
             }
-        } else if (event.key === Qt.Key_Right) {
-            if (currentDelegate && currentDelegate.hasActions && !currentDelegate.isExpanded) {
-                appsView.expandedIndex = appsView.currentIndex;
-                currentDelegate.currentActionIndex = 0;
+        } else if (event.key === Qt.Key_Down) {
+            if (count > 0) {
+                const cols = root.gridColumns;
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : -cols;
+                if (idx < 0)
+                    appsView.currentIndex = 0;
+                else if (idx + cols < count)
+                    appsView.currentIndex = idx + cols;
+                else if (idx + 1 < count)
+                    appsView.currentIndex = idx + 1;
+                else
+                    appsView.currentIndex = 0;
+                appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
                 event.accepted = true;
             }
-        } else if (event.key === Qt.Key_Left) {
-            if (currentDelegate && currentDelegate.isExpanded) {
-                appsView.expandedIndex = -1;
+        } else if (event.key === Qt.Key_Up) {
+            if (count > 0) {
+                const cols = root.gridColumns;
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+                if (idx - cols >= 0)
+                    appsView.currentIndex = idx - cols;
+                else if (idx > 0)
+                    appsView.currentIndex = idx - 1;
+                else
+                    appsView.currentIndex = count - 1;
+                appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                event.accepted = true;
+            }
+        } else if (event.key === Qt.Key_Right && (!root.isSearching || !fromSearch)) {
+            if (count > 0) {
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+                appsView.currentIndex = (idx + 1) % count;
+                appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                event.accepted = true;
+            }
+        } else if (event.key === Qt.Key_Left && (!root.isSearching || !fromSearch)) {
+            if (count > 0) {
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+                appsView.currentIndex = (idx - 1 + count) % count;
+                appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            let idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+            const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
             if (root.filteredApps.length > idx) {
-                if (currentDelegate && currentDelegate.isExpanded && currentDelegate.currentActionIndex >= 0) {
-                    let action = root.filteredApps[idx].actions[currentDelegate.currentActionIndex];
-                    launchApp(action.exec, false, root.filteredApps[idx].id);
-                } else {
-                    let app = root.filteredApps[idx];
-                    launchApp(app.exec, app.terminal, app.id);
-                }
+                const app = root.filteredApps[idx];
+                launchApp(app.exec, app.terminal, app.id);
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Escape) {
@@ -432,7 +459,7 @@ Item {
             return;
         }
         if (!exec)
-            return ;
+            return;
         if (appId && !appId.startsWith("__"))
             SettingsService.recordLauncherLaunch(appId);
         let command = [];
@@ -464,12 +491,12 @@ Item {
     }
 
     function resetLauncher() {
-        if (appsView)
-            appsView.expandedIndex = -1;
-
         searchField.text = "";
+        if (npcHeaderLoader.item && typeof npcHeaderLoader.item.resetIdle === "function")
+            npcHeaderLoader.item.resetIdle();
         if (AppState.launcherApps && AppState.launcherApps.length > 0) {
             root.allApps = AppState.launcherApps;
+            root.updateCategoryCounts();
             filterApps("");
         }
         if (!loadAppsProc.running)
@@ -478,7 +505,9 @@ Item {
     }
 
     implicitWidth: preferredContentWidth
-    implicitHeight: searchBarHeight + categoryBarHeight + (layoutSpacing * 2) + visibleListHeight
+    implicitHeight: SettingsService.barConvexMode
+        ? ((SettingsService.launcherNpcEnabled ? topRowHeight + layoutSpacing : 0) + bentoBodyHeight + layoutSpacing + bottomSearchHeight)
+        : (topRowHeight + layoutSpacing + bentoBodyHeight)
     width: parent && parent.width > 0 ? parent.width : implicitWidth
     height: parent && parent.height > 0 ? parent.height : implicitHeight
     Component.onCompleted: {
@@ -488,8 +517,16 @@ Item {
     Connections {
         target: SettingsService
         function onPinnedLauncherAppsChanged() {
-            if (root.allApps.length > 0)
+            if (root.allApps.length > 0) {
+                root.updateCategoryCounts();
                 root.filterApps(searchField.text);
+            }
+        }
+        function onRecentLauncherAppsChanged() {
+            if (root.allApps.length > 0) {
+                root.updateCategoryCounts();
+                root.filterApps(searchField.text);
+            }
         }
     }
 
@@ -511,7 +548,6 @@ Item {
         stdout: StdioCollector {
             id: emojiOutput
         }
-
     }
 
     Process {
@@ -524,6 +560,7 @@ Item {
                     let parsed = JSON.parse(appFetcherOutput.text);
                     AppState.launcherApps = parsed;
                     root.allApps = parsed;
+                    root.updateCategoryCounts();
                     filterApps(searchField.text);
                 } catch (e) {
                     console.error("Error parsing apps JSON: " + e);
@@ -534,314 +571,364 @@ Item {
         stdout: StdioCollector {
             id: appFetcherOutput
         }
-
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: root.layoutSpacing
 
-        Item {
-            id: topSearchContainer
-
+        // Top Bento Row: Search Card + Clerk NPC Card
+        RowLayout {
+            visible: !SettingsService.barConvexMode || SettingsService.launcherNpcEnabled
             Layout.fillWidth: true
-            Layout.preferredHeight: SettingsService.barConvexMode ? 0 : Constants.size4Xl
-            visible: !SettingsService.barConvexMode
-        }
+            Layout.preferredHeight: root.topRowHeight
+            spacing: root.layoutSpacing
 
-        Item {
-            id: categoryContainer
+            Card {
+                visible: !SettingsService.barConvexMode
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                backgroundColor: Tokens.surface1
+                cardRadius: Tokens.radiusMd
+                contentPadding: SettingsService.launcherNpcEnabled ? 10 : 6
+                shadowOffset: Tokens.cardShadowOffset
 
-            Layout.fillWidth: true
-            Layout.preferredHeight: root.categoryBarHeight
-
-            Flickable {
-                id: categoryFlickable
-
-                anchors.fill: parent
-                clip: true
-                contentWidth: categoryRow.implicitWidth
-                contentHeight: height
-                interactive: contentWidth > width
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: categoryFadeMask
+                Item {
+                    id: topSearchContainer
+                    anchors.fill: parent
                 }
+            }
 
-                Behavior on contentX {
-                    NumberAnimation {
-                        duration: Constants.animFast
-                        easing.type: Easing.OutCubic
+            Item {
+                id: npcHeaderHost
+
+                visible: SettingsService.launcherNpcEnabled
+                Layout.preferredWidth: SettingsService.barConvexMode ? -1 : 288
+                Layout.fillWidth: SettingsService.barConvexMode
+                Layout.fillHeight: true
+
+                LazyLoader {
+                    id: npcHeaderLoader
+
+                    active: SettingsService.launcherNpcEnabled
+
+                    component: Component {
+                        LauncherNpcHeader {
+                            parent: npcHeaderHost
+                            anchors.fill: parent
+                            rawQuery: searchField.text
+                            launcherOpen: root.visible && (!root.widget || root.widget.isOpen === undefined || root.widget.isOpen)
+                        }
                     }
                 }
+            }
+        }
 
-                Row {
-                    id: categoryRow
+        // Main Bento Body: Left Categories Sidebar Card + Right 2-Column App Grid Card
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.bentoBodyHeight
+            spacing: root.layoutSpacing
 
-                    height: parent.height
-                    width: implicitWidth
-                    spacing: Constants.sizeXs
+            Card {
+                Layout.preferredWidth: 168
+                Layout.fillHeight: true
+                backgroundColor: Tokens.surface1
+                cardRadius: Tokens.radiusMd
+                contentPadding: 10
+                shadowOffset: Tokens.cardShadowOffset
 
-                    Repeater {
-                        model: root.categories
-                        delegate: Item {
-                            id: catChip
-                            readonly property bool isActive: root.selectedCategory === modelData
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 6
 
-                            width: categoryLabel.implicitWidth + Constants.sizeLg * 2
-                            height: 36
-                            y: (categoryRow.height - height) / 2
+                    ThemedText {
+                        Layout.fillWidth: true
+                        text: "CATEGORIES"
+                        customSize: 9
+                        font.family: Tokens.displayFontFamily
+                        font.bold: true
+                        font.letterSpacing: 1
+                        color: Tokens.textMuted
+                    }
 
-                            Rectangle {
-                                x: 0
-                                y: Tokens.buttonShadowOffset
-                                width: parent.width
-                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
-                                radius: Tokens.radiusMd
-                                color: Tokens.hardShadowColor
-                            }
+                    Flickable {
+                        id: categoryFlickable
 
-                            Rectangle {
-                                x: 0
-                                y: catMouse.pressed ? Tokens.pressShiftY : 0
-                                width: parent.width
-                                height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
-                                radius: Tokens.radiusMd
-                                color: catChip.isActive
-                                    ? Tokens.accent
-                                    : (catMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface1)
-                                border.width: Tokens.outlineWidth
-                                border.color: catChip.isActive
-                                    ? Tokens.outlineContrast
-                                    : (catMouse.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        contentHeight: categoryColumn.implicitHeight
+                        interactive: contentHeight > height
+                        boundsBehavior: Flickable.StopAtBounds
 
-                                Behavior on y { NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic } }
-                                Behavior on color { ColorAnimation { duration: Constants.animFast } }
-                                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+                        Column {
+                            id: categoryColumn
 
-                                Text {
-                                    id: categoryLabel
-                                    anchors.centerIn: parent
-                                    text: modelData
-                                    color: catChip.isActive ? Tokens.surface0 : (catMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
-                                    font.family: Tokens.fontFamily
-                                    font.pixelSize: Math.round((Constants.sizeXs + 1) * SettingsService.fontScale)
-                                    font.weight: catChip.isActive ? Font.Bold : Font.DemiBold
+                            width: categoryFlickable.width
+                            spacing: 2
 
-                                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                            Repeater {
+                                model: root.categories
+
+                                delegate: Item {
+                                    id: catRow
+
+                                    readonly property bool isActive: root.selectedCategory === modelData
+                                    readonly property int catCount: root.categoryCounts[modelData] || 0
+                                    readonly property bool isCore: modelData === "All" || modelData === "Favorites" || modelData === "Recent"
+
+                                    width: categoryColumn.width
+                                    height: 24
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: Tokens.radiusSm
+                                        color: catRow.isActive
+                                            ? Tokens.accent
+                                            : (catMouse.containsMouse ? Tokens.surfaceAccentWarm : "transparent")
+                                        border.width: catMouse.containsMouse && !catRow.isActive ? 1 : 0
+                                        border.color: Tokens.outlineActive
+
+                                        Behavior on color {
+                                            ColorAnimation { duration: Constants.animFast }
+                                        }
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 8
+                                            anchors.rightMargin: 8
+                                            spacing: 6
+
+                                            ThemedText {
+                                                Layout.fillWidth: true
+                                                text: modelData
+                                                customSize: Constants.sizeXs + 2
+                                                font.weight: catRow.isActive ? Font.Bold : Font.Medium
+                                                color: catRow.isActive
+                                                    ? Tokens.surface0
+                                                    : (catMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
+                                                opacity: (!catRow.isActive && !catRow.isCore && catRow.catCount === 0) ? 0.55 : 1.0
+                                                elide: Text.ElideRight
+                                            }
+
+                                            ThemedText {
+                                                text: String(catRow.catCount)
+                                                customSize: 9
+                                                font.family: Tokens.displayFontFamily
+                                                font.bold: catRow.isActive
+                                                color: catRow.isActive ? Tokens.surface0 : Tokens.textMuted
+                                                opacity: (!catRow.isActive && !catRow.isCore && catRow.catCount === 0) ? 0.55 : 0.9
+                                            }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: catMouse
+
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.selectedCategory = modelData;
+                                            root.filterApps(searchField.text);
+                                            searchField.forceActiveFocus();
+                                        }
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
+            }
 
-                            MouseArea {
-                                id: catMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    root.selectedCategory = modelData;
+            Card {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                backgroundColor: Tokens.surface1
+                cardRadius: Tokens.radiusMd
+                contentPadding: 10
+                shadowOffset: Tokens.cardShadowOffset
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 24
+                        spacing: 6
+
+                        ThemedText {
+                            text: root.activeSectionTitle
+                            customSize: 10
+                            font.family: Tokens.displayFontFamily
+                            font.bold: true
+                            font.letterSpacing: 0.9
+                            color: Tokens.textMuted
+                        }
+
+                        Rectangle {
+                            implicitWidth: countBadgeText.implicitWidth + 12
+                            implicitHeight: 18
+                            radius: Tokens.radiusXs
+                            color: Tokens.surface0
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
+
+                            ThemedText {
+                                id: countBadgeText
+
+                                anchors.centerIn: parent
+                                text: String(root.filteredApps.length)
+                                customSize: 9
+                                font.family: Tokens.displayFontFamily
+                                font.bold: true
+                                color: Tokens.textPrimary
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        Repeater {
+                            model: [
+                                { label: "=math", prefix: "=" },
+                                { label: ">cmd", prefix: ">" },
+                                { label: ":emoji", prefix: ":" },
+                                { label: "cb", prefix: "cb " }
+                            ]
+
+                            delegate: Item {
+                                id: quickPill
+
+                                readonly property bool isActive: {
+                                    const trimmed = searchField.text.trim();
+                                    if (modelData.prefix === "cb ")
+                                        return trimmed === "cb" || trimmed.startsWith("cb ");
+                                    return trimmed.startsWith(modelData.prefix);
+                                }
+
+                                implicitWidth: quickPillLabel.implicitWidth + 12
+                                implicitHeight: 20
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Tokens.radiusXs
+                                    color: quickPill.isActive
+                                        ? Tokens.surfaceAccentWarm
+                                        : (quickPillMouse.containsMouse ? Tokens.surface2 : Tokens.surface0)
+                                    border.width: 1
+                                    border.color: (quickPill.isActive || quickPillMouse.containsMouse)
+                                        ? Tokens.outlineActive
+                                        : Tokens.outlineSubtle
+
+                                    ThemedText {
+                                        id: quickPillLabel
+
+                                        anchors.centerIn: parent
+                                        text: modelData.label
+                                        customSize: 9
+                                        font.family: Tokens.displayFontFamily
+                                        font.bold: quickPill.isActive
+                                        color: quickPill.isActive
+                                            ? Theme.accent
+                                            : (quickPillMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: quickPillMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        searchField.text = modelData.prefix;
+                                        searchField.textField.forceActiveFocus();
+                                        searchField.textField.cursorPosition = searchField.text.length;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+
+                        GhostEmptyState {
+                            anchors.centerIn: parent
+                            visible: opacity > 0.001
+                            opacity: (root.filteredApps.length === 0 && (root.isSearching || root.selectedCategory !== "All")) ? 1 : 0
+                            text: root.isSearching ? "No applications found" : (root.selectedCategory === "Favorites" ? "No pinned apps yet" : (root.selectedCategory === "Recent" ? "No recently launched apps yet" : "No apps in this category"))
+                            isAnimating: visible
+
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: Constants.animFast
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
+
+                        GridView {
+                            id: appsView
+
+                            anchors.fill: parent
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: root.filteredApps
+                            cellWidth: root.singleColumnMode ? width : Math.max(120, Math.floor(width / 2))
+                            cellHeight: root.singleColumnMode ? 64 : 55
+                            currentIndex: -1
+                            visible: root.filteredApps.length > 0
+                            Keys.onPressed: function(event) {
+                                root.handleKeyPress(event, false);
+                            }
+
+                            delegate: LauncherItemDelegate {
+                                modelData: model.modelData
+                                isCurrent: appsView.currentIndex === index
+                                isPinned: Boolean(modelData && modelData.id && (SettingsService.pinnedLauncherApps || []).indexOf(modelData.id) !== -1)
+                                onSelected: {
+                                    appsView.currentIndex = index;
+                                }
+                                onLaunchRequested: function(execCmd, terminalFlag, appId) {
+                                    root.launchApp(execCmd, terminalFlag, appId);
+                                }
+                                onPinToggleRequested: function(appId) {
+                                    SettingsService.toggleLauncherPin(appId);
+                                    root.updateCategoryCounts();
                                     root.filterApps(searchField.text);
                                 }
                             }
+
+                            ScrollBar.vertical: ScrollBar {
+                                policy: ScrollBar.AlwaysOff
+                                active: true
+                            }
                         }
                     }
-                }
-            }
-
-            Rectangle {
-                id: categoryFadeMask
-
-                anchors.fill: parent
-                visible: false
-                layer.enabled: true
-
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-
-                    GradientStop {
-                        position: 0.0
-                        color: categoryFlickable.contentX > 2 ? "#00ffffff" : "#ffffffff"
-                    }
-
-                    GradientStop {
-                        position: 0.06
-                        color: "#ffffffff"
-                    }
-
-                    GradientStop {
-                        position: 0.94
-                        color: "#ffffffff"
-                    }
-
-                    GradientStop {
-                        position: 1.0
-                        color: (categoryFlickable.contentX + categoryFlickable.width < categoryFlickable.contentWidth - 2) ? "#00ffffff" : "#ffffffff"
-                    }
-                }
-            }
-
-            WheelHandler {
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: (event) => {
-                    let maxScroll = Math.max(0, categoryFlickable.contentWidth - categoryFlickable.width);
-                    if (maxScroll <= 0)
-                        return;
-                    let delta = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? -event.angleDelta.x : -event.angleDelta.y;
-                    categoryFlickable.contentX = Math.max(0, Math.min(maxScroll, categoryFlickable.contentX + delta * 0.6));
-                    event.accepted = true;
                 }
             }
         }
 
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredHeight: root.visibleListHeight
-            clip: true
-
-            GhostEmptyState {
-                anchors.centerIn: parent
-                visible: opacity > 0.001
-                opacity: (root.filteredApps.length === 0 && (root.isSearching || root.selectedCategory !== "All")) ? 1 : 0
-                text: root.isSearching ? "No applications found" : (root.selectedCategory === "Favorites" ? "No pinned apps yet" : (root.selectedCategory === "Recent" ? "No recently launched apps yet" : "No apps in this category"))
-                isAnimating: visible
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Constants.animFast
-                        easing.type: Easing.OutCubic
-                    }
-
-                }
-
-            }
-
-            ListView {
-                id: appsView
-
-                property int expandedIndex: -1
-
-                onExpandedIndexChanged: {
-                    if (expandedIndex >= 0)
-                        Qt.callLater(function() {
-                        appsView.positionViewAtIndex(expandedIndex, ListView.Contain);
-                    });
-
-                }
-                anchors.fill: parent
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                model: root.filteredApps
-                spacing: root.listSpacing
-                currentIndex: -1
-                highlightResizeDuration: 0
-                highlightMoveDuration: Constants.animFast
-                highlightFollowsCurrentItem: true
-                visible: root.filteredApps.length > 0
-                Keys.onPressed: function(event) {
-                    root.handleKeyPress(event, false);
-                }
-
-                highlight: Item {
-                    width: appsView.width
-                    height: 46
-                    z: 1
-
-                    Rectangle {
-                        x: 0
-                        y: Tokens.buttonShadowOffset
-                        width: parent.width
-                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
-                        radius: Tokens.radiusMd
-                        color: Tokens.hardShadowColor
-                    }
-
-                    Rectangle {
-                        x: 0
-                        y: 0
-                        width: parent.width
-                        height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
-                        radius: Tokens.radiusMd
-                        color: Tokens.surfaceAccentWarm
-                        border.width: Tokens.outlineWidth
-                        border.color: Tokens.outlineActive
-
-                        Rectangle {
-                            width: 4
-                            height: 22
-                            radius: 2
-                            anchors.left: parent.left
-                            anchors.leftMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: Tokens.accent
-                        }
-                    }
-
-                }
-
-                add: Transition {
-                    NumberAnimation {
-                        properties: "opacity"
-                        from: 0
-                        to: 1
-                        duration: root.isSearching ? 0 : Constants.animFast
-                        easing.type: Easing.OutQuint
-                    }
-
-                }
-
-                populate: Transition {
-                    NumberAnimation {
-                        properties: "opacity"
-                        from: 0
-                        to: 1
-                        duration: root.isSearching ? 0 : Constants.animFast
-                        easing.type: Easing.OutQuint
-                    }
-
-                }
-
-                delegate: LauncherItemDelegate {
-                    modelData: model.modelData
-                    isCurrent: appsView.currentIndex === index
-                    isExpanded: appsView.expandedIndex === index
-                    isPinned: (SettingsService.pinnedLauncherApps || []).indexOf(modelData.id) !== -1
-                    onToggleExpanded: {
-                        if (appsView.expandedIndex === index) {
-                            appsView.expandedIndex = -1;
-                        } else {
-                            appsView.expandedIndex = index;
-                            appsView.currentIndex = index;
-                        }
-                    }
-                    onLaunchRequested: function(execCmd, terminalFlag, appId) {
-                        root.launchApp(execCmd, terminalFlag, appId);
-                    }
-                    onPinToggleRequested: function(appId) {
-                        SettingsService.toggleLauncherPin(appId);
-                        root.filterApps(searchField.text);
-                    }
-                }
-
-                ScrollBar.vertical: ScrollBar {
-                    policy: ScrollBar.AlwaysOff
-                    active: true
-                }
-
-            }
-
-        }
-
-        Item {
-            id: bottomSearchContainer
-
-            Layout.fillWidth: true
-            Layout.preferredHeight: SettingsService.barConvexMode ? 40 : 0
+        // Bottom Search Bento Card (Convex bar mode)
+        Card {
             visible: SettingsService.barConvexMode
-        }
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.bottomSearchHeight
+            backgroundColor: Tokens.surface1
+            cardRadius: Tokens.radiusMd
+            contentPadding: 6
+            shadowOffset: Tokens.cardShadowOffset
 
+            Item {
+                id: bottomSearchContainer
+                anchors.fill: parent
+            }
+        }
     }
 
     ThemedSearchBar {
@@ -852,7 +939,7 @@ Item {
         preferredHeight: Constants.size4Xl
         searchIcon: "pixel-search"
         crispIcon: true
-        backgroundColor: Tokens.surface1
+        backgroundColor: Tokens.surface0
         backgroundRadius: Tokens.radiusMd
         placeholderText: "Search apps, =math, :emoji, !g, !yt, cb, >cmd..."
         onSearchRequested: (text) => {
@@ -867,5 +954,4 @@ Item {
     Process {
         id: appLauncher
     }
-
 }

@@ -1,20 +1,124 @@
-if test -f /usr/share/cachyos-fish-config/cachyos-config.fish
-    source /usr/share/cachyos-fish-config/cachyos-config.fish
-end
-
-# Persistent aliases belong in ~/.config/fish/functions; config.fish runs at
-# every shell start, so define clear directly instead of `alias -s`, which
-# rewrote clear.fish on every login and printed "funcsave: wrote ...".
-function clear
-    if type -q pyroclear
-        pyroclear $argv
-    else
-        command clear $argv
-    end
-end
-
+# PATH setup (deduplicated once here; no need to re-source cachyos-config.fish)
 fish_add_path "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.spicetify"
 
-if type -q starship
-    starship init fish | source
+# Format man pages with bat
+set -gx MANROFFOPT "-c"
+set -gx MANPAGER "sh -c 'col -bx | bat -l man -p'"
+
+if status is-interactive
+    # Run fastfetch as greeting
+    function fish_greeting
+        if type -q fastfetch
+            fastfetch
+        end
+    end
+
+    # Use pyroclear when available
+    function clear
+        if type -q pyroclear
+            pyroclear $argv
+        else
+            command clear $argv
+        end
+    end
+
+    # Bang-bang (!! and !$) history helpers
+    function __history_previous_command
+        switch (commandline -t)
+            case "!"
+                commandline -t $history[1]
+                commandline -f repaint
+            case "*"
+                commandline -i !
+        end
+    end
+
+    function __history_previous_command_arguments
+        switch (commandline -t)
+            case "!"
+                commandline -t ""
+                commandline -f history-token-search-backward
+            case "*"
+                commandline -i '$'
+        end
+    end
+
+    if test "$fish_key_bindings" = fish_vi_key_bindings
+        bind -Minsert ! __history_previous_command
+        bind -Minsert '$' __history_previous_command_arguments
+    else
+        bind ! __history_previous_command
+        bind '$' __history_previous_command_arguments
+    end
+
+    function history
+        builtin history --show-time='%F %T ' $argv
+    end
+
+    function backup --argument filename
+        cp $filename $filename.bak
+    end
+
+    function copy
+        set count (count $argv | tr -d \n)
+        if test "$count" = 2; and test -d "$argv[1]"
+            set from (echo $argv[1] | trim-right /)
+            set to (echo $argv[2])
+            command cp -r $from $to
+        else
+            command cp $argv
+        end
+    end
+
+    # Listing & navigation aliases
+    alias ls='eza -al --color=always --group-directories-first --icons=always'
+    alias la='eza -a --color=always --group-directories-first --icons=always'
+    alias ll='eza -l --color=always --group-directories-first --icons=always'
+    alias lt='eza -aT --color=always --group-directories-first --icons=always'
+    alias l.="eza -a | grep -e '^\.'"
+    alias ..='cd ..'
+    alias ...='cd ../..'
+    alias ....='cd ../../..'
+    alias .....='cd ../../../..'
+    alias ......='cd ../../../../..'
+
+    # Common utilities
+    alias grep='grep --color=auto'
+    alias fgrep='fgrep --color=auto'
+    alias egrep='egrep --color=auto'
+    alias tarnow='tar -acf '
+    alias untar='tar -zxvf '
+    alias wget='wget -c '
+    alias psmem='ps auxf | sort -nr -k 4'
+    alias psmem10='ps auxf | sort -nr -k 4 | head -10'
+    alias fixpacman='sudo rm /var/lib/pacman/db.lck'
+    alias update='sudo cachyos-rate-mirrors && sudo pacman -Syu'
+    alias mirror='sudo cachyos-rate-mirrors'
+    alias cleanup='sudo pacman -Rns (pacman -Qtdq)'
+    alias jctl='journalctl -p 3 -xb'
+    alias big="expac -H M '%m\t%n' | sort -h | nl"
+    alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
+
+    # Cache shell init scripts in ~/.cache/fish to avoid spawning binaries on every start
+    set -l fish_cache_dir "$HOME/.cache/fish"
+
+    if type -q starship
+        set -l starship_bin (command -s starship)
+        set -l starship_cache "$fish_cache_dir/starship-init.fish"
+        if test ! -f "$starship_cache"; or test "$starship_bin" -nt "$starship_cache"
+            mkdir -p "$fish_cache_dir"
+            starship init fish --print-full-init >"$starship_cache"
+        end
+        source "$starship_cache"
+    end
+
+    if type -q zoxide
+        set -l zoxide_bin (command -s zoxide)
+        set -l zoxide_cache "$fish_cache_dir/zoxide-init.fish"
+        if test ! -f "$zoxide_cache"; or test "$zoxide_bin" -nt "$zoxide_cache"
+            mkdir -p "$fish_cache_dir"
+            zoxide init fish >"$zoxide_cache"
+        end
+        source "$zoxide_cache"
+    end
 end

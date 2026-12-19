@@ -75,6 +75,14 @@ Singleton {
         root.showEvent("brightness", "Brightness", brightness + "%", "sun", brightness, 1500);
     }
 
+    function notifyBrightness(percent) {
+        const next = Math.max(0, Math.min(100, Math.round(Number(percent))));
+        if (!Number.isFinite(next))
+            return;
+        root.lastBrightness = next;
+        root.showCurrentBrightness(next);
+    }
+
     function showCurrentMedia() {
         const player = MprisService.activePlayer;
         if (!player || !MprisService.isPlaying)
@@ -227,15 +235,8 @@ Singleton {
         }
     }
 
-    // sysfs attributes do not reliably deliver inotify/fsnotify events to
-    // QFileSystemWatcher, so the backlight file is polled instead: one tiny
-    // read per second, no subprocess, works on every kernel.
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.backlightPath !== ""
-        onTriggered: if (root.backlightWatcher) root.backlightWatcher.reload()
-    }
+    // Backlight OSD is pushed via IPC (`qs ipc call osd brightness <pct>`) from
+    // brightness.sh; backlightWatcher also observes fsnotify events when available.
 
     onBacklightPathChanged: {
         if (root.backlightWatcher) {

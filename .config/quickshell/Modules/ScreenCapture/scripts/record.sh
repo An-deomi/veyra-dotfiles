@@ -85,6 +85,7 @@ write_record_state() {
   printf '%s %s\n' "$RECORDER_PID" "$state" >"$tmp" || return 1
   chmod 600 "$tmp" 2>/dev/null || true
   mv -f -- "$tmp" "$STATE_FILE"
+  command -v qs >/dev/null 2>&1 && qs ipc call recorder sync >/dev/null 2>&1 &
 }
 cleanup_audio_mix() {
   local idx state_pid
@@ -92,6 +93,7 @@ cleanup_audio_mix() {
     read -r state_pid _ <"$STATE_FILE" || state_pid=""
     if [[ "$state_pid" == "$RECORDER_PID" ]]; then
       rm -f -- "$STATE_FILE"
+      command -v qs >/dev/null 2>&1 && qs ipc call recorder sync >/dev/null 2>&1 &
     fi
   fi
   rm -f -- "${STATE_FILE}.tmp.$$" 2>/dev/null || true

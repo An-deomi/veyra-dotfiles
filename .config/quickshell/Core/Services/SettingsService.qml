@@ -98,6 +98,7 @@ Item {
     property alias barSlotR2: barConfig.barSlotR2
     property alias barSlotR3: barConfig.barSlotR3
     readonly property alias barWidgetHeight: barConfig.barWidgetHeight
+    property alias pixelShieroEnabled: barConfig.pixelShieroEnabled
 
     // Theme & Appearance domain
     property alias fontFamily: themeConfig.fontFamily
@@ -124,6 +125,7 @@ Item {
     property alias dynamicThemeBtopEnabled: themeConfig.dynamicThemeBtopEnabled
     property alias dynamicThemeLazygitEnabled: themeConfig.dynamicThemeLazygitEnabled
     property alias dynamicThemeSvgAssetsEnabled: themeConfig.dynamicThemeSvgAssetsEnabled
+    property alias pixelModeEnabled: themeConfig.pixelModeEnabled
 
     // Hyprland & Compositor domain
     property alias shadowGlowEnabled: hyprConfig.shadowGlowEnabled
@@ -201,6 +203,9 @@ Item {
     property alias screenRecordAudioSource: systemConfig.screenRecordAudioSource
     property alias screenRecordResolution: systemConfig.screenRecordResolution
     property alias screenCaptureIncludeCursor: systemConfig.screenCaptureIncludeCursor
+    property alias bossArenaBannerEnabled: systemConfig.bossArenaBannerEnabled
+    property alias bossArenaBannerDuration: systemConfig.bossArenaBannerDuration
+    property alias launcherNpcEnabled: systemConfig.launcherNpcEnabled
 
     function saveSettings() {
         storage.saveSettings();

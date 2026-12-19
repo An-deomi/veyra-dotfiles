@@ -135,6 +135,7 @@ Card {
                     ThemedText {
                         text: root.title
                         customSize: Constants.sizeMd
+                        font.family: Tokens.displayFontFamily
                         font.weight: Font.Bold
                         color: Tokens.textPrimary
                         elide: Text.ElideRight
@@ -168,6 +169,7 @@ Card {
                         width: Math.min(implicitWidth, parent.width - Constants.sizeSm * 2)
                         text: root.summary
                         customSize: Constants.sizeXs + 1
+                        font.family: Tokens.displayFontFamily
                         color: Tokens.textMuted
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
@@ -202,6 +204,7 @@ Card {
                         anchors.centerIn: parent
                         text: root.badge
                         customSize: Constants.sizeXs + 1
+                        font.family: Tokens.displayFontFamily
                         color: Tokens.accent
                         font.weight: Font.Bold
                         font.features: ({ "tnum": 1 })

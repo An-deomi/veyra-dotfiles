@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
@@ -145,7 +146,7 @@ Item {
         height: 8
         radius: 4
         color: Tokens.surface1
-        visible: root.hasPercent
+        visible: root.hasPercent && !Tokens.pixelMode
 
         Rectangle {
             id: fill
@@ -170,6 +171,37 @@ Item {
             color: "transparent"
             border.width: Tokens.outlineWidth
             border.color: Tokens.outlineSubtle
+        }
+    }
+
+    Item {
+        id: pixelBarHost
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        anchors.bottomMargin: 2
+        height: 12
+        visible: root.hasPercent && Tokens.pixelMode
+
+        LazyLoader {
+            id: pixelToastBarLoader
+
+            active: root.hasPercent && Tokens.pixelMode
+
+            component: Component {
+                PixelSegmentedBar {
+                    parent: pixelBarHost
+                    anchors.fill: parent
+                    from: 0
+                    to: 100
+                    value: IslandEventService.eventPercent
+                    accentColor: root.highlight
+                    segments: 14
+                }
+            }
         }
     }
 }

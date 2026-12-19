@@ -64,7 +64,7 @@ ColumnLayout {
     Process {
         id: sysmon
         command: ["python3", Quickshell.shellDir + "/Scripts/system/island_stats.py"]
-        running: true
+        running: root.visible
 
         stdout: SplitParser {
             onRead: (data) => {
@@ -93,6 +93,7 @@ ColumnLayout {
             ThemedText {
                 text: "Performance"
                 customSize: Constants.sizeLg
+                font.family: Tokens.displayFontFamily
                 font.bold: true
                 color: Tokens.textPrimary
             }
@@ -119,7 +120,7 @@ ColumnLayout {
                     anchors.verticalCenter: parent.verticalCenter
                     color: Tokens.accent
                 }
-                ThemedText { text: "LIVE"; customSize: 8; font.bold: true; color: Tokens.accent }
+                ThemedText { text: "LIVE"; customSize: 8; font.family: Tokens.displayFontFamily; font.bold: true; color: Tokens.accent }
             }
         }
     }

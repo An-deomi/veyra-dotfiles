@@ -3,6 +3,7 @@ import Quickshell
 import qs.Core
 import qs.Core.Services
 import qs.Modules.Bar
+import qs.Modules.Pixel
 
 Item {
     id: islandBar
@@ -42,7 +43,14 @@ Item {
     readonly property real leftWidth: 0
     readonly property real rightWidth: 0
     readonly property real centerX: leftPill ? leftPill.x : 0
-    readonly property real centerWidth: (leftPill && rightPill) ? Math.max(0, (rightPill.x + rightPill.width) - leftPill.x) : width
+    readonly property real centerWidth: {
+        if (!leftPill || !rightPill)
+            return width;
+        const shieroRight = (shieroPillLoader.active && shieroPillLoader.item && shieroPillLoader.item.visible)
+            ? (shieroPillLoader.item.x + shieroPillLoader.item.width)
+            : (rightPill.x + rightPill.width);
+        return Math.max(0, shieroRight - leftPill.x);
+    }
     readonly property bool isExpanded: false
     readonly property string activeBarStyle: "island"
     // Geometry exposed for popupSurface mask
@@ -82,8 +90,19 @@ Item {
 
         return centerPill.height;
     }
-    readonly property real currentHeight: Math.max(leftPill.height + (leftPill.isTranslated ? 4 : 0), Math.max(centerPill.height + (centerPill.isTranslated ? 4 : 0), rightPill.height + (rightPill.isTranslated ? 4 : 0)))
-    readonly property real totalIdleWidth: (leftPill && rightPill) ? Math.max(0, (rightPill.x + rightPill.width) - leftPill.x) : 260
+    readonly property real currentHeight: Math.max(
+        leftPill.height + (leftPill.isTranslated ? 4 : 0),
+        centerPill.height + (centerPill.isTranslated ? 4 : 0),
+        rightPill.height + (rightPill.isTranslated ? 4 : 0),
+        (shieroPillLoader.active && shieroPillLoader.item && shieroPillLoader.item.visible)
+            ? (shieroPillLoader.item.height + (shieroPillLoader.item.isTranslated ? 4 : 0))
+            : 0
+    )
+    readonly property real totalIdleWidth: (leftPill && rightPill)
+        ? Math.max(0, ((shieroPillLoader.active && shieroPillLoader.item && shieroPillLoader.item.visible)
+            ? (shieroPillLoader.item.x + shieroPillLoader.item.width)
+            : (rightPill.x + rightPill.width)) - leftPill.x)
+        : 260
 
     function getTargetPill(panel) {
         // Left capsule: system monitor. Center capsule: clock, quicknote,
@@ -341,6 +360,68 @@ Item {
             islandComponents: islandComponents
             islandContainer: islandContainer
             centerPill: centerPill
+        }
+
+        LazyLoader {
+            id: shieroPillLoader
+
+            active: SettingsService.pixelShieroEnabled
+
+            component: Component {
+                IslandBackground {
+                    id: shieroPill
+
+                    readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
+                    readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
+                    readonly property real pillOpenMax: Math.max(leftPill.openProgress, Math.max(centerPill.openProgress, rightPill.openProgress))
+
+                    parent: islandContainer
+                    z: 1
+                    activeOutline: isHovered
+                    x: Math.min(islandContainer.width - width - 16, rightPill.x + rightPill.width + SettingsService.islandGap)
+                    y: 0
+                    width: Math.max(34, SettingsService.islandRightHeight + 2)
+                    height: SettingsService.islandRightHeight
+                    radius: Math.min(SettingsService.islandCornerRadius, height / 2)
+                    opacity: Math.min(1, Math.max(0, 1 - pillOpenMax / 0.15))
+                    visible: opacity > 0.001 && !islandBar.hasActiveNotifications
+
+                    HoverHandler {
+                        id: shieroPillHover
+
+                        enabled: !islandBar.isOpen && shieroPill.opacity > 0.9
+                    }
+
+                    PixelShiero {
+                        anchors.centerIn: parent
+                        barAnchor: "island-right"
+                        barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
+                    }
+
+                    transform: Translate {
+                        x: shieroPill.isTranslated ? 4 : 0
+                        y: shieroPill.isTranslated ? 4 : 0
+
+                        Behavior on x {
+                            enabled: HyprlandService.enableAnimations
+
+                            NumberAnimation {
+                                duration: Constants.animNormal
+                                easing.type: Easing.OutQuint
+                            }
+                        }
+
+                        Behavior on y {
+                            enabled: HyprlandService.enableAnimations
+
+                            NumberAnimation {
+                                duration: Constants.animNormal
+                                easing.type: Easing.OutQuint
+                            }
+                        }
+                    }
+                }
+            }
         }
 
     }

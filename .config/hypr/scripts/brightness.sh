@@ -43,5 +43,7 @@ case "$1" in
     ;;
 esac
 
-# IslandEventService observes brightnessctl state and displays the new OSD.
-# Avoid sending a second libnotify popup for the same adjustment.
+NEW_PCT=$(brightnessctl -m 2>/dev/null | awk -F, 'NR==1 {gsub(/%/, "", $4); print $4}' || true)
+if [[ "$NEW_PCT" =~ ^[0-9]+$ ]] && command -v qs >/dev/null 2>&1; then
+  qs ipc call osd brightness "$NEW_PCT" >/dev/null 2>&1 &
+fi

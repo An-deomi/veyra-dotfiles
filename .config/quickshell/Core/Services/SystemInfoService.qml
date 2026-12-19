@@ -156,65 +156,43 @@ Item {
 
         onExited: (exitCode) => {
             if (exitCode === 0) {
-                // Reflect the acknowledged change immediately; the follow-up
-                // query remains authoritative for changes made outside Veyra.
+                // Reflect the acknowledged change immediately; PowerProfiles
+                // signals remain authoritative for changes made outside Veyra.
                 systemInfoService.systemProfile = systemInfoService.powerProfile;
-                if (!getProfileProc.running)
-                    getProfileProc.running = true;
+                systemInfoService.syncPowerProfileFromUPower();
             } else {
                 console.warn("Veyra: power profile change failed with exit code", exitCode);
             }
         }
     }
 
-    Process {
-        id: powerProfileSupportProc
+    function profileEnumToString(p) {
+        if (p === PowerProfile.PowerSaver)
+            return "power-saver";
+        if (p === PowerProfile.Performance)
+            return "performance";
+        return "balanced";
+    }
 
-        command: ["sh", "-c", "command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl get >/dev/null 2>&1"]
-        running: true
-        onExited: (exitCode) => {
-            systemInfoService.hasPerformanceProfile = exitCode === 0;
-            if (exitCode === 0 && !getProfileProc.running)
-                getProfileProc.running = true;
+    function syncPowerProfileFromUPower() {
+        systemInfoService.hasPerformanceProfile = Boolean(PowerProfiles.hasPerformanceProfile);
+        const next = systemInfoService.profileEnumToString(PowerProfiles.profile);
+        if (next !== "" && next !== systemInfoService.systemProfile) {
+            systemInfoService.systemProfile = next;
             Qt.callLater(systemInfoService.syncAdaptiveProfile);
         }
     }
 
-    Timer {
-        interval: 15000
-        running: systemInfoService.hasPerformanceProfile
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!getProfileProc.running)
-                getProfileProc.running = true;
+    Connections {
+        target: PowerProfiles
 
-        }
-    }
-
-    Process {
-        id: getProfileProc
-
-        command: ["powerprofilesctl", "get"]
-
-        // Reconcile the desired profile after every query as a safety net.
-        // This catches missed UPower source-change signals, so reconnecting AC
-        // reliably restores Balanced mode and the normal compositor effects.
-        onExited: (exitCode) => {
-            if (exitCode === 0)
-                Qt.callLater(systemInfoService.syncAdaptiveProfile);
+        function onProfileChanged() {
+            systemInfoService.syncPowerProfileFromUPower();
         }
 
-        stdout: SplitParser {
-            onRead: (data) => {
-                let p = data ? data.trim() : "";
-                if (p !== "" && p !== systemInfoService.systemProfile) {
-                    systemInfoService.systemProfile = p;
-                    Qt.callLater(systemInfoService.syncAdaptiveProfile);
-                }
-            }
+        function onHasPerformanceProfileChanged() {
+            systemInfoService.hasPerformanceProfile = Boolean(PowerProfiles.hasPerformanceProfile);
         }
-
     }
 
     Process {
@@ -294,10 +272,10 @@ Item {
         const level = SettingsService.autoBatteryEcoLevel || "balanced";
         const stopSpin = "hl.animation({ leaf = 'borderangle', enabled = false, speed = 60, bezier = 'linear', style = 'loop' })";
         if (level === "light")
-            return "hl.config({ decoration = { blur = { passes = 1 } } }); " + stopSpin;
+            return "hl.config({ decoration = { blur = { passes = 1 }, screen_shader = '' } }); " + stopSpin;
         if (level === "max")
-            return "hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, dim_inactive = false } }); " + stopSpin;
-        return "hl.config({ decoration = { blur = { enabled = false } } }); " + stopSpin;
+            return "hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, dim_inactive = false, screen_shader = '' } }); " + stopSpin;
+        return "hl.config({ decoration = { blur = { enabled = false }, screen_shader = '' } }); " + stopSpin;
     }
 
     function setEcoVisuals(enabled, reloadFirst) {
@@ -465,6 +443,7 @@ Item {
     }
 
     Component.onCompleted: {
+        Qt.callLater(syncPowerProfileFromUPower);
         Qt.callLater(syncBatteryFromUPower);
         Qt.callLater(refreshBatteryLimitStatus);
     }

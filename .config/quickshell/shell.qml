@@ -11,17 +11,20 @@ import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Bar.Styles.Gaming
 import qs.Modules.Polkit
 import qs.Modules.Music
+import qs.Modules.Pixel
 
 ShellRoot {
     id: root
 
     // Never hot-reload QML while the session lock is held; tearing down an active
     // WlSessionLock drops ext_session_lock_v1 and triggers Hyprland's crashed-lockscreen UI.
-    settings.watchFiles: !AppState.screenLocked
+    // Keep file watching off unless VEYRA_DEV=1 to avoid persistent QML inotify watchers.
+    settings.watchFiles: !AppState.screenLocked && Quickshell.env("VEYRA_DEV") === "1"
 
     readonly property bool isGaming: DisplayProfileService.gameModeActive
     readonly property bool isConvex: SettingsService.barStyle === "convex"
     readonly property bool onGamingWorkspace: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.name === "gaming"
+    readonly property PanelWindow barSurfaceWindow: barSurface
 
     IpcHandler {
         function toggle(widgetId: string) {
@@ -69,6 +72,22 @@ ShellRoot {
         }
 
         target: "screenShader"
+    }
+
+    IpcHandler {
+        function sync() {
+            RecorderService.syncStatus();
+        }
+
+        target: "recorder"
+    }
+
+    IpcHandler {
+        function brightness(percent: int) {
+            IslandEventService.notifyBrightness(percent);
+        }
+
+        target: "osd"
     }
 
     NotificationService {
@@ -130,36 +149,78 @@ ShellRoot {
 
     }
 
-    BarOverlayWindow {
-        notificationService: globalNotificationService
-        barSurface: barSurface
-        visible: SettingsService.settingsLoaded && !root.isConvex && !root.isGaming && !root.onGamingWorkspace
+    LazyLoader {
+        id: barOverlayLoader
+
+        active: SettingsService.settingsLoaded && !root.isConvex && !root.isGaming && !root.onGamingWorkspace
+
+        component: Component {
+            BarOverlayWindow {
+                notificationService: globalNotificationService
+                barSurface: root.barSurfaceWindow
+            }
+        }
     }
 
-    ConvexDesktop {
-        id: convexDesktopSurface
+    LazyLoader {
+        id: convexDesktopLoader
 
-        notificationService: globalNotificationService
-        visible: SettingsService.settingsLoaded && root.isConvex && !root.isGaming && !root.onGamingWorkspace
+        active: SettingsService.settingsLoaded && root.isConvex && !root.isGaming && !root.onGamingWorkspace
+
+        component: Component {
+            ConvexDesktop {
+                notificationService: globalNotificationService
+            }
+        }
     }
 
-    GamingOverlay {
-        id: gamingOverlaySurface
+    LazyLoader {
+        id: gamingOverlayLoader
 
-        notificationService: globalNotificationService
+        active: SettingsService.settingsLoaded && (root.isGaming || root.onGamingWorkspace)
+
+        component: Component {
+            GamingOverlay {
+                notificationService: globalNotificationService
+            }
+        }
     }
 
     PolkitDialog {
     }
 
-    DesktopCavaVisualizer {
-        gameMode: root.isGaming
-        onGamingWorkspace: root.onGamingWorkspace
+    LazyLoader {
+        id: desktopCavaLoader
+
+        active: SettingsService.settingsLoaded
+            && SettingsService.desktopCavaEnabled
+            && !root.isGaming
+            && !root.onGamingWorkspace
+            && SystemInfoService.effectivePowerProfile !== "power-saver"
+
+        component: Component {
+            DesktopCavaVisualizer {
+                gameMode: root.isGaming
+                onGamingWorkspace: root.onGamingWorkspace
+            }
+        }
     }
 
     ShellModules {
         id: shellModules
         notificationService: globalNotificationService
+    }
+
+    LazyLoader {
+        id: bossArenaLoader
+
+        active: SettingsService.settingsLoaded && SettingsService.bossArenaBannerEnabled
+
+        component: Component {
+            BossArenaOverlay {
+                arenaActive: root.onGamingWorkspace || root.isGaming
+            }
+        }
     }
 
 }

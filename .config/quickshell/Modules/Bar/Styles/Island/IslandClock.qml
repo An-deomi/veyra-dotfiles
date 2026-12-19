@@ -51,6 +51,7 @@ Item {
                         let m = t.getMinutes().toString().padStart(2, "0");
                         return h + ":" + m;
                     }
+                    font.family: Tokens.displayFontFamily
                     font.bold: true
                     Layout.alignment: Qt.AlignVCenter
                 }
@@ -59,6 +60,7 @@ Item {
                     id: secondsText
 
                     text: Qt.formatDateTime(SystemInfoService.currentTime, ":ss")
+                    font.family: Tokens.displayFontFamily
                     font.bold: true
                     color: Theme.muted
                     visible: SettingsService.clockSeconds
@@ -69,6 +71,7 @@ Item {
                     id: apText
 
                     text: SystemInfoService.currentTime.getHours() >= 12 ? "PM" : "AM"
+                    font.family: Tokens.displayFontFamily
                     font.bold: true
                     color: Theme.accent
                     visible: !SettingsService.clock24h
@@ -89,6 +92,7 @@ Item {
                     id: dateText
 
                     text: Qt.formatDateTime(SystemInfoService.currentTime, "ddd, d MMM")
+                    font.family: Tokens.displayFontFamily
                     color: Theme.muted
                     font.bold: true
                     visible: SettingsService.clockShowDate

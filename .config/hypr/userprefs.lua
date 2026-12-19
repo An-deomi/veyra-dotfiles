@@ -14,7 +14,7 @@ local veyraPrefs = require("veyra_prefs")
 
 hl.config({
 	general = {
-		gaps_in = 2,
+		gaps_in = 4,
 		gaps_out = 6,
 		border_size = 4,
 		resize_on_border = true,
@@ -38,19 +38,19 @@ hl.config({
 		},
 	},
 	decoration = {
-		rounding = 26,
-		rounding_power = 2.5,
+		rounding = 12,
+		rounding_power = 2,
 		active_opacity = 1,
 		inactive_opacity = 1,
 		dim_inactive = true,
 		dim_strength = 0.05,
 		blur = {
 			enabled = true,
-			size = 6,
+			size = 4,
 			passes = 1,
 			new_optimizations = true,
 			ignore_opacity = true,
-			xray = true,
+			xray = false,
 			noise = 0.0117,
 			contrast = 0.8916,
 			brightness = 0.8172,
@@ -62,7 +62,7 @@ hl.config({
 			special = false,
 		},
 		shadow = {
-			enabled = true,
+			enabled = false,
 			range = 5,
 			render_power = 4,
 			offset = "0 4",

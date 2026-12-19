@@ -47,12 +47,13 @@ Everything pulls its palette straight from whatever wallpaper I'm using via `mat
 
 ## What's New in Veyra v2
 
-- **Indie Game / Neo-Cartoon + Pixel Art UI**: Replaced generic flat/glass panels with opaque Matugen-tinted surfaces, `2px` contrast outlines, solid hard-offset shadows (`Card`, `VeyraButton`, `KeycapBadge`, `VeyraSwitch`, `VeyraScrollBar`), pixel-ghost empty states, and `95+` monochrome pixel SVGs recolored automatically with your wallpaper.
+- **Indie Game / Neo-Cartoon + Pixel Art UI**: Replaced generic flat/glass panels with opaque Matugen-tinted surfaces, `2px` contrast outlines, solid hard-offset shadows (`Card`, `VeyraButton`, `KeycapBadge`, `VeyraSwitch`, `VeyraScrollBar`), stepped `PixelBorderFrame` / `PixelSegmentedBar` widgets, pixel-ghost empty states, `95+` monochrome pixel SVGs recolored automatically with your wallpaper, and the built-in `veyra-pixel` Rice Profile.
+- **Pixel Companions & Arcade Moments**: Interactive **Pixel Shiero** mascot in the top bar (reacts to idle/sleepy/music/CPU stress, with pokeable deadpan speech bubbles and chirp SFX), a **Launcher NPC** clerk header, and a **Boss Arena** banner transition with chime SFX when entering or leaving Gaming mode.
 - **Smart Island, Convex & Gaming Bars**:
   - Switch between **Island** (floating or flush top-attached capsules), **Convex** (connected bezel frame), or auto-hidden **Gaming** mode (`SUPER + G`).
   - Animated Veyra emblem (`QuickNote` button), live download readout pill, **Smart Right Pill** (shows album art + `CavaBars` when media is playing, or active workspace badge that opens `SUPER + Tab` Overview when idle), plus an optional Pomodoro focus clock popup and subtle backdrop dim.
 - **Compact 2-Column Control Center (`SUPER + X`)**: Tightened into Bento quick toggles (`DND`, `Night Light`, `Caffeine`, `Game Mode`, `Eco Visuals`), power profile/battery charge limit cards with custom pixel icons, and compact **Wi-Fi**, **Hotspot** (`SUPER + H`), **Bluetooth**, and **Audio** sub-pages.
-- **Wallpaper Carousel (`SUPER + SHIFT + W`)**: Browse wallpapers with live favorites filtering, `awww` grow transitions, crop/resize controls, and instant Matugen theme generation.
+- **Wallpaper Carousel (`SUPER + SHIFT + W`)**: Browse wallpapers with live favorites filtering, `awww` grow transitions, crop/resize controls, instant Matugen theme generation, and the interactive **Shiero Platformer Track** scrubber — a 2× Pixel Shiero runner that flips & hops along the rail, deduplicated favorite pixel pips inside the track, hover filename previews, and glowing pixel heart eyes when landing on favorited wallpapers.
 - **Responsive Settings Studio (`SUPER + Z`)**: Overhauled heavy pages (`Hyprland`, `Bar`, `Displays & Window Rules`, `Theme Studio`, `Personalization`, `Power`, `Input`, `Integrations`, `Startup`, `Default Apps`) into 2-column Bento grids with sticky sub-tabs so you aren't endlessly scrolling.
 - **Standalone QuickNote (`CTRL + ALT + D`) & Popups**: Lightweight auto-saving scratchpad + Neo-Cartoon **Launcher** (`SUPER + Space`), **Clipboard History** (`SUPER + V`), **Emoji Picker** (`SUPER + ,`), **Notifications Center** (`SUPER + A`), **Keybinds Manager** (`SUPER + K`), and **Screenshot / Recorder** (`Print` / `SUPER + ALT + S`).
 - **Hardened LockScreen + Pixel Art SDDM (`veyra-glass`)**:
@@ -62,7 +63,7 @@ Everything pulls its palette straight from whatever wallpaper I'm using via `mat
   - **GTK 3 & GTK 4 / Libadwaita**: Zero-restart CSS reload using `colorreload-gtk-module` + compiled `libgioveyracss.so` via `GIO_EXTRA_MODULES`.
   - **Qt5 / Qt6 / KDE**, **Hyprland** (`colors.local.lua` + `hyprtoolkit.conf`), **Kitty** (`SIGUSR1`), **Foot** (live OSC broadcast), **Fastfetch**, **Starship**, **Btop**, **LazyGit**, **Neovim**, and toggleable app packs (**Zen Browser**, **Spicetify**, **Heroic**, **Papirus** folders, **Telegram**, **VSCodium**, **Discord/Vesktop**, **Antigravity**, and live **Steam CEF** via `steam-veyra-theme`).
   - Built-in presets (`orange window`, `blue miku`, `girl black and white`, `miku red`, `zelda`), `10` Material You schemes, `5` GLSL screen shaders (`Bloom`, `Vibrance`, `Film Grain`, `CRT`, `Warm`), and 1-click **Rice Profiles**.
-- **Battery-Friendly Laptop Tuning**: Automatic AC/battery visual rules, `3` Eco Visuals tiers (`Light`, `Blur Off`, `Max Eco`), smart battery dimming, `hypridle` sleep/lock timers, and UI sound effects.
+- **Battery-Friendly Laptop Tuning**: Zero-polling Quickshell architecture (native UPower `PowerProfiles` signals, IPC-pushed brightness & recorder state, `LazyLoader` inactive bar/visualizer surfaces, and on-demand `SysMonPanel` telemetry), Intel-first `AQ_DRM_DEVICES`, battery eco `screen_shader` disabling, automatic AC/battery visual rules, `3` Eco Visuals tiers (`Light`, `Blur Off`, `Max Eco`), smart battery dimming, `hypridle` sleep/lock timers, UI sound effects, and a cached fast-startup Fish config.
 
 ---
 

@@ -18,6 +18,7 @@ Item {
     property int cursorSize: Constants.size2Xl
     property string matugenSchemeType: "auto"
     property real matugenContrast: 0.0
+    property bool pixelModeEnabled: false
 
     property bool appThemeZenBrowserEnabled: false
     property bool appThemeSpicetifyEnabled: false
@@ -109,6 +110,7 @@ Item {
         data.dynamicThemeSvgAssetsEnabled = cfg.dynamicThemeSvgAssetsEnabled;
         data.matugenSchemeType = cfg.matugenSchemeType;
         data.matugenContrast = cfg.matugenContrast;
+        data.pixelModeEnabled = cfg.pixelModeEnabled;
     }
 
     function loadFromPrefs(prefs) {
@@ -164,11 +166,14 @@ Item {
             cfg.matugenSchemeType = prefs.matugenSchemeType.trim();
         if (prefs.matugenContrast !== undefined && isFinite(Number(prefs.matugenContrast)))
             cfg.matugenContrast = Math.max(-1.0, Math.min(1.0, Number(prefs.matugenContrast)));
+        if (prefs.pixelModeEnabled !== undefined)
+            cfg.pixelModeEnabled = Boolean(prefs.pixelModeEnabled);
     }
 
     onWallpaperDirectoryChanged: { if (loaded) dirty(); }
     onMatugenSchemeTypeChanged: { if (loaded) dirty(); }
     onMatugenContrastChanged: { if (loaded) dirty(); }
+    onPixelModeEnabledChanged: { if (loaded) dirty(); }
     onFontFamilyChanged: {
         if (loaded) {
             dirty();

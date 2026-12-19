@@ -87,6 +87,7 @@ ColumnLayout {
                     ThemedText {
                         text: root.title
                         customSize: Constants.sizeXl
+                        font.family: Tokens.displayFontFamily
                         font.weight: Font.Bold
                         color: Tokens.textPrimary
                         elide: Text.ElideRight
@@ -108,6 +109,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: root.category
                             customSize: Constants.sizeXs
+                            font.family: Tokens.displayFontFamily
                             font.weight: Font.Bold
                             font.letterSpacing: 0.7
                             color: Tokens.textMuted

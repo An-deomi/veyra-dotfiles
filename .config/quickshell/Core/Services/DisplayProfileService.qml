@@ -13,6 +13,7 @@ Item {
     property bool caffeineActive: false
     property bool gameModeActive: false
     property bool gameModeDaemonDetected: false
+    property bool hasGameModeDaemon: false
     property bool autoActivatedByDaemon: false
     readonly property string gameModeSubtitle: {
         if (!gameModeActive)
@@ -104,12 +105,22 @@ Item {
         applyGameMode(gameModeActive);
     }
 
+    Process {
+        id: checkGameModeInstalledProc
+
+        command: ["sh", "-c", "command -v gamemoded >/dev/null 2>&1"]
+        running: !XdgPaths.safeTestMode
+        onExited: (code) => {
+            displayProfileService.hasGameModeDaemon = (code === 0);
+        }
+    }
+
     Timer {
         id: gameDaemonPollTimer
 
         // Balance background process overhead with responsive auto-detection.
-        interval: 8000
-        running: !XdgPaths.safeTestMode
+        interval: 15000
+        running: !XdgPaths.safeTestMode && displayProfileService.hasGameModeDaemon
         repeat: true
         triggeredOnStart: true
         onTriggered: {

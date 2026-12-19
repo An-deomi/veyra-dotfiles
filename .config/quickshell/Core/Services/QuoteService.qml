@@ -138,6 +138,35 @@ QtObject {
         "category": "Humor"
     }]
     property var currentQuote
+    property int _lastDeadpanIndex: -1
+    readonly property var deadpanLines: [
+        "Your RAM is fine. Mostly.",
+        "I pushed the mug. Gravity did the rest.",
+        "Another terminal. Bold choice.",
+        "Zero warnings. Suspicious.",
+        "Tabs, spaces — I nap on the keyboard either way.",
+        "Compiling excuses...",
+        "Uptime is just a high score.",
+        "Have you tried closing 40 browser tabs?",
+        "Everything is under control. Probably.",
+        "I would help, but I am 24 pixels tall.",
+        "Memory leak or emotional attachment to Firefox?",
+        "Purring at 60 FPS.",
+        "Workspaces are tidy. My fur is not.",
+        "Please stop clicking me. Or keep going."
+    ]
+
+    function nextDeadpanLine() {
+        if (!deadpanLines || deadpanLines.length === 0)
+            return "...";
+        if (deadpanLines.length === 1)
+            return deadpanLines[0];
+        let idx = Math.floor(Math.random() * deadpanLines.length);
+        if (idx === _lastDeadpanIndex)
+            idx = (idx + 1) % deadpanLines.length;
+        _lastDeadpanIndex = idx;
+        return deadpanLines[idx];
+    }
 
     function getCategories() {
         for (let i = 0; i < quotes.length; i++) {

@@ -131,7 +131,7 @@ local function ecoEyeCandyEnabled()
 end
 if onBattery() and ecoEyeCandyEnabled() then
     borderSpin = false
-    hl.config({ decoration = { blur = { passes = 1 } } })
+    hl.config({ decoration = { blur = { passes = 1 }, screen_shader = "" } })
 end
 
 local function scaledSpeed(base)

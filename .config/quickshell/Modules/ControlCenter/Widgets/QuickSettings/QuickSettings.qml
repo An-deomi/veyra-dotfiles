@@ -719,6 +719,7 @@ Item {
                                     border.width: 1
                                     border.color: Tokens.outlineSubtle
                                     clip: true
+                                    visible: !Tokens.pixelMode
 
                                     Rectangle {
                                         width: parent.width * Math.max(0, Math.min(100, SystemInfoService.batteryLevel)) / 100
@@ -730,6 +731,32 @@ Item {
                                             NumberAnimation {
                                                 duration: Constants.animNormal
                                                 easing.type: Easing.OutCubic
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Item {
+                                    id: pixelBatteryBarHost
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 14
+                                    visible: Tokens.pixelMode
+
+                                    LazyLoader {
+                                        id: pixelBatteryBarLoader
+
+                                        active: Tokens.pixelMode
+
+                                        component: Component {
+                                            PixelSegmentedBar {
+                                                parent: pixelBatteryBarHost
+                                                anchors.fill: parent
+                                                from: 0
+                                                to: 100
+                                                value: SystemInfoService.batteryLevel
+                                                accentColor: Tokens.accent
+                                                segments: 12
                                             }
                                         }
                                     }

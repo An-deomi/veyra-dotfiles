@@ -18,6 +18,10 @@ Singleton {
         return m + ":" + (s < 10 ? "0" : "") + s;
     }
 
+    function syncStatus() {
+        checkDelay.restart();
+    }
+
     function control(action) {
         const script = Quickshell.shellDir + "/Modules/ScreenCapture/scripts/record-control.sh";
         Quickshell.execDetached(["bash", script, action]);
@@ -82,12 +86,16 @@ Singleton {
         onTriggered: root.durationInSeconds++
     }
 
+    Component.onCompleted: {
+        if (!checkProc.running)
+            checkProc.running = true;
+    }
+
     Timer {
         id: checkTimer
-        interval: root.running ? 1000 : 5000
-        running: true
+        interval: 1000
+        running: root.running
         repeat: true
-        triggeredOnStart: true
         onTriggered: {
             if (!checkProc.running)
                 checkProc.running = true;

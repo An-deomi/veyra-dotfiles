@@ -27,8 +27,22 @@ class RiceProfileManagerTests(unittest.TestCase):
     def test_lists_builtin_profiles_by_default(self):
         profiles = rice_profile_manager.list_profiles()
         ids = [item["id"] for item in profiles]
-        self.assertEqual(ids, ["veyra-glass", "minimal-clean", "snappy-eco"])
+        self.assertEqual(ids, ["veyra-glass", "minimal-clean", "snappy-eco", "veyra-pixel"])
         self.assertTrue(all(item["builtin"] for item in profiles))
+
+    def test_veyra_pixel_profile_settings_and_protection(self):
+        profiles = {item["id"]: item for item in rice_profile_manager.list_profiles()}
+        pixel = profiles["veyra-pixel"]
+        self.assertEqual(pixel["name"], "Veyra Pixel")
+        self.assertTrue(pixel["builtin"])
+        self.assertIn("Pixel UI", pixel["summary"])
+        self.assertLessEqual(pixel["settings"]["hyprRounding"], 2)
+        self.assertFalse(pixel["settings"]["hyprBlur"])
+        self.assertTrue(pixel["settings"]["pixelModeEnabled"])
+        with self.assertRaises(ValueError):
+            rice_profile_manager.save_profile("Veyra Pixel", {})
+        with self.assertRaises(ValueError):
+            rice_profile_manager.delete_profile("veyra-pixel")
 
     def test_save_clamps_values_and_deletes_custom_profile(self):
         saved = rice_profile_manager.save_profile(

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -90,7 +91,7 @@ Item {
                     y: 2
                     width: parent.width
                     height: 34
-                    radius: Tokens.radiusSm
+                    radius: Tokens.pixelMode ? 0 : Tokens.radiusSm
                     color: Tokens.hardShadowColor
                 }
 
@@ -101,7 +102,7 @@ Item {
                     y: (root.iconButtonStyle && iconMouse.pressed && root.enabled) ? Tokens.pressShiftY : 0
                     width: parent.width
                     height: root.iconButtonStyle ? 34 : parent.height
-                    radius: root.iconButtonStyle ? Tokens.radiusSm : 0
+                    radius: root.iconButtonStyle ? (Tokens.pixelMode ? 0 : Tokens.radiusSm) : 0
                     color: {
                         if (!root.iconButtonStyle)
                             return "transparent";
@@ -204,61 +205,94 @@ Item {
                     }
                 }
 
-                background: Rectangle {
-                    id: trackRect
-
+                background: Item {
                     x: internalSlider.leftPadding
                     y: Math.round(internalSlider.topPadding + (internalSlider.availableHeight - height) / 2)
                     width: internalSlider.availableWidth
-                    height: 12
-                    radius: height / 2
-                    color: Theme.isDark
-                        ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
-                        : Tokens.surface1
-                    border.width: 0
+                    height: 16
 
                     Rectangle {
-                        id: progressRect
+                        id: trackRect
 
-                        x: 0
-                        y: 0
-                        width: {
-                            if (internalSlider.value <= internalSlider.from)
-                                return 0;
-
-                            if (internalSlider.value >= internalSlider.to)
-                                return parent.width;
-
-                            return Math.max(0, Math.min(parent.width, sliderHandle.x + sliderHandle.width / 2));
-                        }
-                        height: parent.height
+                        visible: !Tokens.pixelMode
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        height: 12
                         radius: height / 2
-                        color: root.enabled ? root.accentColor : Tokens.textMuted
+                        color: Theme.isDark
+                            ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.08)
+                            : Tokens.surface1
+                        border.width: 0
 
-                        Behavior on width {
-                            enabled: HyprlandService.enableAnimations && !internalSlider.pressed && !sliderHover.hovered
+                        Rectangle {
+                            id: progressRect
 
-                            NumberAnimation {
-                                duration: Constants.animFast
-                                easing.type: Easing.OutQuad
+                            x: 0
+                            y: 0
+                            width: {
+                                if (internalSlider.value <= internalSlider.from)
+                                    return 0;
+
+                                if (internalSlider.value >= internalSlider.to)
+                                    return parent.width;
+
+                                return Math.max(0, Math.min(parent.width, sliderHandle.x + sliderHandle.width / 2));
+                            }
+                            height: parent.height
+                            radius: height / 2
+                            color: root.enabled ? root.accentColor : Tokens.textMuted
+
+                            Behavior on width {
+                                enabled: HyprlandService.enableAnimations && !internalSlider.pressed && !sliderHover.hovered
+
+                                NumberAnimation {
+                                    duration: Constants.animFast
+                                    easing.type: Easing.OutQuad
+                                }
+                            }
+                        }
+
+                        // Crisp 2px track outline painted over the fill bar
+                        Rectangle {
+                            z: 2
+                            anchors.fill: parent
+                            radius: parent.radius
+                            color: "transparent"
+                            border.width: Tokens.outlineWidth
+                            border.color: (sliderHover.hovered || internalSlider.pressed) && root.enabled
+                                ? Tokens.outlineActive
+                                : Tokens.outlineSubtle
+
+                            Behavior on border.color {
+                                ColorAnimation {
+                                    duration: Constants.animFast
+                                }
                             }
                         }
                     }
 
-                    // Crisp 2px track outline painted over the fill bar
-                    Rectangle {
-                        z: 2
-                        anchors.fill: parent
-                        radius: parent.radius
-                        color: "transparent"
-                        border.width: Tokens.outlineWidth
-                        border.color: (sliderHover.hovered || internalSlider.pressed) && root.enabled
-                            ? Tokens.outlineActive
-                            : Tokens.outlineSubtle
+                    Item {
+                        id: pixelTrackHost
 
-                        Behavior on border.color {
-                            ColorAnimation {
-                                duration: Constants.animFast
+                        anchors.fill: parent
+                        visible: Tokens.pixelMode
+
+                        LazyLoader {
+                            id: pixelSliderLoader
+
+                            active: Tokens.pixelMode
+
+                            component: Component {
+                                PixelSegmentedBar {
+                                    parent: pixelTrackHost
+                                    anchors.fill: parent
+                                    from: root.from
+                                    to: root.to
+                                    value: internalSlider.value
+                                    accentColor: root.accentColor
+                                    enabled: root.enabled
+                                    segments: 14
+                                }
                             }
                         }
                     }
@@ -271,9 +305,9 @@ Item {
 
                     x: Math.round(internalSlider.leftPadding + internalSlider.visualPosition * trackWidth)
                     y: Math.round(internalSlider.topPadding + (internalSlider.availableHeight - height) / 2)
-                    width: 22
+                    width: Tokens.pixelMode ? 14 : 22
                     height: 22
-                    radius: Tokens.radiusSm
+                    radius: Tokens.pixelMode ? 0 : Tokens.radiusSm
                     color: Tokens.surface0
                     border.width: Tokens.outlineWidth
                     border.color: root.enabled ? root.accentColor : Tokens.textMuted
@@ -282,9 +316,9 @@ Item {
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 8
-                        height: 8
-                        radius: 4
+                        width: Tokens.pixelMode ? 6 : 8
+                        height: Tokens.pixelMode ? 10 : 8
+                        radius: Tokens.pixelMode ? 0 : 4
                         color: root.enabled ? root.accentColor : Tokens.textMuted
                     }
 

@@ -21,3 +21,10 @@ hl.layer_rule({
     blur = true,
     ignore_alpha = 0.05,
 })
+
+-- Crisp instant snap for the 0.45s Boss Arena pixel HUD banner.
+hl.layer_rule({
+    name = "veyra-boss-arena-noanim",
+    match = { namespace = "^veyra-boss-arena$" },
+    no_anim = true,
+})
