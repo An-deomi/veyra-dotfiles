@@ -44,12 +44,14 @@ for path in svg_files:
 print(f'Validated {len(json_files)} JSON files and {len(svg_files)} SVG files.')
 PY
 
+QML_LINT=""
 if command -v /usr/lib/qt6/bin/qmllint >/dev/null 2>&1; then
     QML_LINT=/usr/lib/qt6/bin/qmllint
-elif command -v qmllint >/dev/null 2>&1 && qmllint --version 2>/dev/null | grep -q '^6\.'; then
-    QML_LINT=qmllint
-else
-    QML_LINT=""
+elif command -v qmllint >/dev/null 2>&1; then
+    qver="$(qmllint --version 2>/dev/null || true)"
+    if [[ "$qver" == 6.* || "$qver" == "qmllint 6."* ]]; then
+        QML_LINT=qmllint
+    fi
 fi
 
 if [ -n "$QML_LINT" ]; then

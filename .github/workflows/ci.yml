@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install validation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            shellcheck \
+            lua5.4 \
+            libgtk-4-dev \
+            pkg-config \
+            gcc
+
+      - name: Bash syntax check
+        run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
+
+      - name: ShellCheck
+        # SC2088 is intentionally disabled for literal ~ paths in diagnostic output.
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning -e SC2088
+
+      - name: Lua 5.4 syntax check
+        run: git ls-files -z '*.lua' | xargs -0 -n1 luac5.4 -p
+
+      - name: Python syntax check (py_compile)
+        run: |
+          python3 - <<'PY'
+          import py_compile
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          files = [
+              f for f in subprocess.check_output(["git", "ls-files", "-z", "*.py"]).decode().split("\0")
+              if f
+          ]
+          with tempfile.TemporaryDirectory() as tmp:
+              for idx, path in enumerate(files):
+                  py_compile.compile(path, cfile=str(Path(tmp) / f"{idx}.pyc"), doraise=True)
+          print(f"py_compile: OK ({len(files)} files)")
+          PY
+
+      - name: Quickshell Python unit tests
+        working-directory: .config/quickshell
+        run: python3 -m unittest discover -s Tests -v
+
+      - name: Validate JSON and SVG files
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          import xml.etree.ElementTree as ET
+
+          json_files = [
+              f for f in subprocess.check_output(["git", "ls-files", "-z", "*.json"]).decode().split("\0")
+              if f
+          ]
+          svg_files = [
+              f for f in subprocess.check_output(["git", "ls-files", "-z", "*.svg"]).decode().split("\0")
+              if f
+          ]
+          for path in json_files:
+              with open(path, encoding="utf-8") as fh:
+                  json.load(fh)
+          for path in svg_files:
+              ET.parse(path)
+          print(f"Validated {len(json_files)} JSON files and {len(svg_files)} SVG files.")
+          PY
+
+      - name: Installer dry-run smoke test
+        run: |
+          TMP_HOME="$(mktemp -d)"
+          trap 'rm -rf "$TMP_HOME"' EXIT
+          HOME="$TMP_HOME" ./install.sh --dry-run

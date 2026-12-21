@@ -54,8 +54,11 @@ for _ in $(seq 1 "$ATTEMPTS"); do
     if ! pgrep -x qs >/dev/null 2>&1; then
         break
     fi
-    if command -v hyprctl >/dev/null 2>&1 && hyprctl layers 2>/dev/null | grep -q quickshell; then
-        exit 0
+    if command -v hyprctl >/dev/null 2>&1; then
+        layers="$(hyprctl layers 2>/dev/null || true)"
+        if grep -q quickshell <<<"$layers"; then
+            exit 0
+        fi
     fi
 done
 

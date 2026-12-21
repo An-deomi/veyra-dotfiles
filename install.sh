@@ -494,11 +494,12 @@ is_excluded_relpath() {
     local base="${rel##*/}"
 
     # Universal exclusions: VCS, bytecode, editor/backup artifacts
+    # Keep in sync with the backup/artifact patterns in .gitignore.
     case "/$rel/" in
         */.git/*|*/__pycache__/*) return 0 ;;
     esac
     case "$base" in
-        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak|*.bak*|*backup*|*.before-*|*.tmp|.*.tmp|.userprefs.*|.veyra-settings.*|.bg-source)
+        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak*|*.veyra-backup|*.minflair-backup|*.before-*|*.tmp|.*.tmp|.userprefs.*|.veyra-settings.*|.bg-source)
             return 0
             ;;
     esac
@@ -671,7 +672,7 @@ else
         done < <(find "$sroot" -type f -name '*.sh' -print0)
 
         while IFS= read -r -d '' pyfile; do
-            if head -c 2 -- "$pyfile" 2>/dev/null | grep -q '^#!'; then
+            if [[ "$(head -c 2 -- "$pyfile" 2>/dev/null)" == '#!' ]]; then
                 chmod +x -- "$pyfile"
                 CHMOD_COUNT=$((CHMOD_COUNT + 1))
             fi

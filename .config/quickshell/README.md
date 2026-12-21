@@ -11,7 +11,7 @@ See [`docs/DAILY_DRIVING.md`](docs/DAILY_DRIVING.md) for the changes in this bui
 Run the static checks and unit tests with:
 
 ```bash
-./scripts/check.sh
+./Scripts/check.sh
 ```
 
 `qmllint` is optional and is run when installed. A real Quickshell session is still required to validate visual behavior and desktop integration.
@@ -22,7 +22,7 @@ To test the shell without writing its settings into your normal XDG folders or a
 system font, cursor, power-profile, Game Mode, Hyprland, theme, or wallpaper changes:
 
 1. Stop the currently running Quickshell instance so the two bars do not overlap.
-2. Run `./scripts/run-safe-test.sh` from this directory.
+2. Run `./Scripts/run-safe-test.sh` from this directory.
 3. Exit the test shell with `Ctrl+C`. The temporary test state is removed automatically.
 4. Restart your normal shell with `qs --path ~/.config/quickshell/shell.qml`.
 

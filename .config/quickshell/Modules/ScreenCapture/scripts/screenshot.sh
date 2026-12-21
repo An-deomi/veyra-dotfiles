@@ -1,11 +1,13 @@
 #!/bin/bash
 
 # Export essential environment variables for Wayland/Hyprland
-export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
 if [ -z "$WAYLAND_DISPLAY" ]; then
   for sock in "$XDG_RUNTIME_DIR"/wayland-*; do
     if [ -S "$sock" ]; then
-      export WAYLAND_DISPLAY=$(basename "$sock")
+      WAYLAND_DISPLAY="$(basename "$sock")"
+      export WAYLAND_DISPLAY
       break
     fi
   done
@@ -183,7 +185,8 @@ case "$MODE" in
     grim "${GRIM_CURSOR_ARGS[@]}" -g "$geom" "$temp_ocr" 2>/dev/null
     if [ -f "$temp_ocr" ]; then
       ocr_langs="eng"
-      if tesseract --list-langs 2>/dev/null | grep -qx "ara"; then
+      avail_langs="$(tesseract --list-langs 2>/dev/null || true)"
+      if grep -qx "ara" <<<"$avail_langs"; then
         ocr_langs="eng+ara"
       fi
       if ocr_text=$(tesseract "$temp_ocr" stdout -l "$ocr_langs" 2>/dev/null || tesseract "$temp_ocr" stdout 2>/dev/null); then

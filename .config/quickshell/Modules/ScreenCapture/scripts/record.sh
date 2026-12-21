@@ -5,11 +5,13 @@
 set -u
 
 # Export essential environment variables for Wayland/Hyprland.
-export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
 if [ -z "${WAYLAND_DISPLAY:-}" ]; then
   for sock in "$XDG_RUNTIME_DIR"/wayland-*; do
     if [ -S "$sock" ]; then
-      export WAYLAND_DISPLAY=$(basename "$sock")
+      WAYLAND_DISPLAY="$(basename "$sock")"
+      export WAYLAND_DISPLAY
       break
     fi
   done

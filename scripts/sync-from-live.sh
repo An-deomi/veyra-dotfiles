@@ -207,8 +207,8 @@ if [[ "$RUN_CHECKS" -eq 1 ]]; then
     printf '  [ OK ] Bash syntax check passed (install.sh, doctor.sh, sync-from-live.sh)\n'
 
     # 3 & 4. Full Veyra check suite on the synced repository copy (falls back to $HOME checks)
-    if [[ -x "$REPO_DIR/.config/quickshell/scripts/check.sh" ]]; then
-        PYTHONDONTWRITEBYTECODE=1 "$REPO_DIR/.config/quickshell/scripts/check.sh"
+    if [[ -x "$REPO_DIR/.config/quickshell/Scripts/check.sh" ]]; then
+        PYTHONDONTWRITEBYTECODE=1 "$REPO_DIR/.config/quickshell/Scripts/check.sh"
         printf '  [ OK ] Synced repository check.sh passed\n'
     else
         if [[ -d "$HOME/.config/quickshell/Tests" ]]; then

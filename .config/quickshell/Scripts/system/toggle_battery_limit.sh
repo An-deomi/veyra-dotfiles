@@ -9,6 +9,10 @@
 # - Samsung (battery_life_extender)
 # - Sony Vaio (battery_care_limiter)
 # - Huawei MateBook (charge_thresholds)
+#
+# Note: Kernel charge thresholds may reset on reboot. If you want persistence,
+# configure a user-managed udev rule or systemd oneshot unit (intentionally not
+# auto-installed by install.sh).
 
 detect_interface() {
   # 1. Standard Kernel sysfs charge_control_end_threshold (ASUS, ThinkPad, Framework, Apple, etc.)
@@ -42,28 +46,22 @@ detect_interface() {
   done
 
   # 4. LG Gram battery_care_limit
-  for f in /sys/devices/platform/lg-laptop/battery_care_limit; do
-    if [ -f "$f" ]; then
-      echo "lg_limit:$f"
-      return 0
-    fi
-  done
+  if [ -f /sys/devices/platform/lg-laptop/battery_care_limit ]; then
+    echo "lg_limit:/sys/devices/platform/lg-laptop/battery_care_limit"
+    return 0
+  fi
 
   # 5. Samsung battery_life_extender
-  for f in /sys/devices/platform/samsung/battery_life_extender; do
-    if [ -f "$f" ]; then
-      echo "binary_mode:$f"
-      return 0
-    fi
-  done
+  if [ -f /sys/devices/platform/samsung/battery_life_extender ]; then
+    echo "binary_mode:/sys/devices/platform/samsung/battery_life_extender"
+    return 0
+  fi
 
   # 6. Sony Vaio battery_care_limiter
-  for f in /sys/devices/platform/sony-laptop/battery_care_limiter; do
-    if [ -f "$f" ]; then
-      echo "sony_limit:$f"
-      return 0
-    fi
-  done
+  if [ -f /sys/devices/platform/sony-laptop/battery_care_limiter ]; then
+    echo "sony_limit:/sys/devices/platform/sony-laptop/battery_care_limiter"
+    return 0
+  fi
 
   # 7. Huawei charge_thresholds
   for f in /sys/devices/platform/huawei-wmi/charge_thresholds \

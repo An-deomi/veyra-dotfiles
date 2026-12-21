@@ -4,11 +4,11 @@
 > [`HANDOFF-2026-11-13.md`](HANDOFF-2026-11-13.md).
 
 Reviewed: the whole Quickshell tree (219 QML files, 69 Python files, shell scripts) and the
-Hyprland Lua config (`~/.config/hypr`). Method: automated checks (`./scripts/check.sh`,
+Hyprland Lua config (`~/.config/hypr`). Method: automated checks (`./Scripts/check.sh`,
 `qmllint`, `luac5.4`, `bash -n`) plus targeted line-by-line review of services, scripts and
 logic-heavy modules. Findings were triaged into **fixed** (committed) and **deferred**
 (below; mostly robustness/UX notes, not correctness bugs). None of the fixes were exercised
-in a live session yet — test with `./scripts/run-safe-test.sh` (or `qs log` output) before
+in a live session yet — test with `./Scripts/run-safe-test.sh` (or `qs log` output) before
 driving this on a daily session.
 
 Everything in "Fixed" is one commit per fix on branch `main`. The Hyprland config is **not**
@@ -137,7 +137,7 @@ this is why `assets/*.svg` shows as perpetually modified), and converging more m
 
 Live-session checks: lock/unlock flow, Wi-Fi connect (new + saved profile), settings-load
 failure injection, wallpaper apply, clipboard images, theme apply end-to-end, keybinds
-manager save, CAVA visualizer with non-default bar counts. Run `./scripts/check.sh` after
+manager save, CAVA visualizer with non-default bar counts. Run `./Scripts/check.sh` after
 every future change; it is static-only.
 
 ## Polish pass — 2026-11-13 (uncommitted)
@@ -146,7 +146,7 @@ Scope: finish the in-flight OSD restyle, clear the deferred polish bugs, one Hyp
 config pass, and a live visual check. `~/config` and `~/.config` were byte-identical when
 this started; edits were mirrored into `~/.config` so the running session loads them.
 
-Verified with `./scripts/check.sh` (17 tests, 221 QML, 70 Python, 3 JSON, 129 SVG — green),
+Verified with `./Scripts/check.sh` (17 tests, 221 QML, 70 Python, 3 JSON, 129 SVG — green),
 a live `qs` restart (0 warnings, 0 reference errors, was 84 log lines), and screenshots of
 the volume toast, workspace toast and Control Center. The lock screen was **not** exercised
 (it would end the session).

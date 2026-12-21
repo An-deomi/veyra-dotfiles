@@ -111,14 +111,32 @@ class LiveThemeSyncTests(unittest.TestCase):
             (gtk4_dir / "veyra.css").write_text(
                 "window, button, label { color: #ff2233; }\n", encoding="utf-8"
             )
-            so_path = ensure_built(mod_dir)
-            self.assertIsNotNone(so_path)
+            try:
+                so_path = ensure_built(mod_dir)
+            except RuntimeError as exc:
+                if "pkg-config" in str(exc):
+                    self.skipTest(f"GTK4/GIO build deps unavailable: {exc}")
+                raise
+            if so_path is None:
+                self.skipTest("GTK4/GIO module build skipped (compiler or GTK4/GIO dev headers unavailable)")
             self.assertTrue(so_path.is_file())
 
+            if not os.environ.get("WAYLAND_DISPLAY"):
+                self.skipTest("No active WAYLAND_DISPLAY for realized GTK4 widget test")
+
             child_code = """
-import os, gi
-gi.require_version('Gtk', '4.0')
-from gi.repository import Gtk, GLib
+import os, sys
+try:
+    import gi
+    gi.require_version('Gtk', '4.0')
+    from gi.repository import Gtk, GLib
+except (ImportError, ValueError) as exc:
+    sys.stderr.write(f"GTK4 runtime unavailable: {exc}\\n")
+    raise SystemExit(77)
+
+if not Gtk.init_check():
+    sys.stderr.write("Gtk.init_check() failed\\n")
+    raise SystemExit(77)
 
 win = Gtk.Window()
 btn = Gtk.Button(label="x")
@@ -152,6 +170,8 @@ print(f"{initial}|{after}")
                 check=False,
                 timeout=10,
             )
+            if res.returncode == 77:
+                self.skipTest(res.stderr.strip() or "GTK4 runtime unavailable")
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertEqual(res.stdout.strip().splitlines()[-1], "rgb(255,34,51)|rgb(18,171,52)")
 

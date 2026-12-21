@@ -177,14 +177,14 @@ add_unique() {
     local list_name="$1"
     local item="$2"
     [[ -z "$item" ]] && return 0
+    local -n arr="$list_name"
     local existing
-    eval "local arr=(\"\${${list_name}[@]:-}\")"
     if (( ${#arr[@]} > 0 )); then
         for existing in "${arr[@]}"; do
             [[ "$existing" == "$item" ]] && return 0
         done
     fi
-    eval "${list_name}+=(\"\$item\")"
+    arr+=("$item")
 }
 
 record_check() {
@@ -399,7 +399,7 @@ CAT_ASSETS="Fonts & Cursors"
 
 if command -v fc-list >/dev/null 2>&1; then
     FC_FAMILIES="$(fc-list : family 2>/dev/null || true)"
-    if printf '%s\n' "$FC_FAMILIES" | grep -qiE '(^|,)Geist($|,| )'; then
+    if grep -qiE '(^|,)Geist($|,| )' <<<"$FC_FAMILIES"; then
         record_check "$CAT_ASSETS" "Font: Geist" "PASS" "Installed in fontconfig" ""
     else
         record_pkg_missing "otf-geist" 1
@@ -407,7 +407,7 @@ if command -v fc-list >/dev/null 2>&1; then
             "Geist font family not found in fc-list" "$AUR_HELPER -S --needed otf-geist"
     fi
 
-    if printf '%s\n' "$FC_FAMILIES" | grep -qiE 'JetBrainsMono (Nerd Font|NF)'; then
+    if grep -qiE 'JetBrainsMono (Nerd Font|NF)' <<<"$FC_FAMILIES"; then
         record_check "$CAT_ASSETS" "Font: JetBrainsMono Nerd Font" "PASS" "Installed in fontconfig" ""
     else
         record_pkg_missing "ttf-jetbrains-mono-nerd" 0
@@ -625,7 +625,7 @@ SOUND_OK=0
 if [[ -f /usr/share/sounds/freedesktop/stereo/complete.oga || -f /usr/share/sounds/ocean/stereo/outcome-success.oga ]]; then
     SOUND_OK=1
 elif [[ -d "$VEYRA_ASSETS" ]] && compgen -G "$VEYRA_ASSETS/*.*" >/dev/null 2>&1; then
-    if find "$VEYRA_ASSETS" -maxdepth 1 -type f \( -name '*.oga' -o -name '*.ogg' -o -name '*.wav' \) | grep -q .; then
+    if [[ -n "$(find "$VEYRA_ASSETS" -maxdepth 1 -type f \( -name '*.oga' -o -name '*.ogg' -o -name '*.wav' \) -print -quit)" ]]; then
         SOUND_OK=1
     fi
 fi

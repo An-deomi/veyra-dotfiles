@@ -1,4 +1,5 @@
 # Python & editor / backup artifacts
+# Keep in sync with is_excluded_relpath() in install.sh.
 __pycache__/
 *.py[cod]
 *.bak*

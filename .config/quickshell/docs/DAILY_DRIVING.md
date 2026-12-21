@@ -25,7 +25,7 @@ This pass focuses on reducing idle work and making power-profile changes safer w
 - Game Mode state is stored in a per-user private runtime directory, written atomically with restrictive permissions, and validated before restoration. A valid legacy restore point is migrated only when the current profile indicates Game Mode is still active.
 - Authentication reads the password from stdin only; it no longer accepts a password argument.
 - The settings loader validates saved power-profile and bar-style values rather than accepting arbitrary strings.
-- `scripts/check.sh` runs the Python tests, Python syntax checks, shell syntax checks, and JSON/SVG validation. It runs `qmllint` when available.
+- `Scripts/check.sh` runs the Python tests, Python syntax checks, shell syntax checks, and JSON/SVG validation. It runs `qmllint` when available.
 
 ## Validation limits
 
