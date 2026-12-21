@@ -99,6 +99,7 @@ Item {
     property alias barSlotR3: barConfig.barSlotR3
     readonly property alias barWidgetHeight: barConfig.barWidgetHeight
     property alias pixelShieroEnabled: barConfig.pixelShieroEnabled
+    property alias barKbLayoutBadgeEnabled: barConfig.barKbLayoutBadgeEnabled
 
     // Theme & Appearance domain
     property alias fontFamily: themeConfig.fontFamily
@@ -206,6 +207,10 @@ Item {
     property alias bossArenaBannerEnabled: systemConfig.bossArenaBannerEnabled
     property alias bossArenaBannerDuration: systemConfig.bossArenaBannerDuration
     property alias launcherNpcEnabled: systemConfig.launcherNpcEnabled
+    property alias uiSoundsMuteInGame: systemConfig.uiSoundsMuteInGame
+    property alias uiSoundsMuteInMedia: systemConfig.uiSoundsMuteInMedia
+    property alias lyricsEnabled: systemConfig.lyricsEnabled
+    property alias gamingBarTelemetryEnabled: systemConfig.gamingBarTelemetryEnabled
 
     function saveSettings() {
         storage.saveSettings();

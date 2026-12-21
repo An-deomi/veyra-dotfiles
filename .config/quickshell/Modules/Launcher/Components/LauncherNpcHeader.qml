@@ -11,16 +11,29 @@ Item {
     property string rawQuery: ""
     property bool launcherOpen: true
     property bool isYawning: false
+    property int resultCount: -1
+    property string activeCategory: "All"
 
     readonly property string trimmedQuery: String(rawQuery || "").trim()
     readonly property var clerkState: {
         const q = root.trimmedQuery;
+        const qLower = q.toLowerCase();
         if (q.startsWith("="))
             return { frame: 1, tag: "CALC", caption: "Checking the numbers..." };
         if (q.startsWith(">"))
             return { frame: 2, tag: "SHELL", caption: "Careful with that." };
         if (q.startsWith(":"))
             return { frame: 0, tag: "EMOJI", caption: "Expressing feelings?" };
+        if (q.startsWith("!"))
+            return { frame: 1, tag: "WEB", caption: "Sending a courier out..." };
+        if (qLower === "cb" || qLower.startsWith("cb "))
+            return { frame: 1, tag: "CLIP", caption: "Checking the back room..." };
+        if (qLower === "g" || qLower.startsWith("g ") || root.activeCategory === "Games")
+            return { frame: 2, tag: "ARCADE", caption: "Pick your cartridge." };
+        if (qLower === "v" || qLower.startsWith("v "))
+            return { frame: 0, tag: "VIBE", caption: "Swapping the mood cartridge..." };
+        if (q !== "" && root.resultCount === 0)
+            return { frame: 3, tag: "EMPTY", caption: "Nothing on the shelves..." };
         if (q === "" && root.isYawning)
             return { frame: 3, tag: "IDLE", caption: "Window shopping again?" };
         if (q === "")

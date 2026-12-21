@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.Core
+import qs.Core.Components
 import qs.Core.Services
 
 PanelWindow {
@@ -24,7 +25,7 @@ PanelWindow {
     surfaceFormat.opaque: false
     color: "transparent"
     focusable: false
-    implicitHeight: SettingsService.desktopCavaHeight + SettingsService.desktopCavaBottomMargin + 24
+    implicitHeight: SettingsService.desktopCavaHeight + SettingsService.desktopCavaBottomMargin + 64
 
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
@@ -445,6 +446,48 @@ PanelWindow {
                 paintRadial(ctx, w, h, vals);
             else
                 paintWave(ctx, w, h, vals);
+        }
+    }
+
+    // Subtle floating synced-lyrics pill centered above Desktop CAVA
+    Item {
+        id: floatingLyricPill
+
+        visible: SettingsService.lyricsEnabled && LyricsService.currentLine !== "" && root.audioLive
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: SettingsService.desktopCavaHeight + SettingsService.desktopCavaBottomMargin + 12
+        width: Math.min(parent.width - 64, lyricPillText.implicitWidth + 24)
+        height: 28
+
+        Rectangle {
+            x: 3
+            y: 3
+            width: parent.width
+            height: parent.height
+            radius: Tokens.radiusSm
+            color: Tokens.hardShadowColor
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Tokens.radiusSm
+            color: Tokens.surface0
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineActive
+
+            ThemedText {
+                id: lyricPillText
+
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, floatingLyricPill.width - 20)
+                text: LyricsService.currentLine
+                customSize: 12
+                font.bold: true
+                color: Tokens.textPrimary
+                elide: Text.ElideRight
+                maximumLineCount: 1
+            }
         }
     }
 }

@@ -16,6 +16,22 @@ Item {
     property bool isPinned: false
     property bool isPinnedSnapshot: false
     property string pinnedText: ""
+    readonly property string parsedColorHex: {
+        if (isImg)
+            return "";
+        const raw = String(itemText || "").trim();
+        if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(raw))
+            return raw;
+        const m = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[0-9.]+)?\s*\)$/i.exec(raw);
+        if (m) {
+            const r = Math.max(0, Math.min(255, parseInt(m[1], 10)));
+            const g = Math.max(0, Math.min(255, parseInt(m[2], 10)));
+            const b = Math.max(0, Math.min(255, parseInt(m[3], 10)));
+            const h = function(n) { return n.toString(16).padStart(2, "0"); };
+            return "#" + h(r) + h(g) + h(b);
+        }
+        return "";
+    }
     readonly property real baseHeight: isImg ? 112 : 48
 
     signal copyRequested(string itemId, string pinnedText, bool isPinnedSnapshot)
@@ -88,6 +104,32 @@ Item {
 
             Behavior on anchors.bottomMargin {
                 NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
+            }
+
+            // Live hex / rgb color swatch preview
+            Item {
+                visible: !delegateRoot.isImg && delegateRoot.parsedColorHex !== ""
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                Layout.alignment: Qt.AlignVCenter
+
+                Rectangle {
+                    x: 2
+                    y: 2
+                    width: 20
+                    height: 20
+                    radius: Tokens.radiusXs
+                    color: Tokens.hardShadowColor
+                }
+
+                Rectangle {
+                    width: 20
+                    height: 20
+                    radius: Tokens.radiusXs
+                    color: delegateRoot.parsedColorHex !== "" ? delegateRoot.parsedColorHex : "transparent"
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineStrong
+                }
             }
 
             ThemedText {

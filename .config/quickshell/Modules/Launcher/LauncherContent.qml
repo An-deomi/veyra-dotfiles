@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.Core
@@ -29,8 +30,17 @@ Item {
         return firstId.startsWith("__") && !firstId.startsWith("__emoji__");
     }
     readonly property int gridColumns: singleColumnMode ? 1 : 2
+    readonly property bool isCartridgeMode: {
+        const raw = searchField.text.trim().toLowerCase();
+        return raw === "g" || raw.startsWith("g ");
+    }
+    readonly property bool isVibeMode: {
+        const raw = searchField.text.trim().toLowerCase();
+        return raw === "v" || raw.startsWith("v ");
+    }
     readonly property string activeSectionTitle: {
         const raw = searchField.text.trim();
+        const low = raw.toLowerCase();
         if (raw.startsWith("="))
             return "CALCULATOR";
         if (raw.startsWith(">"))
@@ -39,6 +49,10 @@ Item {
             return "EMOJI PICKER";
         if (raw === "cb" || raw.startsWith("cb "))
             return "CLIPBOARD";
+        if (low === "g" || low.startsWith("g "))
+            return "CARTRIDGE SHELF";
+        if (low === "v" || low.startsWith("v "))
+            return "VIBE CARTRIDGES";
         if (raw.startsWith("!"))
             return "WEB SEARCH";
         if (raw !== "")
@@ -335,6 +349,61 @@ Item {
                     "Enter to open Veyra Clipboard", "edit-paste",
                     cbQuery || "open")
             ];
+        } else if (raw.toLowerCase() === "g" || raw.toLowerCase().startsWith("g ")) {
+            const gQuery = raw.slice(1).trim().toLowerCase();
+            if ((!AppState.gameLibrary || AppState.gameLibrary.length === 0) && !loadGamesProc.running)
+                loadGamesProc.running = true;
+            const games = AppState.gameLibrary || [];
+            results = [];
+            for (let gi = 0; gi < games.length; gi++) {
+                const g = games[gi];
+                if (!g || !g.name)
+                    continue;
+                if (gQuery && String(g.name).toLowerCase().indexOf(gQuery) === -1 && String(g.source || "").toLowerCase().indexOf(gQuery) === -1)
+                    continue;
+                results.push({
+                    id: "__game__" + String(g.id || g.name),
+                    name: String(g.name),
+                    exec: "",
+                    icon: String(g.cover || ""),
+                    terminal: false,
+                    actions: [],
+                    categories: ["Game"],
+                    comment: String(g.source || "GAME"),
+                    genericName: String(g.source || "GAME"),
+                    keywords: [],
+                    launchCmd: g.launchCmd || [],
+                    sourceBadge: String(g.source || "GAME"),
+                    isCartridge: true
+                });
+            }
+        } else if (raw.toLowerCase() === "v" || raw.toLowerCase().startsWith("v ")) {
+            const vQuery = raw.slice(1).trim().toLowerCase();
+            if ((!AppState.vibeList || AppState.vibeList.length === 0) && !loadVibesProc.running)
+                loadVibesProc.running = true;
+            const vibes = AppState.vibeList || [];
+            results = [];
+            for (let vi = 0; vi < vibes.length; vi++) {
+                const v = vibes[vi];
+                if (!v || !v.name)
+                    continue;
+                if (vQuery && String(v.name).toLowerCase().indexOf(vQuery) === -1)
+                    continue;
+                results.push({
+                    id: "__vibe__" + String(v.id || v.name),
+                    name: String(v.name),
+                    exec: "",
+                    icon: "",
+                    terminal: false,
+                    actions: [],
+                    categories: [],
+                    comment: (v.shader || "none") + " · " + (v.cavaStyle || "wave"),
+                    genericName: (v.shader || "none") + " · " + (v.cavaStyle || "wave"),
+                    keywords: [],
+                    vibeData: v,
+                    isVibe: true
+                });
+            }
         } else if (raw.startsWith("!")) {
             const spaceIdx = raw.indexOf(" ");
             const prefix = (spaceIdx === -1 ? raw.slice(1) : raw.slice(1, spaceIdx)).toLowerCase();
@@ -436,7 +505,7 @@ Item {
             const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
             if (root.filteredApps.length > idx) {
                 const app = root.filteredApps[idx];
-                launchApp(app.exec, app.terminal, app.id);
+                launchApp(app.exec, app.terminal, app.id, app);
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Escape) {
@@ -450,12 +519,59 @@ Item {
         }
     }
 
-    function launchApp(exec, terminal, appId) {
+    function applyVibe(vibe) {
+        if (!vibe)
+            return;
+        if (vibe.bg && vibe.fg && vibe.accent) {
+            Theme.applyScheme({
+                "name": String(vibe.name || "Vibe"),
+                "bg": vibe.bg,
+                "fg": vibe.fg,
+                "accent": vibe.accent,
+                "accentComplementary": vibe.accentComplementary || vibe.accent
+            });
+        }
+        if (vibe.shader)
+            SettingsService.hyprScreenShader = String(vibe.shader);
+        if (vibe.cavaStyle)
+            SettingsService.desktopCavaStyle = String(vibe.cavaStyle);
+        if (vibe.wallpaper && String(vibe.wallpaper).trim() !== "") {
+            const wpPath = String(vibe.wallpaper).trim();
+            const parts = wpPath.split("/");
+            WallpaperManager.applyWallpaperWithSync(parts[parts.length - 1] || vibe.name, wpPath);
+        }
+        SettingsService.playUiSound("fav-heart");
+        IslandEventService.showEvent("vibe", "Vibe Cartridge", String(vibe.name || "Applied"), "sparkles", -1, 1800);
+        AppState.closeAllWidgets();
+        if (root.widget && root.widget.close !== undefined)
+            root.widget.close();
+        else if (root.widget && root.widget.isOpen !== undefined)
+            root.widget.isOpen = false;
+    }
+
+    function launchApp(exec, terminal, appId, itemData) {
         if (appId === "__clipboard__") {
             const cbFilter = (exec && exec !== "open") ? String(exec) : "";
             AppState.openWidget("clipboard");
             if (cbFilter !== "")
                 Qt.callLater(function() { ClipboardService.filterClipboard(cbFilter, "all"); });
+            return;
+        }
+        if (appId && appId.startsWith("__game__") && itemData && itemData.launchCmd && itemData.launchCmd.length > 0) {
+            SettingsService.playUiSound("arena-chime");
+            Hyprland.dispatch('hl.dsp.focus({workspace="gaming"})');
+            appLauncher.running = false;
+            appLauncher.command = itemData.launchCmd;
+            appLauncher.startDetached();
+            AppState.closeAllWidgets();
+            if (root.widget && root.widget.close !== undefined)
+                root.widget.close();
+            else if (root.widget && root.widget.isOpen !== undefined)
+                root.widget.isOpen = false;
+            return;
+        }
+        if (appId && appId.startsWith("__vibe__") && itemData && itemData.vibeData) {
+            root.applyVibe(itemData.vibeData);
             return;
         }
         if (!exec)
@@ -501,6 +617,10 @@ Item {
         }
         if (!loadAppsProc.running)
             loadAppsProc.running = true;
+        if ((!AppState.gameLibrary || AppState.gameLibrary.length === 0) && !loadGamesProc.running)
+            loadGamesProc.running = true;
+        if ((!AppState.vibeList || AppState.vibeList.length === 0) && !loadVibesProc.running)
+            loadVibesProc.running = true;
         searchField.forceActiveFocus();
     }
 
@@ -617,6 +737,8 @@ Item {
                             parent: npcHeaderHost
                             anchors.fill: parent
                             rawQuery: searchField.text
+                            resultCount: root.filteredApps.length
+                            activeCategory: root.selectedCategory
                             launcherOpen: root.visible && (!root.widget || root.widget.isOpen === undefined || root.widget.isOpen)
                         }
                     }
@@ -795,7 +917,9 @@ Item {
                                 { label: "=math", prefix: "=" },
                                 { label: ">cmd", prefix: ">" },
                                 { label: ":emoji", prefix: ":" },
-                                { label: "cb", prefix: "cb " }
+                                { label: "cb", prefix: "cb " },
+                                { label: "g", prefix: "g " },
+                                { label: "v", prefix: "v " }
                             ]
 
                             delegate: Item {
@@ -803,8 +927,13 @@ Item {
 
                                 readonly property bool isActive: {
                                     const trimmed = searchField.text.trim();
+                                    const low = trimmed.toLowerCase();
                                     if (modelData.prefix === "cb ")
                                         return trimmed === "cb" || trimmed.startsWith("cb ");
+                                    if (modelData.prefix === "g ")
+                                        return low === "g" || low.startsWith("g ");
+                                    if (modelData.prefix === "v ")
+                                        return low === "v" || low.startsWith("v ");
                                     return trimmed.startsWith(modelData.prefix);
                                 }
 
@@ -880,7 +1009,7 @@ Item {
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.filteredApps
                             cellWidth: root.singleColumnMode ? width : Math.max(120, Math.floor(width / 2))
-                            cellHeight: root.singleColumnMode ? 64 : 55
+                            cellHeight: root.isCartridgeMode ? 76 : (root.singleColumnMode ? 64 : 55)
                             currentIndex: -1
                             visible: root.filteredApps.length > 0
                             Keys.onPressed: function(event) {
@@ -895,7 +1024,7 @@ Item {
                                     appsView.currentIndex = index;
                                 }
                                 onLaunchRequested: function(execCmd, terminalFlag, appId) {
-                                    root.launchApp(execCmd, terminalFlag, appId);
+                                    root.launchApp(execCmd, terminalFlag, appId, modelData);
                                 }
                                 onPinToggleRequested: function(appId) {
                                     SettingsService.toggleLauncherPin(appId);
@@ -941,13 +1070,57 @@ Item {
         crispIcon: true
         backgroundColor: Tokens.surface0
         backgroundRadius: Tokens.radiusMd
-        placeholderText: "Search apps, =math, :emoji, !g, !yt, cb, >cmd..."
+        placeholderText: "Search apps, g games, v vibes, =math, :emoji, !g, cb, >cmd..."
         onSearchRequested: (text) => {
             return root.filterApps(text);
         }
         customSize: Constants.sizeMd
         textField.Keys.onPressed: function(event) {
             root.handleKeyPress(event, true);
+        }
+    }
+
+    Process {
+        id: loadGamesProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/game_library.py", "list"]
+        stdout: StdioCollector {
+            id: gamesOutput
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                return;
+            try {
+                const parsed = JSON.parse((gamesOutput.text || "").trim());
+                if (Array.isArray(parsed)) {
+                    AppState.gameLibrary = parsed;
+                    if (root.isCartridgeMode)
+                        root.filterApps(searchField.text);
+                }
+            } catch (e) {
+            }
+        }
+    }
+
+    Process {
+        id: loadVibesProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/theme/vibe_manager.py", "list"]
+        stdout: StdioCollector {
+            id: vibesOutput
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                return;
+            try {
+                const parsed = JSON.parse((vibesOutput.text || "").trim());
+                if (Array.isArray(parsed)) {
+                    AppState.vibeList = parsed;
+                    if (root.isVibeMode)
+                        root.filterApps(searchField.text);
+                }
+            } catch (e) {
+            }
         }
     }
 

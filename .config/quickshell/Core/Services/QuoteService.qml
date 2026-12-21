@@ -139,6 +139,7 @@ QtObject {
     }]
     property var currentQuote
     property int _lastDeadpanIndex: -1
+    property string _lastContextualLine: ""
     readonly property var deadpanLines: [
         "Your RAM is fine. Mostly.",
         "I pushed the mug. Gravity did the rest.",
@@ -150,7 +151,7 @@ QtObject {
         "Have you tried closing 40 browser tabs?",
         "Everything is under control. Probably.",
         "I would help, but I am 24 pixels tall.",
-        "Memory leak or emotional attachment to Firefox?",
+        "Memory leak or emotional attachment to Zen?",
         "Purring at 60 FPS.",
         "Workspaces are tidy. My fur is not.",
         "Please stop clicking me. Or keep going."
@@ -166,6 +167,43 @@ QtObject {
             idx = (idx + 1) % deadpanLines.length;
         _lastDeadpanIndex = idx;
         return deadpanLines[idx];
+    }
+
+    function nextContextualLine(ctx) {
+        const c = ctx || {};
+        const live = [];
+        if (c.ram !== undefined && Number(c.ram) >= 75)
+            live.push("RAM is at " + Math.round(Number(c.ram)) + "%. Cozy, or crowded?");
+        else if (c.ram !== undefined && Number(c.ram) > 0)
+            live.push("Only " + Math.round(Number(c.ram)) + "% RAM used. Room for snacks.");
+        if (c.cpu !== undefined && Number(c.cpu) >= 75)
+            live.push("CPU at " + Math.round(Number(c.cpu)) + "%. Warm paws.");
+        if (c.trackTitle && String(c.trackTitle).trim() !== "")
+            live.push("Vibing to " + String(c.trackTitle).trim().slice(0, 32) + ".");
+        if (c.isRaining)
+            live.push("Rain outside. Good day to stay indoors.");
+        if (c.isLateNight)
+            live.push("Past 2 AM. Even NPCs blink slower.");
+        if (c.recentArenaSec && Number(c.recentArenaSec) > 0) {
+            const label = c.recentArenaLabel ? String(c.recentArenaLabel) : (Math.round(Number(c.recentArenaSec)) + "s");
+            const game = c.recentArenaGame ? (" in " + String(c.recentArenaGame)) : "";
+            live.push("Back from " + label + game + ". Nice run.");
+        }
+        if (c.pomoRunning)
+            live.push("Focus sprint active. Do not tab out.");
+
+        let choice = "";
+        if (live.length > 0 && Math.random() < 0.55) {
+            const pool = live.filter(function(line) { return line !== _lastContextualLine; });
+            const src = pool.length > 0 ? pool : live;
+            choice = src[Math.floor(Math.random() * src.length)];
+        } else {
+            choice = nextDeadpanLine();
+            if (choice === _lastContextualLine)
+                choice = nextDeadpanLine();
+        }
+        _lastContextualLine = choice;
+        return choice;
     }
 
     function getCategories() {

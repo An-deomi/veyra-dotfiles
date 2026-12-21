@@ -63,6 +63,8 @@ Singleton {
     }
 
     onRunningChanged: {
+        if (root.hasCheckedStatus)
+            SettingsService.playUiSound(running ? "record-start" : "record-stop");
         if (!running) {
             durationInSeconds = 0;
             paused = false;

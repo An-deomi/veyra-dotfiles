@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import qs.Core.Services
 
 Item {
     id: root
@@ -35,6 +36,11 @@ Item {
 
     signal clicked()
     signal menuClicked()
+
+    function triggerClick() {
+        SettingsService.playUiSound("ui-tick");
+        root.clicked();
+    }
 
     Component.onCompleted: _ready = true
 
@@ -198,7 +204,7 @@ Item {
                         enabled: root.tileStyle === "hero" && !root.tileDisabled
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.clicked()
+                        onClicked: root.triggerClick()
                     }
                 }
 
@@ -273,7 +279,7 @@ Item {
                         if (root.hasMenu)
                             root.menuClicked();
                         else
-                            root.clicked();
+                            root.triggerClick();
                     }
                 }
             }
@@ -343,7 +349,7 @@ Item {
                         if (mouse.button === Qt.RightButton && root.hasMenu)
                             root.menuClicked();
                         else if (!root.tileDisabled)
-                            root.clicked();
+                            root.triggerClick();
                     }
                 }
             }
@@ -353,7 +359,7 @@ Item {
                 Layout.preferredWidth: 18
                 Layout.preferredHeight: 18
                 Layout.alignment: Qt.AlignVCenter
-                radius: 9
+                radius: Tokens.pixelMode ? 0 : 9
                 color: pillMenuMouse.containsMouse
                     ? (root.isActive ? Qt.darker(Tokens.accent, 1.15) : Tokens.surfaceAccentWarm)
                     : "transparent"
@@ -421,7 +427,7 @@ Item {
                     enabled: root.tileStyle !== "hero" && root.tileStyle !== "pill" && !root.tileDisabled
                     cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
-                    onClicked: root.clicked()
+                    onClicked: root.triggerClick()
                 }
 
                 Behavior on color {
@@ -469,7 +475,7 @@ Item {
                         if (root.hasMenu)
                             root.menuClicked();
                         else
-                            root.clicked();
+                            root.triggerClick();
                     }
                 }
             }

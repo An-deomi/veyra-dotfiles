@@ -17,6 +17,7 @@ Item {
     property bool _initialized: false
     property bool _wasActive: false
     property double sessionStartMs: 0
+    property string activeGameName: ""
     readonly property int enterDurationMs: Math.max(400, Math.round((SettingsService.bossArenaBannerDuration > 0 ? SettingsService.bossArenaBannerDuration : 2.0) * 1000))
     property bool overlayVisible: false
     property string bannerMode: "enter"
@@ -40,6 +41,7 @@ Item {
 
     function triggerEnter() {
         root.sessionStartMs = Date.now();
+        root.activeGameName = "";
         SettingsService.playUiSound("arena-chime");
         root.bannerMode = "enter";
         root.bannerText = "ENTERING ARENA — HUD HIDDEN";
@@ -50,14 +52,33 @@ Item {
         root.overlayVisible = true;
         enterFadeOutTimer.start();
         enterFinishTimer.start();
+        detectGameProc.running = false;
+        detectGameProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/game_library.py", "detect-active"];
+        detectGameProc.running = true;
     }
 
     function triggerExit(overrideSeconds) {
         const elapsedSec = (overrideSeconds !== undefined && overrideSeconds > 0)
             ? overrideSeconds
             : Math.max(1, Math.round((Date.now() - (root.sessionStartMs > 0 ? root.sessionStartMs : Date.now())) / 1000));
+        const game = root.activeGameName;
+        SettingsService.playUiSound("arena-exit");
+        AppState.lastArenaGame = game;
+        AppState.lastArenaDurationSec = elapsedSec;
+        AppState.lastArenaExitMs = Date.now();
         root.bannerMode = "exit";
-        root.bannerText = "Survived " + root.formatDuration(elapsedSec) + ". Back to civilization.";
+        root.bannerText = "Survived " + root.formatDuration(elapsedSec) + (game !== "" ? (" in " + game) : "") + ". Back to civilization.";
+        if (!XdgPaths.safeTestMode) {
+            logSessionProc.running = false;
+            logSessionProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Scripts/system/game_library.py",
+                "log-session",
+                game !== "" ? game : "Gaming Session",
+                String(elapsedSec)
+            ];
+            logSessionProc.running = true;
+        }
         enterFadeOutTimer.stop();
         enterFinishTimer.stop();
         root.bannerOpacity = 1.0;
@@ -100,8 +121,49 @@ Item {
                 const commaIdx = raw.indexOf(",");
                 const wsName = (commaIdx >= 0 ? raw.slice(commaIdx + 1) : raw).trim();
                 root._wsGaming = (wsName === "gaming");
+            } else if (event.name === "openwindow" && root.effectiveArenaActive && root.activeGameName === "") {
+                const raw = String(event.data || "");
+                const parts = raw.split(",");
+                if (parts.length >= 4 && parts[1].trim() === "gaming") {
+                    detectGameProc.running = false;
+                    detectGameProc.command = [
+                        "python3",
+                        Quickshell.shellDir + "/Scripts/system/game_library.py",
+                        "detect-active",
+                        parts[2].trim(),
+                        parts.slice(3).join(",").trim()
+                    ];
+                    detectGameProc.running = true;
+                }
             }
         }
+    }
+
+    Process {
+        id: detectGameProc
+
+        stdout: StdioCollector {
+            id: detectGameOut
+        }
+
+        onExited: (code) => {
+            if (code !== 0)
+                return;
+            try {
+                const parsed = JSON.parse((detectGameOut.text || "").trim());
+                const game = parsed && parsed.game ? String(parsed.game).trim() : "";
+                if (game !== "") {
+                    root.activeGameName = game;
+                    if (root.overlayVisible && root.bannerMode === "enter")
+                        root.bannerText = "ENTERING ARENA — " + game.toUpperCase();
+                }
+            } catch (e) {
+            }
+        }
+    }
+
+    Process {
+        id: logSessionProc
     }
 
     IpcHandler {

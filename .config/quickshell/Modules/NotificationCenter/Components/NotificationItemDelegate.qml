@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.Core
 import qs.Core.Components
+import qs.Core.Utils
 import qs.Modules.Notifications.Components
 
 Rectangle {
@@ -168,6 +169,7 @@ Rectangle {
                         id: summaryText
 
                         text: delegateRoot.parsedNotif.title
+                        horizontalAlignment: TextUtils.isRtl(text) ? Text.AlignRight : Text.AlignLeft
                         color: Theme.fg
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
@@ -247,6 +249,7 @@ Rectangle {
                     id: bodyText
 
                     text: delegateRoot.parsedNotif.message
+                    horizontalAlignment: TextUtils.isRtl(text) ? Text.AlignRight : Text.AlignLeft
                     color: Theme.muted
                     customSize: Constants.sizeXs + 2
                     wrapMode: Text.Wrap

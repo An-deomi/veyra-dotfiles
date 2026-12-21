@@ -33,6 +33,15 @@ Item {
     property bool screenLocked: false
     property real activeNotificationWidth: 0
     property real activeNotificationHeight: 0
+    // Runtime personalization & companion state (non-persisted)
+    property string lastArenaGame: ""
+    property int lastArenaDurationSec: 0
+    property double lastArenaExitMs: 0
+    property var weatherSnapshot: null
+    property bool pomoRunning: false
+    property int pomoRemainingSec: 0
+    property var gameLibrary: []
+    property var vibeList: []
     readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "emoji", "screenshot", "powerMenu"]
     readonly property var standaloneWindows: ["veyra_settings", "veyra_keybinds"]
 

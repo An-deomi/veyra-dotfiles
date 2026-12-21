@@ -106,7 +106,7 @@ ColumnLayout {
         }
 
         Rectangle {
-            radius: height / 2
+            radius: Tokens.pixelMode ? 0 : height / 2
             color: Tokens.surfaceAccentWarm
             border.width: Tokens.outlineWidth
             border.color: Tokens.outlineActive
@@ -116,7 +116,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 spacing: 4
                 Rectangle {
-                    width: 6; height: 6; radius: 3
+                    width: 6; height: 6; radius: Tokens.pixelMode ? 0 : 3
                     anchors.verticalCenter: parent.verticalCenter
                     color: Tokens.accent
                 }

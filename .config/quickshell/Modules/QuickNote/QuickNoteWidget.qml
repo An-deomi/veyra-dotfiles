@@ -7,6 +7,7 @@ import Quickshell.Widgets
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import qs.Core.Utils
 
 Item {
     id: root
@@ -366,6 +367,7 @@ Item {
                             selectionColor: Tokens.accent
                             selectedTextColor: Theme.isDark ? Tokens.surface0 : Tokens.textPrimary
                             wrapMode: TextEdit.Wrap
+                            horizontalAlignment: TextUtils.isRtl(text) ? TextEdit.AlignRight : TextEdit.AlignLeft
                             selectByMouse: true
                             background: null
                             padding: 2

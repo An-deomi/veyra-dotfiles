@@ -5,6 +5,7 @@ import Quickshell
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import qs.Core.Utils
 
 // Task UI is separated from calendar/time rendering; ClockContent owns the task state.
 ColumnLayout {
@@ -175,6 +176,7 @@ ColumnLayout {
 
         visible: controller.adding
         Layout.fillWidth: true
+        horizontalAlignment: TextUtils.isRtl(text) ? TextInput.AlignRight : TextInput.AlignLeft
         placeholderText: controller.taskViewMode === "day"
             ? "Task for " + Qt.formatDate(controller.selectedDate, "d MMM")
             : "New task (no due date)"
@@ -397,6 +399,7 @@ ColumnLayout {
                             ThemedText {
                                 Layout.fillWidth: true
                                 text: taskRowItem.taskData.text
+                                horizontalAlignment: TextUtils.isRtl(text) ? Text.AlignRight : Text.AlignLeft
                                 elide: Text.ElideRight
                                 color: taskRowItem.taskData.done ? Tokens.textMuted : Tokens.textPrimary
                                 font.strikeout: taskRowItem.taskData.done

@@ -73,7 +73,7 @@ Item {
 
         anchors.fill: parent
         color: root.bgColor
-        radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+        radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
         border.width: root.bgColor !== "transparent" ? Tokens.outlineWidth : 0
         border.color: Tokens.outlineSubtle
         visible: root.bgColor !== "transparent"
@@ -145,7 +145,7 @@ Item {
                     anchors.centerIn: parent
                     height: root.dotHeight
                     width: parent.width
-                    radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+                    radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
                     border.width: wsSlot.isActive ? 1 : 0
                     border.color: Tokens.outlineContrast
                     color: {

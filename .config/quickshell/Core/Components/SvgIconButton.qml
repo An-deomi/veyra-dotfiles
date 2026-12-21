@@ -27,6 +27,7 @@ Rectangle {
     readonly property int scaledTextIconSize: Math.round(textIconSize * SettingsService.fontScale)
     property int padding: Constants.sizeSm
     property int contentAlignment: Qt.AlignHCenter
+    property string tooltipText: ""
 
     signal clicked(var mouse)
 
@@ -153,6 +154,11 @@ Rectangle {
             easing.type: Easing.OutCubic
         }
 
+    }
+
+    ThemedTooltip {
+        visible: root.tooltipText !== "" && root.hovered
+        text: root.tooltipText
     }
 
 }

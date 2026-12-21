@@ -83,6 +83,7 @@ Item {
     }
 
     function runShot(mode) {
+        SettingsService.playUiSound("shutter");
         let scriptPath = Quickshell.shellDir + "/Modules/ScreenCapture/scripts/screenshot.sh";
         Quickshell.execDetached(["bash", scriptPath, mode]);
         root.hideWidget();

@@ -18,7 +18,11 @@ Item {
     property int pomoModeMinutes: 25
     property int pomoRemainingSec: 25 * 60
     property bool pomoRunning: false
+    property bool pomoGgVisible: false
+    property int _pomoAnimStep: 0
     property bool calendarExpanded: false
+    onPomoRunningChanged: AppState.pomoRunning = root.pomoRunning
+    onPomoRemainingSecChanged: AppState.pomoRemainingSec = root.pomoRemainingSec
     readonly property string pomoFormatted: {
         const m = Math.floor(pomoRemainingSec / 60);
         const s = pomoRemainingSec % 60;
@@ -479,6 +483,7 @@ Item {
                     const result = JSON.parse(weatherOutput.text.trim());
                     if (SettingsService.clockWeatherEnabled && requestStillCurrent) {
                         root.weatherData = result;
+                        AppState.weatherSnapshot = result;
                         root.weatherError = "";
                     }
                 } catch (e) {
@@ -507,6 +512,7 @@ Item {
 
         function onClockWeatherLocationChanged() {
             root.weatherData = null;
+            AppState.weatherSnapshot = null;
             root.weatherError = "";
             if (SettingsService.clockWeatherEnabled)
                 root.refreshWeather();
@@ -516,6 +522,7 @@ Item {
             if (!SettingsService.clockWeatherEnabled) {
                 root.weatherRefreshPending = false;
                 root.weatherData = null;
+                AppState.weatherSnapshot = null;
                 root.weatherError = "";
             }
         }
@@ -548,11 +555,30 @@ Item {
                 } else {
                     root.pomoRemainingSec = 0;
                     root.pomoRunning = false;
+                    root.pomoGgVisible = true;
+                    pomoGgTimer.restart();
                     SettingsService.playUiSound("timer-done");
                     IslandEventService.showEvent("pomodoro", "Focus Timer", root.pomoModeMinutes + "m complete!", "clock", 100, 3200);
                 }
             }
         }
+    }
+
+    Timer {
+        id: pomoGgTimer
+
+        interval: 4500
+        repeat: false
+        onTriggered: root.pomoGgVisible = false
+    }
+
+    Timer {
+        id: pomoShieroAnimTimer
+
+        interval: 380
+        repeat: true
+        running: root.visible && root.pomoRunning && SettingsService.pixelShieroEnabled
+        onTriggered: root._pomoAnimStep = (root._pomoAnimStep + 1) % 2
     }
 
     RowLayout {
@@ -914,6 +940,48 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
+
+                            Item {
+                                visible: SettingsService.pixelShieroEnabled
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                Layout.alignment: Qt.AlignVCenter
+                                clip: true
+
+                                Image {
+                                    source: "file://" + Quickshell.shellDir + "/assets/pixel/shiero.png"
+                                    width: 192
+                                    height: 24
+                                    x: -(root.pomoRunning ? (4 + root._pomoAnimStep) : 0) * 24
+                                    y: 0
+                                    smooth: false
+                                    mipmap: false
+                                    cache: false
+                                    asynchronous: false
+                                }
+                            }
+
+                            Rectangle {
+                                visible: root.pomoGgVisible
+                                Layout.preferredWidth: pomoGgText.implicitWidth + 10
+                                Layout.preferredHeight: 20
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: Tokens.radiusXs
+                                color: Tokens.accent
+                                border.width: 1
+                                border.color: Tokens.outlineContrast
+
+                                ThemedText {
+                                    id: pomoGgText
+
+                                    anchors.centerIn: parent
+                                    text: "GG!"
+                                    customSize: 10
+                                    font.family: Tokens.displayFontFamily
+                                    font.bold: true
+                                    color: Tokens.surface0
+                                }
+                            }
 
                             ThemedText {
                                 text: root.pomoFormatted

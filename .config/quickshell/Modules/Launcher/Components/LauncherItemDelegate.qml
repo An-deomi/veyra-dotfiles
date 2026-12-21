@@ -13,6 +13,8 @@ Item {
     property bool isPinned: false
     readonly property bool hasActions: Boolean(modelData && modelData.actions && modelData.actions.length > 0)
     readonly property bool isSpecialRow: Boolean(modelData && modelData.id && String(modelData.id).startsWith("__"))
+    readonly property bool isCartridge: Boolean(modelData && modelData.isCartridge)
+    readonly property bool isVibe: Boolean(modelData && modelData.isVibe)
     readonly property string subtitleText: {
         if (!modelData)
             return "";
@@ -119,23 +121,47 @@ Item {
                 spacing: 8
 
                 Rectangle {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: delegateRoot.isCartridge ? 44 : 32
+                    Layout.preferredHeight: delegateRoot.isCartridge ? 56 : 32
                     Layout.alignment: Qt.AlignVCenter
                     radius: Tokens.radiusSm
                     color: delegateRoot.isCurrent ? Tokens.surface0 : Tokens.surface1
-                    border.width: 1
+                    border.width: (delegateRoot.isCartridge || delegateRoot.isVibe) ? Tokens.outlineWidth : 1
                     border.color: delegateRoot.isCurrent ? Tokens.outlineActive : Tokens.outlineSubtle
+                    clip: true
+
+                    // 3-band palette preview swatch for Vibe Cartridges
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        visible: delegateRoot.isVibe && delegateRoot.modelData && delegateRoot.modelData.vibeData
+
+                        Rectangle {
+                            width: parent.width
+                            height: Math.floor(parent.height / 3)
+                            color: (delegateRoot.modelData && delegateRoot.modelData.vibeData && delegateRoot.modelData.vibeData.bg) ? delegateRoot.modelData.vibeData.bg : Tokens.surface0
+                        }
+                        Rectangle {
+                            width: parent.width
+                            height: Math.floor(parent.height / 3)
+                            color: (delegateRoot.modelData && delegateRoot.modelData.vibeData && delegateRoot.modelData.vibeData.accent) ? delegateRoot.modelData.vibeData.accent : Tokens.accent
+                        }
+                        Rectangle {
+                            width: parent.width
+                            height: parent.height - 2 * Math.floor(parent.height / 3)
+                            color: (delegateRoot.modelData && delegateRoot.modelData.vibeData && delegateRoot.modelData.vibeData.accentComplementary) ? delegateRoot.modelData.vibeData.accentComplementary : Tokens.accentComplementary
+                        }
+                    }
 
                     Image {
                         id: appIcon
 
-                        width: 24
-                        height: 24
+                        width: delegateRoot.isCartridge ? parent.width : 24
+                        height: delegateRoot.isCartridge ? parent.height : 24
                         anchors.centerIn: parent
-                        sourceSize: Qt.size(48, 48)
+                        sourceSize: delegateRoot.isCartridge ? Qt.size(96, 128) : Qt.size(48, 48)
                         source: {
-                            if (!delegateRoot.modelData || !delegateRoot.modelData.icon)
+                            if (delegateRoot.isVibe || !delegateRoot.modelData || !delegateRoot.modelData.icon)
                                 return "";
 
                             let path = delegateRoot.modelData.icon;
@@ -144,23 +170,26 @@ Item {
                                 path = home + path.substring(5);
                             else if (path.startsWith("~"))
                                 path = home + path.substring(1);
-                            if (path.startsWith("/") || path.startsWith("file://"))
-                                return path.startsWith("file://") ? path : "file://" + path;
+                            if (path.startsWith("file://") || path.startsWith("https://") || path.startsWith("http://"))
+                                return path;
+                            if (path.startsWith("/"))
+                                return "file://" + path;
 
                             return Quickshell.iconPath(path, true);
                         }
-                        fillMode: Image.PreserveAspectFit
-                        visible: status === Image.Ready
+                        fillMode: delegateRoot.isCartridge ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                        asynchronous: true
+                        visible: !delegateRoot.isVibe && status === Image.Ready
                     }
 
                     SvgIcon {
                         anchors.centerIn: parent
-                        icon: "pixel-rocket"
+                        icon: delegateRoot.isCartridge ? "pixel-gamepad" : "pixel-rocket"
                         crisp: true
-                        iconSize: 18
+                        iconSize: delegateRoot.isCartridge ? 22 : 18
                         flat: true
                         iconColor: delegateRoot.isCurrent ? Theme.accent : Theme.muted
-                        visible: !appIcon.visible
+                        visible: !delegateRoot.isVibe && !appIcon.visible
                     }
                 }
 
@@ -191,7 +220,28 @@ Item {
                         customSize: 10
                         color: Tokens.textMuted
                         elide: Text.ElideRight
-                        visible: delegateRoot.subtitleText !== ""
+                        visible: !delegateRoot.isCartridge && delegateRoot.subtitleText !== ""
+                    }
+
+                    Rectangle {
+                        visible: delegateRoot.isCartridge && delegateRoot.modelData && Boolean(delegateRoot.modelData.sourceBadge)
+                        Layout.preferredWidth: sourceBadgeText.implicitWidth + 10
+                        Layout.preferredHeight: 16
+                        radius: Tokens.radiusXs
+                        color: Tokens.surfaceAccentWarm
+                        border.width: 1
+                        border.color: Theme.accent
+
+                        ThemedText {
+                            id: sourceBadgeText
+
+                            anchors.centerIn: parent
+                            text: (delegateRoot.modelData && delegateRoot.modelData.sourceBadge) ? String(delegateRoot.modelData.sourceBadge) : ""
+                            customSize: 8
+                            font.family: Tokens.displayFontFamily
+                            font.bold: true
+                            color: Theme.accent
+                        }
                     }
                 }
 

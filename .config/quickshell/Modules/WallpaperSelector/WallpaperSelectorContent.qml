@@ -27,6 +27,9 @@ Item {
     property var favoriteNames: []
     property var favoriteEntries: []
     property bool favoritesOnly: false
+    property bool vibesMode: false
+    property var vibesList: AppState.vibeList || []
+    property bool saveVibeDialogOpen: false
     readonly property string favoritesPath: XdgPaths.stateDir + "/wallpaper_favorites.json"
 
     function isFavorite(name) {
@@ -63,10 +66,12 @@ Item {
             return;
         const next = root.favoriteNames.slice();
         const idx = next.indexOf(name);
-        if (idx !== -1)
+        if (idx !== -1) {
             next.splice(idx, 1);
-        else
+        } else {
             next.push(name);
+            SettingsService.playUiSound("fav-heart");
+        }
         root.favoriteNames = next;
         root.saveFavorites(next);
         if (root.favoritesOnly)
@@ -260,8 +265,111 @@ Item {
         }
     }
 
+    function refreshVibes() {
+        vibeListProc.running = false;
+        vibeListProc.running = true;
+    }
+
+    function applyVibeCartridge(vibe) {
+        if (!vibe)
+            return;
+        if (vibe.bg && vibe.fg && vibe.accent) {
+            Theme.applyScheme({
+                "name": String(vibe.name || "Vibe"),
+                "bg": vibe.bg,
+                "fg": vibe.fg,
+                "accent": vibe.accent,
+                "accentComplementary": vibe.accentComplementary || vibe.accent
+            });
+        }
+        if (vibe.shader)
+            SettingsService.hyprScreenShader = String(vibe.shader);
+        if (vibe.cavaStyle)
+            SettingsService.desktopCavaStyle = String(vibe.cavaStyle);
+        if (vibe.wallpaper && String(vibe.wallpaper).trim() !== "") {
+            const wpPath = String(vibe.wallpaper).trim();
+            const parts = wpPath.split("/");
+            WallpaperManager.applyWallpaperWithSync(parts[parts.length - 1] || vibe.name, wpPath);
+        }
+        SettingsService.playUiSound("fav-heart");
+        IslandEventService.showEvent("vibe", "Vibe Cartridge", String(vibe.name || "Applied"), "sparkles", -1, 1800);
+    }
+
+    function saveCurrentVibe(name) {
+        const clean = String(name || "").trim();
+        if (clean === "" || XdgPaths.safeTestMode || vibeSaveProc.running)
+            return;
+        const payload = {
+            "name": clean,
+            "wallpaper": WallpaperManager.currentWallpaperPath || "",
+            "bg": String(Theme.opaqueBg || "#111318"),
+            "fg": String(Theme.fg || "#f0f2f4"),
+            "accent": String(Theme.accent || "#7aa2f7"),
+            "accentComplementary": String(Theme.accentComplementary || Theme.accent || "#9ece6a"),
+            "shader": SettingsService.hyprScreenShader || "none",
+            "cavaStyle": SettingsService.desktopCavaStyle || "wave",
+            "pixelMode": SettingsService.pixelModeEnabled
+        };
+        vibeSaveProc.stdinEnabled = true;
+        vibeSaveProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/vibe_manager.py", "save"];
+        vibeSaveProc.running = true;
+        vibeSaveProc.write(JSON.stringify(payload) + "\n");
+        vibeSaveProc.stdinEnabled = false;
+        root.saveVibeDialogOpen = false;
+        vibeNameInput.text = "";
+    }
+
+    function deleteVibeCartridge(vibeId) {
+        if (!vibeId || XdgPaths.safeTestMode)
+            return;
+        vibeDeleteProc.running = false;
+        vibeDeleteProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/vibe_manager.py", "delete", String(vibeId)];
+        vibeDeleteProc.running = true;
+    }
+
     Process {
         id: favSaveProc
+    }
+
+    Process {
+        id: vibeListProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/theme/vibe_manager.py", "list"]
+        stdout: StdioCollector {
+            id: vibeListOut
+        }
+        onExited: (code) => {
+            if (code !== 0)
+                return;
+            try {
+                const parsed = JSON.parse((vibeListOut.text || "").trim());
+                if (Array.isArray(parsed)) {
+                    root.vibesList = parsed;
+                    AppState.vibeList = parsed;
+                }
+            } catch (e) {
+            }
+        }
+    }
+
+    Process {
+        id: vibeSaveProc
+
+        onExited: (code) => {
+            if (code === 0) {
+                SettingsService.playUiSound("fav-heart");
+                root.refreshVibes();
+            }
+        }
+    }
+
+    Process {
+        id: vibeDeleteProc
+
+        onExited: (code) => {
+            if (code === 0)
+                root.refreshVibes();
+        }
     }
 
     Connections {
@@ -364,7 +472,7 @@ Item {
 
             GhostEmptyState {
                 anchors.centerIn: parent
-                visible: filteredModel.count === 0 && !loadWallpapersProc.running
+                visible: !root.vibesMode && filteredModel.count === 0 && !loadWallpapersProc.running
                 text: root.favoritesOnly
                     ? "No favorite wallpapers yet — tap ★ on a card"
                     : (searchField.text === "" ? "No wallpapers in " + SettingsService.wallpaperDirectory : "No wallpapers found")
@@ -383,7 +491,7 @@ Item {
                 highlightFollowsCurrentItem: false
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.HorizontalFlick
-                visible: filteredModel.count > 0
+                visible: !root.vibesMode && filteredModel.count > 0
 
                 onWidthChanged: {
                     if (currentIndex >= 0 && !scrollAnim.running)
@@ -436,7 +544,7 @@ Item {
 
                     required property var modelData
 
-                    visible: filteredModel.count > 1
+                    visible: !root.vibesMode && filteredModel.count > 1
                     z: 20
                     width: 36
                     height: 39
@@ -496,11 +604,196 @@ Item {
                     }
                 }
             }
+
+            // Vibe Cartridge Shelf (palette + wallpaper + shader + CAVA presets)
+            ColumnLayout {
+                id: vibesShelf
+
+                anchors.fill: parent
+                visible: root.vibesMode
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    ThemedText {
+                        text: "VIBE CARTRIDGES"
+                        customSize: 10
+                        font.family: Tokens.displayFontFamily
+                        font.bold: true
+                        font.letterSpacing: 1
+                        color: Tokens.textMuted
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    VeyraTextField {
+                        id: vibeNameInput
+
+                        visible: root.saveVibeDialogOpen
+                        Layout.preferredWidth: 180
+                        implicitHeight: 28
+                        placeholderText: "Cartridge name..."
+                        onAccepted: root.saveCurrentVibe(text)
+                    }
+
+                    VeyraButton {
+                        text: root.saveVibeDialogOpen ? "Save" : "+ Save Current Vibe"
+                        variant: "primary"
+                        implicitHeight: 28
+                        onClicked: {
+                            if (root.saveVibeDialogOpen) {
+                                root.saveCurrentVibe(vibeNameInput.text);
+                            } else {
+                                root.saveVibeDialogOpen = true;
+                                Qt.callLater(() => vibeNameInput.forceActiveFocus());
+                            }
+                        }
+                    }
+
+                    VeyraButton {
+                        visible: root.saveVibeDialogOpen
+                        text: "Cancel"
+                        variant: "secondary"
+                        implicitHeight: 28
+                        onClicked: {
+                            root.saveVibeDialogOpen = false;
+                            vibeNameInput.text = "";
+                        }
+                    }
+                }
+
+                GridView {
+                    id: vibesGrid
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.vibesList
+                    cellWidth: Math.max(180, Math.floor(width / 3))
+                    cellHeight: 82
+
+                    delegate: Item {
+                        required property var modelData
+
+                        width: vibesGrid.cellWidth
+                        height: vibesGrid.cellHeight
+
+                        Item {
+                            anchors.fill: parent
+                            anchors.margins: 4
+
+                            Rectangle {
+                                x: 0
+                                y: 3
+                                width: parent.width
+                                height: parent.height - 3
+                                radius: Tokens.radiusMd
+                                color: Tokens.hardShadowColor
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: parent.height - 3
+                                radius: Tokens.radiusMd
+                                color: vibeHover.hovered ? Tokens.surface2 : Tokens.surface1
+                                border.width: Tokens.outlineWidth
+                                border.color: vibeHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+                                clip: true
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: 0
+
+                                    // 3-band color swatch header strip
+                                    Row {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 16
+
+                                        Rectangle {
+                                            width: Math.floor(parent.width / 3)
+                                            height: parent.height
+                                            color: modelData.bg || Tokens.surface0
+                                        }
+                                        Rectangle {
+                                            width: Math.floor(parent.width / 3)
+                                            height: parent.height
+                                            color: modelData.accent || Tokens.accent
+                                        }
+                                        Rectangle {
+                                            width: parent.width - 2 * Math.floor(parent.width / 3)
+                                            height: parent.height
+                                            color: modelData.accentComplementary || Tokens.accentComplementary
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        Layout.leftMargin: 8
+                                        Layout.rightMargin: 8
+                                        spacing: 6
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            ThemedText {
+                                                Layout.fillWidth: true
+                                                text: String(modelData.name || "Vibe")
+                                                customSize: 12
+                                                font.bold: true
+                                                color: Tokens.textPrimary
+                                                elide: Text.ElideRight
+                                            }
+
+                                            ThemedText {
+                                                Layout.fillWidth: true
+                                                text: String(modelData.shader || "none").toUpperCase() + " · " + String(modelData.cavaStyle || "wave").toUpperCase()
+                                                customSize: 9
+                                                font.family: Tokens.displayFontFamily
+                                                color: Tokens.accent
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        SvgIconButton {
+                                            visible: !modelData.builtin
+                                            icon: "pixel-trash"
+                                            crisp: true
+                                            flat: true
+                                            iconSize: 13
+                                            iconColor: Tokens.textMuted
+                                            hoverColor: Tokens.danger
+                                            onClicked: root.deleteVibeCartridge(modelData.id)
+                                        }
+                                    }
+                                }
+
+                                HoverHandler {
+                                    id: vibeHover
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.rightMargin: modelData.builtin ? 0 : 28
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.applyVibeCartridge(modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Footer Bar: Counter + Shiero Platformer Track + Enter Hint
         RowLayout {
             id: footerBar
+
+            visible: !root.vibesMode
 
             z: 10
             Layout.fillWidth: true
@@ -637,19 +930,21 @@ Item {
 
         // Quick action pills
         Repeater {
-            model: ["random", "polarity", "favorites"]
+            model: ["random", "polarity", "favorites", "vibes"]
 
             delegate: Item {
                 id: actionPill
 
                 required property string modelData
                 readonly property string pillKey: modelData
-                readonly property bool isActive: pillKey === "polarity" || (pillKey === "favorites" && root.favoritesOnly)
+                readonly property bool isActive: pillKey === "polarity" || (pillKey === "favorites" && root.favoritesOnly) || (pillKey === "vibes" && root.vibesMode)
                 readonly property string pillLabel: {
                     if (pillKey === "random")
                         return "Random";
                     if (pillKey === "polarity")
                         return Theme.isDark ? "Dark" : "Light";
+                    if (pillKey === "vibes")
+                        return "Vibes";
                     return root.favoriteNames.length > 0 ? ("Favs (" + root.favoriteNames.length + ")") : "Favs";
                 }
                 readonly property string pillIcon: {
@@ -657,6 +952,8 @@ Item {
                         return "pixel-shuffle";
                     if (pillKey === "polarity")
                         return Theme.isDark ? "pixel-moon" : "pixel-sun";
+                    if (pillKey === "vibes")
+                        return "pixel-sparkles";
                     return root.favoritesOnly ? "pixel-star-filled" : "pixel-star";
                 }
                 readonly property string pillTooltip: {
@@ -664,6 +961,8 @@ Item {
                         return "Pick & apply a random wallpaper";
                     if (pillKey === "polarity")
                         return "Toggle Dark / Light Matugen theme";
+                    if (pillKey === "vibes")
+                        return root.vibesMode ? "Back to wallpapers" : "Open Vibe Cartridge shelf";
                     return root.favoritesOnly ? "Show all wallpapers" : "Filter favorite wallpapers";
                 }
 
@@ -688,7 +987,7 @@ Item {
                     height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
                     radius: Tokens.radiusMd
                     color: {
-                        if (actionPill.pillKey === "favorites" && actionPill.isActive)
+                        if ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
                             return Tokens.accent;
                         if (actionPill.pillKey === "polarity")
                             return actionMouse.containsMouse ? Tokens.surfaceAccentStrong : Tokens.surfaceAccentWarm;
@@ -699,7 +998,7 @@ Item {
                         return Tokens.surface1;
                     }
                     border.width: Tokens.outlineWidth
-                    border.color: (actionPill.pillKey === "favorites" && actionPill.isActive)
+                    border.color: ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
                         ? Tokens.outlineContrast
                         : ((actionPill.isActive || actionMouse.containsMouse)
                             ? Tokens.outlineActive
@@ -720,7 +1019,7 @@ Item {
                             crisp: true
                             iconSize: 16
                             flat: true
-                            iconColor: (actionPill.pillKey === "favorites" && actionPill.isActive)
+                            iconColor: ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
                                 ? Tokens.surface0
                                 : (actionPill.isActive || actionMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
                         }
@@ -729,7 +1028,7 @@ Item {
                             text: actionPill.pillLabel
                             customSize: Constants.sizeXs + 3
                             font.bold: true
-                            color: (actionPill.pillKey === "favorites" && actionPill.isActive)
+                            color: ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
                                 ? Tokens.surface0
                                 : Tokens.textPrimary
                         }
@@ -744,10 +1043,16 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         if (actionPill.pillKey === "random") {
+                            root.vibesMode = false;
                             root.shuffleRandom();
                         } else if (actionPill.pillKey === "polarity") {
                             root.toggleMatugenPolarity();
+                        } else if (actionPill.pillKey === "vibes") {
+                            root.vibesMode = !root.vibesMode;
+                            if (root.vibesMode)
+                                root.refreshVibes();
                         } else if (actionPill.pillKey === "favorites") {
+                            root.vibesMode = false;
                             root.favoritesOnly = !root.favoritesOnly;
                             root.filterWallpapers(searchField.text);
                         }

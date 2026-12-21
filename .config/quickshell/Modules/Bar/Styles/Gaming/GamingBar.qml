@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -9,6 +11,57 @@ Item {
     id: root
 
     property var notificationService: null
+    property var gpuStats: null
+    readonly property string gpuBadgeText: {
+        if (!gpuStats || !gpuStats.gpu)
+            return "GPU IDLE";
+        if (gpuStats.gpu.state !== "on")
+            return "GPU IDLE";
+        const util = Math.round(Number(gpuStats.gpu.util) || 0);
+        const temp = gpuStats.gpu.temp !== undefined && gpuStats.gpu.temp !== null
+            ? (" · " + Math.round(Number(gpuStats.gpu.temp)) + "°C")
+            : "";
+        return "GPU " + util + "%" + temp;
+    }
+
+    Process {
+        id: gamingGpuProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/island_stats.py"]
+        running: root.visible && SettingsService.gamingBarTelemetryEnabled
+
+        stdout: SplitParser {
+            onRead: (data) => {
+                try {
+                    root.gpuStats = JSON.parse(data);
+                } catch (e) {
+                }
+            }
+        }
+    }
+
+    Process {
+        id: sinkCycleProc
+
+        command: ["python3", Quickshell.shellDir + "/Modules/ControlCenter/scripts/audio.py", "cycle", "out"]
+
+        stdout: StdioCollector {
+            id: sinkCycleOut
+        }
+
+        onExited: (code) => {
+            if (code !== 0)
+                return;
+            try {
+                const res = JSON.parse((sinkCycleOut.text || "").trim());
+                if (res && res.ok)
+                    IslandEventService.showEvent("volume", "Audio Output", res.desc || res.default || "Switched", "volume", -1, 1600);
+            } catch (e) {
+            }
+        }
+    }
+
+    Component.onDestruction: gamingGpuProc.running = false
 
     Rectangle {
         anchors.fill: parent
@@ -137,6 +190,34 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
         }
 
+        // Compact optional GPU telemetry chip while GamingBar is visible
+        Rectangle {
+            visible: SettingsService.gamingBarTelemetryEnabled
+            anchors.verticalCenter: parent.verticalCenter
+            height: Constants.size2Xl + 4
+            width: gpuBadgeLbl.implicitWidth + 16
+            color: Tokens.surface1
+            radius: 0
+            border.width: Tokens.outlineWidth
+            border.color: (root.gpuStats && root.gpuStats.gpu && root.gpuStats.gpu.state === "on")
+                ? Tokens.outlineActive
+                : Tokens.outlineStrong
+
+            ThemedText {
+                id: gpuBadgeLbl
+
+                anchors.centerIn: parent
+                text: root.gpuBadgeText
+                customSize: 10
+                font.family: Tokens.displayFontFamily
+                font.bold: true
+                font.features: ({ "tnum": 1 })
+                color: (root.gpuStats && root.gpuStats.gpu && root.gpuStats.gpu.state === "on")
+                    ? Tokens.accent
+                    : Tokens.textMuted
+            }
+        }
+
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             height: Constants.size2Xl + 4
@@ -151,6 +232,35 @@ Item {
 
                 anchors.centerIn: parent
                 spacing: Constants.size2Xs
+
+                SvgIconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "pixel-sparkles"
+                    crisp: true
+                    flat: true
+                    iconSize: Constants.sizeMd
+                    iconColor: SettingsService.hyprScreenShader !== "none" ? Tokens.accent : Tokens.textMuted
+                    tooltipText: "Cycle Screen Shader"
+                    onClicked: {
+                        SettingsService.playUiSound("ui-tick");
+                        SettingsService.cycleScreenShader();
+                    }
+                }
+
+                SvgIconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "pixel-volume"
+                    crisp: true
+                    flat: true
+                    iconSize: Constants.sizeMd
+                    iconColor: Tokens.textPrimary
+                    tooltipText: "Cycle Audio Output"
+                    onClicked: {
+                        SettingsService.playUiSound("ui-tick");
+                        sinkCycleProc.running = false;
+                        sinkCycleProc.running = true;
+                    }
+                }
 
                 ControlCenterButton {
                     anchors.verticalCenter: parent.verticalCenter

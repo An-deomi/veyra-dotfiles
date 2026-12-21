@@ -52,7 +52,7 @@ Rectangle {
             color: Tokens.surface1
             border.width: Tokens.outlineWidth
             border.color: Tokens.outlineSubtle
-            radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+            radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
 
             RowLayout {
                 id: capsuleRow
@@ -100,6 +100,10 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: visible ? 32 : 0
             Layout.preferredHeight: 32
+        }
+
+        KeyboardLayoutBadge {
+            Layout.alignment: Qt.AlignVCenter
         }
 
         PowerButton {

@@ -31,9 +31,26 @@ Item {
         return false;
     }
 
+    readonly property bool isRaining: {
+        const w = AppState.weatherSnapshot;
+        if (!w || w.code === undefined)
+            return false;
+        const code = Number(w.code);
+        return (code >= 51 && code <= 67) || (code >= 80 && code <= 99);
+    }
+
+    readonly property bool isLateNight: {
+        const h = SystemInfoService.currentTime.getHours();
+        return h >= 2 && h < 5;
+    }
+
+    readonly property bool hasRecentArenaBadge: AppState.lastArenaExitMs > 0
+        && (Date.now() - AppState.lastArenaExitMs) < 60000
+
     readonly property bool isSleepy: SystemInfoService.effectivePowerProfile === "power-saver"
         || SystemInfoService.ecoVisualsActive
         || (SystemInfoService.hasBattery && SystemInfoService.batteryLevel <= 25 && SystemInfoService.batteryStatus !== "Charging")
+        || root.isLateNight
 
     readonly property bool isStressed: root.cpuPercent > 85 || root.ramPercent > 85
 
@@ -60,9 +77,34 @@ Item {
         }
     }
 
+    function formatArenaLabel(totalSeconds) {
+        const s = Math.max(1, Math.round(totalSeconds));
+        if (s >= 3600)
+            return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
+        if (s >= 60)
+            return Math.floor(s / 60) + "m " + (s % 60) + "s";
+        return s + "s";
+    }
+
     function poke() {
         SettingsService.playUiSound("shiero-chirp");
-        root.bubbleText = QuoteService.nextDeadpanLine();
+        const recentSec = (AppState.lastArenaExitMs > 0 && (Date.now() - AppState.lastArenaExitMs) < 3600000)
+            ? AppState.lastArenaDurationSec
+            : 0;
+        const trackTitle = (MprisService.activePlayer && MprisService.isPlaying)
+            ? String(MprisService.activePlayer.trackTitle || "")
+            : "";
+        root.bubbleText = QuoteService.nextContextualLine({
+            "cpu": root.cpuPercent,
+            "ram": root.ramPercent,
+            "trackTitle": trackTitle,
+            "isRaining": root.isRaining,
+            "isLateNight": root.isLateNight,
+            "recentArenaSec": recentSec,
+            "recentArenaLabel": recentSec > 0 ? root.formatArenaLabel(recentSec) : "",
+            "recentArenaGame": AppState.lastArenaGame,
+            "pomoRunning": AppState.pomoRunning
+        });
         root.bubbleVisible = true;
         bubbleHideTimer.restart();
     }
@@ -210,6 +252,35 @@ Item {
             cache: false
             asynchronous: false
         }
+    }
+
+    // Tiny crisp pixel umbrella overlay when local weather reports rain
+    Item {
+        visible: root.isRaining
+        width: 14
+        height: 10
+        x: 11
+        y: -4
+        z: 2
+
+        Rectangle { x: 4; y: 0; width: 6; height: 2; color: Theme.accent }
+        Rectangle { x: 2; y: 2; width: 10; height: 2; color: Theme.accent }
+        Rectangle { x: 0; y: 4; width: 14; height: 2; color: Theme.accent }
+        Rectangle { x: 6; y: 6; width: 2; height: 4; color: Tokens.textPrimary }
+    }
+
+    // Brief pixel victory star badge for 60s after exiting the Boss Arena
+    Item {
+        visible: root.hasRecentArenaBadge
+        width: 7
+        height: 7
+        x: 18
+        y: -2
+        z: 3
+
+        Rectangle { x: 3; y: 0; width: 1; height: 7; color: Theme.accent }
+        Rectangle { x: 0; y: 3; width: 7; height: 1; color: Theme.accent }
+        Rectangle { x: 2; y: 2; width: 3; height: 3; color: Theme.accentComplementary }
     }
 
     MouseArea {

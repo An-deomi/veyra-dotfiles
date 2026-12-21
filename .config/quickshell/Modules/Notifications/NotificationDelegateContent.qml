@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import qs.Core.Utils
 import qs.Modules.Notifications.Components
 
 Item {
@@ -118,6 +119,7 @@ Item {
 
                 Layout.fillWidth: true
                 text: root.parsedNotif.title
+                horizontalAlignment: TextUtils.isRtl(text) ? Text.AlignRight : Text.AlignLeft
                 color: Tokens.textPrimary
                 customSize: Constants.sizeSm
                 font.weight: Font.Bold
@@ -132,6 +134,7 @@ Item {
 
                 Layout.fillWidth: true
                 text: root.parsedNotif.message
+                horizontalAlignment: TextUtils.isRtl(text) ? Text.AlignRight : Text.AlignLeft
                 wrapMode: Text.Wrap
                 color: Tokens.textMuted
                 customSize: Constants.sizeXs + 2

@@ -58,6 +58,8 @@ FocusScope {
     }
     onAuthFailedChanged: {
         if (authFailed) {
+            SettingsService.playUiSound("auth-fail");
+            lockShiero.nextFailLine();
             passwordInput.text = "";
             Qt.callLater(rootBox.forceFocus);
         }
@@ -302,6 +304,122 @@ FocusScope {
                 iconSize: 14
                 flat: true
                 iconColor: Tokens.surface0
+            }
+        }
+    }
+
+    // Perched 2x integer-scaled LockScreen Pixel Shiero on the top-right edge of cardBg
+    Item {
+        id: lockShiero
+
+        property int _animStep: 0
+        property bool _blinking: false
+        property int _failLineIdx: -1
+        readonly property var failLines: ["Wrong rune.", "Nice try.", "Shields up.", "Nope. Try again."]
+        readonly property bool isAwake: rootBox.authenticating || rootBox.typedPassword.length > 0
+        readonly property int currentFrame: {
+            if (rootBox.authFailed)
+                return 6 + (_animStep % 2);
+            if (isAwake)
+                return _blinking ? 1 : 0;
+            return 2 + (_animStep % 2);
+        }
+
+        function nextFailLine() {
+            _failLineIdx = (_failLineIdx + 1) % failLines.length;
+        }
+
+        visible: SettingsService.pixelShieroEnabled
+        width: 48
+        height: 48
+        anchors.right: cardBg.right
+        anchors.rightMargin: 24
+        anchors.bottom: cardBg.top
+        anchors.bottomMargin: -6
+        z: 12
+
+        Timer {
+            id: lockShieroAnimTimer
+
+            interval: rootBox.authFailed ? 260 : 1800
+            repeat: true
+            running: rootBox.locked && lockShiero.visible && !lockShiero.isAwake
+            onTriggered: lockShiero._animStep = (lockShiero._animStep + 1) % 2
+        }
+
+        Timer {
+            id: lockShieroBlinkTimer
+
+            interval: 3200
+            repeat: true
+            running: rootBox.locked && lockShiero.visible && lockShiero.isAwake && !rootBox.authFailed
+            onTriggered: {
+                lockShiero._blinking = true;
+                lockShieroBlinkReset.restart();
+            }
+        }
+
+        Timer {
+            id: lockShieroBlinkReset
+
+            interval: 180
+            repeat: false
+            onTriggered: lockShiero._blinking = false
+        }
+
+        Item {
+            width: 48
+            height: 48
+            clip: true
+
+            Image {
+                source: "file://" + Quickshell.shellDir + "/assets/pixel/shiero.png"
+                width: 384
+                height: 48
+                x: -lockShiero.currentFrame * 48
+                y: 0
+                smooth: false
+                mipmap: false
+                cache: false
+                asynchronous: false
+            }
+        }
+
+        // Crisp deadpan speech bubble on auth failure
+        Item {
+            visible: rootBox.authFailed
+            width: failBubbleText.implicitWidth + 18
+            height: 26
+            anchors.bottom: parent.top
+            anchors.bottomMargin: 6
+            anchors.horizontalCenter: parent.horizontalCenter
+
+            Rectangle {
+                x: 3
+                y: 3
+                width: parent.width
+                height: parent.height
+                radius: 0
+                color: Tokens.hardShadowColor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 0
+                color: Tokens.surface0
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.danger
+
+                ThemedText {
+                    id: failBubbleText
+
+                    anchors.centerIn: parent
+                    text: lockShiero.failLines[lockShiero._failLineIdx >= 0 ? lockShiero._failLineIdx : 0]
+                    customSize: 11
+                    font.family: Tokens.displayFontFamily
+                    font.bold: true
+                    color: Tokens.danger
+                }
             }
         }
     }

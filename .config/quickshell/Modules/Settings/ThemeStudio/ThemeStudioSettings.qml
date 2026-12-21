@@ -1177,6 +1177,46 @@ AppContainer {
                 defaultValue: false
                 onToggled: (checked) => SettingsService.pixelModeEnabled = checked
             }
+
+            SettingToggle {
+                label: "Synced Lyrics Strip"
+                description: "Fetch and display live synced lyrics (via LRCLIB) in the Music popup and above Desktop CAVA."
+                checked: SettingsService.lyricsEnabled
+                defaultValue: true
+                onToggled: (checked) => SettingsService.lyricsEnabled = checked
+            }
+
+            SettingToggle {
+                label: "Gaming Bar GPU Telemetry"
+                description: "Show a compact GPU utilization and temperature pill in the Gaming workspace bar."
+                checked: SettingsService.gamingBarTelemetryEnabled
+                defaultValue: true
+                onToggled: (checked) => SettingsService.gamingBarTelemetryEnabled = checked
+            }
+
+            SettingToggle {
+                label: "Bar Keyboard Layout Badge"
+                description: "Show a clickable EN / ع indicator on the bar when multiple keyboard layouts are enabled."
+                checked: SettingsService.barKbLayoutBadgeEnabled
+                defaultValue: true
+                onToggled: (checked) => SettingsService.barKbLayoutBadgeEnabled = checked
+            }
+
+            SettingToggle {
+                label: "Mute UI SFX in Game Mode"
+                description: "Silence UI clicks and chimes while Game Mode is active (Boss Arena chimes still play)."
+                checked: SettingsService.uiSoundsMuteInGame
+                defaultValue: true
+                onToggled: (checked) => SettingsService.uiSoundsMuteInGame = checked
+            }
+
+            SettingToggle {
+                label: "Mute UI SFX During Media"
+                description: "Silence UI clicks and chimes while music or video is actively playing."
+                checked: SettingsService.uiSoundsMuteInMedia
+                defaultValue: false
+                onToggled: (checked) => SettingsService.uiSoundsMuteInMedia = checked
+            }
         }
     }
 

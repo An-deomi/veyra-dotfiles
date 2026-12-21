@@ -77,6 +77,10 @@ QtObject {
     property bool bossArenaBannerEnabled: true
     property real bossArenaBannerDuration: 2.0
     property bool launcherNpcEnabled: true
+    property bool uiSoundsMuteInGame: true
+    property bool uiSoundsMuteInMedia: false
+    property bool lyricsEnabled: true
+    property bool gamingBarTelemetryEnabled: true
 
     function notificationAppKey(appName) {
         return String(appName || "").trim().toLowerCase();
@@ -133,17 +137,28 @@ QtObject {
     function playUiSound(kind) {
         if (!loaded || !uiSoundsEnabled || XdgPaths.safeTestMode)
             return;
+        const isArena = kind === "arena-chime" || kind === "arena-exit";
+        if (uiSoundsMuteInGame && DisplayProfileService.gameModeActive && !isArena)
+            return;
+        if (uiSoundsMuteInMedia && MprisService.isPlaying && !isArena)
+            return;
         const userSoundBase = XdgPaths.dataDir + "/sounds/" + kind;
+        const sfxDir = Quickshell.shellDir + "/assets/pixel/sfx/";
         const sounds = {
             "power-plug":   [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/power-plug.oga", "/usr/share/sounds/freedesktop/stereo/power-plug.oga"],
             "power-unplug": [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/power-unplug.oga", "/usr/share/sounds/freedesktop/stereo/power-unplug.oga"],
-            "record-start": [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/device-added.oga"],
-            "record-stop":  [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/outcome-success.oga", "/usr/share/sounds/freedesktop/stereo/complete.oga"],
-            "lock":         [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/service-logout.oga"],
-            "unlock":       [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/freedesktop/stereo/service-login.oga"],
-            "timer-done":   [userSoundBase + ".oga", userSoundBase + ".wav", "/usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"],
-            "shiero-chirp": [userSoundBase + ".oga", userSoundBase + ".wav", Quickshell.shellDir + "/assets/pixel/sfx/shiero_chirp.wav", "/usr/share/sounds/ocean/stereo/button-pressed.oga"],
-            "arena-chime":  [userSoundBase + ".oga", userSoundBase + ".wav", Quickshell.shellDir + "/assets/pixel/sfx/arena_chime.wav", "/usr/share/sounds/ocean/stereo/completion-success.oga"]
+            "record-start": [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "record_start.wav", "/usr/share/sounds/freedesktop/stereo/device-added.oga"],
+            "record-stop":  [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "record_stop.wav", "/usr/share/sounds/ocean/stereo/outcome-success.oga", "/usr/share/sounds/freedesktop/stereo/complete.oga"],
+            "lock":         [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "lock.wav", "/usr/share/sounds/freedesktop/stereo/service-logout.oga"],
+            "unlock":       [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "unlock.wav", "/usr/share/sounds/freedesktop/stereo/service-login.oga"],
+            "timer-done":   [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "timer_done.wav", "/usr/share/sounds/ocean/stereo/alarm-clock-elapsed.oga", "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"],
+            "shiero-chirp": [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "shiero_chirp.wav", "/usr/share/sounds/ocean/stereo/button-pressed.oga"],
+            "arena-chime":  [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "arena_chime.wav", "/usr/share/sounds/ocean/stereo/completion-success.oga"],
+            "arena-exit":   [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "arena_exit.wav", "/usr/share/sounds/ocean/stereo/completion-success.oga"],
+            "fav-heart":    [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "fav_heart.wav", "/usr/share/sounds/ocean/stereo/button-pressed.oga"],
+            "ui-tick":      [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "ui_tick.wav", "/usr/share/sounds/ocean/stereo/button-pressed.oga"],
+            "shutter":      [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "shutter.wav", "/usr/share/sounds/freedesktop/stereo/camera-shutter.oga"],
+            "auth-fail":    [userSoundBase + ".oga", userSoundBase + ".wav", sfxDir + "auth_fail.wav", "/usr/share/sounds/freedesktop/stereo/dialog-error.oga"]
         };
         const candidates = sounds[kind];
         if (!candidates || candidates.length === 0)
@@ -207,6 +222,10 @@ QtObject {
         data.bossArenaBannerEnabled = cfg.bossArenaBannerEnabled;
         data.bossArenaBannerDuration = cfg.bossArenaBannerDuration;
         data.launcherNpcEnabled = cfg.launcherNpcEnabled;
+        data.uiSoundsMuteInGame = cfg.uiSoundsMuteInGame;
+        data.uiSoundsMuteInMedia = cfg.uiSoundsMuteInMedia;
+        data.lyricsEnabled = cfg.lyricsEnabled;
+        data.gamingBarTelemetryEnabled = cfg.gamingBarTelemetryEnabled;
     }
 
     function loadFromPrefs(prefs) {
@@ -324,6 +343,14 @@ QtObject {
             cfg.bossArenaBannerDuration = Math.max(0.5, Math.min(10.0, Math.round(Number(prefs.bossArenaBannerDuration) * 10) / 10));
         if (prefs.launcherNpcEnabled !== undefined)
             cfg.launcherNpcEnabled = Boolean(prefs.launcherNpcEnabled);
+        if (prefs.uiSoundsMuteInGame !== undefined)
+            cfg.uiSoundsMuteInGame = Boolean(prefs.uiSoundsMuteInGame);
+        if (prefs.uiSoundsMuteInMedia !== undefined)
+            cfg.uiSoundsMuteInMedia = Boolean(prefs.uiSoundsMuteInMedia);
+        if (prefs.lyricsEnabled !== undefined)
+            cfg.lyricsEnabled = Boolean(prefs.lyricsEnabled);
+        if (prefs.gamingBarTelemetryEnabled !== undefined)
+            cfg.gamingBarTelemetryEnabled = Boolean(prefs.gamingBarTelemetryEnabled);
     }
 
     onAdaptivePowerEnabledChanged: {
@@ -390,4 +417,8 @@ QtObject {
     onBossArenaBannerEnabledChanged: { if (loaded) dirty(); }
     onBossArenaBannerDurationChanged: { if (loaded) dirty(); }
     onLauncherNpcEnabledChanged: { if (loaded) dirty(); }
+    onUiSoundsMuteInGameChanged: { if (loaded) dirty(); }
+    onUiSoundsMuteInMediaChanged: { if (loaded) dirty(); }
+    onLyricsEnabledChanged: { if (loaded) dirty(); }
+    onGamingBarTelemetryEnabledChanged: { if (loaded) dirty(); }
 }
