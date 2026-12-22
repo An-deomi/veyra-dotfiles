@@ -284,6 +284,9 @@ VEYRA_ALL_PACKAGES=(
     matugen
     python
     python-aiohttp
+    python-pam
+    python-dbus
+    python-gobject
     jq
     gcc
     pkgconf
@@ -499,7 +502,7 @@ is_excluded_relpath() {
         */.git/*|*/__pycache__/*) return 0 ;;
     esac
     case "$base" in
-        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak*|*.veyra-backup|*.minflair-backup|*.before-*|*.tmp|.*.tmp|.userprefs.*|.veyra-settings.*|.bg-source)
+        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak*|*.veyra-backup|*.minflair-backup|*.before-*|*.tmp|.userprefs.*|.veyra-settings.*|.bg-source)
             return 0
             ;;
     esac

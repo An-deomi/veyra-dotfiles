@@ -112,7 +112,11 @@ sync_dir "$HOME/.config/hypr" "$REPO_DIR/.config/hypr" \
 
 # Quickshell
 sync_dir "$HOME/.config/quickshell" "$REPO_DIR/.config/quickshell" \
-    --exclude='/hotspot_backend.json'
+    --exclude='/hotspot_backend.json' \
+    --exclude='/LICENSE' \
+    --exclude='/docs/CODE_REVIEW.md' \
+    --exclude='/docs/HANDOFF-*.md' \
+    --exclude='/docs/COMMUNITY_EXTENSIONS.md'
 
 # Terminal, prompt, shell, system monitors, compositor environment & autostart
 sync_dir "$HOME/.config/kitty" "$REPO_DIR/.config/kitty" \
@@ -152,11 +156,6 @@ sync_dir "$HOME/.local/share/veyra/sddm-theme" \
     --exclude='/background.jpg' \
     --exclude='/avatar.jpg' \
     --exclude='/theme.conf'
-
-if [[ -f "$REPO_DIR/.config/quickshell/docs/COMMUNITY_EXTENSIONS.md" ]]; then
-    sync_file "$REPO_DIR/.config/quickshell/docs/COMMUNITY_EXTENSIONS.md" \
-        "$REPO_DIR/docs/COMMUNITY_EXTENSIONS.md"
-fi
 
 printf '  [ OK ] Live file sync complete%s\n' "$([[ "$DRY_RUN" -eq 1 ]] && printf ' (dry-run)' || true)"
 

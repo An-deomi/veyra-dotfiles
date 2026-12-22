@@ -358,6 +358,20 @@ fi
 check_binary "$CAT_CORE_BIN" "awww"    "awww"    "awww"    "FAIL" 0
 check_binary "$CAT_CORE_BIN" "matugen" "matugen" "matugen" "FAIL" 0
 check_binary "$CAT_CORE_BIN" "python3" "python3" "python"  "FAIL" 0
+if command -v python3 >/dev/null 2>&1 && PYTHONDONTWRITEBYTECODE=1 python3 -c 'import pam' >/dev/null 2>&1; then
+    record_check "$CAT_CORE_BIN" "python-pam (lock auth)" "PASS" "Python 'pam' module importable" ""
+else
+    record_pkg_missing "python-pam" 0
+    if command -v python3 >/dev/null 2>&1; then
+        record_check "$CAT_CORE_BIN" "python-pam (lock auth)" "FAIL" \
+            "Python cannot import 'pam' (lock screen will reject all passwords)" \
+            "sudo pacman -S --needed python-pam"
+    else
+        record_check "$CAT_CORE_BIN" "python-pam (lock auth)" "FAIL" \
+            "python3 unavailable to import 'pam' (lock screen auth)" \
+            "sudo pacman -S --needed python-pam"
+    fi
+fi
 check_binary "$CAT_CORE_BIN" "jq"      "jq"      "jq"      "FAIL" 0
 
 CAT_RICE_BIN="Rice Apps"

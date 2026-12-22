@@ -20,7 +20,9 @@ fi
 
 BASE="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
 TEST_ROOT="$BASE/veyra-safe-test-${UID}-$$"
-mkdir -m 700 -p "$TEST_ROOT/config" "$TEST_ROOT/cache/quickshell" \
+mkdir -p "$BASE"
+mkdir -m 700 "$TEST_ROOT"
+mkdir -p "$TEST_ROOT/config" "$TEST_ROOT/cache/quickshell" \
     "$TEST_ROOT/data" "$TEST_ROOT/state"
 
 CLIPHIST_WATCHER_PIDS=()

@@ -592,6 +592,7 @@ Item {
         ColumnLayout {
             id: leftCol
 
+            Layout.fillWidth: false
             Layout.preferredWidth: 258
             Layout.alignment: Qt.AlignTop
             spacing: 10
@@ -1083,6 +1084,8 @@ Item {
                                 customSize: Constants.sizeMd
                                 color: Tokens.textPrimary
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                elide: Text.ElideRight
 
                                 MouseArea {
                                     anchors.fill: parent
