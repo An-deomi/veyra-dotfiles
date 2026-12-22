@@ -14,6 +14,34 @@ Item {
 
     property string typedPassword: ""
     property bool pausedDirectScanout: false
+    property bool lastSyncedLocked: false
+
+    function syncLockState(isLocked) {
+        const lockedNow = Boolean(isLocked);
+        if (root.lastSyncedLocked === lockedNow)
+            return;
+        root.lastSyncedLocked = lockedNow;
+        AppState.screenLocked = lockedNow;
+        SystemStats.active = lockedNow;
+        SettingsService.playUiSound(lockedNow ? "lock" : "unlock");
+        if (lockedNow) {
+            root.typedPassword = "";
+            if (DisplayProfileService.gameModeActive) {
+                root.pausedDirectScanout = true;
+                root.setDirectScanout(false);
+            }
+        } else if (root.pausedDirectScanout) {
+            root.pausedDirectScanout = false;
+            if (DisplayProfileService.gameModeActive)
+                root.setDirectScanout(true);
+        }
+    }
+
+    function unlockSession() {
+        lockManager.locked = false;
+        // Quickshell 0.3.2 omits lockStateChanged on unlock; sync explicitly.
+        root.syncLockState(false);
+    }
 
     Process {
         id: directScanoutProc
@@ -39,6 +67,8 @@ Item {
                 lockManager.locked = true;
                 if (!lockManager.locked)
                     AppState.screenLocked = false;
+                else
+                    root.syncLockState(true);
             } else {
                 ipcController.refocusRequested();
             }
@@ -46,31 +76,21 @@ Item {
     }
 
     Component.onCompleted: {
+        root.lastSyncedLocked = lockManager.locked;
         SystemStats.active = lockManager.locked;
         AppState.screenLocked = lockManager.locked;
     }
-    Component.onDestruction: AppState.screenLocked = false
+    Component.onDestruction: {
+        root.lastSyncedLocked = false;
+        AppState.screenLocked = false;
+        SystemStats.active = false;
+    }
 
     WlSessionLock {
         id: lockManager
         reloadableId: "veyra-session-lock"
 
-        onLockedChanged: {
-            AppState.screenLocked = locked;
-            SystemStats.active = locked;
-            SettingsService.playUiSound(locked ? "lock" : "unlock");
-            if (locked) {
-                root.typedPassword = "";
-                if (DisplayProfileService.gameModeActive) {
-                    root.pausedDirectScanout = true;
-                    root.setDirectScanout(false);
-                }
-            } else if (root.pausedDirectScanout) {
-                root.pausedDirectScanout = false;
-                if (DisplayProfileService.gameModeActive)
-                    root.setDirectScanout(true);
-            }
-        }
+        onLockedChanged: root.syncLockState(locked)
 
         WlSessionLockSurface {
             id: lockSurface
@@ -425,7 +445,7 @@ Item {
                             }
 
                             ScriptAction {
-                                script: lockManager.locked = false
+                                script: root.unlockSession()
                             }
 
                         }

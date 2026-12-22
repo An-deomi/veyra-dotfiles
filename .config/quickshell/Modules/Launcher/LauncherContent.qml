@@ -23,6 +23,7 @@ Item {
     property var categoryCounts: ({})
     property alias initialFocusItem: searchField
     readonly property bool isSearching: searchField.text.trim() !== ""
+    property bool _navigatingGrid: false
     readonly property bool singleColumnMode: {
         if (!root.filteredApps || root.filteredApps.length !== 1)
             return false;
@@ -450,6 +451,7 @@ Item {
                 const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
                 appsView.currentIndex = (idx + 1) % count;
                 appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                root._navigatingGrid = true;
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Backtab) {
@@ -457,6 +459,7 @@ Item {
                 const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
                 appsView.currentIndex = (idx - 1 + count) % count;
                 appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                root._navigatingGrid = true;
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Down) {
@@ -472,6 +475,7 @@ Item {
                 else
                     appsView.currentIndex = 0;
                 appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                root._navigatingGrid = true;
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Up) {
@@ -485,21 +489,35 @@ Item {
                 else
                     appsView.currentIndex = count - 1;
                 appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                root._navigatingGrid = true;
                 event.accepted = true;
             }
-        } else if (event.key === Qt.Key_Right && (!root.isSearching || !fromSearch)) {
-            if (count > 0) {
+        } else if (event.key === Qt.Key_Right) {
+            const tf = searchField.textField;
+            const atEnd = !fromSearch || !root.isSearching || root._navigatingGrid
+                || (tf && tf.selectedText === "" && tf.cursorPosition >= tf.text.length);
+            if (atEnd && count > 0) {
                 const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
                 appsView.currentIndex = (idx + 1) % count;
                 appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                root._navigatingGrid = true;
                 event.accepted = true;
             }
-        } else if (event.key === Qt.Key_Left && (!root.isSearching || !fromSearch)) {
-            if (count > 0) {
+        } else if (event.key === Qt.Key_Left) {
+            if ((!fromSearch || !root.isSearching) && count > 0) {
                 const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
                 appsView.currentIndex = (idx - 1 + count) % count;
                 appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
                 event.accepted = true;
+            } else if (fromSearch && root.isSearching && root._navigatingGrid && count > 0) {
+                const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
+                if (idx > 0) {
+                    appsView.currentIndex = idx - 1;
+                    appsView.positionViewAtIndex(appsView.currentIndex, GridView.Contain);
+                    event.accepted = true;
+                } else {
+                    root._navigatingGrid = false;
+                }
             }
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             const idx = appsView.currentIndex >= 0 ? appsView.currentIndex : 0;
@@ -607,6 +625,7 @@ Item {
     }
 
     function resetLauncher() {
+        root._navigatingGrid = false;
         searchField.text = "";
         if (npcHeaderLoader.item && typeof npcHeaderLoader.item.resetIdle === "function")
             npcHeaderLoader.item.resetIdle();
@@ -1072,6 +1091,7 @@ Item {
         backgroundRadius: Tokens.radiusMd
         placeholderText: "Search apps, g games, v vibes, =math, :emoji, !g, cb, >cmd..."
         onSearchRequested: (text) => {
+            root._navigatingGrid = false;
             return root.filterApps(text);
         }
         customSize: Constants.sizeMd
