@@ -72,7 +72,7 @@ PanelWindow {
         onExited: {
             if (exitCode !== 0) {
                 if (AppState.activeWidget !== "")
-                    AppState.activeWidget = "";
+                    AppState.closeWidget(AppState.activeWidget);
 
             }
         }

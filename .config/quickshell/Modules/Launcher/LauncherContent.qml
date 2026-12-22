@@ -514,7 +514,7 @@ Item {
             else if (root.widget && root.widget.isOpen !== undefined)
                 root.widget.isOpen = false;
             else
-                AppState.activeWidget = "";
+                AppState.closeWidget("launcher");
             event.accepted = true;
         }
     }

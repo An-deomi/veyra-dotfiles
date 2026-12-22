@@ -171,7 +171,7 @@ Item {
         }
         let target = getTargetPill(newPanel);
         if (target === "") {
-            if (isOpen || isRemoving)
+            if (isOpen)
                 close();
 
             return ;
@@ -200,14 +200,18 @@ Item {
     }
 
     function close() {
-        if (!isOpen && !isRemoving)
+        if (!isOpen)
             return ;
 
+        let closingPanel = activePanelName || effectivePanel;
         isRemoving = true;
         isOpen = false;
         leftPill.openProgress = 0;
         centerPill.openProgress = 0;
         rightPill.openProgress = 0;
+        if (closingPanel !== "" && AppState.isWidgetOpen(closingPanel))
+            AppState.closeWidget(closingPanel);
+
         if (!HyprlandService.enableAnimations)
             finishClosing();
 
@@ -221,12 +225,15 @@ Item {
 
     function finishClosing() {
         if (isRemoving) {
+            let closingPanel = activePanelName;
             isRemoving = false;
             currentIslandTarget = "";
             activePanelName = "";
             AppState.isIslandOpen = false;
-            if (AppState.activeWidget === effectivePanel || isHostPanel)
-                AppState.activeWidget = "";
+            if (closingPanel !== "" && AppState.isWidgetOpen(closingPanel))
+                AppState.closeWidget(closingPanel);
+            else if (isHostPanel && AppState.activeWidget !== "")
+                AppState.closeWidget(AppState.activeWidget);
 
             if (hasActiveNotifications && !centerPill.isRemovingNotif)
                 centerPill.restartDisplayTimer();
@@ -235,6 +242,7 @@ Item {
     }
 
     function closeImmediately() {
+        let closingPanel = activePanelName || effectivePanel;
         isRemoving = false;
         isOpen = false;
         currentIslandTarget = "";
@@ -243,8 +251,12 @@ Item {
         rightPill.openProgress = 0;
         activePanelName = "";
         AppState.isIslandOpen = false;
-        if (SettingsService.barIslandMode && isHostPanel)
-            AppState.activeWidget = "";
+        if (SettingsService.barIslandMode) {
+            if (closingPanel !== "" && AppState.isWidgetOpen(closingPanel))
+                AppState.closeWidget(closingPanel);
+            else if (isHostPanel && AppState.activeWidget !== "")
+                AppState.closeWidget(AppState.activeWidget);
+        }
 
     }
 

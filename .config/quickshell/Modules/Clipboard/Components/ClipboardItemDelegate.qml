@@ -10,12 +10,14 @@ Item {
     property string itemText: ""
     property string itemId: ""
     property string itemFullLine: ""
+    property int slotIndex: -1
     property bool isImg: false
     property bool isCurrent: false
     property bool isDeletingAnim: false
     property bool isPinned: false
     property bool isPinnedSnapshot: false
     property string pinnedText: ""
+    readonly property string slotLabel: slotIndex >= 0 ? ("#" + String(slotIndex + 1).padStart(2, "0")) : "--"
     readonly property string parsedColorHex: {
         if (isImg)
             return "";
@@ -32,7 +34,7 @@ Item {
         }
         return "";
     }
-    readonly property real baseHeight: isImg ? 112 : 48
+    readonly property real baseHeight: isImg ? 96 : 42
 
     signal copyRequested(string itemId, string pinnedText, bool isPinnedSnapshot)
     signal pinRequested(string itemId, string itemText, string itemFullLine, bool isImage)
@@ -64,7 +66,7 @@ Item {
             y: Tokens.buttonShadowOffset
             width: parent.width
             height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
-            radius: Tokens.radiusMd
+            radius: Tokens.radiusSm
             color: Tokens.hardShadowColor
             visible: hoverHandler.hovered && !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim
         }
@@ -74,11 +76,11 @@ Item {
             y: cardTap.pressed ? Tokens.pressShiftY : 0
             width: parent.width
             height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
-            radius: Tokens.radiusMd
+            radius: Tokens.radiusSm
             color: Tokens.surface1
             border.width: Tokens.outlineWidth
-            border.color: Tokens.outlineStrong
-            visible: hoverHandler.hovered && !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim
+            border.color: hoverHandler.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle
+            visible: !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim
 
             Behavior on y {
                 NumberAnimation {
@@ -86,17 +88,21 @@ Item {
                     easing.type: Easing.OutCubic
                 }
             }
+
+            Behavior on border.color {
+                ColorAnimation { duration: Constants.animFast }
+            }
         }
 
         RowLayout {
             readonly property int _rowPressShift: (hoverHandler.hovered && !delegateRoot.isCurrent && !delegateRoot.isDeletingAnim && cardTap.pressed) ? Tokens.pressShiftY : 0
 
             anchors.fill: parent
-            anchors.leftMargin: Constants.sizeLg
-            anchors.rightMargin: Constants.sizeLg
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
             anchors.topMargin: _rowPressShift
             anchors.bottomMargin: Tokens.buttonShadowOffset - _rowPressShift
-            spacing: Constants.sizeLg
+            spacing: 6
 
             Behavior on anchors.topMargin {
                 NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
@@ -106,70 +112,161 @@ Item {
                 NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
             }
 
-            // Live hex / rgb color swatch preview
-            Item {
-                visible: !delegateRoot.isImg && delegateRoot.parsedColorHex !== ""
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
+            // Left RPG / Deck cursor
+            ThemedText {
+                text: "▸"
+                customSize: 9
+                font.bold: true
+                color: Tokens.accent
+                opacity: (delegateRoot.isCurrent || hoverHandler.hovered) ? 1 : 0
                 Layout.alignment: Qt.AlignVCenter
 
-                Rectangle {
-                    x: 2
-                    y: 2
-                    width: 20
-                    height: 20
-                    radius: Tokens.radiusXs
-                    color: Tokens.hardShadowColor
-                }
-
-                Rectangle {
-                    width: 20
-                    height: 20
-                    radius: Tokens.radiusXs
-                    color: delegateRoot.parsedColorHex !== "" ? delegateRoot.parsedColorHex : "transparent"
-                    border.width: Tokens.outlineWidth
-                    border.color: Tokens.outlineStrong
+                Behavior on opacity {
+                    NumberAnimation { duration: Constants.animFast }
                 }
             }
 
+            // Framed Slot Number Chip
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: Math.max(28, slotNumText.implicitWidth + 6)
+                implicitHeight: 18
+                radius: Tokens.radiusXs
+                color: Tokens.surface0
+                border.width: 1
+                border.color: delegateRoot.isCurrent ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                ThemedText {
+                    id: slotNumText
+
+                    anchors.centerIn: parent
+                    text: delegateRoot.slotLabel
+                    customSize: 9
+                    font.family: Tokens.displayFontFamily
+                    font.bold: true
+                    font.features: ({ "tnum": 1 })
+                    color: delegateRoot.isCurrent ? Tokens.accent : Tokens.textMuted
+                }
+            }
+
+            // SAV badge when pinned
+            Rectangle {
+                visible: delegateRoot.isPinned
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: savTagText.implicitWidth + 8
+                implicitHeight: 17
+                radius: Tokens.radiusXs
+                color: Tokens.surfaceAccentWarm
+                border.width: 1
+                border.color: Tokens.outlineActive
+
+                ThemedText {
+                    id: savTagText
+
+                    anchors.centerIn: parent
+                    text: "SAV"
+                    customSize: 8
+                    font.family: Tokens.displayFontFamily
+                    font.bold: true
+                    color: Tokens.accent
+                }
+            }
+
+            // Live hex / rgb color swatch + HEX tag
+            RowLayout {
+                visible: !delegateRoot.isImg && delegateRoot.parsedColorHex !== ""
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 5
+
+                Item {
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+
+                    Rectangle {
+                        x: 2
+                        y: 2
+                        width: 18
+                        height: 18
+                        radius: Tokens.radiusXs
+                        color: Tokens.hardShadowColor
+                    }
+
+                    Rectangle {
+                        width: 18
+                        height: 18
+                        radius: Tokens.radiusXs
+                        color: delegateRoot.parsedColorHex !== "" ? delegateRoot.parsedColorHex : "transparent"
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineStrong
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: hexTagText.implicitWidth + 8
+                    implicitHeight: 17
+                    radius: Tokens.radiusXs
+                    color: Tokens.surface0
+                    border.width: 1
+                    border.color: Tokens.outlineSubtle
+
+                    ThemedText {
+                        id: hexTagText
+
+                        anchors.centerIn: parent
+                        text: "HEX"
+                        customSize: 8
+                        font.family: Tokens.displayFontFamily
+                        font.bold: true
+                        color: Tokens.textMuted
+                    }
+                }
+            }
+
+            // IMG tag for image clips
+            Rectangle {
+                visible: delegateRoot.isImg
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: imgTagText.implicitWidth + 8
+                implicitHeight: 17
+                radius: Tokens.radiusXs
+                color: Tokens.surface0
+                border.width: 1
+                border.color: Tokens.outlineSubtle
+
+                ThemedText {
+                    id: imgTagText
+
+                    anchors.centerIn: parent
+                    text: "IMG"
+                    customSize: 8
+                    font.family: Tokens.displayFontFamily
+                    font.bold: true
+                    color: Tokens.textMuted
+                }
+            }
+
+            // Text Clip Preview
             ThemedText {
                 text: delegateRoot.itemText
-                color: delegateRoot.isCurrent ? Theme.accent : Theme.fg
+                color: Tokens.textPrimary
                 font.bold: delegateRoot.isCurrent
-                customSize: Constants.sizeMd
+                customSize: Constants.sizeSm
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 elide: Text.ElideRight
                 visible: !delegateRoot.isImg
-                scale: delegateRoot.isCurrent ? 1.02 : 1
-                transformOrigin: Item.Left
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: Constants.animNormal
-                    }
-
-                }
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Constants.animNormal
-                        easing.type: Easing.OutQuint
-                    }
-
-                }
-
             }
 
+            // Framed Image Thumbnail Preview
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 90
+                Layout.preferredHeight: 74
                 Layout.alignment: Qt.AlignVCenter
                 visible: delegateRoot.isImg
                 radius: Tokens.radiusSm
                 color: Tokens.surface0
                 border.width: Tokens.outlineWidth
-                border.color: Tokens.outlineSubtle
+                border.color: delegateRoot.isCurrent ? Tokens.outlineActive : Tokens.outlineSubtle
                 clip: true
 
                 Image {
@@ -185,7 +282,6 @@ Item {
                     smooth: true
                     mipmap: true
                 }
-
             }
 
             SvgIconButton {
@@ -193,7 +289,8 @@ Item {
                 crisp: true
                 iconColor: delegateRoot.isPinned ? Tokens.accent : Tokens.textMuted
                 hoverColor: Tokens.accent
-                iconSize: Constants.sizeMd
+                iconSize: 13
+                padding: 4
                 flat: true
                 visible: !delegateRoot.isImg
                 Layout.alignment: Qt.AlignVCenter
@@ -206,14 +303,14 @@ Item {
                 crisp: true
                 iconColor: Tokens.textMuted
                 hoverColor: Tokens.danger
-                iconSize: Constants.sizeMd
+                iconSize: 13
+                padding: 4
                 flat: true
                 visible: !delegateRoot.isPinnedSnapshot
                 Layout.alignment: Qt.AlignVCenter
                 enabled: !delegateRoot.isDeletingAnim
                 onClicked: delegateRoot.startDeleteAnimation()
             }
-
         }
 
         HoverHandler {
@@ -234,7 +331,6 @@ Item {
                 duration: Constants.animFast
                 easing.type: Easing.OutCubic
             }
-
         }
 
         Behavior on scale {
@@ -242,9 +338,7 @@ Item {
                 duration: Constants.animFast
                 easing.type: Easing.OutCubic
             }
-
         }
-
     }
 
     Behavior on height {
@@ -254,10 +348,8 @@ Item {
             onRunningChanged: {
                 if (!running && delegateRoot.isDeletingAnim)
                     delegateRoot.deleteRequested(delegateRoot.itemFullLine);
-
             }
         }
-
     }
 
     Behavior on opacity {
@@ -265,7 +357,5 @@ Item {
             duration: Constants.animFast
             easing.type: Easing.OutQuad
         }
-
     }
-
 }

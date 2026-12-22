@@ -22,7 +22,20 @@ ColumnLayout {
     readonly property color contrastMuted: SettingsService.lockScreenAdaptiveContrast
         ? (Theme.wallpaperIsDark ? "#CED2DA" : "#454955") : Theme.muted
 
+    property date lockNow: new Date()
+    readonly property date displayTime: SettingsService.lockScreenShowSeconds ? lockNow : SystemInfoService.currentTime
+
     spacing: clockStyle === "minimal" ? Constants.sizeSm : Constants.sizeMd
+
+    Timer {
+        id: lockSecondsTimer
+
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.visible && SettingsService.lockScreenShowSeconds
+        onTriggered: root.lockNow = new Date()
+    }
 
     component GradientClockText: Item {
         id: gRoot
@@ -101,7 +114,7 @@ ColumnLayout {
             id: hoursText
 
             text: {
-                let t = SystemInfoService.currentTime;
+                let t = root.displayTime;
                 if (SettingsService.lockScreen24h)
                     return Qt.formatTime(t, "HH");
 
@@ -129,7 +142,7 @@ ColumnLayout {
                 property bool colonVisible: true
 
                 interval: 1000
-                running: true
+                running: root.visible && SettingsService.lockScreenShowClock && !root.isStackedClock
                 repeat: true
                 onTriggered: colonVisible = !colonVisible
             }
@@ -146,7 +159,7 @@ ColumnLayout {
         GradientClockText {
             id: minutesText
 
-            text: Qt.formatTime(SystemInfoService.currentTime, "mm")
+            text: Qt.formatTime(root.displayTime, "mm")
             customSize: root.mainClockSize
             fontWeight: root.clockFontWeight
             startColor: Theme.accent
@@ -155,7 +168,7 @@ ColumnLayout {
 
         ThemedText {
             visible: SettingsService.lockScreenShowSeconds
-            text: Qt.formatTime(SystemInfoService.currentTime, ":ss")
+            text: Qt.formatTime(root.displayTime, ":ss")
             customSize: root.secondsClockSize
             font.weight: Font.Light
             color: root.contrastMuted
@@ -164,7 +177,7 @@ ColumnLayout {
 
         ThemedText {
             visible: !SettingsService.lockScreen24h
-            text: SystemInfoService.currentTime.getHours() >= 12 ? "PM" : "AM"
+            text: root.displayTime.getHours() >= 12 ? "PM" : "AM"
             customSize: clockStyle === "minimal" ? 14 : (clockStyle === "compact" ? 18 : 22)
             font.weight: Font.Bold
             color: Theme.accent
@@ -185,7 +198,7 @@ ColumnLayout {
 
             Layout.alignment: Qt.AlignHCenter
             text: {
-                let t = SystemInfoService.currentTime;
+                let t = root.displayTime;
                 if (SettingsService.lockScreen24h)
                     return Qt.formatTime(t, "HH");
 
@@ -202,7 +215,7 @@ ColumnLayout {
             id: stackedMinutesText
 
             Layout.alignment: Qt.AlignHCenter
-            text: Qt.formatTime(SystemInfoService.currentTime, "mm")
+            text: Qt.formatTime(root.displayTime, "mm")
             customSize: root.mainClockSize
             fontWeight: root.clockFontWeight
             startColor: Theme.accent
@@ -217,7 +230,7 @@ ColumnLayout {
 
             ThemedText {
                 visible: SettingsService.lockScreenShowSeconds
-                text: Qt.formatTime(SystemInfoService.currentTime, "ss") + "s"
+                text: Qt.formatTime(root.displayTime, "ss") + "s"
                 customSize: 13
                 font.weight: Font.DemiBold
                 color: root.contrastMuted
@@ -225,7 +238,7 @@ ColumnLayout {
 
             ThemedText {
                 visible: !SettingsService.lockScreen24h
-                text: SystemInfoService.currentTime.getHours() >= 12 ? "PM" : "AM"
+                text: root.displayTime.getHours() >= 12 ? "PM" : "AM"
                 customSize: 13
                 font.weight: Font.Bold
                 color: Theme.accent
@@ -237,7 +250,7 @@ ColumnLayout {
     ThemedText {
         Layout.alignment: Qt.AlignHCenter
         visible: SettingsService.lockScreenShowDate
-        text: (Qt.formatDate(SystemInfoService.currentTime, "ddd") + " ✿ " + Qt.formatDate(SystemInfoService.currentTime, "dd MMM yyyy")).toUpperCase()
+        text: (Qt.formatDate(root.displayTime, "ddd") + " ✿ " + Qt.formatDate(root.displayTime, "dd MMM yyyy")).toUpperCase()
         customSize: Constants.sizeSm
         font.letterSpacing: 3
         font.bold: true

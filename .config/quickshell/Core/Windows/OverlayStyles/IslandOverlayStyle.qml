@@ -48,8 +48,10 @@ Item {
             if (SettingsService.barIslandMode && !widget.positionAtBottom) {
                 isHandover = true;
                 AppState.isIslandOpen = false;
-                if (AppState.activeWidget !== "")
-                    AppState.activeWidget = "";
+                if (widget.widgetId && AppState.isWidgetOpen(widget.widgetId))
+                    AppState.closeWidget(widget.widgetId);
+                else if (AppState.activeWidget !== "")
+                    AppState.closeWidget(AppState.activeWidget);
 
                 handoverTimer.restart();
             }

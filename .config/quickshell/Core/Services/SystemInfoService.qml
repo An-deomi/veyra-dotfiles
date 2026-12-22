@@ -148,7 +148,9 @@ Item {
     SystemClock {
         id: systemClock
 
-        precision: SettingsService.clockSeconds ? SystemClock.Seconds : SystemClock.Minutes
+        precision: (SettingsService.clockSeconds || (AppState.screenLocked && SettingsService.lockScreenShowSeconds))
+            ? SystemClock.Seconds
+            : SystemClock.Minutes
     }
 
     Process {

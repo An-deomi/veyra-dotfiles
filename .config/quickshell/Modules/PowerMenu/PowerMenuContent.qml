@@ -59,7 +59,8 @@ Item {
             root.widget.close();
         else if (root.widget && root.widget.isOpen !== undefined)
             root.widget.isOpen = false;
-        AppState.activeWidget = "";
+        else
+            AppState.closeWidget("powerMenu");
     }
 
     function runAction(index) {
