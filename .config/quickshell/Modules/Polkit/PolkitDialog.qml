@@ -69,11 +69,13 @@ Scope {
         revealPw = false
         authFailed = false
         submitting = true
+        SettingsService.playUiSound("ui-tick")
         flow.submit(value)
     }
 
     function cancelRequest() {
         focusTimer.stop()
+        SettingsService.playUiSound("ui-tick")
         if (flow)
             flow.cancelAuthenticationRequest()
         password.text = ""
@@ -273,6 +275,22 @@ Scope {
                     Behavior on border.color {
                         ColorAnimation { duration: Constants.animFast }
                     }
+
+                    // 4-corner pixel security brackets
+                    Item {
+                        anchors.fill: parent
+                        z: 5
+                        opacity: 0.65
+
+                        Rectangle { x: 6; y: 6; width: 8; height: 2; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { x: 6; y: 6; width: 2; height: 8; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; y: 6; width: 8; height: 2; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; y: 6; width: 2; height: 8; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { x: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 6; width: 8; height: 2; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { x: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 6; width: 2; height: 8; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 6; width: 8; height: 2; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                        Rectangle { anchors.right: parent.right; anchors.rightMargin: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 6; width: 2; height: 8; color: root.authFailed ? Tokens.danger : Tokens.accent }
+                    }
                 }
 
                 // Floating avatar overlapping the top border + pixel-art shield badge
@@ -377,11 +395,46 @@ Scope {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 6
 
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 6
+
+                            ThemedText {
+                                text: "ACCESS GATE"
+                                customSize: 9
+                                font.family: Tokens.displayFontFamily
+                                font.bold: true
+                                font.letterSpacing: 1
+                                color: Tokens.textMuted
+                            }
+
+                            Rectangle {
+                                implicitWidth: gateTagLbl.implicitWidth + 8
+                                implicitHeight: 15
+                                radius: Tokens.radiusXs
+                                color: root.authFailed ? Tokens.dangerTint : Tokens.surfaceAccentWarm
+                                border.width: 1
+                                border.color: root.authFailed ? Tokens.danger : Tokens.outlineActive
+
+                                ThemedText {
+                                    id: gateTagLbl
+
+                                    anchors.centerIn: parent
+                                    text: root.authFailed ? "DENIED" : (root.submitting ? "VERIFY" : "LOCKED")
+                                    customSize: 8
+                                    font.family: Tokens.displayFontFamily
+                                    font.bold: true
+                                    color: root.authFailed ? Tokens.danger : Tokens.accent
+                                }
+                            }
+                        }
+
                         ThemedText {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: "Authentication Required"
                             customSize: 17
+                            font.family: Tokens.displayFontFamily
                             font.bold: true
                             color: Tokens.textPrimary
                             wrapMode: Text.WordWrap
@@ -429,6 +482,28 @@ Scope {
                             anchors.topMargin: 9
                             anchors.bottomMargin: 9
                             spacing: 4
+
+                            RowLayout {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 4
+
+                                SvgIcon {
+                                    icon: "pixel-lock"
+                                    crisp: true
+                                    iconSize: 11
+                                    flat: true
+                                    iconColor: Tokens.accent
+                                }
+
+                                ThemedText {
+                                    text: "REQUEST"
+                                    customSize: 8
+                                    font.family: Tokens.displayFontFamily
+                                    font.bold: true
+                                    font.letterSpacing: 0.8
+                                    color: Tokens.textMuted
+                                }
+                            }
 
                             ThemedText {
                                 Layout.fillWidth: true
@@ -579,6 +654,7 @@ Scope {
         function onAuthenticationFailed() {
             root.submitting = false
             root.authFailed = true
+            SettingsService.playUiSound("auth-fail")
             password.text = ""
             password.revealPassword = false
             root.revealPw = false

@@ -22,26 +22,29 @@ Everything pulls its palette straight from whatever wallpaper I'm using via `mat
 | :---: | :---: |
 | <img src="assets/screenshots/launcher.png" alt="Veyra App Launcher" width="100%" /> | <img src="assets/screenshots/wallpaper-selector.png" alt="Veyra Wallpaper Carousel" width="100%" /> |
 
-| Clock, Weather & Pomodoro | QuickNote Scratchpad (`CTRL + ALT + D`) |
+| Clock, Weather & Pomodoro | Field Journal QuickNote (`CTRL + ALT + D`) |
 | :---: | :---: |
-| <img src="assets/screenshots/clock-pomodoro.png" alt="Veyra Clock, Weather and Pomodoro" width="100%" /> | <img src="assets/screenshots/quicknote.png" alt="Veyra QuickNote Scratchpad" width="100%" /> |
+| <img src="assets/screenshots/clock-pomodoro.png" alt="Veyra Clock, Weather and Pomodoro" width="100%" /> | <img src="assets/screenshots/quicknote.png" alt="Veyra Field Journal QuickNote" width="100%" /> |
 
-| Mini Music Widget | Notifications Center (`SUPER + A`) |
+| Mini Music Widget | RPG Pocket Notifications (`SUPER + A`) |
 | :---: | :---: |
-| <img src="assets/screenshots/music-widget.png" alt="Veyra Mini Music Widget" width="100%" /> | <img src="assets/screenshots/notifications-center.png" alt="Veyra Notifications Center" width="100%" /> |
+| <img src="assets/screenshots/music-widget.png" alt="Veyra Mini Music Widget" width="100%" /> | <img src="assets/screenshots/notifications-center.png" alt="Veyra RPG Pocket Notifications" width="100%" /> |
 
-| System Monitor Panel | Power Menu (`SUPER + ALT + C`) |
+| Bento Clipboard Memory Deck (`SUPER + V`) | Bento Emote Dex (`SUPER + ,`) |
 | :---: | :---: |
-| <img src="assets/screenshots/sysmon-panel.png" alt="Veyra System Monitor Panel" width="100%" /> | <img src="assets/screenshots/power-menu.png" alt="Veyra Power Menu" width="100%" /> |
+| <img src="assets/screenshots/clipboard.png" alt="Veyra Bento Clipboard Memory Deck" width="100%" /> | <img src="assets/screenshots/emoji.png" alt="Veyra Bento Emote Dex" width="100%" /> |
 
-| Keybinds Manager (`SUPER + K`) | Hardened Lock Screen (`SUPER + L`) |
+| System Monitor Panel | System Pause Power Menu (`SUPER + ALT + C`) |
 | :---: | :---: |
-| <img src="assets/screenshots/keybinds.png" alt="Veyra Keybinds Manager" width="100%" /> | <img src="assets/screenshots/lock-screen.png" alt="Veyra Lock Screen" width="100%" /> |
+| <img src="assets/screenshots/sysmon-panel.png" alt="Veyra System Monitor Panel" width="100%" /> | <img src="assets/screenshots/power-menu.png" alt="Veyra System Pause Power Menu" width="100%" /> |
 
-<p align="center">
-  <strong>Pixel Art SDDM Login Theme (<code>veyra-glass</code>)</strong><br />
-  <img src="assets/screenshots/sddm-pixel.png" alt="Veyra Pixel Art SDDM Login Theme" width="85%" />
-</p>
+| Photo Mode Screen Capture (`Print` / `SUPER + ALT + S`) | Keybinds Manager (`SUPER + K`) |
+| :---: | :---: |
+| <img src="assets/screenshots/screen-capture.png" alt="Veyra Photo Mode Screen Capture" width="100%" /> | <img src="assets/screenshots/keybinds.png" alt="Veyra Keybinds Manager" width="100%" /> |
+
+| Hardened Lock Screen (`SUPER + L`) | Pixel Art SDDM Login Theme (`veyra-glass`) |
+| :---: | :---: |
+| <img src="assets/screenshots/lock-screen.png" alt="Veyra Lock Screen" width="100%" /> | <img src="assets/screenshots/sddm-pixel.png" alt="Veyra Pixel Art SDDM Login Theme" width="100%" /> |
 
 ---
 

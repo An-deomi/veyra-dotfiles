@@ -34,17 +34,23 @@ Item {
     property int cat: 0
     property double _lastResetMs: 0
 
-    readonly property int cols: 9
-    readonly property int cellW: 48
-    readonly property int cellH: 44
-    readonly property int searchBarHeight: Constants.size4Xl
-    readonly property int tabsHeight: 36
-    readonly property int gridHeight: cellH * 6
+    readonly property int cols: 8
+    readonly property int cellW: 46
+    readonly property int cellH: 42
+    readonly property int topBarHeight: 44
+    readonly property int bentoBodyHeight: 268
+    readonly property int searchBarHeight: 38
     readonly property int footerHeight: 22
-    readonly property int layoutSpacing: Constants.sizeSm
+    readonly property int layoutSpacing: 10
+    readonly property int wellPadding: 6
+    readonly property var currentEmoji: (root.results.length > 0 && grid.currentIndex >= 0 && grid.currentIndex < root.results.length)
+        ? root.results[grid.currentIndex]
+        : null
 
-    implicitWidth: cols * cellW
-    implicitHeight: searchBarHeight + tabsHeight + gridHeight + footerHeight + layoutSpacing * 3
+    implicitWidth: 564
+    implicitHeight: SettingsService.barConvexMode
+        ? (topBarHeight + bentoBodyHeight + searchBarHeight + footerHeight + layoutSpacing * 3)
+        : (topBarHeight + bentoBodyHeight + footerHeight + layoutSpacing * 2)
     width: parent && parent.width > 0 ? parent.width : implicitWidth
     height: parent && parent.height > 0 ? parent.height : implicitHeight
 
@@ -117,7 +123,10 @@ Item {
     }
 
     function setCat(i) {
-        cat = (i + categories.length) % categories.length;
+        const nextCat = (i + categories.length) % categories.length;
+        if (nextCat !== cat)
+            SettingsService.playUiSound("ui-tick");
+        cat = nextCat;
         if (query !== "" || searchField.text !== "") {
             query = "";
             searchField.text = "";
@@ -130,6 +139,7 @@ Item {
     function choose(item) {
         if (!item)
             return;
+        SettingsService.playUiSound("ui-tick");
         Quickshell.execDetached(["wl-copy", "--", item.e]);
         let list = [item.e];
         for (let i = 0; i < recents.length; i++) {
@@ -201,182 +211,431 @@ Item {
         anchors.fill: parent
         spacing: root.layoutSpacing
 
-        Item {
-            id: topSearchContainer
-
-            Layout.fillWidth: true
-            Layout.fillHeight: false
-            Layout.preferredHeight: root.searchBarHeight
-            visible: !SettingsService.barConvexMode
-        }
-
-        Row {
-            id: tabs
-
-            Layout.fillWidth: true
-            Layout.fillHeight: false
-            Layout.preferredHeight: root.tabsHeight
-
-            Repeater {
-                model: root.categories
-
-                delegate: Item {
-                    id: tabItem
-
-                    required property var modelData
-                    required property int index
-
-                    readonly property bool isActive: root.cat === tabItem.index && root.query === ""
-
-                    width: tabs.width / root.categories.length
-                    height: tabs.height
-
-                    HoverHandler {
-                        id: tabHover
-                        cursorShape: Qt.PointingHandCursor
-                    }
-
-                    TapHandler {
-                        id: tabTap
-                        onTapped: {
-                            root.setCat(tabItem.index);
-                            searchField.textField.forceActiveFocus();
-                        }
-                    }
-
-                    Rectangle {
-                        visible: tabItem.isActive
-                        x: 2
-                        y: 4
-                        width: Math.max(0, parent.width - 4)
-                        height: Math.max(0, parent.height - 6)
-                        radius: Tokens.radiusSm
-                        color: Tokens.hardShadowColor
-                    }
-
-                    Rectangle {
-                        x: 2
-                        y: tabTap.pressed ? 4 : 2
-                        width: Math.max(0, parent.width - 4)
-                        height: Math.max(0, parent.height - 6)
-                        radius: Tokens.radiusSm
-                        color: tabItem.isActive
-                            ? Tokens.accent
-                            : (tabHover.hovered ? Tokens.surface2 : "transparent")
-                        border.width: (tabItem.isActive || tabHover.hovered) ? Tokens.outlineWidth : 0
-                        border.color: tabItem.isActive ? Tokens.outlineContrast : Tokens.outlineSubtle
-
-                        Behavior on y {
-                            NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
-                        }
-
-                        Behavior on color {
-                            ColorAnimation { duration: Constants.animFast }
-                        }
-
-                        Behavior on border.color {
-                            ColorAnimation { duration: Constants.animFast }
-                        }
-
-                        ThemedText {
-                            anchors.centerIn: parent
-                            text: tabItem.modelData.label
-                            customSize: tabItem.index === 0 ? Constants.sizeXs : Constants.sizeLg
-                            font.family: tabItem.index === 0 ? Constants.fontFamily : "Noto Color Emoji"
-                            font.weight: tabItem.isActive ? Font.Bold : Font.Normal
-                            color: tabItem.isActive ? Tokens.surface0 : Tokens.textPrimary
-                        }
-                    }
-                }
-            }
-        }
-
-        GridView {
-            id: grid
-
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            cellWidth: root.cellW
-            cellHeight: root.cellH
-            clip: true
-            model: root.results
-            currentIndex: 0
-            highlightMoveDuration: 0
-            boundsBehavior: Flickable.StopAtBounds
-
-            highlight: Item {
-                Rectangle {
-                    x: 2
-                    y: 4
-                    width: Math.max(0, parent.width - 4)
-                    height: Math.max(0, parent.height - 4)
-                    radius: Tokens.radiusMd
-                    color: Tokens.hardShadowColor
-                }
-
-                Rectangle {
-                    x: 2
-                    y: 2
-                    width: Math.max(0, parent.width - 4)
-                    height: Math.max(0, parent.height - 4)
-                    radius: Tokens.radiusMd
-                    color: Tokens.surfaceAccentWarm
-                    border.color: Tokens.outlineActive
-                    border.width: Tokens.outlineWidth
-                }
-            }
-
-            delegate: Item {
-                id: emojiDelegate
-
-                required property var modelData
-                required property int index
-
-                width: grid.cellWidth
-                height: grid.cellHeight
-
-                Text {
-                    anchors.centerIn: parent
-                    text: emojiDelegate.modelData.e
-                    font.pixelSize: 24
-                    font.family: "Noto Color Emoji"
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onEntered: grid.currentIndex = emojiDelegate.index
-                    onPositionChanged: grid.currentIndex = emojiDelegate.index
-                    onClicked: root.choose(emojiDelegate.modelData)
-                }
-            }
-        }
-
+        // Top Bento Row: Search Bar (Island) + Emote Dex Badge
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: false
-            Layout.preferredHeight: root.footerHeight
-            spacing: Constants.sizeSm
+            Layout.preferredHeight: root.topBarHeight
+            spacing: root.layoutSpacing
 
-            ThemedText {
+            Item {
+                id: topSearchContainer
+
                 Layout.fillWidth: true
-                elide: Text.ElideRight
-                color: Tokens.accent
-                font.weight: Font.DemiBold
-                customSize: Constants.sizeXs
-                text: (root.results.length > 0 && grid.currentIndex >= 0 && grid.currentIndex < root.results.length)
-                    ? root.results[grid.currentIndex].n.replace(/_/g, " ")
-                    : "No results"
+                Layout.fillHeight: true
+                visible: !SettingsService.barConvexMode
             }
 
-            ThemedText {
-                color: Tokens.textMuted
-                customSize: Constants.sizeXs
-                text: "Tab category  ·  Esc close"
+            Card {
+                Layout.fillWidth: SettingsService.barConvexMode
+                Layout.preferredWidth: SettingsService.barConvexMode ? -1 : 192
+                Layout.fillHeight: true
+                backgroundColor: Tokens.surface1
+                borderColor: Tokens.outlineStrong
+                cardRadius: Tokens.radiusMd
+                contentPadding: 6
+                shadowOffset: Tokens.cardShadowOffset
+
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    Rectangle {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: Tokens.radiusSm
+                        color: Tokens.surface0
+                        border.width: Tokens.outlineWidth
+                        border.color: Tokens.outlineActive
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            icon: "pixel-sparkles"
+                            crisp: true
+                            iconSize: 16
+                            flat: true
+                            iconColor: Tokens.accent
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 0
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            ThemedText {
+                                text: "EMOTE DEX"
+                                customSize: 8
+                                font.family: Tokens.displayFontFamily
+                                font.bold: true
+                                font.letterSpacing: 0.8
+                                color: Tokens.textMuted
+                            }
+
+                            Rectangle {
+                                implicitWidth: modeTagText.implicitWidth + 8
+                                implicitHeight: 14
+                                radius: Tokens.radiusXs
+                                color: Tokens.surfaceAccentWarm
+                                border.width: 1
+                                border.color: Tokens.outlineActive
+
+                                ThemedText {
+                                    id: modeTagText
+
+                                    anchors.centerIn: parent
+                                    text: root.query !== "" ? "FIND" : (root.cat === 0 ? "ALL" : "SET")
+                                    customSize: 8
+                                    font.family: Tokens.displayFontFamily
+                                    font.bold: true
+                                    color: Tokens.accent
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        ThemedText {
+                            Layout.fillWidth: true
+                            text: "Sticker Book"
+                            customSize: Constants.sizeSm
+                            font.family: Tokens.displayFontFamily
+                            font.bold: true
+                            color: Tokens.textPrimary
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
             }
         }
 
+        // Main Bento Body: Left Rail (Preview + Pack Keypad) + Right Grid Well
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: root.bentoBodyHeight
+            spacing: root.layoutSpacing
+
+            // Left Bento Rail
+            ColumnLayout {
+                Layout.fillWidth: false
+                Layout.preferredWidth: 164
+                Layout.fillHeight: true
+                spacing: 8
+
+                // Card 1: Selected Emote Preview
+                Card {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 132
+                    backgroundColor: Tokens.surface1
+                    borderColor: Tokens.outlineStrong
+                    cardRadius: Tokens.radiusMd
+                    contentPadding: 8
+                    shadowOffset: Tokens.cardShadowOffset
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 5
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            ThemedText {
+                                text: "SELECTED"
+                                customSize: 8
+                                font.family: Tokens.displayFontFamily
+                                font.bold: true
+                                font.letterSpacing: 0.8
+                                color: Tokens.textMuted
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            ThemedText {
+                                text: String(root.results.length)
+                                customSize: 9
+                                font.bold: true
+                                font.features: ({ "tnum": 1 })
+                                color: Tokens.accent
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 48
+                            Layout.preferredHeight: 48
+                            radius: Tokens.radiusSm
+                            color: Tokens.surface0
+                            border.width: Tokens.outlineWidth
+                            border.color: root.currentEmoji ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: root.currentEmoji !== null
+                                text: root.currentEmoji ? root.currentEmoji.e : ""
+                                font.pixelSize: 28
+                                font.family: "Noto Color Emoji"
+                            }
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                visible: root.currentEmoji === null
+                                icon: "pixel-search"
+                                crisp: true
+                                iconSize: 18
+                                flat: true
+                                iconColor: Tokens.textMuted
+                            }
+                        }
+
+                        ThemedText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.currentEmoji ? root.currentEmoji.n.replace(/_/g, " ") : "No results"
+                            customSize: 10
+                            font.bold: true
+                            color: Tokens.textPrimary
+                            elide: Text.ElideRight
+                        }
+
+                        ThemedText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            visible: root.currentEmoji !== null
+                            text: root.currentEmoji ? (":" + root.currentEmoji.n + ":") : ""
+                            customSize: 9
+                            color: Tokens.accent
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                // Card 2: PACKS 2x5 Category Keypad
+                Card {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    backgroundColor: Tokens.surface1
+                    borderColor: Tokens.outlineStrong
+                    cardRadius: Tokens.radiusMd
+                    contentPadding: 8
+                    shadowOffset: Tokens.cardShadowOffset
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            ThemedText {
+                                text: "PACKS"
+                                customSize: 8
+                                font.family: Tokens.displayFontFamily
+                                font.bold: true
+                                font.letterSpacing: 0.8
+                                color: Tokens.textMuted
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            ThemedText {
+                                text: "Tab"
+                                customSize: 8
+                                font.bold: true
+                                color: Tokens.textMuted
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignHCenter
+                            columns: 5
+                            columnSpacing: 3
+                            rowSpacing: 3
+
+                            Repeater {
+                                model: root.categories
+
+                                delegate: Rectangle {
+                                    id: tabItem
+
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool isActive: root.cat === tabItem.index && root.query === ""
+
+                                    Layout.preferredWidth: 26
+                                    Layout.preferredHeight: 26
+                                    radius: Tokens.radiusXs
+                                    color: tabItem.isActive
+                                        ? Tokens.accent
+                                        : (tabHover.hovered ? Tokens.surfaceAccentWarm : Tokens.surface0)
+                                    border.width: (tabItem.isActive || tabHover.hovered) ? Tokens.outlineWidth : 1
+                                    border.color: tabItem.isActive
+                                        ? Tokens.outlineContrast
+                                        : (tabHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle)
+
+                                    Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                                    Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                                    ThemedText {
+                                        anchors.centerIn: parent
+                                        text: tabItem.modelData.label
+                                        customSize: tabItem.index === 0 ? 8 : 13
+                                        font.family: tabItem.index === 0 ? Constants.fontFamily : "Noto Color Emoji"
+                                        font.bold: tabItem.index === 0
+                                        color: tabItem.isActive ? Tokens.surface0 : Tokens.textPrimary
+                                    }
+
+                                    HoverHandler {
+                                        id: tabHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+
+                                    TapHandler {
+                                        onTapped: {
+                                            root.setCat(tabItem.index);
+                                            searchField.textField.forceActiveFocus();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+
+                        ThemedText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: root.query !== ""
+                                ? "Search results"
+                                : (root.categories[root.cat].group || "All · Recents")
+                            customSize: 9
+                            color: Tokens.textMuted
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+
+            // Right Bento Grid Well
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: Tokens.radiusMd
+                color: Tokens.surface0
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineStrong
+                clip: true
+
+                // 4-corner pixel brackets
+                Item {
+                    anchors.fill: parent
+                    z: 5
+                    opacity: 0.55
+
+                    Rectangle { x: 4; y: 4; width: 6; height: 2; color: Tokens.accent }
+                    Rectangle { x: 4; y: 4; width: 2; height: 6; color: Tokens.accent }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; y: 4; width: 6; height: 2; color: Tokens.accent }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; y: 4; width: 2; height: 6; color: Tokens.accent }
+                    Rectangle { x: 4; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; width: 6; height: 2; color: Tokens.accent }
+                    Rectangle { x: 4; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; width: 2; height: 6; color: Tokens.accent }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; width: 6; height: 2; color: Tokens.accent }
+                    Rectangle { anchors.right: parent.right; anchors.rightMargin: 4; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; width: 2; height: 6; color: Tokens.accent }
+                }
+
+                Item {
+                    anchors.fill: parent
+                    anchors.margins: root.wellPadding
+                    clip: true
+
+                    GhostEmptyState {
+                        anchors.centerIn: parent
+                        icon: "pixel-search"
+                        crisp: true
+                        iconSize: 40
+                        visible: opacity > 0.001
+                        opacity: root.results.length === 0 ? 1 : 0
+                        text: "No matching emotes"
+                        isAnimating: visible
+
+                        Behavior on opacity {
+                            NumberAnimation { duration: Constants.animFast; easing.type: Easing.OutCubic }
+                        }
+                    }
+
+                    GridView {
+                        id: grid
+
+                        anchors.fill: parent
+                        cellWidth: root.cellW
+                        cellHeight: root.cellH
+                        clip: true
+                        model: root.results
+                        currentIndex: 0
+                        highlightMoveDuration: 0
+                        boundsBehavior: Flickable.StopAtBounds
+                        visible: root.results.length > 0
+                        ScrollBar.vertical: VeyraScrollBar {}
+
+                        highlight: Item {
+                            Rectangle {
+                                x: 2
+                                y: 4
+                                width: Math.max(0, parent.width - 4)
+                                height: Math.max(0, parent.height - 4)
+                                radius: Tokens.radiusSm
+                                color: Tokens.hardShadowColor
+                            }
+
+                            Rectangle {
+                                x: 2
+                                y: 2
+                                width: Math.max(0, parent.width - 4)
+                                height: Math.max(0, parent.height - 4)
+                                radius: Tokens.radiusSm
+                                color: Tokens.surfaceAccentWarm
+                                border.color: Tokens.outlineActive
+                                border.width: Tokens.outlineWidth
+                            }
+                        }
+
+                        delegate: Item {
+                            id: emojiDelegate
+
+                            required property var modelData
+                            required property int index
+
+                            width: grid.cellWidth
+                            height: grid.cellHeight
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: emojiDelegate.modelData.e
+                                font.pixelSize: 22
+                                font.family: "Noto Color Emoji"
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onEntered: grid.currentIndex = emojiDelegate.index
+                                onPositionChanged: grid.currentIndex = emojiDelegate.index
+                                onClicked: root.choose(emojiDelegate.modelData)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Search Bar Container (Convex mode)
         Item {
             id: bottomSearchContainer
 
@@ -385,24 +644,91 @@ Item {
             Layout.preferredHeight: root.searchBarHeight
             visible: SettingsService.barConvexMode
         }
+
+        // Compact Keycap Footer Strip
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: false
+            Layout.preferredHeight: root.footerHeight
+            spacing: 6
+
+            ThemedText {
+                text: "▸"
+                customSize: 9
+                font.bold: true
+                color: Tokens.accent
+            }
+
+            KeycapBadge {
+                text: "Tab"
+                compact: true
+            }
+
+            ThemedText {
+                text: "pack"
+                customSize: 9
+                color: Tokens.textMuted
+            }
+
+            KeycapBadge {
+                text: "↑↓←→"
+                compact: true
+            }
+
+            ThemedText {
+                text: "nav"
+                customSize: 9
+                color: Tokens.textMuted
+            }
+
+            KeycapBadge {
+                text: "Enter"
+                compact: true
+                accent: true
+            }
+
+            ThemedText {
+                text: "copy"
+                customSize: 9
+                color: Tokens.textMuted
+            }
+
+            Item { Layout.fillWidth: true }
+
+            KeycapBadge {
+                text: "Esc"
+                compact: true
+            }
+
+            ThemedText {
+                text: "close"
+                customSize: 9
+                color: Tokens.textMuted
+            }
+        }
     }
 
     RowLayout {
         id: searchRow
 
         parent: SettingsService.barConvexMode ? bottomSearchContainer : topSearchContainer
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: SettingsService.barConvexMode ? root.searchBarHeight : (root.topBarHeight - Tokens.cardShadowOffset)
         spacing: Constants.sizeXs
 
         ThemedSearchBar {
             id: searchField
 
             Layout.fillWidth: true
-            preferredHeight: root.searchBarHeight
+            preferredHeight: SettingsService.barConvexMode ? root.searchBarHeight : (root.topBarHeight - Tokens.cardShadowOffset)
+            searchIcon: "pixel-search"
+            crispIcon: true
             backgroundColor: Tokens.surface1
-            backgroundRadius: Tokens.radiusMd
-            placeholderText: "Search emoji..."
-            customSize: Constants.sizeMd
+            backgroundRadius: Tokens.radiusSm
+            placeholderText: "Search emotes & shortcodes…"
+            customSize: Constants.sizeSm
             onSearchRequested: (text) => {
                 root.query = text;
                 if (text !== "" && root.cat !== 0)
