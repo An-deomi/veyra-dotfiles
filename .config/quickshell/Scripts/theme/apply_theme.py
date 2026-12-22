@@ -21,6 +21,7 @@ from color_utils import (
 from theme_appliers import kcolorscheme
 
 from theme_appliers import (
+    antigravity_plugin,
     btop,
     gtk,
     hyprland,
@@ -364,6 +365,8 @@ def _apply_theme_locked(home):
 
     # Auto-stage Veyra Glass SDDM theme (user-level only, no sudo).
     parallel_tasks.append((_run_applier, ("SDDM Stage", sddm_stage.apply, home, colors), {"report": report}))
+    # Keep the optional Veyra Pixel Antigravity theme plugin synced when installed.
+    parallel_tasks.append((_run_applier, ("Antigravity Plugin", antigravity_plugin.apply, home, colors), {"report": report}))
 
     with ThreadPoolExecutor(max_workers=min(6, len(parallel_tasks))) as pool:
         futures = [pool.submit(fn, *args, **kwargs) for fn, args, kwargs in parallel_tasks]

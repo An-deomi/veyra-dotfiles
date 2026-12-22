@@ -1,8 +1,10 @@
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,11 +14,12 @@ if str(THEME_DIR) not in sys.path:
     sys.path.insert(0, str(THEME_DIR))
 
 from gio_gtk4_reload.build import ensure_built
+from color_utils import contrast_ratio
 from core import io_utils, post_actions, status_report
 import custom_template_manager
 import generate_theme
 import matugen_palette
-from theme_appliers import gtk, kcolorscheme, sddm_stage
+from theme_appliers import antigravity_plugin, gtk, kcolorscheme, sddm_stage
 
 
 SAMPLE_COLORS = {
@@ -337,6 +340,83 @@ print(f"{initial}|{after}")
                 wp.write_bytes(b"fake-image-v2-longer")
                 _key3, hit3 = generate_theme._load_cached_extraction(str(wp))
                 self.assertIsNone(hit3)
+
+    def test_antigravity_plugin_applier_syncs_dark_light_palettes_and_svgs(self):
+        dynamic_colors = dict(SAMPLE_COLORS)
+        dynamic_colors.update({
+            "bg": "#0c0809",
+            "opaqueBg": "#0c0809",
+            "fg": "#f4eff1",
+            "accent": "#ff3272",
+            "accentComplementary": "#ff8b31",
+            "_m3_dark": {
+                "m3_surface": "#1a0e12",
+                "m3_surface_container": "#26171c",
+                "m3_on_surface": "#f4dfe5",
+                "m3_primary": "#ffb2c2",
+                "m3_tertiary": "#ffb987",
+            },
+            "_m3_light": {
+                "m3_surface": "#fff8f8",
+                "m3_surface_container": "#f7ebee",
+                "m3_on_surface": "#28171c",
+                "m3_primary": "#b8004a",
+                "m3_tertiary": "#8c4a0e",
+            },
+        })
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            # Safe no-op when plugin is not installed.
+            self.assertFalse(antigravity_plugin.apply(tmp_path, dynamic_colors))
+
+            plugin_dir = tmp_path / ".gemini" / "config" / "plugins" / "veyra-pixel"
+            tpl_dir = plugin_dir / "templates"
+            tpl_dir.mkdir(parents=True)
+            (plugin_dir / "plugin.json").write_text('{"name": "veyra-pixel"}\n', encoding="utf-8")
+            (tpl_dir / "winter-dusk-home.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+                '<rect x="0" y="0" width="16" height="16" fill="{{bg}}"/>'
+                '<rect x="1" y="1" width="2" height="2" fill="{{lantern}}"/>'
+                '</svg>\n',
+                encoding="utf-8",
+            )
+            (tpl_dir / "overcast-morning-home.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+                '<rect x="0" y="0" width="16" height="16" fill="{{bg}}"/>'
+                '<rect x="1" y="1" width="2" height="2" fill="{{lantern_mid}}"/>'
+                '</svg>\n',
+                encoding="utf-8",
+            )
+
+            self.assertTrue(antigravity_plugin.apply(tmp_path, dynamic_colors))
+            # Identical re-run is a no-op.
+            self.assertFalse(antigravity_plugin.apply(tmp_path, dynamic_colors))
+
+            for mode_name in ("dark", "light"):
+                theme_path = plugin_dir / "themes" / f"veyra-pixel-{mode_name}.json"
+                raw = theme_path.read_text(encoding="utf-8")
+                self.assertNotIn("#000000", raw.lower())
+                self.assertNotIn("#ffffff", raw.lower())
+                data = json.loads(raw)
+                self.assertEqual(data["label"], "Veyra Pixel")
+                self.assertEqual(data["mode"], mode_name)
+                seeds = data["seeds"]
+                bg, card = seeds["background"], seeds["card"]
+                self.assertGreaterEqual(contrast_ratio(seeds["foreground"], bg), 4.5)
+                self.assertGreaterEqual(contrast_ratio(seeds["foreground"], card), 4.5)
+                self.assertGreaterEqual(contrast_ratio(seeds["primaryForeground"], seeds["primary"]), 4.5)
+                for key in ("codeForeground", "link", "success", "warning", "error"):
+                    self.assertGreaterEqual(contrast_ratio(seeds[key], bg), 4.5, f"{mode_name}.{key}/bg")
+                    self.assertGreaterEqual(contrast_ratio(seeds[key], card), 4.5, f"{mode_name}.{key}/card")
+                for key, val in data["syntax"].items():
+                    self.assertGreaterEqual(contrast_ratio(val, bg), 4.5, f"{mode_name}.syntax.{key}/bg")
+                    self.assertGreaterEqual(contrast_ratio(val, card), 4.5, f"{mode_name}.syntax.{key}/card")
+
+            for svg_name in ("winter-dusk-home.svg", "overcast-morning-home.svg"):
+                rendered = (plugin_dir / "assets" / svg_name).read_text(encoding="utf-8")
+                self.assertNotIn("{{", rendered)
+                ET.fromstring(rendered)
 
 
 if __name__ == "__main__":
