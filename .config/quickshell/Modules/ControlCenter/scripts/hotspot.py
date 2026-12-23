@@ -447,7 +447,7 @@ def status(profile=None):
         resolved_internet = default_internet_interface() if internet_pref == "AUTO" else ("" if internet_pref == "NONE" else internet_pref)
         summary = interface_summary(selected_wifi, "NONE" if internet_pref == "NONE" else resolved_internet)
     else:
-        wifis, selected_wifi, selected_internet, resolved_internet = selected_interfaces()
+        _, selected_wifi, selected_internet, resolved_internet = selected_interfaces()
         summary = interface_summary(selected_wifi, selected_internet if selected_internet == "NONE" else resolved_internet)
         if active and not active_instance:
             message = "The old NetworkManager hotspot is active. Turn it off first, or press the tile to stop it before starting linux-wifi-hotspot."
@@ -470,7 +470,7 @@ def status(profile=None):
 def info(profile=None):
     profile = profile or preferred_profile()
     instances = running_instances()
-    wifis, preferred_wifi, preferred_internet, resolved_internet = selected_interfaces()
+    _, preferred_wifi, preferred_internet, resolved_internet = selected_interfaces()
     active_instance = choose_instance(instances, preferred_wifi)
     wifi = active_instance["physical"] if active_instance else preferred_wifi
     summary_internet = "NONE" if preferred_internet == "NONE" else resolved_internet

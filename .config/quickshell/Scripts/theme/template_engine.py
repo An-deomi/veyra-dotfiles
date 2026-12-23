@@ -140,7 +140,6 @@ ROLE_ALIASES: dict[str, tuple[str, ...]] = {
     "on_hover": ("fg",),
     "inverse_surface": ("fg",),
     "inverse_on_surface": ("bg", "opaqueBg"),
-    "inverse_primary": ("accentComplementary", "accent"),
     "terminal_background": ("bg", "opaqueBg"),
     "terminal_foreground": ("fg",),
     "terminal_normal_black": ("terminal_color0", "surface_container_lowest", "bg"),

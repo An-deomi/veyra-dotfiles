@@ -196,7 +196,7 @@ class KeybindsTests(unittest.TestCase):
         self.assertEqual(len(keybind_manager.read_entries(c_json)), 1)
 
     def test_parse_keybinds_fixture_and_overrides_overlay(self):
-        c_json, c_lua, o_json, o_lua = keybind_manager.paths()
+        c_json, _, o_json, o_lua = keybind_manager.paths()
         lua_file = self.config_home / "hypr" / "modules" / "keybinds.lua"
         lua_file.parent.mkdir(parents=True, exist_ok=True)
         lua_file.write_text(SAMPLE_KEYBINDS_LUA, encoding="utf-8")

@@ -91,7 +91,7 @@ def main():
         generated_dark = dict(cached["dark"])
         generated_light = dict(cached["light"])
     else:
-        processing_path, magick_path = prepare_image(image_path)
+        _, magick_path = prepare_image(image_path)
         brightness = get_brightness(magick_path)
         is_dark = brightness <= 0.4
 

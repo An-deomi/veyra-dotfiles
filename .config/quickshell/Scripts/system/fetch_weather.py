@@ -59,7 +59,6 @@ def main():
         raise ValueError("Provide a city or location in the command line.")
 
     query = args[0].strip()
-    cached = None
 
     try:
         with open(CACHE_PATH, encoding="utf-8") as cache_file:
@@ -73,7 +72,7 @@ def main():
             print(json.dumps(cached["result"], ensure_ascii=False))
             return
     except (OSError, ValueError, TypeError, KeyError):
-        cached = None
+        pass
     geo = get_json(GEOCODING_URL, {
         "name": query, "count": 1, "language": "en", "format": "json"
     })

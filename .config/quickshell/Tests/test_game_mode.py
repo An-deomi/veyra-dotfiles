@@ -1,4 +1,3 @@
-import json
 import os
 import tempfile
 import unittest
@@ -42,6 +41,7 @@ class GameModeProfileTests(unittest.TestCase):
     def test_apply_migrates_legacy_restore_point_only_while_performance_active(self, run_profile):
         legacy_path = Path(self.temp_dir.name) / "veyra_prev_power_profile"
         legacy_path.write_text("balanced\n", encoding="ascii")
+        legacy_path.chmod(0o600)
         with patch.object(game_mode, "_legacy_state_file", return_value=legacy_path):
             run_profile.side_effect = [self.mock_result("performance\n"), self.mock_result("")]
             result = game_mode.apply_mode()

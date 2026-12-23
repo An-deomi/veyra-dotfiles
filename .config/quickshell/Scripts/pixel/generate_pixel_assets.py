@@ -588,7 +588,7 @@ def make_border_preview(border_img: Image.Image, out_path: Path, zoom: int = 8) 
     accent = (122, 215, 240)
     for py in range(24):
         for px_i in range(24):
-            r, g, b, a = tpx[px_i, py]
+            r, _, _, a = tpx[px_i, py]
             if a > 0:
                 lum = r / 255.0
                 tpx[px_i, py] = (int(accent[0] * lum), int(accent[1] * lum), int(accent[2] * lum), a)

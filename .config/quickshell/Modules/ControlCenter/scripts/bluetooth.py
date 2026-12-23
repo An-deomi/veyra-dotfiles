@@ -425,7 +425,7 @@ def do_toggle_connect(mac):
         pair_result = _run_ctl("--agent", "NoInputNoOutput", "pair", mac, timeout=45)
         if pair_result is None:
             return _emit_action(False, "bluetoothctl is not installed.", mac=mac)
-        after_pair, paired_device = _wait_for_state(mac, "paired", True, attempts=5, interval=0.4)
+        _, paired_device = _wait_for_state(mac, "paired", True, attempts=5, interval=0.4)
         if paired_device is None or not paired_device.get("paired"):
             detail = _result_text(pair_result)
             message = detail.splitlines()[-1] if detail else "Pairing did not complete. Make sure the device is in pairing mode."
@@ -440,7 +440,7 @@ def do_toggle_connect(mac):
     result = _run_ctl("connect", mac, timeout=25)
     if result is None:
         return _emit_action(False, "bluetoothctl is not installed.", mac=mac)
-    latest, connected_device = _wait_for_state(mac, "connected", True, attempts=8, interval=0.4)
+    _, connected_device = _wait_for_state(mac, "connected", True, attempts=8, interval=0.4)
     if connected_device is not None and connected_device.get("connected"):
         name = connected_device.get("name") or mac
         return _emit_action(True, "Connected to " + name + ".", mac=mac, paired=bool(connected_device.get("paired")), connected=True)

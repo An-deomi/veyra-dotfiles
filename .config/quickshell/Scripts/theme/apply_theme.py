@@ -12,7 +12,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from core.io_utils import atomic_write_json, read_json_dict
 from core.status_report import StatusReport
 from color_utils import (
     blend_hex, get_brightness, resolve_color, sanitize_color,

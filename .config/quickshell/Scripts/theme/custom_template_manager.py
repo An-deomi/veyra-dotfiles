@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True
 
 from core.template_importer import TemplateError
 import template_engine
-from template_engine import emit, format_color, modify_color, token_color
+from template_engine import emit
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 BUNDLED_TEMPLATE_ROOT = template_engine.BUNDLED_CUSTOM_ROOT

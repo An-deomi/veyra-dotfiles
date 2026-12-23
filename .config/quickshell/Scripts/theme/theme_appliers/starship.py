@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from xdg_paths import config_home
-from color_utils import sanitize_color
 from theme_appliers.file_utils import atomic_write_text
 
 

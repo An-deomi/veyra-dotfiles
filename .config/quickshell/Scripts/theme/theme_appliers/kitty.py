@@ -18,10 +18,6 @@ def apply(home, colors):
     muted = colors.get("overlayBase", colors.get("muted", "#888888"))
     border = colors.get("overlayBase", colors.get("border", "#888888"))
     bgSecondary = colors["bgSecondary"]
-    bgTertiary = colors.get("bgTertiary", bgSecondary)
-    bgAccent = colors.get("bgAccent", accent)
-    bgAccentComplementary = colors.get("bgAccentComplementary", accentComplementary)
-    overlayBase = colors.get("overlayBase", accent)
     term = colors if "terminal_color1" in colors else None
     if term is None:
         from color_utils import terminal_palette
