@@ -301,9 +301,16 @@ VEYRA_ALL_PACKAGES=(
     qt6ct
     grim
     slurp
+    wf-recorder
+    tesseract
+    tesseract-data-eng
+    imagemagick
     wl-clipboard
     cliphist
+    libnotify
+    playerctl
     brightnessctl
+    power-profiles-daemon
     hypridle
     hyprsunset
     hyprpicker
@@ -312,11 +319,25 @@ VEYRA_ALL_PACKAGES=(
     sound-theme-freedesktop
     cava
     networkmanager
+    iw
+    udiskie
     bluez-utils
     ttf-jetbrains-mono-nerd
     otf-geist
     bibata-cursor-theme-bin
+    linux-wifi-hotspot
 )
+
+detect_alt_power_manager() {
+    local alt
+    for alt in tlp tlp-pd tuned tuned-ppd; do
+        if pacman -Qq "$alt" >/dev/null 2>&1; then
+            printf '%s' "$alt"
+            return 0
+        fi
+    done
+    return 1
+}
 
 install_dependencies() {
     if ! command -v pacman >/dev/null 2>&1; then
@@ -326,9 +347,16 @@ install_dependencies() {
 
     local missing_pacman=()
     local missing_aur=()
+    local skipped_ppd_reason=""
+    local alt_pm=""
     local pkg
     for pkg in "${VEYRA_ALL_PACKAGES[@]}"; do
         if pacman -Qq "$pkg" >/dev/null 2>&1; then
+            continue
+        fi
+        if [[ "$pkg" == "power-profiles-daemon" ]] && alt_pm="$(detect_alt_power_manager)"; then
+            skipped_ppd_reason="$alt_pm"
+            log_info "Skipping power-profiles-daemon ($alt_pm is already installed)"
             continue
         fi
         if pacman -Si "$pkg" >/dev/null 2>&1; then
@@ -339,7 +367,11 @@ install_dependencies() {
     done
 
     if (( ${#missing_pacman[@]} == 0 && ${#missing_aur[@]} == 0 )); then
-        log_ok "All ${#VEYRA_ALL_PACKAGES[@]} Veyra packages are already installed"
+        if [[ -n "$skipped_ppd_reason" ]]; then
+            log_ok "All required Veyra packages are already installed (skipped power-profiles-daemon; $skipped_ppd_reason installed)"
+        else
+            log_ok "All ${#VEYRA_ALL_PACKAGES[@]} Veyra packages are already installed"
+        fi
         return 0
     fi
 
@@ -401,13 +433,23 @@ case "$DEPS_MODE" in
             log_info "Skipping system package installation in non-interactive mode (pass --deps to install packages)"
         elif command -v pacman >/dev/null 2>&1; then
             MISSING_COUNT=0
+            SKIPPED_PPD_REASON=""
             for pkg in "${VEYRA_ALL_PACKAGES[@]}"; do
-                if ! pacman -Qq "$pkg" >/dev/null 2>&1; then
-                    MISSING_COUNT=$((MISSING_COUNT + 1))
+                if pacman -Qq "$pkg" >/dev/null 2>&1; then
+                    continue
                 fi
+                if [[ "$pkg" == "power-profiles-daemon" ]] && alt_pm="$(detect_alt_power_manager)"; then
+                    SKIPPED_PPD_REASON="$alt_pm"
+                    continue
+                fi
+                MISSING_COUNT=$((MISSING_COUNT + 1))
             done
             if (( MISSING_COUNT == 0 )); then
-                log_ok "All ${#VEYRA_ALL_PACKAGES[@]} Veyra packages are already installed"
+                if [[ -n "$SKIPPED_PPD_REASON" ]]; then
+                    log_ok "All required Veyra packages are already installed (skipped power-profiles-daemon; $SKIPPED_PPD_REASON installed)"
+                else
+                    log_ok "All ${#VEYRA_ALL_PACKAGES[@]} Veyra packages are already installed"
+                fi
             else
                 printf '  %d Veyra package(s) are not installed. Install now with pacman/AUR? [y/N] ' "$MISSING_COUNT"
                 read -r dep_reply
