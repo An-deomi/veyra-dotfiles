@@ -26,12 +26,14 @@ IslandBackground {
     readonly property real panelH: isTarget ? islandComponents.getTargetHeight(islandBar.effectivePanel, rightLoader.item) : idleH
     readonly property real panelR: isTarget ? islandComponents.getTargetRadius(islandBar.effectivePanel) : idleR
     readonly property alias activeItem: rightLoader.item
+    readonly property real idealX: centerPill.x + centerPill.width + SettingsService.islandGap
+    readonly property real maxX: islandContainer.width - width - 16
 
     z: isTarget ? 10 : 1
-    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - centerPill.openProgress / 0.22))
+    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : (idealX <= maxX ? 1 : Math.min(1, Math.max(0, 1 - (idealX - maxX) / 24)))
     visible: opacity > 0.001
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
-    x: Math.min(islandContainer.width - width - 16, centerPill.x + centerPill.width + SettingsService.islandGap)
+    x: Math.min(maxX, idealX)
     y: 0
     width: idleW + (panelW - idleW) * openProgress
     height: idleH + (panelH - idleH) * openProgress
@@ -58,7 +60,7 @@ IslandBackground {
         showWorkspace: root.showWorkspace
         opacity: Math.min(1, Math.max(0, 1 - root.openProgress / 0.15))
         visible: opacity > 0.001
-        clickable: centerPill.openProgress < 0.05 && root.openProgress < 0.05
+        clickable: root.openProgress < 0.05 && root.opacity > 0.5
     }
 
     Item {

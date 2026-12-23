@@ -23,14 +23,15 @@ IslandBackground {
     readonly property real panelH: isTarget ? islandComponents.getTargetHeight(islandBar.effectivePanel, leftLoader.item) : idleH
     readonly property real panelR: isTarget ? islandComponents.getTargetRadius(islandBar.effectivePanel) : idleR
     readonly property alias activeItem: leftLoader.item
+    readonly property real idealX: centerPill.x - SettingsService.islandGap - width
 
     // The center event toast temporarily replaces the persistent workspace
     // capsule, avoiding the old and new workspace indicators appearing together.
-    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - centerPill.openProgress / 0.22))
+    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : (idealX >= 16 ? 1 : Math.min(1, Math.max(0, (idealX + 8) / 24)))
     visible: !workspaceEventActive && opacity > 0.001
     z: isTarget ? 10 : 1
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
-    x: Math.max(16, centerPill.x - SettingsService.islandGap - width)
+    x: Math.max(16, idealX)
     y: 0
     width: idleW + (panelW - idleW) * openProgress
     height: idleH + (panelH - idleH) * openProgress

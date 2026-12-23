@@ -386,17 +386,18 @@ Item {
 
                     readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
                     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
-                    readonly property real pillOpenMax: Math.max(centerPill.openProgress, rightPill.openProgress)
+                    readonly property real idealX: rightPill.x + rightPill.width + SettingsService.islandGap
+                    readonly property real maxX: islandContainer.width - width - 16
 
                     parent: islandContainer
                     z: 1
                     activeOutline: isHovered
-                    x: Math.min(islandContainer.width - width - 16, rightPill.x + rightPill.width + SettingsService.islandGap)
+                    x: Math.min(maxX, idealX)
                     y: 0
                     width: Math.max(34, SettingsService.islandRightHeight + 2)
                     height: SettingsService.islandRightHeight
                     radius: Math.min(SettingsService.islandCornerRadius, height / 2)
-                    opacity: Math.min(1, Math.max(0, 1 - pillOpenMax / 0.15))
+                    opacity: idealX <= maxX ? 1 : Math.min(1, Math.max(0, 1 - (idealX - maxX) / 24))
                     visible: opacity > 0.001 && !islandBar.hasActiveNotifications
 
                     HoverHandler {
