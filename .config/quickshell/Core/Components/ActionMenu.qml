@@ -161,7 +161,7 @@ ListView {
 
                 ThemedText {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: modelData.label || ""
+                    text: modelData.shortLabel || modelData.label || ""
                     customSize: 10
                     font.weight: delegateRoot.isCurrent ? Font.Bold : Font.DemiBold
                     color: delegateRoot.activeContentColor

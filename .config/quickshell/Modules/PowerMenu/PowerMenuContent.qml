@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -70,8 +69,7 @@ Item {
             if (modelData.confirm) {
                 root.pendingActionIndex = index;
             } else {
-                actionProc.command = modelData.command;
-                actionProc.startDetached();
+                Quickshell.execDetached(modelData.command);
                 root.closeWidget();
             }
         }
@@ -97,10 +95,6 @@ Item {
             confirmMenu.currentIndex = 0;
             confirmMenu.forceActiveFocus();
         }
-    }
-
-    Process {
-        id: actionProc
     }
 
     ColumnLayout {
@@ -313,8 +307,7 @@ Item {
                         SettingsService.playUiSound("ui-tick");
                         if (index === 1) {
                             let modelData = root.menuModel[root.pendingActionIndex];
-                            actionProc.command = modelData.command;
-                            actionProc.startDetached();
+                            Quickshell.execDetached(modelData.command);
                             root.closeWidget();
                         } else {
                             root.pendingActionIndex = -1;

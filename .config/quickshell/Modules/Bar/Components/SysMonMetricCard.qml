@@ -14,7 +14,7 @@ Item {
     property var history: []
 
     implicitWidth: 164
-    implicitHeight: 119
+    implicitHeight: Tokens.pixelMode ? 122 : 119
 
     onHistoryChanged: trend.requestPaint()
 
@@ -87,11 +87,24 @@ Item {
                 elide: Text.ElideRight
             }
 
+            PixelSegmentedBar {
+                visible: Tokens.pixelMode
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: 11
+                from: 0
+                to: 1
+                value: root.safeFraction()
+                segments: 10
+                accentColor: Tokens.accent
+            }
+
             Rectangle {
+                visible: !Tokens.pixelMode
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 Layout.preferredHeight: 8
-                radius: height / 2
+                radius: Tokens.radiusPill
                 color: Tokens.surface2
                 clip: true
 

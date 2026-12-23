@@ -54,6 +54,7 @@ QtObject {
     property var pinnedLauncherApps: []
     property var recentLauncherApps: []
     property var collapsedSettingsSections: []
+    property bool settingsAdvancedMode: false
     property string musicPlayer: "none"
     property string musicPlayerCommand: ""
     property string quoteCategory: "All"
@@ -203,6 +204,7 @@ QtObject {
         data.pinnedLauncherApps = cfg.pinnedLauncherApps;
         data.recentLauncherApps = cfg.recentLauncherApps;
         data.collapsedSettingsSections = cfg.collapsedSettingsSections;
+        data.settingsAdvancedMode = cfg.settingsAdvancedMode;
         data.screenRecordAudioSource = cfg.screenRecordAudioSource;
         data.screenRecordResolution = cfg.screenRecordResolution;
         data.defaultTerminalCommand = cfg.defaultTerminalCommand;
@@ -250,6 +252,8 @@ QtObject {
             cfg.recentLauncherApps = prefs.recentLauncherApps;
         if (Array.isArray(prefs.collapsedSettingsSections))
             cfg.collapsedSettingsSections = prefs.collapsedSettingsSections;
+        if (prefs.settingsAdvancedMode !== undefined)
+            cfg.settingsAdvancedMode = Boolean(prefs.settingsAdvancedMode);
         if (["none", "output", "input", "both"].indexOf(prefs.screenRecordAudioSource) !== -1)
             cfg.screenRecordAudioSource = prefs.screenRecordAudioSource;
         if (["source", "1080p", "720p", "480p"].indexOf(prefs.screenRecordResolution) !== -1)
@@ -380,6 +384,7 @@ QtObject {
     onScreenRecordResolutionChanged: { if (loaded) dirty(); }
     onScreenCaptureIncludeCursorChanged: { if (loaded) dirty(); }
     onCollapsedSettingsSectionsChanged: { if (loaded) dirty(); }
+    onSettingsAdvancedModeChanged: { if (loaded) dirty(); }
     onDefaultTerminalCommandChanged: { if (loaded) dirty(); }
     onDefaultBrowserAppIdChanged: { if (loaded) dirty(); }
     onDefaultCodingAppIdChanged: { if (loaded) dirty(); }

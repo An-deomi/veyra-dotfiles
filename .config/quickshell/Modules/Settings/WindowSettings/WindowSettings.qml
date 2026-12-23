@@ -216,7 +216,7 @@ AppContainer {
             expanded: false
             columns: layoutGrid.columns
             showDividers: false
-            visible: HyprlandService.hyprLayout === "dwindle"
+            visible: HyprlandService.hyprLayout === "dwindle" && SettingsService.settingsAdvancedMode
 
             SettingToggle {
                 label: "Smart Split"
@@ -316,7 +316,7 @@ AppContainer {
             expanded: false
             columns: layoutGrid.columns
             showDividers: false
-            visible: HyprlandService.hyprLayout === "master"
+            visible: HyprlandService.hyprLayout === "master" && SettingsService.settingsAdvancedMode
 
             SettingSegmented {
                 Layout.columnSpan: layoutGrid.columns
@@ -851,6 +851,7 @@ AppContainer {
             icon: "pixel-apps"
             summary: "Zen " + SettingsService.appOpacityBrowsers + "% · Discord " + SettingsService.appOpacityDiscord + "% · Foot " + SettingsService.terminalOpacityFoot + "%"
             showReset: true
+            advancedOnly: true
             collapsible: true
             expanded: true
             columns: effectsGrid.columns
@@ -1125,6 +1126,7 @@ AppContainer {
             icon: "pixel-cursor"
             summary: HyprlandService.mouseFollowMouse !== 0 ? "Follow pointer" : "Click to focus"
             collapsible: false
+            advancedOnly: true
 
             SettingToggle {
                 id: focusFollowsPointerToggle
@@ -1169,6 +1171,7 @@ AppContainer {
             summary: "VRR " + root.vrrLabel(HyprlandService.hyprVrr) + " · Tearing " + (HyprlandService.hyprAllowTearing ? "On" : "Off")
             showReset: true
             collapsible: false
+            advancedOnly: true
 
             SettingSegmented {
                 label: "Adaptive Sync (VRR)"

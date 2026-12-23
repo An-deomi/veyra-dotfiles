@@ -177,6 +177,9 @@ Item {
                 stepSize: root.stepSize
                 value: root.value
                 enabled: root.enabled
+                activeFocusOnTab: root.enabled
+                Accessible.role: Accessible.Slider
+                Accessible.name: root.label !== "" ? root.label : (root.iconTooltip !== "" ? root.iconTooltip : "Slider")
                 leftPadding: 0
                 rightPadding: 0
                 topPadding: 0
@@ -259,7 +262,7 @@ Item {
                             radius: parent.radius
                             color: "transparent"
                             border.width: Tokens.outlineWidth
-                            border.color: (sliderHover.hovered || internalSlider.pressed) && root.enabled
+                            border.color: (sliderHover.hovered || internalSlider.pressed || internalSlider.activeFocus) && root.enabled
                                 ? Tokens.outlineActive
                                 : Tokens.outlineSubtle
 
@@ -313,6 +316,16 @@ Item {
                     border.color: root.enabled ? root.accentColor : Tokens.textMuted
                     scale: internalSlider.pressed ? 1.14 : (sliderHover.hovered ? 1.08 : 1.0)
                     transformOrigin: Item.Center
+
+                    Rectangle {
+                        visible: internalSlider.activeFocus
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        radius: Tokens.pixelMode ? 0 : (parent.radius + 2)
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Tokens.focusRing
+                    }
 
                     Rectangle {
                         anchors.centerIn: parent

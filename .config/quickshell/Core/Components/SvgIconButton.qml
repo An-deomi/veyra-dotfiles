@@ -28,8 +28,32 @@ Rectangle {
     property int padding: Constants.sizeSm
     property int contentAlignment: Qt.AlignHCenter
     property string tooltipText: ""
+    property string accessibleName: ""
 
     signal clicked(var mouse)
+
+    activeFocusOnTab: !root.disabled
+    Accessible.role: Accessible.Button
+    Accessible.name: root.accessibleName !== "" ? root.accessibleName : (root.tooltipText !== "" ? root.tooltipText : (root.textIcon !== "" ? root.textIcon : root.icon))
+
+    Keys.onSpacePressed: (event) => {
+        if (!root.disabled) {
+            root.clicked(null);
+            event.accepted = true;
+        }
+    }
+    Keys.onReturnPressed: (event) => {
+        if (!root.disabled) {
+            root.clicked(null);
+            event.accepted = true;
+        }
+    }
+    Keys.onEnterPressed: (event) => {
+        if (!root.disabled) {
+            root.clicked(null);
+            event.accepted = true;
+        }
+    }
 
     color: {
         if (disabled)
@@ -40,10 +64,10 @@ Rectangle {
 
         return bgColor;
     }
-    border.width: root.flat ? 0 : Tokens.outlineWidth
-    border.color: root.flat ? "transparent" : (isActive ? Tokens.outlineContrast : (mouseArea.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle))
+    border.width: root.activeFocus ? Tokens.outlineWidth : (root.flat ? 0 : Tokens.outlineWidth)
+    border.color: root.activeFocus ? Tokens.focusRing : (root.flat ? "transparent" : (isActive ? Tokens.outlineContrast : (mouseArea.containsMouse ? Tokens.outlineActive : Tokens.outlineSubtle)))
     scale: disabled ? 1 : (mouseArea.pressed ? Tokens.pressScale : 1)
-    radius: height / 2
+    radius: Tokens.pixelMode ? 0 : height / 2
     implicitWidth: useCustomWidth ? container.width + Constants.sizeLg * 2 : scaledIconSize + padding * 2
     implicitHeight: (scaledIconSize) + padding * 2
 

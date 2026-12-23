@@ -5,9 +5,9 @@ import qs.Core
 Item {
     id: root
 
-    property color backgroundColor: Theme.bgTertiary
-    property int contentPadding: Constants.sizeLg
-    property int cardRadius: Constants.sizeSm
+    property color backgroundColor: Tokens.surface1
+    property int contentPadding: Tokens.spaceLg
+    property int cardRadius: Tokens.radiusSm
     property bool useBorder: true
     property color borderColor: Tokens.outlineSubtle
     property bool useShadow: true
@@ -29,7 +29,7 @@ Item {
             1.0
         );
     }
-    readonly property color _effectiveBorderColor: Qt.colorEqual(root.borderColor, Theme.border)
+    readonly property color _effectiveBorderColor: Qt.colorEqual(root.borderColor, Tokens.borderSubtle)
         ? Tokens.outlineSubtle
         : root.borderColor
     default property alias content: innerContainer.data
@@ -40,7 +40,7 @@ Item {
         let maxW = 0;
         for (let i = 0; i < innerContainer.children.length; i++) {
             let child = innerContainer.children[i];
-            if (child.visible && child.implicitWidth > maxW)
+            if (child && child.visible && child.implicitWidth > maxW)
                 maxW = child.implicitWidth;
 
         }
@@ -50,7 +50,7 @@ Item {
         let maxH = 0;
         for (let i = 0; i < innerContainer.children.length; i++) {
             let child = innerContainer.children[i];
-            if (child.visible && child.implicitHeight > maxH)
+            if (child && child.visible && child.implicitHeight > maxH)
                 maxH = child.implicitHeight;
 
         }
@@ -98,22 +98,22 @@ Item {
                     anchors.fill: parent
                     z: 4
                     tintColor: Qt.colorEqual(root._effectiveBorderColor, Tokens.outlineActive)
-                        ? Theme.accent
-                        : Qt.tint(Theme.accent, Qt.rgba(Tokens.surface0.r, Tokens.surface0.g, Tokens.surface0.b, 0.35))
+                        ? Tokens.accent
+                        : Qt.tint(Tokens.accent, Qt.rgba(Tokens.surface0.r, Tokens.surface0.g, Tokens.surface0.b, 0.35))
                 }
             }
         }
 
         Behavior on color {
             ColorAnimation {
-                duration: Constants.animFast
+                duration: Tokens.animFast
             }
 
         }
 
         Behavior on border.color {
             ColorAnimation {
-                duration: Constants.animFast
+                duration: Tokens.animFast
             }
 
         }

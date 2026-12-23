@@ -596,7 +596,7 @@ FocusScope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 9
                                 height: 9
-                                radius: 4.5
+                                radius: Tokens.pixelMode ? 0 : 4.5
                                 color: (index % 2 === 0) ? rootBox.accentBright : rootBox.compBright
                                 scale: 1.0
 
@@ -693,7 +693,7 @@ FocusScope {
                             y: 2
                             width: 34
                             height: 34
-                            radius: 17
+                            radius: Tokens.pixelMode ? 0 : 17
                             color: Tokens.hardShadowColor
                         }
 
@@ -702,7 +702,7 @@ FocusScope {
                             y: submitHover.pressed ? Tokens.pressShiftY : 0
                             width: 34
                             height: 34
-                            radius: 17
+                            radius: Tokens.pixelMode ? 0 : 17
                             color: passwordInput.text.length > 0 ? Tokens.accent : Tokens.surface2
                             border.width: Tokens.outlineWidth
                             border.color: passwordInput.text.length > 0 ? Tokens.outlineContrast : Tokens.outlineSubtle

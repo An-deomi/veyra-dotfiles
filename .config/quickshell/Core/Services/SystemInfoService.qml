@@ -58,8 +58,16 @@ Item {
     property bool batteryLimitActive: false
     property bool batteryLimitDisabled: false
     readonly property bool batteryLimitBusy: batteryLimitToggleProc.running
+    property var batteryHardwareDetails: ({})
+    readonly property bool batteryHardwareBusy: batteryHardwareProc.running
     property bool _batteryLimitPendingAnnounce: false
     property bool _batteryLimitPrevActive: false
+
+    function refreshBatteryHardwareDetails() {
+        if (batteryHardwareProc.running)
+            batteryHardwareProc.running = false;
+        batteryHardwareProc.running = true;
+    }
 
     function refreshBatteryLimitStatus() {
         if (!batteryLimitToggleProc.running && !batteryLimitStatusProc.running)
@@ -397,6 +405,35 @@ Item {
         onRunningChanged: {
             if (!running)
                 systemInfoService.refreshBatteryLimitStatus();
+        }
+    }
+
+    Process {
+        id: batteryHardwareProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/battery_details.py"]
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                const errorText = batteryHardwareError.text.trim();
+                systemInfoService.batteryHardwareDetails = ({ available: false, error: errorText || ("Battery reader exited with code " + exitCode) });
+                console.warn("Veyra: battery hardware reader failed:", systemInfoService.batteryHardwareDetails.error);
+                return;
+            }
+            try {
+                const raw = batteryHardwareOutput.text.trim();
+                systemInfoService.batteryHardwareDetails = raw ? JSON.parse(raw) : ({ available: false, error: "Battery reader returned no data" });
+            } catch (error) {
+                systemInfoService.batteryHardwareDetails = ({ available: false, error: String(error) });
+                console.warn("Veyra: could not parse battery hardware details:", error);
+            }
+        }
+
+        stdout: StdioCollector {
+            id: batteryHardwareOutput
+        }
+
+        stderr: StdioCollector {
+            id: batteryHardwareError
         }
     }
 

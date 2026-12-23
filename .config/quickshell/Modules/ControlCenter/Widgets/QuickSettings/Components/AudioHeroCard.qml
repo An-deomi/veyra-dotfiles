@@ -79,7 +79,7 @@ Card {
                     readonly property bool boosted: root.isOut && !root.muted && root.volumePercent > 100
                     implicitWidth: volText.implicitWidth + Constants.sizeSm * 2
                     implicitHeight: 20
-                    radius: height / 2
+                    radius: Tokens.radiusPill
                     color: boosted ? Tokens.dangerTint : Tokens.surfaceAccentStrong
                     border.width: Tokens.outlineWidth
                     border.color: boosted ? Tokens.danger : Tokens.outlineActive

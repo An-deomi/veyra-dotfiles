@@ -190,6 +190,7 @@ Item {
     property alias pinnedLauncherApps: systemConfig.pinnedLauncherApps
     property alias recentLauncherApps: systemConfig.recentLauncherApps
     property alias collapsedSettingsSections: systemConfig.collapsedSettingsSections
+    property alias settingsAdvancedMode: systemConfig.settingsAdvancedMode
     property alias musicPlayer: systemConfig.musicPlayer
     property alias musicPlayerCommand: systemConfig.musicPlayerCommand
     property alias quoteCategory: systemConfig.quoteCategory

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Selection corner brackets -->
+  <rect x="2" y="2" width="5" height="2"/>
+  <rect x="2" y="4" width="2" height="3"/>
+  <rect x="17" y="2" width="5" height="2"/>
+  <rect x="20" y="4" width="2" height="3"/>
+  <rect x="2" y="17" width="2" height="3"/>
+  <rect x="2" y="20" width="5" height="2"/>
+  <rect x="20" y="17" width="2" height="3"/>
+  <rect x="17" y="20" width="5" height="2"/>
+  <!-- Compact camcorder body -->
+  <rect x="6" y="8" width="8" height="2"/>
+  <rect x="6" y="10" width="2" height="4"/>
+  <rect x="12" y="10" width="2" height="4"/>
+  <rect x="6" y="14" width="8" height="2"/>
+  <!-- REC dot -->
+  <rect x="9" y="11" width="2" height="2"/>
+  <!-- Lens cone -->
+  <rect x="14" y="11" width="2" height="2"/>
+  <rect x="16" y="9" width="2" height="6"/>
+</svg>

@@ -28,6 +28,7 @@ IslandBackground {
     readonly property alias activeItem: rightLoader.item
 
     z: isTarget ? 10 : 1
+    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - islandBar.anyOpenProgress / 0.22))
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
     x: Math.min(islandContainer.width - width - 16, centerPill.x + centerPill.width + SettingsService.islandGap)
     y: 0

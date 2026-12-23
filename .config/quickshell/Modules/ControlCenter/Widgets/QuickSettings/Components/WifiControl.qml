@@ -65,6 +65,11 @@ QuickSettingsTile {
     property string connectionStatus: ""
     property bool connectionStatusSuccess: false
 
+    function refreshStatus() {
+        if (!wifiGetProc.running)
+            wifiGetProc.running = true;
+    }
+
     function toggle() {
         wifiSetProc.command = ["python3", Quickshell.shellDir + "/Modules/ControlCenter/scripts/wifi.py", "toggle-radio"];
         wifiSetProc.running = true;

@@ -26,6 +26,7 @@ Item {
     property string currentIslandTarget: ""
     readonly property string activeIslandTarget: (isOpen || isRemoving) && currentIslandTarget !== "" ? currentIslandTarget : getTargetPill(effectivePanel)
     readonly property bool isOverlayActive: isOpen || (leftPill.openProgress > 0.001) || (centerPill.openProgress > 0.001) || (rightPill.openProgress > 0.001) || isRemoving
+    readonly property real anyOpenProgress: Math.max(leftPill.openProgress, Math.max(centerPill.openProgress, rightPill.openProgress))
     readonly property bool needsFocus: !AppState.polkitAuthActive && (isOpen || AppState.textInputActive)
     readonly property bool hasActiveNotifications: centerPill.hasActiveNotifications
     readonly property real notifProgress: centerPill.notifProgress
@@ -385,7 +386,7 @@ Item {
 
                     readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
                     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
-                    readonly property real pillOpenMax: Math.max(leftPill.openProgress, Math.max(centerPill.openProgress, rightPill.openProgress))
+                    readonly property real pillOpenMax: islandBar.anyOpenProgress
 
                     parent: islandContainer
                     z: 1

@@ -145,14 +145,140 @@ def toggle_vpn(profile_name: str = "") -> dict:
     }
 
 
+def _read_device_fields(device: str, fields: list[str]) -> dict[str, str]:
+    dev = (device or "").strip()
+    if not dev or not fields:
+        return {}
+    res = _run(["nmcli", "-t", "-f", ",".join(fields), "device", "show", dev], timeout=5)
+    if res is None or res.returncode != 0:
+        return {}
+    data: dict[str, str] = {}
+    for line in (res.stdout or "").splitlines():
+        if ":" not in line:
+            continue
+        key, val = line.split(":", 1)
+        key = key.strip()
+        val = val.replace("\\:", ":").strip()
+        if key and key not in data:
+            data[key] = val
+    return data
+
+
+def _read_link_speed(device: str) -> str:
+    dev = (device or "").strip()
+    if not dev or "/" in dev or ".." in dev:
+        return ""
+    try:
+        with open(f"/sys/class/net/{dev}/speed", "r", encoding="utf-8") as handle:
+            raw = handle.read().strip()
+        speed = int(raw)
+        if speed > 0:
+            return f"{speed} Mb/s"
+    except (OSError, ValueError):
+        pass
+    return ""
+
+
+def parse_ethernet_devices(raw_output: str) -> dict:
+    chosen: dict | None = None
+    for line in (raw_output or "").splitlines():
+        fields = _split_nmcli_fields(line)
+        if len(fields) < 4:
+            continue
+        device, dev_type, state, connection = [f.strip() for f in fields[:4]]
+        norm_type = dev_type.lower()
+        if norm_type not in ("ethernet", "802-3-ethernet"):
+            continue
+        norm_state = state.lower()
+        is_connected = norm_state == "connected" or norm_state.startswith("connected ")
+        entry = {
+            "available": True,
+            "connected": is_connected,
+            "state": state,
+            "device": device,
+            "connection": connection if connection and connection != "--" else "",
+        }
+        if is_connected:
+            return entry
+        if chosen is None:
+            chosen = entry
+    if chosen is not None:
+        return chosen
+    return {
+        "available": False,
+        "connected": False,
+        "state": "unavailable",
+        "device": "",
+        "connection": "",
+    }
+
+
+def get_ethernet_details() -> dict:
+    res = _run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"], timeout=5)
+    base = parse_ethernet_devices(res.stdout if res and res.returncode == 0 else "")
+    base.update({"ip": "", "gateway": "", "mac": "", "carrier": False, "speed": ""})
+    dev = base["device"]
+    if not dev:
+        return base
+    info = _read_device_fields(
+        dev,
+        ["IP4.ADDRESS", "IP4.GATEWAY", "GENERAL.HWADDR", "WIRED-PROPERTIES.CARRIER"],
+    )
+    raw_ip = info.get("IP4.ADDRESS[1]", "") or info.get("IP4.ADDRESS", "")
+    base["ip"] = raw_ip.split("/", 1)[0].strip() if raw_ip else ""
+    base["gateway"] = info.get("IP4.GATEWAY", "")
+    base["mac"] = info.get("GENERAL.HWADDR", "")
+    carrier_raw = info.get("WIRED-PROPERTIES.CARRIER", "").lower()
+    base["carrier"] = carrier_raw == "on" or base["connected"]
+    base["speed"] = _read_link_speed(dev) if base["connected"] else ""
+    return base
+
+
+def get_details() -> dict:
+    vpn_info = get_status()
+    vpn_ip = ""
+    if vpn_info.get("active") and vpn_info.get("device"):
+        dev_fields = _read_device_fields(vpn_info["device"], ["IP4.ADDRESS"])
+        raw_ip = dev_fields.get("IP4.ADDRESS[1]", "") or dev_fields.get("IP4.ADDRESS", "")
+        vpn_ip = raw_ip.split("/", 1)[0].strip() if raw_ip else ""
+    vpn_info["ip"] = vpn_ip
+    return {
+        "vpn": vpn_info,
+        "ethernet": get_ethernet_details(),
+    }
+
+
+def toggle_ethernet(device: str = "") -> dict:
+    eth = get_ethernet_details()
+    target_dev = (device or "").strip() or eth.get("device", "")
+    if not target_dev:
+        return {"ok": False, "action": "none", "device": "", "error": "No Ethernet adapter found"}
+    action = "disconnect" if (eth.get("device") == target_dev and eth.get("connected")) else "connect"
+    res = _run(["nmcli", "device", action, target_dev], timeout=12)
+    ok = res is not None and res.returncode == 0
+    return {
+        "ok": ok,
+        "action": action,
+        "device": target_dev,
+        "error": "" if ok else (res.stderr.strip() if res else "nmcli failed"),
+    }
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "status"
     if cmd == "status":
         print(json.dumps(get_status(), ensure_ascii=False))
         return 0
+    if cmd == "details":
+        print(json.dumps(get_details(), ensure_ascii=False))
+        return 0
     if cmd == "toggle":
         prof = argv[1] if len(argv) >= 2 else ""
         print(json.dumps(toggle_vpn(prof), ensure_ascii=False))
+        return 0
+    if cmd == "eth-toggle":
+        dev = argv[1] if len(argv) >= 2 else ""
+        print(json.dumps(toggle_ethernet(dev), ensure_ascii=False))
         return 0
     print(json.dumps({"ok": False, "error": "unknown command"}))
     return 1

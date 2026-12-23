@@ -16,7 +16,7 @@ hl.config({
 	general = {
 		gaps_in = 4,
 		gaps_out = 6,
-		border_size = 4,
+		border_size = 2,
 		resize_on_border = true,
 		["col.active_border"] = colors.accent_alpha,
 		["col.inactive_border"] = colors.border_alpha,
@@ -45,7 +45,7 @@ hl.config({
 		dim_inactive = true,
 		dim_strength = 0.05,
 		blur = {
-			enabled = true,
+			enabled = false,
 			size = 4,
 			passes = 1,
 			new_optimizations = true,

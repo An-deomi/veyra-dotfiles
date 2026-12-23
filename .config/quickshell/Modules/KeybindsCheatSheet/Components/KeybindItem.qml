@@ -81,7 +81,7 @@ Rectangle {
                     visible: root.custom
                     implicitHeight: 20
                     implicitWidth: customBadgeText.implicitWidth + 12
-                    radius: height / 2
+                    radius: Tokens.radiusPill
                     color: Tokens.surfaceAccentWarm
                     border.width: Tokens.outlineWidth
                     border.color: Tokens.outlineActive
@@ -102,7 +102,7 @@ Rectangle {
                     visible: !root.custom && root.modified && !root.disabled
                     implicitHeight: 20
                     implicitWidth: modBadgeText.implicitWidth + 12
-                    radius: height / 2
+                    radius: Tokens.radiusPill
                     color: Tokens.surfaceAccentWarm
                     border.width: Tokens.outlineWidth
                     border.color: Tokens.outlineActive
@@ -123,7 +123,7 @@ Rectangle {
                     visible: root.disabled
                     implicitHeight: 20
                     implicitWidth: disBadgeText.implicitWidth + 12
-                    radius: height / 2
+                    radius: Tokens.radiusPill
                     color: Tokens.dangerTint
                     border.width: Tokens.outlineWidth
                     border.color: Tokens.danger
@@ -144,7 +144,7 @@ Rectangle {
                     visible: !root.editable
                     implicitHeight: 20
                     implicitWidth: grpBadgeText.implicitWidth + 12
-                    radius: height / 2
+                    radius: Tokens.radiusPill
                     color: Tokens.surface1
                     border.width: Tokens.outlineWidth
                     border.color: Tokens.outlineSubtle
@@ -214,7 +214,7 @@ Rectangle {
             visible: root.editable
             spacing: Constants.size2Xs
             Layout.alignment: Qt.AlignVCenter
-            opacity: rowHover.hovered || root.modified || root.disabled ? 1.0 : 0.55
+            opacity: rowHover.hovered || root.modified || root.disabled ? 1.0 : 0.80
 
             Behavior on opacity { NumberAnimation { duration: Constants.animFast } }
 

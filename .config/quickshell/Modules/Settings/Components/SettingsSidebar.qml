@@ -769,6 +769,171 @@ Rectangle {
             }
         }
 
+        // Simple | Advanced mode toggle
+        Item {
+            Layout.fillWidth: true
+            Layout.leftMargin: Constants.sizeSm
+            Layout.rightMargin: Constants.sizeSm
+            Layout.bottomMargin: Constants.size2Xs
+            implicitHeight: 34 + Tokens.buttonShadowOffset
+
+            Rectangle {
+                z: 0
+                x: 0
+                y: Tokens.buttonShadowOffset
+                width: parent.width
+                height: 34
+                radius: Tokens.radiusMd
+                color: Tokens.hardShadowColor
+            }
+
+            Rectangle {
+                z: 1
+                x: 0
+                y: 0
+                width: parent.width
+                height: 34
+                radius: Tokens.radiusMd
+                color: Tokens.surface1
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 3
+                    spacing: 3
+
+                    Rectangle {
+                        id: simpleModeBtn
+
+                        readonly property bool active: !SettingsService.settingsAdvancedMode
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        radius: Tokens.radiusSm
+                        color: active ? Tokens.accent : (simpleModeMouse.containsMouse ? Tokens.surface2 : "transparent")
+                        border.width: activeFocus ? Tokens.outlineWidth : (active ? 1 : 0)
+                        border.color: activeFocus ? Tokens.focusRing : (active ? Tokens.outlineContrast : "transparent")
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: "Simple settings mode"
+                        Accessible.checked: active
+
+                        Keys.onSpacePressed: (event) => {
+                            if (SettingsService.settingsAdvancedMode) {
+                                SettingsService.playUiSound("ui-tick");
+                                SettingsService.settingsAdvancedMode = false;
+                            }
+                            event.accepted = true;
+                        }
+                        Keys.onReturnPressed: (event) => {
+                            if (SettingsService.settingsAdvancedMode) {
+                                SettingsService.playUiSound("ui-tick");
+                                SettingsService.settingsAdvancedMode = false;
+                            }
+                            event.accepted = true;
+                        }
+                        Keys.onEnterPressed: (event) => {
+                            if (SettingsService.settingsAdvancedMode) {
+                                SettingsService.playUiSound("ui-tick");
+                                SettingsService.settingsAdvancedMode = false;
+                            }
+                            event.accepted = true;
+                        }
+
+                        ThemedText {
+                            anchors.centerIn: parent
+                            text: "Simple"
+                            customSize: Constants.sizeXs
+                            font.weight: simpleModeBtn.active ? Font.Bold : Font.DemiBold
+                            color: simpleModeBtn.active ? Tokens.surface0 : (simpleModeMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
+                        }
+
+                        MouseArea {
+                            id: simpleModeMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (SettingsService.settingsAdvancedMode) {
+                                    SettingsService.playUiSound("ui-tick");
+                                    SettingsService.settingsAdvancedMode = false;
+                                }
+                            }
+                        }
+
+                        Behavior on color { ColorAnimation { duration: Tokens.animFast } }
+                    }
+
+                    Rectangle {
+                        id: advancedModeBtn
+
+                        readonly property bool active: SettingsService.settingsAdvancedMode
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        radius: Tokens.radiusSm
+                        color: active ? Tokens.accent : (advancedModeMouse.containsMouse ? Tokens.surface2 : "transparent")
+                        border.width: activeFocus ? Tokens.outlineWidth : (active ? 1 : 0)
+                        border.color: activeFocus ? Tokens.focusRing : (active ? Tokens.outlineContrast : "transparent")
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: "Advanced settings mode"
+                        Accessible.checked: active
+
+                        Keys.onSpacePressed: (event) => {
+                            if (!SettingsService.settingsAdvancedMode) {
+                                SettingsService.playUiSound("ui-tick");
+                                SettingsService.settingsAdvancedMode = true;
+                            }
+                            event.accepted = true;
+                        }
+                        Keys.onReturnPressed: (event) => {
+                            if (!SettingsService.settingsAdvancedMode) {
+                                SettingsService.playUiSound("ui-tick");
+                                SettingsService.settingsAdvancedMode = true;
+                            }
+                            event.accepted = true;
+                        }
+                        Keys.onEnterPressed: (event) => {
+                            if (!SettingsService.settingsAdvancedMode) {
+                                SettingsService.playUiSound("ui-tick");
+                                SettingsService.settingsAdvancedMode = true;
+                            }
+                            event.accepted = true;
+                        }
+
+                        ThemedText {
+                            anchors.centerIn: parent
+                            text: "Advanced"
+                            customSize: Constants.sizeXs
+                            font.weight: advancedModeBtn.active ? Font.Bold : Font.DemiBold
+                            color: advancedModeBtn.active ? Tokens.surface0 : (advancedModeMouse.containsMouse ? Tokens.textPrimary : Tokens.textMuted)
+                        }
+
+                        MouseArea {
+                            id: advancedModeMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!SettingsService.settingsAdvancedMode) {
+                                    SettingsService.playUiSound("ui-tick");
+                                    SettingsService.settingsAdvancedMode = true;
+                                }
+                            }
+                        }
+
+                        Behavior on color { ColorAnimation { duration: Tokens.animFast } }
+                    }
+                }
+            }
+        }
+
         // Bottom pinned theme & shortcut footer
         Item {
             Layout.fillWidth: true

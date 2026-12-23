@@ -75,7 +75,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 3
             height: rowRoot.isActive ? 18 : 0
-            radius: 2
+            radius: Tokens.pixelMode ? 0 : 2
             color: Tokens.accent
             opacity: rowRoot.isActive ? 1 : 0
 
@@ -128,7 +128,7 @@ Item {
                 visible: rowRoot.statusText !== ""
                 implicitHeight: 20
                 implicitWidth: Math.max(statusLabel.implicitWidth + 12, 20)
-                radius: height / 2
+                radius: Tokens.radiusPill
                 color: rowRoot.isActive ? Tokens.surfaceAccentStrong : Tokens.surface2
                 border.width: Tokens.outlineWidth
                 border.color: rowRoot.isActive ? Tokens.outlineActive : Tokens.outlineSubtle

@@ -71,6 +71,9 @@ SettingRowTemplate {
 
         z: 10
         opacity: root.enabled ? 1 : 0.5
+        activeFocusOnTab: root.enabled
+        Accessible.role: Accessible.ComboBox
+        Accessible.name: root.label || root.fallbackText
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         implicitWidth: root.computedComboWidth
         implicitHeight: Math.max(36, Constants.size3Xl)
@@ -237,8 +240,8 @@ SettingRowTemplate {
                     : (internalCombo.hovered ? Tokens.surface2 : Tokens.surface1)
                 radius: Tokens.radiusMd
                 border.width: Tokens.outlineWidth
-                border.color: internalCombo.popup.visible
-                    ? Tokens.outlineActive
+                border.color: (internalCombo.popup.visible || internalCombo.activeFocus)
+                    ? Tokens.focusRing
                     : (internalCombo.hovered ? Tokens.outlineStrong : Tokens.outlineSubtle)
 
                 Behavior on y {

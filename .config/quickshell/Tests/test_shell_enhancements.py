@@ -125,6 +125,28 @@ class ShellEnhancementsTests(unittest.TestCase):
                     self.assertEqual(wf.getframerate(), 44100)
                     self.assertGreater(wf.getnframes(), 100)
 
+    def test_parse_ethernet_devices_prefers_connected(self):
+        sample = "\n".join([
+            "wlan0:wifi:connected:HomeWifi",
+            "enp2s0:ethernet:unavailable:--",
+            "enp3s0:ethernet:connected:Wired connection 1",
+        ])
+        parsed = vpn.parse_ethernet_devices(sample)
+        self.assertTrue(parsed["available"])
+        self.assertTrue(parsed["connected"])
+        self.assertEqual(parsed["device"], "enp3s0")
+        self.assertEqual(parsed["connection"], "Wired connection 1")
+
+        unplugged = "\n".join([
+            "wlan0:wifi:connected:HomeWifi",
+            "enp2s0:ethernet:unavailable:--",
+        ])
+        parsed_unplugged = vpn.parse_ethernet_devices(unplugged)
+        self.assertTrue(parsed_unplugged["available"])
+        self.assertFalse(parsed_unplugged["connected"])
+        self.assertEqual(parsed_unplugged["device"], "enp2s0")
+        self.assertEqual(parsed_unplugged["connection"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,31 +16,37 @@ Item {
     property var shotModel: {
         let items = [{
             "label": "Full Screen",
+            "shortLabel": "Full",
             "icon": "pixel-camera",
             "shotMode": "full",
             "actionType": "shot"
         }, {
             "label": "Full (3s)",
-            "icon": "pixel-timer",
+            "shortLabel": "Full 3s",
+            "icon": "pixel-camera-timer",
             "shotMode": "full_3s",
             "actionType": "shot"
         }, {
             "label": "Select Area",
+            "shortLabel": "Area",
             "icon": "pixel-crop",
             "shotMode": "area",
             "actionType": "shot"
         }, {
             "label": "Area (3s)",
-            "icon": "pixel-timer",
+            "shortLabel": "Area 3s",
+            "icon": "pixel-crop-timer",
             "shotMode": "area_3s",
             "actionType": "shot"
         }, {
             "label": "Current Window",
+            "shortLabel": "Window",
             "icon": "pixel-window",
             "shotMode": "window",
             "actionType": "shot"
         }, {
             "label": "Extract Text",
+            "shortLabel": "OCR",
             "icon": "pixel-ocr",
             "shotMode": "ocr",
             "actionType": "shot"
@@ -48,6 +54,7 @@ Item {
         if (RecorderService.running) {
             items.push({
                 "label": "Stop Record",
+                "shortLabel": "Stop",
                 "icon": "pixel-stop",
                 "shotMode": "stop_record",
                 "actionType": "record"
@@ -55,13 +62,15 @@ Item {
         } else {
             items.push({
                 "label": "Record Area",
-                "icon": "pixel-video",
+                "shortLabel": "Rec Area",
+                "icon": "pixel-video-area",
                 "shotMode": "record_area",
                 "actionType": "record"
             });
             items.push({
                 "label": "Record Full",
-                "icon": "pixel-video",
+                "shortLabel": "Rec Full",
+                "icon": "pixel-video-full",
                 "shotMode": "record_full",
                 "actionType": "record"
             });
@@ -69,8 +78,8 @@ Item {
         return items;
     }
     property alias initialFocusItem: shotView
-    readonly property int buttonWidth: 64
-    readonly property int buttonHeight: 54
+    readonly property int buttonWidth: 72
+    readonly property int buttonHeight: 62
 
     function hideWidget() {
         if (root.widget && typeof root.widget.close === "function")
@@ -96,7 +105,7 @@ Item {
     }
 
     implicitWidth: Math.max(460, buttonWidth * root.shotModel.length + 36)
-    implicitHeight: 156
+    implicitHeight: 164
     width: implicitWidth
     height: implicitHeight
     Keys.forwardTo: [shotView]
@@ -218,6 +227,7 @@ Item {
                 id: shotView
 
                 anchors.centerIn: parent
+                showLabels: true
                 crispIcons: true
                 itemWidth: root.buttonWidth
                 itemHeight: root.buttonHeight

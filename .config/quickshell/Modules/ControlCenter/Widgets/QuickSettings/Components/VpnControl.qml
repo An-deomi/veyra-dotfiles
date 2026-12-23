@@ -14,6 +14,7 @@ QuickSettingsTile {
     property string vpnDevice: ""
     property var vpnProfiles: []
     property bool hasProtonApp: false
+    property bool openAppOnMenuClick: true
 
     readonly property string shortServerName: {
         if (!isActive || !vpnName)
@@ -47,10 +48,13 @@ QuickSettingsTile {
     label: "VPN"
     pillLabel: isActive ? shortServerName : "VPN"
     subtitle: vpnBusy ? "Switching..." : shortServerName
-    hasMenu: hasProtonApp
-    tooltipText: isActive ? ("VPN: " + vpnName + (vpnDevice ? " (" + vpnDevice + ")" : "")) : "Toggle VPN (right-click for app)"
+    hasMenu: openAppOnMenuClick ? hasProtonApp : true
+    tooltipText: isActive ? ("VPN: " + vpnName + (vpnDevice ? " (" + vpnDevice + ")" : "")) : "Toggle VPN (› for details)"
     onClicked: root.toggleVpn()
-    onMenuClicked: root.openProtonApp()
+    onMenuClicked: {
+        if (root.openAppOnMenuClick)
+            root.openProtonApp();
+    }
 
     onIsVisibleChanged: {
         if (isVisible)

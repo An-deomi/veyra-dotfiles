@@ -175,7 +175,7 @@ Item {
                         visible: root.badgeText !== ""
                         implicitWidth: badgeLbl.implicitWidth + Constants.sizeXs * 2 + 2
                         implicitHeight: 18
-                        radius: height / 2
+                        radius: Tokens.radiusPill
                         color: root.isActive ? Tokens.surfaceAccentStrong : Tokens.surface2
                         border.width: 1
                         border.color: root.isActive ? Tokens.outlineActive : Tokens.outlineSubtle
@@ -451,7 +451,7 @@ Item {
                     visible: root.badgeText !== ""
                     implicitWidth: bentoBadgeLbl.implicitWidth + Constants.sizeXs * 2
                     implicitHeight: 20
-                    radius: height / 2
+                    radius: Tokens.radiusPill
                     color: root.isActive ? Tokens.surfaceAccentStrong : Tokens.surface2
                     border.width: 1
                     border.color: root.isActive ? Tokens.outlineActive : Tokens.outlineSubtle

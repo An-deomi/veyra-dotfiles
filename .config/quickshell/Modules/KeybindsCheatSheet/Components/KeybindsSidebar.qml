@@ -103,7 +103,7 @@ Rectangle {
             Rectangle {
                 implicitHeight: 20
                 implicitWidth: Math.max(24, totalCntLbl.implicitWidth + 12)
-                radius: height / 2
+                radius: Tokens.radiusPill
                 color: Tokens.surface1
                 border.width: Tokens.outlineWidth
                 border.color: Tokens.outlineSubtle
@@ -287,7 +287,7 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 3
                             height: catCard.isActive ? 20 : 0
-                            radius: 2
+                            radius: Tokens.pixelMode ? 0 : 2
                             color: Theme.accent
                             opacity: catCard.isActive ? 1 : 0
 
@@ -347,7 +347,7 @@ Rectangle {
                                         visible: catCard.count > 0
                                         implicitHeight: 18
                                         implicitWidth: Math.max(catCntLbl.implicitWidth + 10, 20)
-                                        radius: height / 2
+                                        radius: Tokens.radiusPill
                                         color: catCard.isActive ? Tokens.surfaceAccentStrong : Tokens.surface2
 
                                         ThemedText {
@@ -424,7 +424,7 @@ Rectangle {
                         Layout.preferredWidth: 8
                         Layout.preferredHeight: 8
                         Layout.alignment: Qt.AlignVCenter
-                        radius: 4
+                        radius: Tokens.pixelMode ? 0 : 4
                         color: Theme.accent
                     }
 

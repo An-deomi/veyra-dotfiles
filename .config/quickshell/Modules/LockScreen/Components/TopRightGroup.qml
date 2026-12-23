@@ -20,7 +20,7 @@ RowLayout {
             y: 3
             width: parent.width
             height: 36
-            radius: height / 2
+            radius: Tokens.radiusPill
             color: Tokens.hardShadowColor
         }
 
@@ -31,7 +31,7 @@ RowLayout {
             y: 0
             width: parent.width
             height: 36
-            radius: height / 2
+            radius: Tokens.radiusPill
             color: Tokens.surface0
             border.color: Tokens.outlineStrong
             border.width: Tokens.outlineWidth
@@ -101,7 +101,7 @@ RowLayout {
             y: 3
             width: parent.width
             height: 36
-            radius: height / 2
+            radius: Tokens.radiusPill
             color: Tokens.hardShadowColor
         }
 
@@ -112,7 +112,7 @@ RowLayout {
             y: 0
             width: parent.width
             height: 36
-            radius: height / 2
+            radius: Tokens.radiusPill
             color: Tokens.surface0
             border.color: Tokens.outlineStrong
             border.width: Tokens.outlineWidth

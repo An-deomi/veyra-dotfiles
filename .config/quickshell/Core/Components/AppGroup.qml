@@ -23,6 +23,7 @@ Card {
     property bool showReset: false
     property bool flat: false
     property bool showBadge: false
+    property bool advancedOnly: false
     default property alias groupContent: contentLayout.data
 
     function resetAll() {
@@ -35,6 +36,7 @@ Card {
 
     Layout.fillWidth: true
     Layout.minimumWidth: 0
+    visible: !root.advancedOnly || SettingsService.settingsAdvancedMode
     contentPadding: root.flat ? 0 : (root.collapsible && !root.expanded ? Constants.sizeMd : Constants.sizeLg)
     cardRadius: Tokens.radiusLg
     useBorder: !root.flat

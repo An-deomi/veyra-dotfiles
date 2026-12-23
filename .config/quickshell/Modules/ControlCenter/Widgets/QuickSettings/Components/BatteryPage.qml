@@ -1,0 +1,705 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Services.UPower
+import qs.Core
+import qs.Core.Components
+import qs.Core.Services
+
+ColumnLayout {
+    id: batteryPage
+
+    property bool batteryLimitActive: SystemInfoService.batteryLimitActive
+    property bool batteryLimitDisabled: SystemInfoService.batteryLimitDisabled
+    readonly property var hardwareDetails: SystemInfoService.batteryHardwareDetails
+
+    signal backRequested()
+    signal batteryLimitToggleRequested()
+    readonly property var dev: UPower.displayDevice
+    readonly property bool devReady: dev !== null && dev.ready
+    readonly property int st: devReady ? dev.state : UPowerDeviceState.Unknown
+    readonly property bool charging: st === UPowerDeviceState.Charging
+    readonly property bool discharging: st === UPowerDeviceState.Discharging
+    readonly property real watts: devReady ? Math.abs(dev.changeRate) : 0
+    readonly property real upowerHealth: Number(hardwareDetails.healthPercentage || 0)
+    readonly property bool directHealthAvailable: devReady && dev.healthSupported && dev.healthPercentage > 0
+    readonly property bool reportedHealthAvailable: directHealthAvailable || upowerHealth > 0
+    readonly property real fullCapacityWh: devReady && dev.energyCapacity > 0
+        ? dev.energyCapacity : Number(hardwareDetails.fullCapacityWh || 0)
+    readonly property real remainingEnergyWh: devReady && dev.energy > 0 ? dev.energy : 0
+    readonly property real reportedHealth: directHealthAvailable ? dev.healthPercentage : upowerHealth
+    readonly property real designCapacityWh: Number(hardwareDetails.designCapacityWh || 0) > 0
+        ? Number(hardwareDetails.designCapacityWh)
+        : (reportedHealthAvailable && fullCapacityWh > 0
+            ? fullCapacityWh / (reportedHealth / 100) : 0)
+    readonly property real healthPercent: reportedHealthAvailable
+        ? Math.max(0, Math.min(100, reportedHealth))
+        : (designCapacityWh > 0 && fullCapacityWh > 0
+            ? Math.max(0, Math.min(100, fullCapacityWh / designCapacityWh * 100)) : 0)
+    readonly property bool healthAvailable: healthPercent > 0
+    readonly property real wearPercent: healthAvailable ? Math.max(0, 100 - healthPercent) : 0
+    readonly property string healthLabel: {
+        if (!healthAvailable)
+            return "Not reported";
+        if (healthPercent >= 80)
+            return "Good";
+        if (healthPercent >= 60)
+            return "Reduced capacity";
+        if (healthPercent >= 40)
+            return "Degraded";
+        return "Heavily worn";
+    }
+    readonly property string modelName: {
+        const manufacturer = String(hardwareDetails.manufacturer || "").trim();
+        const model = String(hardwareDetails.model || (devReady ? dev.model : "") || "").trim();
+        return manufacturer && model ? manufacturer + " · " + model : (model || manufacturer);
+    }
+    readonly property string hardwareSourceText: String(hardwareDetails.source || "").trim()
+    readonly property string voltageText: Number(hardwareDetails.voltage) > 0
+        ? Number(hardwareDetails.voltage).toFixed(2) + " V" : "—"
+    readonly property string powerUsageLabel: charging ? "CHARGE RATE" : (discharging ? "POWER DRAW" : "POWER USAGE")
+    readonly property string powerUsageText: devReady && Number.isFinite(watts)
+        ? watts.toFixed(1) + " W" : "—"
+    readonly property string timeRemainingLabel: charging ? "TIME TO FULL" : (discharging ? "TIME LEFT" : "TIME REMAINING")
+    readonly property string timeRemainingText: {
+        if (charging)
+            return fmtTime(devReady ? dev.timeToFull : 0);
+        if (discharging)
+            return fmtTime(devReady ? dev.timeToEmpty : 0);
+        if (st === UPowerDeviceState.FullyCharged)
+            return "Fully charged";
+        return "—";
+    }
+    readonly property string stateText: {
+        if (st === UPowerDeviceState.FullyCharged)
+            return "Fully charged";
+        if (st === UPowerDeviceState.Empty)
+            return "Empty";
+        if (st === UPowerDeviceState.PendingCharge || st === UPowerDeviceState.PendingDischarge)
+            return "Not charging";
+        if (discharging)
+            return "On battery";
+        return "Power status unavailable";
+    }
+    readonly property string batteryIcon: charging ? "pixel-battery-charging" : (discharging ? "pixel-battery-medium" : "pixel-battery-full")
+    readonly property string chargeDetail: charging
+        ? "AC power connected"
+        : (discharging ? "Battery power" : stateText)
+
+    function refreshHardwareDetails() {
+        SystemInfoService.refreshBatteryHardwareDetails();
+    }
+
+    function fmtTime(sec) {
+        if (!sec || sec <= 0)
+            return "Calculating...";
+        let h = Math.floor(sec / 3600);
+        let m = Math.round((sec % 3600) / 60);
+        if (m === 60) {
+            h += 1;
+            m = 0;
+        }
+        return h > 0 ? (h + "h " + m + "m") : (m + " min");
+    }
+
+
+    spacing: Constants.sizeSm
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        spacing: 6
+
+        SvgIconButton {
+            icon: "pixel-chevron-left"
+            crisp: true
+            iconSize: Constants.sizeLg
+            flat: true
+            onClicked: batteryPage.backRequested()
+        }
+
+        ThemedText {
+            text: "Battery & power"
+            customSize: Constants.sizeLg
+            font.bold: true
+            Layout.fillWidth: true
+        }
+
+        SvgIconButton {
+            icon: "pixel-refresh"
+            crisp: true
+            iconSize: Constants.sizeMd
+            flat: true
+            disabled: SystemInfoService.batteryHardwareBusy
+            onClicked: batteryPage.refreshHardwareDetails()
+        }
+    }
+
+    // Compact 2-column Neo-Cartoon Bento dashboard for Charge, Health, Details & Protection
+    ScrollView {
+        id: batteryScroll
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        contentWidth: availableWidth
+        clip: true
+        ScrollBar.vertical: VeyraScrollBar {}
+
+        ColumnLayout {
+            id: batteryScrollContent
+
+            width: batteryScroll.availableWidth
+            spacing: 8
+
+            GridLayout {
+                id: batBentoGrid
+
+                Layout.fillWidth: true
+                columns: width >= 480 ? 2 : 1
+                columnSpacing: 8
+                rowSpacing: 8
+
+                // Left Bento Card: Current Charge
+                Card {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: batBentoGrid.columns > 1
+                    cardRadius: Tokens.radiusLg
+                    contentPadding: 10
+                    backgroundColor: Tokens.surfaceAccentWarm
+                    borderColor: Tokens.outlineActive
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeSm
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 0
+
+                                ThemedText {
+                                    text: "CURRENT CHARGE"
+                                    customSize: Constants.sizeXs + 1
+                                    color: Tokens.textMuted
+                                    font.bold: true
+                                    font.letterSpacing: 0.7
+                                }
+
+                                ThemedText {
+                                    text: Math.round(SystemInfoService.batteryLevel) + "%"
+                                    customSize: Constants.size3Xl + 2
+                                    font.bold: true
+                                    color: Tokens.textPrimary
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 38
+                                Layout.preferredHeight: 38
+                                radius: Tokens.radiusMd
+                                color: Tokens.surfaceAccentStrong
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineActive
+
+                                SvgIcon {
+                                    anchors.centerIn: parent
+                                    icon: batteryPage.batteryIcon
+                                    crisp: true
+                                    iconSize: 20
+                                    iconColor: Tokens.accent
+                                    flat: true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 8
+                            radius: 4
+                            color: Tokens.surface2
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
+                            clip: true
+                            visible: !Tokens.pixelMode
+
+                            Rectangle {
+                                width: parent.width * Math.max(0, Math.min(100, SystemInfoService.batteryLevel)) / 100
+                                height: parent.height
+                                radius: height / 2
+                                color: Tokens.accent
+
+                                Behavior on width {
+                                    NumberAnimation {
+                                        duration: Constants.animNormal
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                        }
+
+                        Item {
+                            id: pixelBatteryBarHost
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 14
+                            visible: Tokens.pixelMode
+
+                            LazyLoader {
+                                id: pixelBatteryBarLoader
+
+                                active: Tokens.pixelMode
+
+                                component: Component {
+                                    PixelSegmentedBar {
+                                        parent: pixelBatteryBarHost
+                                        anchors.fill: parent
+                                        from: 0
+                                        to: 100
+                                        value: SystemInfoService.batteryLevel
+                                        accentColor: Tokens.accent
+                                        segments: 12
+                                    }
+                                }
+                            }
+                        }
+
+                        Item {
+                            visible: batBentoGrid.columns > 1
+                            Layout.fillHeight: true
+                            implicitHeight: 0
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeXs
+
+                            Rectangle {
+                                Layout.preferredWidth: 7
+                                Layout.preferredHeight: 7
+                                radius: Tokens.pixelMode ? 0 : 4
+                                color: batteryPage.charging ? Tokens.accent : (batteryPage.discharging ? Tokens.accentComplementary : Tokens.textMuted)
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+
+                            ThemedText {
+                                text: batteryPage.charging ? "Charging" : (batteryPage.discharging ? "On battery" : batteryPage.stateText)
+                                customSize: Constants.sizeXs + 2
+                                font.bold: true
+                                color: Tokens.textPrimary
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+
+                            ThemedText {
+                                text: batteryPage.chargeDetail
+                                customSize: Constants.sizeXs + 1
+                                color: Tokens.textMuted
+                                elide: Text.ElideRight
+                                horizontalAlignment: Text.AlignRight
+                            }
+                        }
+                    }
+                }
+
+                // Right Bento Card: Battery Health
+                Card {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: batBentoGrid.columns > 1
+                    cardRadius: Tokens.radiusLg
+                    contentPadding: 10
+                    backgroundColor: Tokens.surface1
+                    borderColor: Tokens.outlineSubtle
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            SvgIcon {
+                                icon: "pixel-power-health"
+                                crisp: true
+                                iconSize: 13
+                                flat: true
+                                iconColor: Tokens.accent
+                            }
+
+                            ThemedText {
+                                text: "BATTERY HEALTH"
+                                customSize: Constants.sizeXs + 1
+                                color: Tokens.textMuted
+                                font.bold: true
+                                font.letterSpacing: 0.7
+                                Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                implicitWidth: healthStatusLabel.implicitWidth + Constants.sizeSm * 2
+                                implicitHeight: 20
+                                radius: Tokens.radiusPill
+                                color: batteryPage.healthAvailable ? Tokens.surfaceAccentWarm : Tokens.surface2
+                                border.width: 1
+                                border.color: batteryPage.healthAvailable ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                                ThemedText {
+                                    id: healthStatusLabel
+                                    anchors.centerIn: parent
+                                    text: batteryPage.healthLabel
+                                    customSize: Constants.sizeXs
+                                    color: batteryPage.healthAvailable ? Tokens.accent : Tokens.textMuted
+                                    font.bold: true
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeSm
+
+                            ThemedText {
+                                text: batteryPage.healthAvailable ? batteryPage.healthPercent.toFixed(1) + "%" : "N/A"
+                                customSize: Constants.size2Xl
+                                font.bold: true
+                                color: Tokens.textPrimary
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            ColumnLayout {
+                                spacing: 0
+                                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+
+                                ThemedText {
+                                    text: batteryPage.healthAvailable ? batteryPage.wearPercent.toFixed(1) + "% wear" : "Unavailable"
+                                    customSize: Constants.sizeXs + 2
+                                    font.bold: true
+                                    color: Tokens.textPrimary
+                                    elide: Text.ElideRight
+                                    horizontalAlignment: Text.AlignRight
+                                }
+
+                                ThemedText {
+                                    text: batteryPage.directHealthAvailable
+                                        ? "Firmware"
+                                        : (batteryPage.upowerHealth > 0
+                                            ? "UPower"
+                                            : (batteryPage.healthAvailable ? "Estimated" : "Not exposed"))
+                                    customSize: Constants.sizeXs
+                                    color: Tokens.textMuted
+                                    elide: Text.ElideRight
+                                    horizontalAlignment: Text.AlignRight
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 7
+                            radius: Tokens.radiusPill
+                            color: Tokens.surface2
+                            border.width: 1
+                            border.color: Tokens.outlineSubtle
+                            clip: true
+
+                            Rectangle {
+                                width: parent.width * (batteryPage.healthAvailable ? batteryPage.healthPercent / 100 : 0)
+                                height: parent.height
+                                radius: Tokens.radiusPill
+                                color: batteryPage.healthPercent >= 80 ? Tokens.accent : Tokens.accentComplementary
+
+                                Behavior on width {
+                                    NumberAnimation { duration: Constants.animNormal; easing.type: Easing.OutCubic }
+                                }
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            rowSpacing: 6
+                            columnSpacing: 6
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 42
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    spacing: 0
+
+                                    ThemedText {
+                                        text: "FULL"
+                                        customSize: Constants.sizeXs
+                                        color: Tokens.textMuted
+                                        font.bold: true
+                                    }
+
+                                    ThemedText {
+                                        text: batteryPage.fullCapacityWh > 0 ? batteryPage.fullCapacityWh.toFixed(1) + " Wh" : "—"
+                                        customSize: Constants.sizeSm + 1
+                                        font.bold: true
+                                        color: Tokens.textPrimary
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 42
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    spacing: 0
+
+                                    ThemedText {
+                                        text: "DESIGN"
+                                        customSize: Constants.sizeXs
+                                        color: Tokens.textMuted
+                                        font.bold: true
+                                    }
+
+                                    ThemedText {
+                                        text: batteryPage.designCapacityWh > 0 ? batteryPage.designCapacityWh.toFixed(1) + " Wh" : "—"
+                                        customSize: Constants.sizeSm + 1
+                                        font.bold: true
+                                        color: Tokens.textPrimary
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Full-span Battery Details (4-column mini-tile row when wide, 2x2 narrow)
+                Card {
+                    Layout.columnSpan: batBentoGrid.columns
+                    Layout.fillWidth: true
+                    cardRadius: Tokens.radiusLg
+                    contentPadding: 10
+                    backgroundColor: Tokens.surface1
+                    borderColor: Tokens.outlineSubtle
+
+                    ColumnLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            ThemedText {
+                                text: "BATTERY DETAILS"
+                                customSize: Constants.sizeXs + 1
+                                color: Tokens.textMuted
+                                font.bold: true
+                                font.letterSpacing: 0.7
+                                Layout.fillWidth: true
+                            }
+
+                            ThemedText {
+                                text: batteryPage.remainingEnergyWh > 0 ? batteryPage.remainingEnergyWh.toFixed(1) + " Wh left" : ""
+                                customSize: Constants.sizeXs + 1
+                                color: Tokens.textMuted
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: width >= 440 ? 4 : 2
+                            rowSpacing: 6
+                            columnSpacing: 6
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 46
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    spacing: 0
+                                    ThemedText { text: "VOLTAGE"; customSize: Constants.sizeXs; color: Tokens.textMuted; font.bold: true }
+                                    ThemedText { text: batteryPage.voltageText; customSize: Constants.sizeSm + 1; font.bold: true; color: Tokens.textPrimary; elide: Text.ElideRight; Layout.fillWidth: true }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 46
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    spacing: 0
+                                    ThemedText { text: batteryPage.powerUsageLabel; customSize: Constants.sizeXs; color: Tokens.textMuted; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    ThemedText { text: batteryPage.powerUsageText; customSize: Constants.sizeSm + 1; font.bold: true; color: Tokens.textPrimary; elide: Text.ElideRight; Layout.fillWidth: true }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 46
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    spacing: 0
+                                    ThemedText { text: batteryPage.timeRemainingLabel; customSize: Constants.sizeXs; color: Tokens.textMuted; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    ThemedText { text: batteryPage.timeRemainingText; customSize: Constants.sizeSm + 1; font.bold: true; color: Tokens.textPrimary; elide: Text.ElideRight; Layout.fillWidth: true }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 46
+                                radius: Tokens.radiusSm
+                                color: Tokens.surface2
+                                border.width: Tokens.outlineWidth
+                                border.color: Tokens.outlineSubtle
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    spacing: 0
+                                    ThemedText { text: "MODEL"; customSize: Constants.sizeXs; color: Tokens.textMuted; font.bold: true }
+                                    ThemedText {
+                                        text: batteryPage.modelName !== "" ? batteryPage.modelName : "—"
+                                        customSize: Constants.sizeSm + 1
+                                        font.bold: true
+                                        color: Tokens.textPrimary
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                            }
+                        }
+
+                        ThemedText {
+                            Layout.fillWidth: true
+                            text: SystemInfoService.batteryHardwareBusy
+                                ? "Refreshing hardware details…"
+                                : (batteryPage.hardwareSourceText !== ""
+                                    ? "Data source · " + batteryPage.hardwareSourceText
+                                    : (batteryPage.hardwareDetails.error || "Some details are not exposed by the battery firmware"))
+                            color: Tokens.textMuted
+                            customSize: Constants.sizeXs
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                // Full-span Battery Protection Card
+                Card {
+                    Layout.columnSpan: batBentoGrid.columns
+                    Layout.fillWidth: true
+                    cardRadius: Tokens.radiusLg
+                    contentPadding: 10
+                    backgroundColor: batteryPage.batteryLimitActive ? Tokens.surfaceAccentWarm : Tokens.surface1
+                    borderColor: batteryPage.batteryLimitActive ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                    RowLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: Constants.sizeSm
+
+                        Rectangle {
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            radius: Tokens.radiusMd
+                            color: Tokens.surfaceAccentWarm
+                            border.width: Tokens.outlineWidth
+                            border.color: Tokens.outlineActive
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                icon: "pixel-battery-shield"
+                                crisp: true
+                                iconSize: 18
+                                iconColor: Tokens.accent
+                                flat: true
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: 1
+
+                            ThemedText {
+                                text: batteryPage.batteryLimitDisabled ? "Charge limit unavailable" : "Battery protection"
+                                customSize: Constants.sizeSm + 1
+                                font.bold: true
+                                color: Tokens.textPrimary
+                                Layout.fillWidth: true
+                            }
+
+                            ThemedText {
+                                text: batteryPage.batteryLimitDisabled ? "Not supported on this device" : "Stop charging at 80%"
+                                customSize: Constants.sizeXs + 1
+                                color: Tokens.textMuted
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        VeyraSwitch {
+                            compact: true
+                            checked: batteryPage.batteryLimitActive
+                            enabled: !batteryPage.batteryLimitDisabled
+                            onToggled: batteryPage.batteryLimitToggleRequested()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+}

@@ -783,6 +783,7 @@ AppContainer {
                 icon: "pixel-music"
                 summary: SettingsService.barMediaVisualizerEnabled ? "On" : "Off"
                 collapsible: false
+                advancedOnly: true
 
                 SettingToggle {
                     label: "Enable Capsule Visualizer"
@@ -803,7 +804,7 @@ AppContainer {
             spacing: Tokens.spaceMd
 
             AppGroup {
-                visible: SettingsService.barIslandMode
+                visible: SettingsService.barIslandMode && SettingsService.settingsAdvancedMode
                 title: "Island Appearance"
                 showReset: true
                 icon: "pixel-sparkles"
@@ -887,7 +888,7 @@ AppContainer {
             }
 
             AppGroup {
-                visible: SettingsService.barConvexMode
+                visible: SettingsService.barConvexMode && SettingsService.settingsAdvancedMode
                 title: "Convex Bar Surface"
                 icon: "pixel-sparkles"
                 summary: SettingsService.convexBackdropBlur ? Math.round(SettingsService.convexBackgroundOpacity * 100) + "% blur" : "Opaque"
@@ -1053,6 +1054,7 @@ AppContainer {
             icon: "pixel-apps"
             summary: SettingsService.trayIconSize
             collapsible: false
+            advancedOnly: true
 
             SettingSegmented {
                 label: "Icon Size"

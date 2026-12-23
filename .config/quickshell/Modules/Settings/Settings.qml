@@ -384,6 +384,19 @@ AppWindow {
                 root.activeTab = id;
             }
             onSettingClicked: (page, label, group, subTab) => {
+                const advancedGroups = [
+                    "Advanced Dwindle Options",
+                    "Advanced Master Options",
+                    "Per-App Opacity",
+                    "Pointer & Focus Behavior",
+                    "Display Sync & Gaming Performance",
+                    "Bar Media Visualizer",
+                    "Island Appearance",
+                    "Convex Bar Surface",
+                    "System Tray"
+                ];
+                if (advancedGroups.indexOf(group) !== -1 && !SettingsService.settingsAdvancedMode)
+                    SettingsService.settingsAdvancedMode = true;
                 let samePage = root.activeTab === page;
                 root.activeTab = page;
                 // After a tab change the old page is still alive for the

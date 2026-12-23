@@ -8,7 +8,7 @@ Rectangle {
     property var notifData
 
     height: 5
-    radius: height / 2
+    radius: Tokens.radiusPill
     color: Tokens.surface1
     visible: notifData && notifData.summary !== "Volume" && notifData.summary !== "Brightness" && notifData.summary !== "Microphone"
 
@@ -16,7 +16,7 @@ Rectangle {
         id: progressBar
 
         height: parent.height
-        radius: height / 2
+        radius: Tokens.radiusPill
         color: Tokens.accent
         // Notification progress arrives from untrusted IPC and can be NaN or
         // out of range; NaN would otherwise propagate into the width.
