@@ -45,7 +45,7 @@ ColumnLayout {
     readonly property string ethMac: ethInfo.mac ? String(ethInfo.mac) : ""
 
     signal backRequested()
-    signal stateChanged()
+    signal networkStateChanged()
 
     function refresh() {
         if (!detailsProc.running)
@@ -131,7 +131,7 @@ ColumnLayout {
                 root.statusMessage = "VPN command failed";
             }
             root.refresh();
-            root.stateChanged();
+            root.networkStateChanged();
         }
     }
 
@@ -157,7 +157,7 @@ ColumnLayout {
                 root.statusMessage = "Ethernet command failed";
             }
             root.refresh();
-            root.stateChanged();
+            root.networkStateChanged();
         }
     }
 

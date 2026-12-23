@@ -735,7 +735,7 @@ Item {
                 VpnEthernetPage {
                     isOpen: root.activePageIndex === 7 && root.quickSettingsOpen
                     onBackRequested: root.activePageIndex = 0
-                    onStateChanged: {
+                    onNetworkStateChanged: {
                         vpnBtn.refreshStatus();
                         wifiControl.refreshStatus();
                     }
