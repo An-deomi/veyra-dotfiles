@@ -102,15 +102,18 @@ Item {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             width: (AppState.hasActiveNotification && AppState.activeNotificationWidth > 0) ? AppState.activeNotificationWidth : parent.width
-            height: (AppState.hasActiveNotification && AppState.activeNotificationHeight > 0) ? AppState.activeNotificationHeight : 76
+            height: (AppState.hasActiveNotification && AppState.activeNotificationHeight > 0) ? AppState.activeNotificationHeight : Math.max(overlayNotifContent.implicitHeight + Constants.sizeSm * 2 + 4, 76)
             clip: true
             visible: AppState.hasActiveNotification && opacity > 0.001
             opacity: (AppState.hasActiveNotification && !isOpen) ? (isHandover ? 1 : Math.min(1, Math.max(0, (1 - bounceProgress) / 0.7))) : 0
             transformOrigin: Item.Top
 
             NotificationsModule.NotificationDelegateContent {
+                id: overlayNotifContent
+
                 anchors.fill: parent
                 notifData: (notificationService && notificationService.activeList && notificationService.activeList.count > 0) ? notificationService.activeList.get(0).notifData : null
+                animateTyping: false
             }
 
         }

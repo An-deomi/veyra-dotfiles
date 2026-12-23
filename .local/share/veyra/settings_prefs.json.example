@@ -52,6 +52,7 @@
   "notificationsDndEnabled": false,
   "notificationsCriticalDuringDnd": true,
   "notificationGroupingEnabled": true,
+  "notificationVisualNovelStyle": false,
   "notificationPopupDuration": 2,
   "notificationHistoryLimit": 30,
   "notificationQuietHoursEnabled": false,

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import qs.Core.Services
 import qs.Core.Utils
 import qs.Modules.Notifications.Components
 
@@ -10,6 +11,9 @@ Item {
 
     property var notifData
     property bool isConvex: false
+    property bool animateTyping: true
+    readonly property bool isOsdNotification: Boolean(notifData && (notifData.summary === "Volume" || notifData.summary === "Brightness" || notifData.summary === "Microphone"))
+    readonly property bool useVisualNovel: SettingsService.notificationVisualNovelStyle && !isOsdNotification
     readonly property var parsedNotif: {
         if (!notifData)
             return {
@@ -73,7 +77,7 @@ Item {
     }
     readonly property int calculatedIconSize: Math.max(Constants.sizeLg, Math.round(textContentHeight))
 
-    implicitHeight: layout.implicitHeight
+    implicitHeight: (root.useVisualNovel && vnLoader.item) ? vnLoader.item.implicitHeight : layout.implicitHeight
 
     RowLayout {
         id: layout
@@ -81,6 +85,7 @@ Item {
         anchors.fill: parent
         anchors.margins: Constants.sizeSm
         spacing: Constants.sizeSm
+        visible: !root.useVisualNovel
 
         NotificationIcon {
             id: iconContainer
@@ -152,6 +157,22 @@ Item {
 
         }
 
+    }
+
+    Loader {
+        id: vnLoader
+
+        anchors.fill: parent
+        active: root.useVisualNovel
+        visible: active
+        sourceComponent: Component {
+            NotificationVisualNovelContent {
+                notifData: root.notifData
+                parsedNotif: root.parsedNotif
+                isConvex: root.isConvex
+                animateTyping: root.animateTyping
+            }
+        }
     }
 
     NotificationProgressBar {

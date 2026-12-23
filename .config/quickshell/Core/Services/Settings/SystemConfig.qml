@@ -37,6 +37,7 @@ QtObject {
     property bool notificationsDndEnabled: false
     property bool notificationsCriticalDuringDnd: true
     property bool notificationGroupingEnabled: true
+    property bool notificationVisualNovelStyle: false
     property int notificationPopupDuration: 5
     property int notificationHistoryLimit: 50
     property bool notificationQuietHoursEnabled: false
@@ -191,6 +192,7 @@ QtObject {
         data.notificationsDndEnabled = cfg.notificationsDndEnabled;
         data.notificationsCriticalDuringDnd = cfg.notificationsCriticalDuringDnd;
         data.notificationGroupingEnabled = cfg.notificationGroupingEnabled;
+        data.notificationVisualNovelStyle = cfg.notificationVisualNovelStyle;
         data.notificationPopupDuration = cfg.notificationPopupDuration;
         data.notificationHistoryLimit = cfg.notificationHistoryLimit;
         data.notificationQuietHoursEnabled = cfg.notificationQuietHoursEnabled;
@@ -317,6 +319,8 @@ QtObject {
             cfg.notificationsCriticalDuringDnd = Boolean(prefs.notificationsCriticalDuringDnd);
         if (prefs.notificationGroupingEnabled !== undefined)
             cfg.notificationGroupingEnabled = Boolean(prefs.notificationGroupingEnabled);
+        if (prefs.notificationVisualNovelStyle !== undefined)
+            cfg.notificationVisualNovelStyle = Boolean(prefs.notificationVisualNovelStyle);
         if (prefs.notificationPopupDuration !== undefined)
             cfg.notificationPopupDuration = Math.max(2, Math.min(15, Math.round(Number(prefs.notificationPopupDuration))));
         if (prefs.notificationHistoryLimit !== undefined)
@@ -407,6 +411,7 @@ QtObject {
     onNotificationsDndEnabledChanged: { if (loaded) dirty(); }
     onNotificationsCriticalDuringDndChanged: { if (loaded) dirty(); }
     onNotificationGroupingEnabledChanged: { if (loaded) dirty(); }
+    onNotificationVisualNovelStyleChanged: { if (loaded) dirty(); }
     onNotificationPopupDurationChanged: { if (loaded) dirty(); }
     onNotificationHistoryLimitChanged: { if (loaded) dirty(); }
     onNotificationQuietHoursEnabledChanged: { if (loaded) dirty(); }

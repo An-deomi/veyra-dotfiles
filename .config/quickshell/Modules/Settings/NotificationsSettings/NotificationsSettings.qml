@@ -34,6 +34,16 @@ AppContainer {
                 }
             }
 
+            SettingToggle {
+                label: "Visual Novel Popup Style"
+                description: "Display notification popups with a portrait, speaker name tag, and typed dialogue box"
+                checked: SettingsService.notificationVisualNovelStyle
+                onToggled: (checked) => {
+                    SettingsService.notificationVisualNovelStyle = checked;
+                }
+                enabled: SettingsService.notificationsPopupsEnabled
+            }
+
             SettingSpinBox {
                 label: "Popup Duration"
                 description: "How long standard notification popups remain visible"

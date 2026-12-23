@@ -177,6 +177,7 @@ Item {
     property alias notificationsDndEnabled: systemConfig.notificationsDndEnabled
     property alias notificationsCriticalDuringDnd: systemConfig.notificationsCriticalDuringDnd
     property alias notificationGroupingEnabled: systemConfig.notificationGroupingEnabled
+    property alias notificationVisualNovelStyle: systemConfig.notificationVisualNovelStyle
     property alias notificationPopupDuration: systemConfig.notificationPopupDuration
     property alias notificationHistoryLimit: systemConfig.notificationHistoryLimit
     property alias notificationQuietHoursEnabled: systemConfig.notificationQuietHoursEnabled
