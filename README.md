@@ -5,10 +5,14 @@ My daily-driver **CachyOS + Hyprland `0.57+` (Lua) + Quickshell** setup, forked 
 Everything pulls its palette straight from whatever wallpaper I'm using via `matugen` + `awww`. In **v2**, I trimmed out the bloat and leaned all the way into an **Indie Game / Neo-Cartoon + Pixel Art** look — chunky `2px` outlines, solid hard-offset shadows, snappy push buttons, and `95+` crisp `crispEdges` pixel icons — while keeping idle RAM/GPU light for laptop battery life.
 
 <p align="center">
-  <img src="assets/screenshots/island-desktop.png" alt="Veyra Island Mode Desktop" width="100%" />
+  <img src="assets/screenshots/veyra-showcase.gif" alt="Veyra v2 Animated Shell Showcase" width="100%" />
 </p>
 
 ## Previews
+
+<p align="center">
+  <img src="assets/screenshots/island-desktop.png" alt="Veyra Island Mode Desktop" width="100%" />
+</p>
 
 | Convex Bar & Frame | Live Island Overview (`SUPER + Tab`) |
 | :---: | :---: |
