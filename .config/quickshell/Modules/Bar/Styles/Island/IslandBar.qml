@@ -386,7 +386,7 @@ Item {
 
                     readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
                     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
-                    readonly property real pillOpenMax: islandBar.anyOpenProgress
+                    readonly property real pillOpenMax: Math.max(centerPill.openProgress, rightPill.openProgress)
 
                     parent: islandContainer
                     z: 1

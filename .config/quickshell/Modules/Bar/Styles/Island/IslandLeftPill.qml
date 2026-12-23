@@ -26,7 +26,7 @@ IslandBackground {
 
     // The center event toast temporarily replaces the persistent workspace
     // capsule, avoiding the old and new workspace indicators appearing together.
-    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - islandBar.anyOpenProgress / 0.22))
+    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - centerPill.openProgress / 0.22))
     visible: !workspaceEventActive && opacity > 0.001
     z: isTarget ? 10 : 1
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01

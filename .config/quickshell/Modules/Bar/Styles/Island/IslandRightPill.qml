@@ -28,7 +28,8 @@ IslandBackground {
     readonly property alias activeItem: rightLoader.item
 
     z: isTarget ? 10 : 1
-    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - islandBar.anyOpenProgress / 0.22))
+    opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : Math.min(1, Math.max(0, 1 - centerPill.openProgress / 0.22))
+    visible: opacity > 0.001
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
     x: Math.min(islandContainer.width - width - 16, centerPill.x + centerPill.width + SettingsService.islandGap)
     y: 0
@@ -57,7 +58,7 @@ IslandBackground {
         showWorkspace: root.showWorkspace
         opacity: Math.min(1, Math.max(0, 1 - root.openProgress / 0.15))
         visible: opacity > 0.001
-        clickable: !islandBar.isOpen
+        clickable: centerPill.openProgress < 0.05 && root.openProgress < 0.05
     }
 
     Item {

@@ -49,7 +49,6 @@ IslandBackground {
     }
 
     z: isTarget ? 10 : 1
-    opacity: (root.isTarget || root.openProgress > 0.001 || root.hasActiveNotifications) ? 1 : Math.min(1, Math.max(0, 1 - islandBar.anyOpenProgress / 0.22))
     activeOutline: outlineHover.hovered || root.isTarget || root.openProgress > 0.01 || root.hasActiveNotifications || root.showEventToast
     x: Math.round((islandContainer.width - width) / 2)
     y: 0
@@ -76,7 +75,7 @@ IslandBackground {
         anchors.fill: parent
         z: 0
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        enabled: root.openProgress < 0.05 && !root.hasActiveNotifications && root.showClock && !islandBar.isOpen
+        enabled: root.openProgress < 0.05 && !root.hasActiveNotifications && root.showClock
         onClicked: (mouse) => AppState.toggleWidget(
             mouse.button === Qt.RightButton ? "controlCenter" : "clock"
         )
@@ -111,7 +110,7 @@ IslandBackground {
         IslandClock {
             id: clockContent
 
-            clickable: !islandBar.isOpen && !root.hasActiveNotifications
+            clickable: root.openProgress < 0.05 && !root.hasActiveNotifications
             clickWidget: "clock"
             width: root.showClock ? implicitWidth : 0
             opacity: root.showClock ? Math.min(1, Math.max(0, 1 - Math.max(root.openProgress, root.notifProgress) / 0.15)) : 0
