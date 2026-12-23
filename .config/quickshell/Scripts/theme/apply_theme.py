@@ -22,6 +22,7 @@ from theme_appliers import kcolorscheme
 from theme_appliers import (
     antigravity_plugin,
     btop,
+    cava,
     gtk,
     hyprland,
     hyprtoolkit,
@@ -346,6 +347,7 @@ def _apply_theme_locked(home):
         ("dynamicThemeNeovimEnabled", "Neovim", nvim.apply),
         ("dynamicThemeStarshipEnabled", "Starship", starship.apply),
         ("dynamicThemeBtopEnabled", "Btop", btop.apply),
+        ("dynamicThemeCavaEnabled", "Cava", cava.apply),
         ("dynamicThemeSvgAssetsEnabled", "SVG assets", svg_assets.apply),
         ("dynamicThemeLazygitEnabled", "LazyGit", lazygit.apply),
     )
