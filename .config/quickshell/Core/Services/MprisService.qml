@@ -297,26 +297,43 @@ Item {
         if (!SettingsService.musicPlayer || SettingsService.musicPlayer === "" || SettingsService.musicPlayer === "none" || SettingsService.musicPlayer === "all")
             return ;
 
-        let cmd = SettingsService.musicPlayerCommand;
-        if (!cmd || cmd.trim() === "")
-            cmd = SettingsService.musicPlayer;
+        if (root.activePlayer && root.activePlayer.canQuit && matchesConfiguredPlayer(root.activePlayer)) {
+            root.activePlayer.quit();
+            return ;
+        }
 
+        let playerObj = getPlayerById(SettingsService.musicPlayer);
+        let cmd = SettingsService.musicPlayer === "custom"
+            ? SettingsService.musicPlayerCommand
+            : (SettingsService.musicPlayerCommand || (playerObj ? playerObj.exec : "") || SettingsService.musicPlayer);
         if (!cmd || cmd.trim() === "")
             return ;
 
-        let parts = cmd.trim().split(" ");
-        let binary = parts[0];
-        if (binary === "kitty" || binary === "sh" || binary === "bash") {
-            for (let i = 1; i < parts.length; i++) {
-                if (!parts[i].startsWith("-")) {
-                    binary = parts[i];
+        let parts = cmd.trim().split(/\s+/);
+        let i = 0;
+        if (parts[i].replace(/^.*\//, "") === "env")
+            i++;
+        while (i < parts.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(parts[i]))
+            i++;
+        if (i >= parts.length)
+            return ;
+
+        let bin = parts[i].replace(/^.*\//, "");
+        let killCmd = null;
+        if (bin === "flatpak" && i + 1 < parts.length && parts[i + 1] === "run") {
+            for (let j = i + 2; j < parts.length; j++) {
+                if (!parts[j].startsWith("-")) {
+                    killCmd = ["flatpak", "kill", parts[j]];
                     break;
                 }
             }
+        } else {
+            const wrappers = ["env", "flatpak", "sh", "bash", "zsh", "fish", "dash", "kitty", "foot", "alacritty", "wezterm", "ghostty", "konsole", "gnome-terminal", "xterm", "nohup", "setsid", "nice", "ionice", "sudo", "doas", "dbus-launch", "dbus-run-session", "gamemoderun", "prime-run", "mangohud", "command", "exec", "bwrap"];
+            if (bin && !bin.startsWith("-") && bin.length <= 15 && wrappers.indexOf(bin) === -1)
+                killCmd = ["pkill", "-TERM", "-x", bin];
         }
-        binary = binary.replace(/^.*\//, '');
-        if (binary) {
-            killProc.command = ["killall", "-9", binary];
+        if (killCmd) {
+            killProc.command = killCmd;
             killProc.running = false;
             killProc.running = true;
         }
