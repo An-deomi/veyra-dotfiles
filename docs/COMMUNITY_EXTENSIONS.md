@@ -7,7 +7,7 @@ Veyra discovers drop-in community extensions under `~/.local/share/veyra/` (hono
 | Slot | Path | Purpose |
 | :--- | :--- | :--- |
 | **Island Wings** | `~/.local/share/veyra/plugins/wings/<id>/manifest.json` | Community QML widgets attachable to the left or right bar/wing slot. |
-| **Desktop Widgets** | `~/.local/share/veyra/plugins/desktop/<id>/manifest.json` | Reserved drop-in slot for future desktop canvas widgets. |
+| **Desktop Widgets** | `~/.local/share/veyra/plugins/desktop/<id>/manifest.json` | Drop-in desktop canvas widgets hosted on `WlrLayer.Bottom` with per-monitor layout persistence and zero idle cost when inactive. |
 | **App Color Templates** | `~/.local/share/veyra/templates/<id>/manifest.json` | Declarative app theming templates rendered by `template_engine.py` (legacy `~/.local/share/veyra/custom_templates/<id>/template.json` is also discovered automatically). |
 | **Themes & Icon Packs** | `~/.local/share/veyra/themes/<id>/manifest.json` | Community color palettes, token overrides, and optional local icon directories. |
 
@@ -35,20 +35,81 @@ All extension `id` values must match `[a-z0-9][a-z0-9_-]{0,80}` and match safe r
 
 ## 2. Desktop Widget (`plugins/desktop/<id>/manifest.json`)
 
+Desktop widgets are self-contained QML plugins rendered on a per-monitor `WlrLayer.Bottom` canvas (`DesktopWidgetsLayer.qml`) mounted inside a `LazyLoader` in `shell.qml`. When no widget instances are active, the layer stays completely unloaded (zero idle RAM/GPU cost). Empty wallpaper areas are click-through via `mask` and skipped by Hyprland compositing via `HyprlandWindow.visibleMask`.
+
+### Manifest Format
+
 ```json
 {
-  "id": "weather-card",
-  "name": "Weather Card",
-  "icon": "cloud",
-  "description": "Floating weather summary card.",
-  "entry": "WeatherCard.qml",
-  "defaultWidth": 260,
-  "defaultHeight": 140
+  "id": "vinyl-player",
+  "name": "Vinyl Player",
+  "version": "1.0.0",
+  "author": "veyra",
+  "icon": "pixel-music",
+  "description": "Neo-Cartoon pixel turntable synced to MPRIS playback.",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 264,
+  "defaultHeight": 336,
+  "defaultData": {}
 }
 ```
 
-- `entry`: Relative path to a `.qml` file inside `<id>/`.
-- `defaultWidth` / `defaultHeight`: Optional preferred dimensions in pixels.
+- `id`: Unique slug matching `[a-z0-9][a-z0-9_-]{0,80}`.
+- `version`: Semver string shown in Settings Studio (defaults to `"1.0.0"`).
+- `entryPoints.desktopWidget`: Relative path to the root `.qml` entry inside `<id>/` (legacy `"entry"` is also supported as a fallback).
+- `defaultWidth` / `defaultHeight`: Preferred logical size in pixels (clamped to `[80, 1600]`, defaulting to `240×180`).
+- `defaultData`: Optional initial JSON object seeded into each new instance's `widgetData`.
+
+### Injected `pluginApi`
+
+Widgets must **not** use relative imports into Veyra core shell files (`qs.Core`, etc.) and should **not** spawn duplicate `playerctl` processes. Declare `property var pluginApi: null` on the root item; Veyra injects:
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `pluginId` | `string` | Plugin manifest `id`. |
+| `pluginDir` | `string` | Absolute path to the plugin directory. |
+| `screenName` | `string` | Monitor output name hosting this instance. |
+| `widgetIndex` | `int` | Index in the monitor's widget list. |
+| `widgetData` | `object` | Persisted per-instance configuration object. |
+| `updateWidgetData(props)` | `function` | Merges `props` into this instance's persisted `widgetData`. |
+| `editMode` | `bool` | `true` while Desktop Edit Mode is active (disable inner interactive buttons). |
+| `widgetScale` | `real` | Current user scale factor (`0.5`–`2.5`). |
+| `tokens` | `Tokens` | Live Veyra Neo-Cartoon design tokens (`surface0`, `surface1`, `accent`, `outlineWidth`, `hardShadowColor`, etc.). |
+| `theme` / `colors` | `ThemeService` / `Theme` | Live Matugen/Veyra color palette (`isDark`, `bg`, `fg`, `accent`, `accentComplementary`). |
+| `media` | `object` | Shared MPRIS state (`hasPlayer`, `isPlaying`, `playerName`, `trackTitle`, `trackArtist`, `trackAlbum`, `trackArtUrl`, `position`, `length`, `progress`, `canGoPrevious`, `canGoNext`, `canTogglePlaying`, `canSeek`, `togglePlaying()`, `next()`, `previous()`, `seek(seconds)`, `formatTime(seconds)`). |
+| `eco` | `object` | Eco Visuals state (`active`, `level`, `isMax`, `powerProfile`, `powerSaver`, `animationsEnabled`). Pause continuous animations when `eco.isMax` is `true`. |
+| `playUiSound(kind)` | `function` | Optional helper to play a Veyra UI sound effect. |
+
+### Instance Persistence (`~/.local/state/veyra/desktop_widgets.json`)
+
+Per-monitor widget placement and state are persisted atomically (written only when modified, never polled):
+
+```json
+{
+  "schemaVersion": 1,
+  "monitors": {
+    "DP-1": [
+      {
+        "pluginId": "vinyl-player",
+        "x": 80,
+        "y": 96,
+        "scale": 1.0,
+        "zIndex": 0,
+        "widgetData": {}
+      }
+    ]
+  }
+}
+```
+
+### Authoring Guidelines
+
+- Avoid `Qt5Compat.GraphicalEffects`; prefer pure `Rectangle`s, `Canvas` (repainted only on state/size changes), and `Quickshell.Widgets` (`ClippingRectangle`).
+- Handle `pluginApi === null` safely with fallback values so the widget loads cleanly before `onLoaded` injects `pluginApi`.
+- Keep all hard-offset shadows inside the declared `defaultWidth × defaultHeight` bounding box so edit-mode outlines and `HyprlandWindow.visibleMask` match the visual frame.
+- Manage placement, edit mode, and installed widgets in **Settings Studio → Veyra Shell → Desktop Widgets**.
 
 ---
 

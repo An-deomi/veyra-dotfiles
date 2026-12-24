@@ -75,17 +75,23 @@ def _scan_qml_plugins(slot_dir: Path, kind: str, errors: list[str]) -> list[dict
             continue
         if pid in seen_ids:
             continue
-        entry_path = _safe_relative_path(folder, data.get("entry"), must_exist=True, suffix=".qml")
+        entry_rel: Any = data.get("entry")
+        if kind == "desktop" and isinstance(data.get("entryPoints"), dict):
+            dw_entry = data["entryPoints"].get("desktopWidget")
+            if isinstance(dw_entry, str) and dw_entry.strip():
+                entry_rel = dw_entry
+        entry_path = _safe_relative_path(folder, entry_rel, must_exist=True, suffix=".qml")
         if entry_path is None or not entry_path.is_file():
-            errors.append(f"{manifest_path}: missing or unsafe QML entry {data.get('entry')!r}")
+            errors.append(f"{manifest_path}: missing or unsafe QML entry {entry_rel!r}")
             continue
         seen_ids.add(pid)
         item: dict[str, Any] = {
             "id": pid,
             "name": str(data.get("name") or pid),
+            "version": str(data.get("version") or "1.0.0"),
             "icon": str(data.get("icon") or "sparkles"),
             "description": str(data.get("description") or ""),
-            "entry": str(data.get("entry")),
+            "entry": str(entry_rel),
             "entryUrl": entry_path.as_uri(),
             "dir": str(folder.resolve(strict=False)),
         }
@@ -93,10 +99,15 @@ def _scan_qml_plugins(slot_dir: Path, kind: str, errors: list[str]) -> list[dict
             side = str(data.get("defaultSide") or "right").strip().lower()
             item["defaultSide"] = side if side in {"left", "right"} else "right"
         elif kind == "desktop":
-            if isinstance(data.get("defaultWidth"), (int, float)):
-                item["defaultWidth"] = int(data["defaultWidth"])
-            if isinstance(data.get("defaultHeight"), (int, float)):
-                item["defaultHeight"] = int(data["defaultHeight"])
+            item["entryPoints"] = {"desktopWidget": str(entry_rel)}
+            raw_w = data.get("defaultWidth")
+            raw_h = data.get("defaultHeight")
+            width = int(raw_w) if isinstance(raw_w, (int, float)) and not isinstance(raw_w, bool) else 240
+            height = int(raw_h) if isinstance(raw_h, (int, float)) and not isinstance(raw_h, bool) else 180
+            item["defaultWidth"] = max(80, min(1600, width))
+            item["defaultHeight"] = max(80, min(1600, height))
+            item["defaultData"] = data.get("defaultData") if isinstance(data.get("defaultData"), dict) else {}
+            item["author"] = str(data.get("author") or "")
         found.append(item)
     return found
 

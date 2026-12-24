@@ -108,8 +108,9 @@ QtObject {
     property bool barKbLayoutBadgeEnabled: true
 
     function cycleDesktopVisualizerStyle() {
-        const order = ["wave", "bars", "mirror", "radial"];
+        const order = ["pixel", "wave", "bars", "mirror", "radial"];
         const labels = {
+            "pixel": "Pixel Bars",
             "wave": "Liquid Wave",
             "bars": "Bars + Peak Caps",
             "mirror": "Symmetric Horizon",
@@ -205,7 +206,7 @@ QtObject {
             cfg.desktopCavaSpacing = Math.max(0, Math.min(12, Math.round(Number(prefs.desktopCavaSpacing))));
         if (["gradient", "accent", "complementary", "rainbow"].indexOf(prefs.desktopCavaColorMode) !== -1)
             cfg.desktopCavaColorMode = prefs.desktopCavaColorMode;
-        if (["wave", "bars", "mirror", "radial"].indexOf(prefs.desktopCavaStyle) !== -1)
+        if (["pixel", "wave", "bars", "mirror", "radial"].indexOf(prefs.desktopCavaStyle) !== -1)
             cfg.desktopCavaStyle = prefs.desktopCavaStyle;
         if (prefs.desktopCavaMirror !== undefined)
             cfg.desktopCavaMirror = Boolean(prefs.desktopCavaMirror);

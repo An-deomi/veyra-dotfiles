@@ -328,3 +328,93 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
             self.assertEqual([t["id"] for t in result["templates"]], ["neofetch-comm"])
             self.assertEqual([t["id"] for t in result["themes"]], ["nord-pack"])
             self.assertTrue(any("bad-wing" in err for err in result["errors"]))
+
+    def test_scan_plugins_desktop_entrypoints_defaults_and_safety(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "veyra"
+
+            # Modern desktop widget using entryPoints.desktopWidget + version + clamping
+            vinyl_dir = data_dir / "plugins/desktop/vinyl-player"
+            vinyl_dir.mkdir(parents=True)
+            (vinyl_dir / "DesktopWidget.qml").write_text("import QtQuick\nItem {}\n", encoding="utf-8")
+            (vinyl_dir / "manifest.json").write_text(
+                json.dumps({
+                    "id": "vinyl-player",
+                    "name": "Vinyl Player",
+                    "version": "1.2.3",
+                    "author": "veyra",
+                    "icon": "pixel-music",
+                    "description": "Turntable widget",
+                    "entryPoints": {"desktopWidget": "DesktopWidget.qml"},
+                    "defaultWidth": 264,
+                    "defaultHeight": 336,
+                    "defaultData": {"showProgress": True},
+                }),
+                encoding="utf-8",
+            )
+
+            # Defaults and clamping when omitted or out of bounds
+            clamped_dir = data_dir / "plugins/desktop/clamped-card"
+            clamped_dir.mkdir(parents=True)
+            (clamped_dir / "DesktopWidget.qml").write_text("import QtQuick\nItem {}\n", encoding="utf-8")
+            (clamped_dir / "manifest.json").write_text(
+                json.dumps({
+                    "id": "clamped-card",
+                    "name": "Clamped Card",
+                    "entryPoints": {"desktopWidget": "DesktopWidget.qml"},
+                    "defaultWidth": 12,
+                    "defaultHeight": 9999,
+                }),
+                encoding="utf-8",
+            )
+
+            default_dir = data_dir / "plugins/desktop/default-card"
+            default_dir.mkdir(parents=True)
+            (default_dir / "DesktopWidget.qml").write_text("import QtQuick\nItem {}\n", encoding="utf-8")
+            (default_dir / "manifest.json").write_text(
+                json.dumps({
+                    "id": "default-card",
+                    "name": "Default Card",
+                    "entryPoints": {"desktopWidget": "DesktopWidget.qml"},
+                    "defaultWidth": True,
+                }),
+                encoding="utf-8",
+            )
+
+            # Traversal inside entryPoints.desktopWidget must be rejected
+            bad_desk = data_dir / "plugins/desktop/bad-desk"
+            bad_desk.mkdir(parents=True)
+            (bad_desk / "manifest.json").write_text(
+                json.dumps({
+                    "id": "bad-desk",
+                    "name": "Bad Desktop",
+                    "entryPoints": {"desktopWidget": "../outside.qml"},
+                }),
+                encoding="utf-8",
+            )
+
+            result = scan_plugins.scan_extensions(data_dir=data_dir)
+            by_id = {d["id"]: d for d in result["desktop"]}
+            self.assertEqual(set(by_id.keys()), {"vinyl-player", "clamped-card", "default-card"})
+
+            vinyl = by_id["vinyl-player"]
+            self.assertEqual(vinyl["version"], "1.2.3")
+            self.assertEqual(vinyl["author"], "veyra")
+            self.assertEqual(vinyl["entry"], "DesktopWidget.qml")
+            self.assertEqual(vinyl["entryPoints"], {"desktopWidget": "DesktopWidget.qml"})
+            self.assertTrue(vinyl["entryUrl"].endswith("DesktopWidget.qml"))
+            self.assertEqual(vinyl["defaultWidth"], 264)
+            self.assertEqual(vinyl["defaultHeight"], 336)
+            self.assertEqual(vinyl["defaultData"], {"showProgress": True})
+
+            clamped = by_id["clamped-card"]
+            self.assertEqual(clamped["version"], "1.0.0")
+            self.assertEqual(clamped["defaultWidth"], 80)
+            self.assertEqual(clamped["defaultHeight"], 1600)
+
+            default_item = by_id["default-card"]
+            self.assertEqual(default_item["defaultWidth"], 240)
+            self.assertEqual(default_item["defaultHeight"], 180)
+            self.assertEqual(default_item["defaultData"], {})
+
+            self.assertTrue(any("bad-desk" in err for err in result["errors"]))

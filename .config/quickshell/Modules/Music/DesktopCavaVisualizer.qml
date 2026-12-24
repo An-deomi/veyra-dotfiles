@@ -11,6 +11,8 @@ PanelWindow {
     property bool gameMode: false
     property bool onGamingWorkspace: false
 
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
+        && SettingsService.autoBatteryEcoLevel === "max"
     readonly property bool audioLive: MprisService.isPlaying
         || (SettingsService.desktopCavaAnyAudio && CavaService.hasAudioSignal)
     property real residualEnergy: 0
@@ -18,6 +20,7 @@ PanelWindow {
         && SettingsService.desktopCavaEnabled
         && !gameMode
         && !onGamingWorkspace
+        && !ecoVisualsMax
         && SystemInfoService.effectivePowerProfile !== "power-saver"
 
     visible: shouldRender && (audioLive || residualEnergy > 0.004)
@@ -156,6 +159,7 @@ PanelWindow {
         anchors.bottomMargin: SettingsService.desktopCavaBottomMargin
         width: Math.min(Math.max(120, parent.width - 24), SettingsService.desktopCavaWidth)
         height: SettingsService.desktopCavaHeight + 20
+        antialiasing: SettingsService.desktopCavaStyle !== "pixel" && !Tokens.pixelMode
         opacity: root.audioLive
             ? SettingsService.desktopCavaOpacity
             : Math.min(SettingsService.desktopCavaOpacity, root.residualEnergy * 4)
@@ -166,15 +170,15 @@ PanelWindow {
             const mode = SettingsService.desktopCavaColorMode;
             let c;
             if (mode === "accent") {
-                c = Theme.accent;
+                c = Tokens.accent;
             } else if (mode === "complementary") {
-                c = Theme.accentComplementary;
+                c = Tokens.accentComplementary;
             } else if (mode === "rainbow") {
-                const lum = Theme.isDark ? 0.64 : 0.48;
+                const lum = ThemeService.isDark ? 0.64 : 0.48;
                 c = Qt.hsla(clamped * 0.88, 0.78, lum, 1.0);
             } else {
-                const c1 = Theme.accent;
-                const c2 = Theme.accentComplementary;
+                const c1 = Tokens.accent;
+                const c2 = Tokens.accentComplementary;
                 c = Qt.rgba(
                     c1.r * (1 - clamped) + c2.r * clamped,
                     c1.g * (1 - clamped) + c2.g * clamped,
@@ -183,6 +187,27 @@ PanelWindow {
                 );
             }
             return Qt.rgba(c.r, c.g, c.b, a).toString();
+        }
+
+        function colorObjAt(t) {
+            const clamped = Math.max(0, Math.min(1, t));
+            const mode = SettingsService.desktopCavaColorMode;
+            if (mode === "accent")
+                return Tokens.accent;
+            if (mode === "complementary")
+                return Tokens.accentComplementary;
+            if (mode === "rainbow") {
+                const lum = ThemeService.isDark ? 0.64 : 0.48;
+                return Qt.hsla(clamped * 0.88, 0.78, lum, 1.0);
+            }
+            const c1 = Tokens.accent;
+            const c2 = Tokens.accentComplementary;
+            return Qt.rgba(
+                c1.r * (1 - clamped) + c2.r * clamped,
+                c1.g * (1 - clamped) + c2.g * clamped,
+                c1.b * (1 - clamped) + c2.b * clamped,
+                1.0
+            );
         }
 
         function createHorizontalGradient(ctx, x0, x1, alpha) {
@@ -286,6 +311,78 @@ PanelWindow {
             ctx.stroke();
         }
 
+        function paintPixelBars(ctx, w, h, vals, peaks) {
+            const count = vals.length;
+            const padX = 8;
+            const base = Math.floor(h - 8);
+            const usableW = Math.max(10, w - padX * 2);
+            const maxBarH = Math.max(14, h - 24);
+            const maxGap = Math.max(0, Math.floor((usableW - count * 4) / Math.max(1, count - 1)));
+            const gap = Math.max(1, Math.min(SettingsService.desktopCavaSpacing, maxGap));
+            const barW = Math.max(4, Math.floor((usableW - gap * (count - 1)) / count));
+            const totalW = count * barW + Math.max(0, count - 1) * gap;
+            const startX = Math.floor((w - totalW) * 0.5);
+            const segH = 5;
+            const segGap = 2;
+            const step = segH + segGap;
+            const maxSegs = Math.max(2, Math.floor(maxBarH / step));
+            const shadowColor = Tokens.hardShadowColor.toString();
+            const outlineColor = Tokens.outlineContrast.toString();
+
+            // Crisp Neo-Cartoon base rail
+            ctx.fillStyle = shadowColor;
+            ctx.fillRect(startX + 2, base + 2, totalW, 4);
+            ctx.fillStyle = outlineColor;
+            ctx.fillRect(startX, base, totalW, 4);
+            ctx.fillStyle = Tokens.surface2.toString();
+            ctx.fillRect(startX + 1, base + 1, Math.max(0, totalW - 2), 2);
+
+            for (let i = 0; i < count; i++) {
+                const t = count > 1 ? i / (count - 1) : 0.5;
+                const x = startX + i * (barW + gap);
+                const litSegs = vals[i] > 0.02
+                    ? Math.max(1, Math.min(maxSegs, Math.round(vals[i] * maxSegs)))
+                    : 0;
+                const baseCol = colorObjAt(t);
+                const fillStr = Qt.rgba(baseCol.r, baseCol.g, baseCol.b, 0.98).toString();
+                const hlCol = Qt.lighter(baseCol, 1.28);
+                const hlStr = Qt.rgba(hlCol.r, hlCol.g, hlCol.b, 1.0).toString();
+
+                for (let s = 0; s < litSegs; s++) {
+                    const segY = base - 2 - (s + 1) * step + segGap;
+
+                    // 2px hard-offset Neo-Cartoon shadow
+                    ctx.fillStyle = shadowColor;
+                    ctx.fillRect(x + 2, segY + 2, barW, segH);
+
+                    // Dark outline frame
+                    ctx.fillStyle = outlineColor;
+                    ctx.fillRect(x, segY, barW, segH);
+
+                    // Segment fill + crisp top pixel highlight
+                    const innerW = Math.max(1, barW - 2);
+                    const innerH = Math.max(1, segH - 2);
+                    ctx.fillStyle = fillStr;
+                    ctx.fillRect(x + 1, segY + 1, innerW, innerH);
+                    if (innerH >= 2) {
+                        ctx.fillStyle = hlStr;
+                        ctx.fillRect(x + 1, segY + 1, innerW, Math.min(2, innerH - 1));
+                    }
+                }
+
+                if (SettingsService.desktopCavaPeakCaps && peaks && peaks.length > i && peaks[i] > 0.03) {
+                    const peakSeg = Math.max(1, Math.min(maxSegs, Math.round(peaks[i] * maxSegs)));
+                    const capY = Math.max(2, base - 2 - peakSeg * step - 4);
+                    ctx.fillStyle = shadowColor;
+                    ctx.fillRect(x + 2, capY + 2, barW, 4);
+                    ctx.fillStyle = outlineColor;
+                    ctx.fillRect(x, capY, barW, 4);
+                    ctx.fillStyle = hlStr;
+                    ctx.fillRect(x + 1, capY + 1, Math.max(1, barW - 2), 2);
+                }
+            }
+        }
+
         function paintBars(ctx, w, h, vals, peaks) {
             const count = vals.length;
             const padX = 8;
@@ -297,27 +394,45 @@ PanelWindow {
             const barW = Math.max(2, (usableW - gap * (count - 1)) / count);
             const drawW = Math.min(10, Math.max(2, barW));
             const xOffset = (barW - drawW) * 0.5;
-            const radius = Math.min(drawW * 0.5, 4);
+            const radius = Tokens.pixelMode ? 0 : Math.min(drawW * 0.5, 4);
+            const crispOutline = Tokens.pixelMode;
+            const shadowColor = Tokens.hardShadowColor.toString();
+            const outlineColor = Tokens.outlineContrast.toString();
 
             for (let i = 0; i < count; i++) {
                 const t = count > 1 ? i / (count - 1) : 0.5;
-                const x = padX + i * (barW + gap) + xOffset;
-                const barH = Math.max(3, vals[i] * maxBarH);
-                const y = base - barH;
+                const x = Math.round(padX + i * (barW + gap) + xOffset);
+                const barH = Math.max(3, Math.round(vals[i] * maxBarH));
+                const y = Math.round(base - barH);
 
-                if (SettingsService.desktopCavaGlow && vals[i] > 0.05) {
+                if (crispOutline) {
+                    ctx.fillStyle = shadowColor;
+                    ctx.fillRect(x + 2, y + 2, Math.round(drawW), barH);
+                    ctx.fillStyle = outlineColor;
+                    ctx.fillRect(x - 1, y - 1, Math.round(drawW) + 2, barH + 2);
+                } else if (SettingsService.desktopCavaGlow && vals[i] > 0.05) {
                     ctx.fillStyle = colorAt(t, 0.18 + vals[i] * 0.16);
                     fillRoundedRect(ctx, x - 2, y - 2, drawW + 4, barH + 4, radius + 2);
                 }
 
-                ctx.fillStyle = colorAt(t, 0.92);
-                fillRoundedRect(ctx, x, y, drawW, barH, radius);
+                ctx.fillStyle = colorAt(t, 0.94);
+                if (crispOutline)
+                    ctx.fillRect(x, y, Math.round(drawW), barH);
+                else
+                    fillRoundedRect(ctx, x, y, drawW, barH, radius);
 
                 if (SettingsService.desktopCavaPeakCaps && peaks && peaks.length > i) {
-                    const peakH = Math.max(3, peaks[i] * maxBarH);
-                    const capY = Math.max(4, base - peakH - 5);
-                    ctx.fillStyle = colorAt(t, 0.95);
-                    fillRoundedRect(ctx, x, capY, drawW, 2.5, 1.25);
+                    const peakH = Math.max(3, Math.round(peaks[i] * maxBarH));
+                    const capY = Math.max(4, Math.round(base - peakH - 5));
+                    if (crispOutline) {
+                        ctx.fillStyle = outlineColor;
+                        ctx.fillRect(x - 1, capY - 1, Math.round(drawW) + 2, 5);
+                        ctx.fillStyle = colorAt(t, 1.0);
+                        ctx.fillRect(x, capY, Math.round(drawW), 3);
+                    } else {
+                        ctx.fillStyle = colorAt(t, 0.95);
+                        fillRoundedRect(ctx, x, capY, drawW, 2.5, 1.25);
+                    }
                 }
             }
         }
@@ -438,7 +553,9 @@ PanelWindow {
                 return;
 
             const style = SettingsService.desktopCavaStyle;
-            if (style === "bars")
+            if (style === "pixel")
+                paintPixelBars(ctx, w, h, vals, stateHolder.peaks);
+            else if (style === "bars")
                 paintBars(ctx, w, h, vals, stateHolder.peaks);
             else if (style === "mirror")
                 paintMirror(ctx, w, h, vals);

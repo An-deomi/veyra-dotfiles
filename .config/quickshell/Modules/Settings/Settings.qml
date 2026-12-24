@@ -18,6 +18,7 @@ import qs.Modules.Settings.MouseSettings
 import qs.Modules.Settings.NotificationsSettings
 import qs.Modules.Settings.ScreenCaptureSettings
 import qs.Modules.Settings.DefaultAppsSettings
+import qs.Modules.Settings.DesktopWidgetsSettings
 import qs.Modules.Settings.PersonalizationSettings
 import qs.Modules.Settings.PowerSettings
 import qs.Modules.Settings.StartupSettings
@@ -36,13 +37,13 @@ AppWindow {
 
     // Index 2 is the single Hyprland page. Index 3 remains an alias for older
     // internal tab references created by previous Veyra versions.
-    property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp]
+    property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp, desktopWidgetsComp]
     property int activeTab: 0
     property string activeCategoryId: "personalization"
     property var lastTabByCategory: ({})
     property bool allGroupsCollapsed: false
-    readonly property var defaultExpandedTabs: [0, 1, 2, 17]
-    readonly property var navOrder: [0, 17, 8, 1, 15, 18, 19, 2, 16, 5, 6, 9, 20, 11, 13, 14, 4, 12, 10, 7]
+    readonly property var defaultExpandedTabs: [0, 1, 2, 17, 21]
+    readonly property var navOrder: [0, 17, 8, 1, 21, 15, 18, 19, 2, 16, 5, 6, 9, 20, 11, 13, 14, 4, 12, 10, 7]
 
     readonly property var sections: [
         {
@@ -60,7 +61,8 @@ AppWindow {
             label: "Veyra Shell",
             icon: "pixel-bar",
             items: [
-                { id: 1, label: "Shell", icon: "pixel-bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" }
+                { id: 1, label: "Shell", icon: "pixel-bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" },
+                { id: 21, label: "Desktop Widgets", icon: "pixel-layers", blurb: "Canvas widgets & visualizer", keywords: "desktop widgets plugins vinyl player edit mode drag canvas overlay cava visualizer audio bars" }
             ]
         },
         {
@@ -250,6 +252,12 @@ AppWindow {
             "subtitle": "Output speakers, microphones, and per-application volume",
             "category": "SYSTEM",
             "icon": "pixel-volume"
+        },
+        "21": {
+            "title": "Desktop Widgets",
+            "subtitle": "Place, scale, and manage drop-in desktop canvas widgets",
+            "category": "VEYRA SHELL",
+            "icon": "pixel-layers"
         }
     })
     readonly property var currentTabMeta: tabMetadata[activeTab] || tabMetadata[0]
@@ -684,6 +692,14 @@ AppWindow {
         AudioSettings {
             anchors.fill: parent
             windowOpen: root.isOpen
+        }
+    }
+
+    Component {
+        id: desktopWidgetsComp
+
+        DesktopWidgetsSettings {
+            anchors.fill: parent
         }
     }
 

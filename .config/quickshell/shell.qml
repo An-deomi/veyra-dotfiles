@@ -9,6 +9,7 @@ import qs.Core.Windows
 import qs.Modules.Bar
 import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Bar.Styles.Gaming
+import qs.Modules.DesktopWidgets
 import qs.Modules.Polkit
 import qs.Modules.Music
 import qs.Modules.Pixel
@@ -22,6 +23,7 @@ ShellRoot {
     settings.watchFiles: !AppState.screenLocked && Quickshell.env("VEYRA_DEV") === "1"
 
     readonly property bool isGaming: DisplayProfileService.gameModeActive
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max"
     readonly property bool isConvex: SettingsService.barStyle === "convex"
     readonly property bool onGamingWorkspace: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.name === "gaming"
     readonly property PanelWindow barSurfaceWindow: barSurface
@@ -88,6 +90,14 @@ ShellRoot {
         }
 
         target: "osd"
+    }
+
+    IpcHandler {
+        function toggleEdit() {
+            DesktopWidgetRegistry.editMode = !DesktopWidgetRegistry.editMode;
+        }
+
+        target: "desktopWidgets"
     }
 
     NotificationService {
@@ -190,12 +200,28 @@ ShellRoot {
     }
 
     LazyLoader {
+        id: desktopWidgetsLoader
+
+        active: SettingsService.settingsLoaded
+            && DesktopWidgetRegistry.loaded
+            && DesktopWidgetRegistry.hasActiveWidgets
+            && !root.isGaming
+            && !root.onGamingWorkspace
+
+        component: Component {
+            DesktopWidgetsLayer {
+            }
+        }
+    }
+
+    LazyLoader {
         id: desktopCavaLoader
 
         active: SettingsService.settingsLoaded
             && SettingsService.desktopCavaEnabled
             && !root.isGaming
             && !root.onGamingWorkspace
+            && !root.ecoVisualsMax
             && SystemInfoService.effectivePowerProfile !== "power-saver"
 
         component: Component {

@@ -20,6 +20,7 @@ Item {
     readonly property bool scanning: scanProc.running
     readonly property int totalCount: wings.length + desktopWidgets.length + templates.length + themes.length
     readonly property bool hasExtensions: totalCount > 0
+    readonly property bool hasDesktopWidgets: desktopWidgets.length > 0
 
     signal reloaded()
 
@@ -27,6 +28,10 @@ Item {
         if (scanProc.running)
             return;
         scanProc.running = true;
+    }
+
+    function findDesktopWidget(pluginId) {
+        return findById("desktop", pluginId);
     }
 
     function wingsForSide(side) {

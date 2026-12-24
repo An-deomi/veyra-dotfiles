@@ -9,9 +9,12 @@ Item {
 
     property var cavaData: []
     property bool hasAudioSignal: false
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
+        && SettingsService.autoBatteryEcoLevel === "max"
     readonly property bool isCavaActive: (MprisService.isPlaying
             || (SettingsService.desktopCavaEnabled && SettingsService.desktopCavaAnyAudio))
         && SystemInfoService.effectivePowerProfile !== "power-saver"
+        && !root.ecoVisualsMax
         && !DisplayProfileService.gameModeActive
         && (SettingsService.barMediaVisualizerEnabled
             || SettingsService.desktopCavaEnabled
