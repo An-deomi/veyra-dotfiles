@@ -23,22 +23,36 @@ Item {
     property var draggedApp: null
     property real dragX: 0
     property real dragY: 0
-    property int dragHoverWsId: -1
+    property string dragHoverWsKey: ""
     property var contextApp: null
     property bool _destroying: false
 
     readonly property int maxWsListHeight: 296
     readonly property int activeWsId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property string activeWsName: Hyprland.focusedWorkspace ? String(Hyprland.focusedWorkspace.name || "") : ""
+    readonly property bool isGamingActive: activeWsName === "gaming"
     readonly property var workspaceModel: {
         const groups = {};
+        const gamingApps = [];
         const rawApps = [];
         const tops = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
         for (let i = 0; i < tops.length; i++) {
             const top = tops[i];
-            if (!top || !top.workspace || top.workspace.id <= 0)
+            if (!top || !top.workspace)
                 continue;
 
-            const wsId = top.workspace.id;
+            const wsName = String(top.workspace.name || "");
+            if (wsName.startsWith("special:"))
+                continue;
+
+            const isGamingTop = (wsName === "gaming");
+            if (!isGamingTop && top.workspace.id <= 0)
+                continue;
+
+            const wsId = isGamingTop ? -1 : top.workspace.id;
+            const wsKey = isGamingTop ? "name:gaming" : ("id:" + top.workspace.id);
+            const wsLabel = isGamingTop ? "Gaming" : ("WS " + top.workspace.id);
+            const wsTarget = isGamingTop ? "name:gaming" : String(top.workspace.id);
             const ipc = top.lastIpcObject || {};
             const cls = (top.wayland && top.wayland.appId) ? top.wayland.appId : (ipc["class"] || "");
             const title = top.title || cls;
@@ -52,6 +66,10 @@ Item {
                 "title": title,
                 "wayland": top.wayland || root.findWaylandToplevel(address),
                 "wsId": wsId,
+                "wsKey": wsKey,
+                "wsLabel": wsLabel,
+                "wsTarget": wsTarget,
+                "isGaming": isGamingTop,
                 "floating": Boolean(ipc.floating),
                 "pinned": Boolean(ipc.pinned),
                 "fullscreen": Number(ipc.fullscreen || 0) > 0,
@@ -60,9 +78,13 @@ Item {
             };
 
             rawApps.push(entry);
-            if (!groups[wsId])
-                groups[wsId] = [];
-            groups[wsId].push(entry);
+            if (isGamingTop) {
+                gamingApps.push(entry);
+            } else {
+                if (!groups[top.workspace.id])
+                    groups[top.workspace.id] = [];
+                groups[top.workspace.id].push(entry);
+            }
         }
 
         // Reactive dependency on MprisService playback state & metadata
@@ -78,20 +100,37 @@ Item {
             }
         }
 
-        if (!groups[activeWsId])
+        if (!isGamingActive && activeWsId > 0 && !groups[activeWsId])
             groups[activeWsId] = [];
 
-        return Object.keys(groups).map((k) => parseInt(k, 10)).sort((a, b) => a - b).map((id) => ({
+        const rows = Object.keys(groups).map((k) => parseInt(k, 10)).sort((a, b) => a - b).map((id) => ({
             "id": id,
-            "active": id === activeWsId,
+            "key": "id:" + id,
+            "target": String(id),
+            "isGaming": false,
+            "label": String(id),
+            "active": !isGamingActive && id === activeWsId,
             "apps": groups[id]
         }));
+
+        rows.push({
+            "id": -1,
+            "key": "name:gaming",
+            "target": "name:gaming",
+            "isGaming": true,
+            "label": "Gaming",
+            "active": isGamingActive,
+            "apps": gamingApps
+        });
+        return rows;
     }
     readonly property int nextEmptyWsId: {
         const list = root.workspaceModel || [];
         const used = {};
-        for (let i = 0; i < list.length; i++)
-            used[list[i].id] = true;
+        for (let i = 0; i < list.length; i++) {
+            if (!list[i].isGaming && list[i].id > 0)
+                used[list[i].id] = true;
+        }
         let candidate = 1;
         while (used[candidate])
             candidate++;
@@ -180,13 +219,21 @@ Item {
 
     function closeSelf() {
         root.draggedApp = null;
-        root.dragHoverWsId = -1;
+        root.dragHoverWsKey = "";
         root.contextApp = null;
         AppState.closeWidget("islandOverview");
     }
 
-    function focusWorkspace(id) {
-        Hyprland.dispatch("hl.dsp.focus({ workspace = " + id + " })");
+    function focusWorkspaceTarget(target) {
+        const t = String(target || "");
+        if (t === "name:gaming") {
+            Hyprland.dispatch('hl.dsp.focus({ workspace = "name:gaming" })');
+        } else {
+            const n = parseInt(t, 10);
+            if (isNaN(n) || n <= 0)
+                return;
+            Hyprland.dispatch("hl.dsp.focus({ workspace = " + n + " })");
+        }
         closeSelf();
     }
 
@@ -197,10 +244,18 @@ Item {
         closeSelf();
     }
 
-    function moveWindowToWorkspace(address, wsId) {
-        if (!root.isValidAddress(address) || wsId <= 0)
+    function moveWindowToWorkspaceTarget(address, target) {
+        if (!root.isValidAddress(address))
             return;
-        Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + wsId + ', silent = true, window = "address:' + address + '" })');
+        const t = String(target || "");
+        if (t === "name:gaming") {
+            Hyprland.dispatch('hl.dsp.window.move({ workspace = "name:gaming", silent = true, window = "address:' + address + '" })');
+        } else {
+            const n = parseInt(t, 10);
+            if (isNaN(n) || n <= 0)
+                return;
+            Hyprland.dispatch('hl.dsp.window.move({ workspace = ' + n + ', silent = true, window = "address:' + address + '" })');
+        }
         root.scheduleRefresh();
     }
 
@@ -248,18 +303,24 @@ Item {
         if (list.length === 0)
             return;
         const wsIdx = Math.max(0, Math.min(root.selectedWsIndex, list.length - 1));
-        let targetWsId = -1;
+        let target = "";
+        let targetKey = "";
         if (delta > 0) {
-            if (wsIdx >= list.length - 1)
-                targetWsId = root.nextEmptyWsId;
-            else
-                targetWsId = list[wsIdx + 1].id;
+            if (wsIdx >= list.length - 1) {
+                target = String(root.nextEmptyWsId);
+                targetKey = "id:" + root.nextEmptyWsId;
+            } else {
+                target = list[wsIdx + 1].target;
+                targetKey = list[wsIdx + 1].key;
+            }
         } else if (delta < 0) {
-            if (wsIdx > 0)
-                targetWsId = list[wsIdx - 1].id;
+            if (wsIdx > 0) {
+                target = list[wsIdx - 1].target;
+                targetKey = list[wsIdx - 1].key;
+            }
         }
-        if (targetWsId > 0 && targetWsId !== app.wsId)
-            root.moveWindowToWorkspace(app.address, targetWsId);
+        if (target !== "" && targetKey !== app.wsKey)
+            root.moveWindowToWorkspaceTarget(app.address, target);
     }
 
     function shiftedDigitKey(key) {
@@ -290,7 +351,7 @@ Item {
                 if (rx >= pt.x && rx <= pt.x + rowItem.width
                         && ry >= pt.y && ry <= pt.y + rowItem.height) {
                     const ws = root.workspaceModel[i];
-                    root.dragHoverWsId = ws ? ws.id : -1;
+                    root.dragHoverWsKey = ws ? ws.key : "";
                     return;
                 }
             }
@@ -298,10 +359,10 @@ Item {
         const nwPt = newWsRow.mapToItem(root, 0, 0);
         if (rx >= nwPt.x && rx <= nwPt.x + newWsRow.width
                 && ry >= nwPt.y && ry <= nwPt.y + newWsRow.height) {
-            root.dragHoverWsId = -2;
+            root.dragHoverWsKey = "__new__";
             return;
         }
-        root.dragHoverWsId = -1;
+        root.dragHoverWsKey = "";
     }
 
     function syncSelectionToActive() {
@@ -354,7 +415,7 @@ Item {
         if (root.selectedAppIndex >= 0 && root.selectedAppIndex < ws.apps.length)
             root.focusWindow(ws.apps[root.selectedAppIndex].address);
         else
-            root.focusWorkspace(ws.id);
+            root.focusWorkspaceTarget(ws.target);
     }
 
     function ensureSelectedWorkspaceVisible() {
@@ -424,6 +485,10 @@ Item {
                     "cls": found.cls,
                     "title": found.title,
                     "wsId": found.wsId,
+                    "wsKey": found.wsKey,
+                    "wsLabel": found.wsLabel,
+                    "wsTarget": found.wsTarget,
+                    "isGaming": found.isGaming,
                     "floating": found.floating,
                     "pinned": found.pinned,
                     "fullscreen": found.fullscreen
@@ -452,7 +517,7 @@ Item {
         if (event.key === Qt.Key_Escape) {
             if (root.draggedApp) {
                 root.draggedApp = null;
-                root.dragHoverWsId = -1;
+                root.dragHoverWsKey = "";
             } else if (root.contextApp) {
                 root.contextApp = null;
             } else {
@@ -468,16 +533,23 @@ Item {
         } else if (shiftedDigit > 0 || (hasShift && digit > 0)) {
             const target = shiftedDigit > 0 ? shiftedDigit : digit;
             const app = root.selectedApp();
-            if (app && target !== app.wsId)
-                root.moveWindowToWorkspace(app.address, target);
+            if (app && app.wsKey !== ("id:" + target))
+                root.moveWindowToWorkspaceTarget(app.address, target);
             event.accepted = true;
         } else if (!hasShift && digit > 0) {
-            root.focusWorkspace(digit);
+            root.focusWorkspaceTarget(digit);
+            event.accepted = true;
+        } else if (event.key === Qt.Key_G) {
+            const app = root.selectedApp();
+            if (app && app.wsKey !== "name:gaming")
+                root.moveWindowToWorkspaceTarget(app.address, "name:gaming");
+            else if (!app)
+                root.focusWorkspaceTarget("name:gaming");
             event.accepted = true;
         } else if (event.key === Qt.Key_N) {
             const app = root.selectedApp();
             if (app)
-                root.moveWindowToWorkspace(app.address, root.nextEmptyWsId);
+                root.moveWindowToWorkspaceTarget(app.address, root.nextEmptyWsId);
             event.accepted = true;
         } else if (event.key === Qt.Key_Delete || event.key === Qt.Key_X) {
             const app = root.selectedApp();
@@ -608,8 +680,8 @@ Item {
                         required property int index
                         readonly property bool isSelectedRow: root.selectedWsIndex === index
                         readonly property bool isDropTarget: root.draggedApp !== null
-                            && root.dragHoverWsId === wsRow.modelData.id
-                            && root.draggedApp.sourceWsId !== wsRow.modelData.id
+                            && root.dragHoverWsKey === wsRow.modelData.key
+                            && root.draggedApp.sourceWsKey !== wsRow.modelData.key
 
                         function ensureSelectedAppVisible() {
                             if (!wsRow.isSelectedRow || root.selectedAppIndex < 0)
@@ -636,7 +708,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.focusWorkspace(wsRow.modelData.id)
+                            onClicked: root.focusWorkspaceTarget(wsRow.modelData.target)
                         }
 
                         // Hard-offset Neo-Cartoon shadow
@@ -733,11 +805,22 @@ Item {
                                             : (wsRow.isSelectedRow ? Tokens.outlineActive : Tokens.outlineSubtle)
 
                                         ThemedText {
+                                            visible: !wsRow.modelData.isGaming
                                             anchors.centerIn: parent
                                             text: wsRow.modelData.id
                                             customSize: 11
                                             font.bold: true
                                             color: (wsRow.modelData.active || wsRow.isDropTarget) ? Tokens.surface0 : Tokens.textPrimary
+                                        }
+
+                                        SvgIcon {
+                                            visible: wsRow.modelData.isGaming
+                                            anchors.centerIn: parent
+                                            icon: "pixel-gamepad"
+                                            crisp: true
+                                            iconSize: 13
+                                            iconColor: (wsRow.modelData.active || wsRow.isDropTarget) ? Tokens.surface0 : Tokens.accent
+                                            flat: true
                                         }
                                     }
                                 }
@@ -1005,7 +1088,7 @@ Item {
                                                                 "address": appChip.modelData.address,
                                                                 "cls": appChip.modelData.cls,
                                                                 "title": appChip.modelData.title,
-                                                                "sourceWsId": appChip.modelData.wsId
+                                                                "sourceWsKey": appChip.modelData.wsKey
                                                             };
                                                         }
                                                         if (didDrag) {
@@ -1018,14 +1101,18 @@ Item {
 
                                                     onReleased: (mouse) => {
                                                         if (didDrag && root.draggedApp) {
-                                                            const tgt = root.dragHoverWsId === -2 ? root.nextEmptyWsId : root.dragHoverWsId;
-                                                            const src = root.draggedApp.sourceWsId;
+                                                            const hoverKey = root.dragHoverWsKey;
+                                                            const srcKey = root.draggedApp.sourceWsKey;
                                                             const addr = root.draggedApp.address;
                                                             root.draggedApp = null;
-                                                            root.dragHoverWsId = -1;
+                                                            root.dragHoverWsKey = "";
                                                             didDrag = false;
-                                                            if (tgt > 0 && tgt !== src)
-                                                                root.moveWindowToWorkspace(addr, tgt);
+                                                            if (hoverKey !== "" && hoverKey !== srcKey) {
+                                                                const tgt = hoverKey === "__new__"
+                                                                    ? String(root.nextEmptyWsId)
+                                                                    : (hoverKey === "name:gaming" ? "name:gaming" : hoverKey.slice(3));
+                                                                root.moveWindowToWorkspaceTarget(addr, tgt);
+                                                            }
                                                             return;
                                                         }
                                                         if (mouse.button === Qt.LeftButton) {
@@ -1041,6 +1128,10 @@ Item {
                                                                     "cls": appChip.modelData.cls,
                                                                     "title": appChip.modelData.title,
                                                                     "wsId": appChip.modelData.wsId,
+                                                                    "wsKey": appChip.modelData.wsKey,
+                                                                    "wsLabel": appChip.modelData.wsLabel,
+                                                                    "wsTarget": appChip.modelData.wsTarget,
+                                                                    "isGaming": appChip.modelData.isGaming,
                                                                     "floating": appChip.modelData.floating,
                                                                     "pinned": appChip.modelData.pinned,
                                                                     "fullscreen": appChip.modelData.fullscreen
@@ -1052,7 +1143,7 @@ Item {
                                                     onCanceled: {
                                                         if (didDrag) {
                                                             root.draggedApp = null;
-                                                            root.dragHoverWsId = -1;
+                                                            root.dragHoverWsKey = "";
                                                             didDrag = false;
                                                         }
                                                     }
@@ -1108,7 +1199,9 @@ Item {
                                     visible: wsRow.modelData.apps.length === 0
                                     Layout.fillWidth: true
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: wsRow.isDropTarget ? "Drop window here" : "Empty workspace"
+                                    text: wsRow.modelData.isGaming
+                                        ? (wsRow.isDropTarget ? "Drop into Gaming" : "Gaming workspace (empty)")
+                                        : (wsRow.isDropTarget ? "Drop window here" : "Empty workspace")
                                     customSize: 11
                                     font.bold: wsRow.isDropTarget
                                     color: wsRow.isDropTarget ? Tokens.accent : Tokens.textMuted
@@ -1173,7 +1266,7 @@ Item {
         Item {
             id: newWsRow
 
-            readonly property bool isDropTarget: root.draggedApp !== null && root.dragHoverWsId === -2
+            readonly property bool isDropTarget: root.draggedApp !== null && root.dragHoverWsKey === "__new__"
 
             Layout.fillWidth: true
             Layout.fillHeight: false
@@ -1241,7 +1334,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.focusWorkspace(root.nextEmptyWsId)
+                onClicked: root.focusWorkspaceTarget(root.nextEmptyWsId)
             }
         }
 
@@ -1319,7 +1412,7 @@ Item {
                                 id: ctxWsText
 
                                 anchors.centerIn: parent
-                                text: root.contextApp ? ("WS " + root.contextApp.wsId) : ""
+                                text: root.contextApp ? root.contextApp.wsLabel : ""
                                 customSize: 8
                                 font.bold: true
                                 color: Tokens.accent
@@ -1374,7 +1467,7 @@ Item {
                                 id: moveWsPill
 
                                 required property var modelData
-                                readonly property bool isCurrentWs: root.contextApp !== null && root.contextApp.wsId === modelData.id
+                                readonly property bool isCurrentWs: root.contextApp !== null && root.contextApp.wsKey === modelData.key
 
                                 visible: !moveWsPill.isCurrentWs
                                 width: moveWsLbl.implicitWidth + 10
@@ -1388,10 +1481,10 @@ Item {
                                     id: moveWsLbl
 
                                     anchors.centerIn: parent
-                                    text: moveWsPill.modelData.id
+                                    text: moveWsPill.modelData.isGaming ? "Gaming" : moveWsPill.modelData.id
                                     customSize: 9
                                     font.bold: true
-                                    color: moveWsMouse.containsMouse ? Tokens.accent : Tokens.textPrimary
+                                    color: moveWsMouse.containsMouse ? Tokens.accent : (moveWsPill.modelData.isGaming ? Tokens.accent : Tokens.textPrimary)
                                 }
 
                                 MouseArea {
@@ -1402,7 +1495,7 @@ Item {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         if (root.contextApp)
-                                            root.moveWindowToWorkspace(root.contextApp.address, moveWsPill.modelData.id);
+                                            root.moveWindowToWorkspaceTarget(root.contextApp.address, moveWsPill.modelData.target);
                                     }
                                 }
                             }
@@ -1434,7 +1527,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     if (root.contextApp)
-                                        root.moveWindowToWorkspace(root.contextApp.address, root.nextEmptyWsId);
+                                        root.moveWindowToWorkspaceTarget(root.contextApp.address, root.nextEmptyWsId);
                                 }
                             }
                         }
@@ -1728,14 +1821,19 @@ Item {
                 }
 
                 ThemedText {
-                    readonly property int targetWs: root.dragHoverWsId === -2 ? root.nextEmptyWsId : root.dragHoverWsId
+                    readonly property string hoverKey: root.dragHoverWsKey
+                    readonly property bool validTarget: hoverKey !== "" && root.draggedApp !== null && hoverKey !== root.draggedApp.sourceWsKey
 
-                    text: (targetWs > 0 && root.draggedApp && targetWs !== root.draggedApp.sourceWsId)
-                        ? ("→ WS " + targetWs)
+                    text: validTarget
+                        ? (hoverKey === "__new__"
+                            ? ("→ WS " + root.nextEmptyWsId)
+                            : (hoverKey === "name:gaming"
+                                ? "→ Gaming"
+                                : ("→ WS " + hoverKey.slice(3))))
                         : "WS?"
                     customSize: 8
                     font.bold: true
-                    color: (targetWs > 0 && root.draggedApp && targetWs !== root.draggedApp.sourceWsId)
+                    color: validTarget
                         ? Tokens.accent
                         : Tokens.textMuted
                 }
