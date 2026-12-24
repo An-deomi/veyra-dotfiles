@@ -57,7 +57,7 @@ Daily-driver **CachyOS + Hyprland + Quickshell** rice with an **Indie Game / Neo
 
 - **Neo-Cartoon & Pixel Art UI**: Opaque Matugen-tinted surfaces, `2px` contrast outlines, hard-offset shadows, `100+` wallpaper-recolored pixel SVGs, an interactive **Pixel Shiero** mascot, Launcher clerk NPC, and a Gaming Mode Boss Arena banner.
 - **Dynamic Island, Convex & Gaming Bars**: Switch between floating/flush Island capsules (with outward-pushing side pills), a connected Convex bezel frame, or auto-hidden Gaming mode (`SUPER + G`), plus a Smart Right Pill and an interactive **`SUPER + Tab` Overview** (live previews, drag-and-drop & keyboard workspace moves, quick close/float/pin controls, active/media badges, and right-click action bar).
-- **Bento Control Center & Popups**: 2-column quick toggles, Smart Ethernet/VPN hero + Mic pill, lazy-loaded sub-pages, App Launcher (`SUPER + Space`), Wallpaper Carousel with the **Shiero Platformer Track** (`SUPER + SHIFT + W`), Clipboard Memory Deck (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), and labeled Photo Mode capture/record (`Print`).
+- **Bento Control Center & Popups**: 2-column quick toggles, Smart Ethernet/VPN hero + Mic pill, lazy-loaded sub-pages, App Launcher (`SUPER + Space`), Wallpaper Carousel with the **Shiero Platformer Track** (`SUPER + SHIFT + W`), Clipboard Memory Deck (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), and labeled Photo Mode capture/record (`Print`), plus optional [**rishot**](https://github.com/An-deomi/rishot) annotation capture (`SHIFT + Print`).
 - **Settings Studio (`SUPER + Z`)**: Dual-pane rail navigation with 2-column Bento cards, sticky sub-tabs, `Ctrl+K` instant search, and a persisted **Simple | Advanced** mode toggle.
 - **Hardened Lock Screen & Pixel SDDM (`veyra-glass`)**: `WlSessionLock` lock screen with reload/restart protection plus a matching Qt6 SDDM login theme synced to your wallpaper, avatar, and palette (with dot-matrix backdrop, perched pixel cat, and 3-heart HP bar).
 - **Live Wallpaper-Driven Theming**: Zero-restart theming across GTK 3/4, Qt/KDE, Hyprland, Kitty/Foot, Fastfetch (custom pixel-art cat logo), Starship, btop, live-reloaded Cava, themed `cbonsai`, Steam CEF, and optional app packs (Zen Browser, Spicetify, Heroic, Papirus, Telegram, VSCodium, Discord/Vesktop), plus 5 GLSL shaders and 1-click Rice Profiles.
@@ -138,6 +138,7 @@ systemctl --user enable --now fast-alt-tab.service
 - **Terminals, Shell & Apps:** `kitty`, `foot`, `btop`, `lazygit`, `fastfetch`, `starship`, `fish`, `qt5ct`, `qt6ct`
 - **Desktop Utilities:** `grim`, `slurp`, `wf-recorder`, `tesseract`, `tesseract-data-eng`, `imagemagick`, `wl-clipboard`, `cliphist`, `libnotify` (`notify-send`), `playerctl`, `brightnessctl`, `power-profiles-daemon` (skipped by `install.sh` if `tlp` or `tuned` is installed), `hypridle`, `hyprsunset`, `hyprpicker`, `pipewire` (`pw-play`), `wireplumber` (`wpctl`), `sound-theme-freedesktop`, `cava`, `networkmanager` (`nmcli`), `iw`, `udiskie`, `bluez-utils` (`bluetoothctl`), `linux-wifi-hotspot` (AUR)
 - **Fonts & Cursor:** `ttf-jetbrains-mono-nerd`, `otf-geist` (AUR), `bibata-cursor-theme-bin` (AUR)
+- **Optional Extras:** [**rishot**](https://github.com/An-deomi/rishot) (Veyra-themed annotation screenshot fork used by `SHIFT + Print`; install with `curl -fsSL https://raw.githubusercontent.com/An-deomi/rishot/main/install.sh | sh`)
 
 </details>
 
@@ -166,7 +167,7 @@ systemctl --user enable --now fast-alt-tab.service
 | `SUPER + ,` | Emoji Picker |
 | `SUPER + A` | Notifications Center |
 | `SUPER + SHIFT + W` | Wallpaper Selector |
-| `SUPER + ALT + S` / `Print` | Screenshot Widget (`Shift + Print` full screen, `Ctrl + Print` silent) |
+| `SUPER + ALT + S` / `Print` | Screenshot Widget (`Shift + Print` launches [rishot](https://github.com/An-deomi/rishot) monitor capture or falls back to full screen, `Ctrl + Print` silent) |
 | `SUPER + ALT + N` | Toggle Night Light (`hyprsunset`) |
 | `SUPER + ALT + H` | Cycle GLSL Screen Shader (`Bloom`, `Vibrance`, `Film Grain`, `CRT`, `Warm`) |
 | `SUPER + L` | Lock Screen |
@@ -224,6 +225,7 @@ dotfiles/
 ## Credits
 
 - Based on [**MinFlair**](https://github.com/t4lentles5/minflair) by [**@t4lentles5**](https://github.com/t4lentles5) — appreciate the original modular Hyprland + Quickshell base.
+- Secondary annotation screenshot tool [**rishot**](https://github.com/An-deomi/rishot) is a Veyra-themed fork of [**Gakuseei/rishot**](https://github.com/Gakuseei/rishot) by [**@Gakuseei**](https://github.com/Gakuseei).
 - Customized, extended, and maintained as **Veyra** by [**@An-deomi**](https://github.com/An-deomi).
 
 ## License
