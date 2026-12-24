@@ -785,6 +785,40 @@ def read_cef_port() -> int:
     return 8080
 
 
+def read_cef_ports() -> list[int]:
+    ports: list[int] = []
+    try:
+        line = CEF_PORT_FILE.read_text(encoding="utf-8").splitlines()[0].strip()
+        port = int(line)
+        if 1024 <= port <= 65535:
+            ports.append(port)
+    except Exception:
+        pass
+    if 8080 not in ports:
+        ports.append(8080)
+    return ports
+
+
+async def probe_cef_targets(
+    session: aiohttp.ClientSession,
+    ports: list[int],
+    timeout_s: float = 1.5,
+) -> Tuple[int, list]:
+    for port in ports:
+        try:
+            async with session.get(
+                f"http://127.0.0.1:{port}/json",
+                timeout=aiohttp.ClientTimeout(total=timeout_s),
+            ) as r:
+                if r.status == 200:
+                    data = await r.json()
+                    if isinstance(data, list):
+                        return port, data
+        except Exception:
+            continue
+    return (ports[0] if ports else 8080), []
+
+
 def is_steam_target(t: dict, include_web: bool = False) -> bool:
     if t.get("type") != "page":
         return False
@@ -835,14 +869,16 @@ async def apply_all(
     js: str,
     include_web: bool = False,
     only_ids: Optional[set] = None,
+    targets: Optional[list] = None,
 ) -> Tuple[set, Dict[str, str]]:
-    try:
-        async with session.get(f"http://127.0.0.1:{port}/json", timeout=aiohttp.ClientTimeout(total=2.0)) as r:
-            if r.status != 200:
-                return set(), {}
-            targets = await r.json()
-    except Exception:
-        return set(), {}
+    if targets is None:
+        try:
+            async with session.get(f"http://127.0.0.1:{port}/json", timeout=aiohttp.ClientTimeout(total=2.0)) as r:
+                if r.status != 200:
+                    return set(), {}
+                targets = await r.json()
+        except Exception:
+            return set(), {}
 
     ui_targets = [t for t in targets if is_steam_target(t, include_web=include_web)]
     all_ids = {t["id"] for t in ui_targets if "id" in t}
@@ -889,7 +925,7 @@ def build_js_for_mode(mode: str, raw: Dict[str, str], m3_css: str) -> Tuple[str,
 
 
 async def run_once(clear: bool = False) -> int:
-    port = read_cef_port()
+    ports = read_cef_ports()
     if clear:
         if ADWAITA_THEME_DIR.is_dir():
             atomic_write(ADWAITA_VEYRA_CSS, "/* Veyra dynamic colors disabled */\n")
@@ -905,7 +941,12 @@ async def run_once(clear: bool = False) -> int:
         js, include_web = build_js_for_mode(mode, raw, m3_css)
 
     async with aiohttp.ClientSession() as session:
-        _, results = await apply_all(session, port, js, include_web=include_web)
+        port, targets = await probe_cef_targets(session, ports, timeout_s=2.0)
+        if not targets:
+            tried = ", ".join(str(p) for p in ports)
+            print(f"steam-veyra-theme: no Steam targets found on CEF port(s) {tried}", file=sys.stderr)
+            return 1
+        _, results = await apply_all(session, port, js, include_web=include_web, targets=targets)
     if not results:
         print(f"steam-veyra-theme: no Steam targets found on CEF port {port}", file=sys.stderr)
         return 1
@@ -921,6 +962,7 @@ async def run_daemon() -> None:
     last_include_web = False
     known_ids: set = set()
     last_port = 0
+    pending_apply = False
 
     async with aiohttp.ClientSession() as session:
         while True:
@@ -939,51 +981,59 @@ async def run_daemon() -> None:
                 last_sig = sig
                 last_mode = mode
 
-            port = read_cef_port()
+            if changed:
+                pending_apply = True
+
+            port, targets = await probe_cef_targets(session, read_cef_ports(), timeout_s=1.5)
+            if not targets:
+                known_ids = set()
+                await asyncio.sleep(3.0)
+                continue
+
             if port != last_port:
                 known_ids = set()
                 last_port = port
+                pending_apply = True
 
             if last_payload:
-                if changed:
+                if pending_apply:
                     all_ids, results = await apply_all(
-                        session, port, last_payload, include_web=last_include_web, only_ids=None
+                        session,
+                        port,
+                        last_payload,
+                        include_web=last_include_web,
+                        only_ids=None,
+                        targets=targets,
                     )
                     known_ids = all_ids
+                    pending_apply = False
                     if results:
                         print(
                             f"[steam-veyra-theme] Mode={last_mode}: updated {len(results)} Steam window(s) (port {port})",
                             flush=True,
                         )
                 elif last_mode != "other_theme":
-                    try:
-                        async with session.get(f"http://127.0.0.1:{port}/json", timeout=aiohttp.ClientTimeout(total=1.5)) as r:
-                            if r.status == 200:
-                                targets = await r.json()
-                                ui_ids = {
-                                    t["id"]
-                                    for t in targets
-                                    if is_steam_target(t, include_web=last_include_web) and "id" in t
-                                }
-                                new_ids = ui_ids - known_ids
-                                if new_ids:
-                                    _, results = await apply_all(
-                                        session,
-                                        port,
-                                        last_payload,
-                                        include_web=last_include_web,
-                                        only_ids=new_ids,
-                                    )
-                                    if results:
-                                        print(
-                                            f"[steam-veyra-theme] Mode={last_mode}: themed {len(results)} new window(s): {', '.join(results.keys())}",
-                                            flush=True,
-                                        )
-                                known_ids = ui_ids
-                            else:
-                                known_ids = set()
-                    except Exception:
-                        known_ids = set()
+                    ui_ids = {
+                        t["id"]
+                        for t in targets
+                        if is_steam_target(t, include_web=last_include_web) and "id" in t
+                    }
+                    new_ids = ui_ids - known_ids
+                    if new_ids:
+                        _, results = await apply_all(
+                            session,
+                            port,
+                            last_payload,
+                            include_web=last_include_web,
+                            only_ids=new_ids,
+                            targets=targets,
+                        )
+                        if results:
+                            print(
+                                f"[steam-veyra-theme] Mode={last_mode}: themed {len(results)} new window(s) (port {port}): {', '.join(results.keys())}",
+                                flush=True,
+                            )
+                    known_ids = ui_ids
 
             await asyncio.sleep(1.5 if known_ids else 3.0)
 
