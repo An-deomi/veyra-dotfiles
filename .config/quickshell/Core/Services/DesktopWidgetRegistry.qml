@@ -20,7 +20,6 @@ Item {
     property int revision: 0
     property int _uidSeq: 0
     property bool writeBlocked: false
-    property bool _suppressEditModeSync: false
 
     readonly property int totalWidgetCount: {
         const _rev = root.revision;
@@ -447,31 +446,6 @@ Item {
         root.loaded = true;
     }
 
-    function reloadFromDisk() {
-        if (!saverProc.running && !saveTimer.running)
-            stateFile.reload();
-    }
-
-    function setEditModeLocal(enabled) {
-        const next = Boolean(enabled);
-        if (root.editMode === next)
-            return;
-        root._suppressEditModeSync = true;
-        root.editMode = next;
-        root._suppressEditModeSync = false;
-    }
-
-    onEditModeChanged: {
-        if (XdgPaths.standaloneWindowMode && !root._suppressEditModeSync) {
-            syncEditModeProc.command = [
-                "qs", "-p", Quickshell.shellDir,
-                "ipc", "call", "veyraSync", "setDesktopEditMode",
-                root.editMode ? "true" : "false"
-            ];
-            syncEditModeProc.startDetached();
-        }
-    }
-
     FileView {
         id: stateFile
 
@@ -514,22 +488,8 @@ Item {
     }
 
     Process {
-        id: syncDesktopWidgetsProc
-
-        command: ["qs", "-p", Quickshell.shellDir, "ipc", "call", "veyraSync", "reloadDesktopWidgets"]
-    }
-
-    Process {
-        id: syncEditModeProc
-    }
-
-    Process {
         id: saverProc
 
         stdinEnabled: true
-        onExited: (exitCode) => {
-            if (exitCode === 0 && XdgPaths.standaloneWindowMode && !saveTimer.running)
-                syncDesktopWidgetsProc.startDetached();
-        }
     }
 }

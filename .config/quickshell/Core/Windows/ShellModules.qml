@@ -1,12 +1,11 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs.Core.Components
-import qs.Core.Services
 import qs.Modules.Clipboard
 import qs.Modules.Emoji
+import qs.Modules.KeybindsCheatSheet
 import qs.Modules.Launcher
 import qs.Modules.LockScreen
+import qs.Modules.Settings
 import qs.Modules.WallpaperSelector
 
 Item {
@@ -67,113 +66,27 @@ Item {
 
     }
 
-    // Standalone application windows hosted in one pre-warmed companion qs process
-    // so opening/closing Settings or Keybinds never blocks desktop widgets.
-    property bool toolsReady: false
-    property var pendingToolAction: null
+    // Standalone application windows
+    WidgetLoader {
+        widgetId: "veyra_keybinds"
+        exclusive: false
+        asynchronous: true
 
-    function handleToolsLogLine(line) {
-        if (!line || line.indexOf("VEYRA_TOOLS_READY") === -1)
-            return;
-        root.toolsReady = true;
-        if (root.pendingToolAction) {
-            const act = root.pendingToolAction;
-            root.pendingToolAction = null;
-            root.sendToolsIpc(act.mode, act.widgetId, act.tab, act.edit);
+        sourceComponent: Component {
+            KeybindsCheatSheet {
+            }
         }
     }
 
-    function sendToolsIpc(mode, widgetId, tab, editMode) {
-        toolsIpcProc.command = [
-            "qs", "-p", Quickshell.shellDir + "/StandaloneTools.qml",
-            "ipc", "call", "tools", mode,
-            widgetId,
-            String(tab),
-            editMode ? "true" : "false"
-        ];
-        toolsIpcProc.startDetached();
-    }
+    WidgetLoader {
+        widgetId: "veyra_settings"
+        exclusive: false
+        asynchronous: true
 
-    function startToolsProcess(initialTool, tabIndex) {
-        if (toolsProc.running)
-            return;
-        root.toolsReady = false;
-        toolsProc.command = [
-            "env",
-            "VEYRA_STANDALONE_WINDOW=1",
-            "VEYRA_INITIAL_TOOL=" + String(initialTool || ""),
-            "VEYRA_SETTINGS_TAB=" + String(tabIndex >= 0 ? tabIndex : 0),
-            "VEYRA_DESKTOP_EDIT=" + (DesktopWidgetRegistry.editMode ? "1" : "0"),
-            "qs", "-p", Quickshell.shellDir + "/StandaloneTools.qml"
-        ];
-        toolsProc.running = true;
-    }
-
-    function dispatchTool(mode, widgetId) {
-        const isSettings = widgetId === "veyra_settings";
-        const tab = isSettings ? AppState.pendingSettingsTab : -1;
-        if (isSettings)
-            AppState.pendingSettingsTab = -1;
-        const editNow = DesktopWidgetRegistry.editMode;
-
-        if (!toolsProc.running) {
-            root.pendingToolAction = null;
-            root.startToolsProcess(widgetId, tab);
-            return;
-        }
-        if (!root.toolsReady) {
-            root.pendingToolAction = {
-                "mode": mode,
-                "widgetId": widgetId,
-                "tab": tab,
-                "edit": editNow
-            };
-            return;
-        }
-        root.sendToolsIpc(mode, widgetId, tab, editNow);
-    }
-
-    Timer {
-        id: toolsPrewarmTimer
-
-        interval: 4000
-        repeat: false
-        running: SettingsService.settingsLoaded && !toolsProc.running
-        onTriggered: root.startToolsProcess("", -1)
-    }
-
-    Process {
-        id: toolsProc
-
-        onExited: {
-            root.toolsReady = false;
-            root.pendingToolAction = null;
-        }
-
-        stdout: SplitParser {
-            onRead: (data) => root.handleToolsLogLine(data)
-        }
-
-        stderr: SplitParser {
-            onRead: (data) => root.handleToolsLogLine(data)
-        }
-    }
-
-    Process {
-        id: toolsIpcProc
-    }
-
-    Connections {
-        target: AppState
-
-        function onToggleWidget(id) {
-            if (id === "veyra_keybinds" || id === "veyra_settings")
-                root.dispatchTool("toggle", id);
-        }
-
-        function onOpenWidget(id) {
-            if (id === "veyra_keybinds" || id === "veyra_settings")
-                root.dispatchTool("open", id);
+        sourceComponent: Component {
+            Settings {
+                notificationService: root.notificationService
+            }
         }
     }
 

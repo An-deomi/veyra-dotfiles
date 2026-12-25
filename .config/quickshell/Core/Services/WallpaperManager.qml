@@ -23,6 +23,7 @@ QtObject {
         || DisplayProfileService.gameModeActive
         || ecoVisualsMax
         || onGamingWorkspace
+        || HyprlandService.isTrueFullscreen
     property string _pendingVideoPath: ""
     property bool _pendingVideoInstant: false
     property string _delayedPlayVideoPath: ""
@@ -79,8 +80,6 @@ QtObject {
         if (!videoPath || currentWallpaperPath !== videoPath)
             return;
         currentImagePath = thumbPath || "";
-        if (XdgPaths.standaloneWindowMode)
-            return;
         if (thumbPath) {
             if (instant)
                 applyWallpaperInstant(thumbPath);
@@ -102,7 +101,7 @@ QtObject {
     }
 
     function startVideoPlayback(videoPath) {
-        if (!videoPath || XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode)
+        if (!videoPath || XdgPaths.safeTestMode)
             return;
         videoStartDelayTimer.stop();
         _delayedPlayVideoPath = "";
@@ -121,7 +120,7 @@ QtObject {
     function stopVideoPlayback() {
         videoStartDelayTimer.stop();
         _delayedPlayVideoPath = "";
-        if (XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode)
+        if (XdgPaths.safeTestMode)
             return;
         _videoPlayCancelled = true;
         videoPlayProc.running = false;
@@ -174,7 +173,7 @@ QtObject {
     }
 
     onVideoPlaybackSuspendedChanged: {
-        if (XdgPaths.standaloneWindowMode || !isCurrentVideo || !currentWallpaperPath)
+        if (!isCurrentVideo || !currentWallpaperPath)
             return;
         if (videoPlaybackSuspended)
             stopVideoPlayback();
@@ -183,9 +182,8 @@ QtObject {
     }
 
     function applyWallpaperInstant(rawPath) {
-        if (XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode) {
-            if (XdgPaths.safeTestMode)
-                console.info("Veyra safe test: skipped wallpaper changes.");
+        if (XdgPaths.safeTestMode) {
+            console.info("Veyra safe test: skipped wallpaper changes.");
             return;
         }
         wallpaperApplyProc.running = false;
@@ -201,9 +199,8 @@ QtObject {
     }
 
     function applyWallpaper(rawPath) {
-        if (XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode) {
-            if (XdgPaths.safeTestMode)
-                console.info("Veyra safe test: skipped wallpaper changes.");
+        if (XdgPaths.safeTestMode) {
+            console.info("Veyra safe test: skipped wallpaper changes.");
             return;
         }
         wallpaperApplyProc.running = false;
@@ -259,18 +256,13 @@ QtObject {
         randomWallpaperProc.running = true;
     }
 
-    function reloadCurrentWallpaper() {
-        if (!wallpaperLoader.running)
-            wallpaperLoader.running = true;
-    }
-
     Component.onCompleted: {
         wallpaperLoader.running = true;
     }
 
     shuffleTimer: Timer {
         interval: root.shuffleInterval * 60000
-        running: root.autoShuffle && !XdgPaths.standaloneWindowMode
+        running: root.autoShuffle
         repeat: true
         onTriggered: root.shuffle()
     }

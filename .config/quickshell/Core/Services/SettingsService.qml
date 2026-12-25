@@ -430,9 +430,5 @@ Item {
         onDirty: storage.saveSettings()
     }
 
-    function reloadFromDisk() {
-        storage.reloadFromDisk();
-    }
-
     Component.onCompleted: load()
 }

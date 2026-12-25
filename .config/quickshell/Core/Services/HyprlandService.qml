@@ -754,8 +754,8 @@ Item {
             + "ws=$(hyprctl activeworkspace -j 2>/dev/null || echo '{}'); "
             + "cl=$(hyprctl clients -j 2>/dev/null || echo '[]'); "
             + "jq -nr --argjson aw \"$aw\" --argjson ws \"$ws\" --argjson cl \"$cl\" "
-            + "'(($aw.fullscreen // 0) == 2) as $fs | "
-            + "($ws.id // -999) as $wid | "
+            + "'($ws.id // -999) as $wid | "
+            + "((($aw.fullscreen // 0) >= 2) or ($cl | any((.mapped // false) and ((.hidden // false) | not) and (.workspace.id == $wid) and ((.fullscreen // 0) >= 2)))) as $fs | "
             + "(($fs) or ($cl | any((.mapped // false) and ((.hidden // false) | not) and (.workspace.id == $wid) and (((.floating // false) | not) or ((.fullscreen // 0) == 1))))) as $occ | "
             + "\"\\(if $fs then 1 else 0 end) \\(if $occ then 1 else 0 end)\"' 2>/dev/null"
         ]

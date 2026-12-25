@@ -26,7 +26,6 @@ Item {
     property bool settingsRestartAfterWrite: false
     property bool settingsRestartWriteStarted: false
     property bool restartBlocked: false
-    property bool _reloadingFromDisk: false
     readonly property bool isSettingsLoading: settingsLoader.running
 
     signal collectPayload(var data)
@@ -35,8 +34,6 @@ Item {
     signal loadFinished()
 
     function saveSettings() {
-        if (storage._reloadingFromDisk)
-            return;
         if (settingsWriteBlocked) {
             if (!settingsBlockWarned) {
                 settingsBlockWarned = true;
@@ -57,17 +54,6 @@ Item {
         }
     }
 
-    function reloadFromDisk() {
-        if (settingsLoader.running || settingsSaver.running || saveTimer.running)
-            return;
-        storage._reloadingFromDisk = true;
-        storage._settingsLoadExited = false;
-        storage._settingsLoadStreamDone = false;
-        storage._settingsLoadExitCode = -1;
-        storage.settingsLoadDataReceived = false;
-        settingsLoader.running = true;
-    }
-
     function finishSettingsLoad() {
         if (!storage._settingsLoadExited || !storage._settingsLoadStreamDone)
             return;
@@ -84,7 +70,6 @@ Item {
             // Never overwrite the preferences file after a failed read:
             // a transient error must not erase the user's settings.
             storage.loadFallback();
-            storage._reloadingFromDisk = false;
             storage.settingsLoaded = true;
             storage.loadFinished();
             return;
@@ -110,7 +95,6 @@ Item {
             corruptSettingsBackupProc.running = true;
             storage.loadFallback();
         }
-        storage._reloadingFromDisk = false;
         storage.settingsLoaded = true;
         storage.loadFinished();
     }
@@ -202,18 +186,10 @@ Item {
     }
 
     Process {
-        id: standaloneSyncProc
-
-        command: ["qs", "-p", Quickshell.shellDir, "ipc", "call", "veyraSync", "reloadSettings"]
-    }
-
-    Process {
         id: settingsSaver
 
         stdinEnabled: true
         onExited: (exitCode) => {
-            if (exitCode === 0 && XdgPaths.standaloneWindowMode && !saveTimer.running)
-                standaloneSyncProc.startDetached();
             if (!storage.settingsRestartAfterWrite || !storage.settingsRestartWriteStarted)
                 return;
             storage.settingsRestartWriteStarted = false;

@@ -99,7 +99,7 @@ AppContainer {
 
             SettingToggle {
                 label: "Animated Video Wallpapers"
-                description: "Play MP4/WebM wallpapers with mpvpaper (turn off to freeze on the static preview frame)"
+                description: "Play MP4/WebM wallpapers with mpvpaper (auto-pauses in Gaming Mode and fullscreen apps)"
                 defaultValue: true
                 checked: SettingsService.animatedWallpaperPlayback
                 onToggled: (checked) => {

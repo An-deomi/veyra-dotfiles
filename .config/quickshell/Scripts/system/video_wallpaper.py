@@ -24,8 +24,13 @@ from typing import Any, Iterator
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 VIDEO_EXTS = {".mp4", ".webm"}
 ALL_EXTS = IMAGE_EXTS | VIDEO_EXTS
-DEFAULT_MPV_OPTIONS = "no-config load-scripts=no osc=no osd-level=0 no-audio loop hwdec=auto-safe panscan=1.0"
-INTEL_VAAPI_MPV_OPTIONS = "no-config load-scripts=no osc=no osd-level=0 no-audio loop hwdec=vaapi panscan=1.0"
+_BASE_MPV_OPTIONS = (
+    "config=no ytdl=no load-scripts=no load-stats-overlay=no load-console=no "
+    "load-select=no load-positioning=no load-commands=no load-context-menu=no "
+    "load-auto-profiles=no osc=no osd-level=0 audio=no loop-file=inf panscan=1.0"
+)
+DEFAULT_MPV_OPTIONS = f"{_BASE_MPV_OPTIONS} hwdec=auto-safe"
+INTEL_VAAPI_MPV_OPTIONS = f"{_BASE_MPV_OPTIONS} hwdec=vaapi,vaapi-copy gpu-hwdec-interop=vaapi"
 THUMB_MAX_WIDTH = 1920
 
 
@@ -335,15 +340,17 @@ def _mpvpaper_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
     drm_devices = env.get("AQ_DRM_DEVICES", "").strip()
     primary_drm = drm_devices.split(":", 1)[0].strip() if drm_devices else ""
     vendor = _drm_vendor_for_device(primary_drm) if primary_drm else ""
-    if vendor == "0x8086" and env.get("LIBVA_DRIVER_NAME", "").strip().lower() == "nvidia":
-        has_ihd = any(
-            os.path.isfile(path)
-            for path in ("/usr/lib/dri/iHD_drv_video.so", "/usr/lib64/dri/iHD_drv_video.so")
-        )
-        if has_ihd:
-            env["LIBVA_DRIVER_NAME"] = "iHD"
-        else:
-            env.pop("LIBVA_DRIVER_NAME", None)
+    if vendor == "0x8086":
+        libva = env.get("LIBVA_DRIVER_NAME", "").strip().lower()
+        if libva in ("", "nvidia"):
+            has_ihd = any(
+                os.path.isfile(path)
+                for path in ("/usr/lib/dri/iHD_drv_video.so", "/usr/lib64/dri/iHD_drv_video.so")
+            )
+            if has_ihd:
+                env["LIBVA_DRIVER_NAME"] = "iHD"
+            elif libva == "nvidia":
+                env.pop("LIBVA_DRIVER_NAME", None)
         if env.get("GBM_BACKEND", "").strip().lower().startswith("nvidia"):
             env.pop("GBM_BACKEND", None)
         if env.get("__GLX_VENDOR_LIBRARY_NAME", "").strip().lower() == "nvidia":

@@ -79,6 +79,24 @@ IslandBackground {
     height: baseH + (smoothPanelH - baseH) * openProgress
     radius: baseR + (smoothPanelR - baseR) * openProgress
 
+    Timer {
+        id: launcherTrimTimer
+
+        interval: 180000
+        repeat: false
+        running: launcherCacheLoader.warm && root.activePanel !== "launcher"
+        onTriggered: launcherCacheLoader.warm = false
+    }
+
+    Timer {
+        id: clipboardTrimTimer
+
+        interval: 180000
+        repeat: false
+        running: clipboardCacheLoader.warm && root.activePanel !== "clipboard"
+        onTriggered: clipboardCacheLoader.warm = false
+    }
+
     HoverHandler {
         id: centerHover
 

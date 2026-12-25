@@ -198,8 +198,7 @@ Item {
     Connections {
         id: wpConn
 
-        target: XdgPaths.standaloneWindowMode ? null : WallpaperManager
-        enabled: !XdgPaths.standaloneWindowMode
+        target: WallpaperManager
 
         function onCurrentImagePathChanged() {
             if (root.generateFromWallpaper && WallpaperManager.currentImagePath !== "")

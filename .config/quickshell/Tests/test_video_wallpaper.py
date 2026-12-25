@@ -275,11 +275,34 @@ class VideoWallpaperTests(unittest.TestCase):
         self.assertNotIn("__GLX_VENDOR_LIBRARY_NAME", out)
 
         opts = video_wallpaper._mpv_options_for_env(out)
-        self.assertIn("hwdec=vaapi", opts)
+        self.assertIn("config=no", opts)
+        self.assertIn("ytdl=no", opts)
         self.assertIn("load-scripts=no", opts)
-        self.assertIn("no-config", opts)
+        self.assertIn("load-stats-overlay=no", opts)
+        self.assertIn("load-console=no", opts)
+        self.assertIn("hwdec=vaapi,vaapi-copy", opts)
+        self.assertIn("gpu-hwdec-interop=vaapi", opts)
         for token in opts.split():
             self.assertFalse(token.startswith("--"), f"Unexpected leading dashes in {token!r}")
+
+        unset_libva_base = {
+            "AQ_DRM_DEVICES": "/dev/dri/card1:/dev/dri/card0",
+            "GBM_BACKEND": "nvidia-drm",
+            "__GLX_VENDOR_LIBRARY_NAME": "nvidia",
+        }
+        with (
+            mock.patch.object(video_wallpaper, "_drm_vendor_for_device", return_value="0x8086"),
+            mock.patch.object(
+                video_wallpaper.os.path,
+                "isfile",
+                side_effect=lambda p: p == "/usr/lib/dri/iHD_drv_video.so",
+            ),
+        ):
+            out_unset = video_wallpaper._mpvpaper_env(unset_libva_base)
+
+        self.assertEqual(out_unset.get("LIBVA_DRIVER_NAME"), "iHD")
+        self.assertNotIn("GBM_BACKEND", out_unset)
+        self.assertNotIn("__GLX_VENDOR_LIBRARY_NAME", out_unset)
 
     def test_sddm_stage_resolves_video_to_cached_png(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

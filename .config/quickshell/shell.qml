@@ -99,26 +99,6 @@ ShellRoot {
         target: "desktopWidgets"
     }
 
-    IpcHandler {
-        function reloadSettings() {
-            SettingsService.reloadFromDisk();
-        }
-
-        function reloadDesktopWidgets() {
-            DesktopWidgetRegistry.reloadFromDisk();
-        }
-
-        function setDesktopEditMode(enabled: bool) {
-            DesktopWidgetRegistry.editMode = enabled;
-        }
-
-        function reloadPlugins() {
-            PluginService.reload();
-        }
-
-        target: "veyraSync"
-    }
-
     NotificationService {
         id: globalNotificationService
     }

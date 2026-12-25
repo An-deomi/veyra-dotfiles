@@ -17,7 +17,6 @@ Item {
     property var themes: []
     property var scanErrors: []
     property bool loaded: false
-    property bool _syncAfterScan: false
     readonly property bool scanning: scanProc.running
     readonly property int totalCount: wings.length + desktopWidgets.length + templates.length + themes.length
     readonly property bool hasExtensions: totalCount > 0
@@ -28,8 +27,6 @@ Item {
     function refresh() {
         if (scanProc.running)
             return;
-        if (XdgPaths.standaloneWindowMode && root.loaded)
-            root._syncAfterScan = true;
         scanProc.running = true;
     }
 
@@ -94,18 +91,7 @@ Item {
             }
             root.loaded = true;
             root.reloaded();
-            if (root._syncAfterScan) {
-                root._syncAfterScan = false;
-                if (exitCode === 0)
-                    syncPluginsProc.startDetached();
-            }
         }
-    }
-
-    Process {
-        id: syncPluginsProc
-
-        command: ["qs", "-p", Quickshell.shellDir, "ipc", "call", "veyraSync", "reloadPlugins"]
     }
 
     Component.onCompleted: refresh()

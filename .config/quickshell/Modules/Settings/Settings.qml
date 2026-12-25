@@ -7,6 +7,8 @@ import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Windows
 import qs.Modules.Settings.Components
+import qs.Modules.Settings.ThemeStudio
+import qs.Modules.Settings.WallpaperSettings
 
 AppWindow {
     id: root
@@ -44,6 +46,20 @@ AppWindow {
     function pageUrlForTab(tabIndex) {
         const rel = root.pageUrls[tabIndex] || root.pageUrls[0];
         return Qt.resolvedUrl(rel);
+    }
+
+    function loadTab(tabIndex) {
+        const idx = (tabIndex >= 0 && tabIndex < root.pageUrls.length) ? tabIndex : 0;
+        if (idx === 8) {
+            pageLoader.source = "";
+            pageLoader.sourceComponent = wallpaperComp;
+        } else if (idx === 17) {
+            pageLoader.source = "";
+            pageLoader.sourceComponent = themeStudioComp;
+        } else {
+            pageLoader.sourceComponent = null;
+            pageLoader.source = root.pageUrlForTab(idx);
+        }
     }
     property int activeTab: 0
     property string activeCategoryId: "personalization"
@@ -340,7 +356,7 @@ AppWindow {
             const targetTab = (AppState.pendingSettingsTab !== -1) ? AppState.pendingSettingsTab : 0;
             AppState.pendingSettingsTab = -1;
             activeTab = targetTab;
-            pageLoader.source = root.pageUrlForTab(targetTab);
+            root.loadTab(targetTab);
         }
     }
 
@@ -457,7 +473,7 @@ AppWindow {
                     activeIndex: root.activeTab
                     order: root.navOrder
                     onContentNeedsUpdate: (index) => {
-                        pageLoader.source = root.pageUrlForTab(index);
+                        root.loadTab(index);
                     }
 
                     Loader {
@@ -554,6 +570,16 @@ AppWindow {
         sequence: "Alt+Down"
         enabled: root.isOpen
         onActivated: root.stepWithinCategory(1)
+    }
+
+    Component {
+        id: wallpaperComp
+        WallpaperSettings {}
+    }
+
+    Component {
+        id: themeStudioComp
+        ThemeStudioSettings {}
     }
 
 }
