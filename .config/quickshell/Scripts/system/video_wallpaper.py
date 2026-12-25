@@ -166,15 +166,43 @@ def _iter_wallpaper_files(directory: str | Path) -> list[Path]:
     return found
 
 
+def is_animated_webp(path: Path) -> bool:
+    """Return True if *path* is a WebP container carrying an ANIM chunk header."""
+    try:
+        with open(path, "rb") as handle:
+            hdr = handle.read(64)
+        return len(hdr) >= 16 and hdr[:4] == b"RIFF" and hdr[8:12] == b"WEBP" and b"ANIM" in hdr
+    except OSError:
+        return False
+
+
+def is_animated_path(path: str | Path) -> bool:
+    """Return True for videos (.mp4, .webm), GIFs, and animated WebP files."""
+    if not path:
+        return False
+    p = Path(str(path))
+    ext = p.suffix.lower()
+    if ext in VIDEO_EXTS or ext == ".gif":
+        return True
+    if ext == ".webp":
+        return is_animated_webp(p)
+    return False
+
+
 def _build_entry(path: Path, preview_path: str) -> dict[str, Any]:
-    is_vid = path.suffix.lower() in VIDEO_EXTS
+    ext = path.suffix.lower()
+    is_vid = ext in VIDEO_EXTS
+    is_anim = is_animated_path(path)
+    badge = ext.lstrip(".").upper() if is_anim else ""
     return {
         "name": path.name,
         "rawPath": str(path),
         "previewPath": preview_path,
         "filePath": f"file://{preview_path}" if preview_path else "",
         "isVideo": is_vid,
-        "videoExt": path.suffix.lower().lstrip(".").upper() if is_vid else "",
+        "videoExt": ext.lstrip(".").upper() if is_vid else "",
+        "isAnimated": is_anim,
+        "mediaBadge": badge,
     }
 
 

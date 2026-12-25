@@ -11,10 +11,14 @@ QtObject {
     property string currentWallpaper: ""
     property string currentWallpaperPath: ""
     property string currentImagePath: ""
+    property var cachedWallpapers: []
+    property string cachedWallpapersDir: ""
     readonly property bool isCurrentVideo: isVideoFile(currentWallpaperPath || currentWallpaper)
     readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
         && SettingsService.autoBatteryEcoLevel === "max"
-    readonly property bool videoPlaybackSuspended: DisplayProfileService.gameModeActive || ecoVisualsMax
+    readonly property bool videoPlaybackSuspended: !SettingsService.animatedWallpaperPlayback
+        || DisplayProfileService.gameModeActive
+        || ecoVisualsMax
     property string _pendingVideoPath: ""
     property bool _pendingVideoInstant: false
     property string _delayedPlayVideoPath: ""

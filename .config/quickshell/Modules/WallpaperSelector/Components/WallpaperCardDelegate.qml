@@ -16,6 +16,8 @@ Item {
     required property string previewPath
     required property bool isVideo
     required property string videoExt
+    required property bool isAnimated
+    required property string mediaBadge
     readonly property bool isCurrent: ListView.isCurrentItem || (targetView && targetView.currentIndex === index)
     readonly property bool isApplied: {
         const cur = WallpaperManager.currentWallpaper ? WallpaperManager.currentWallpaper.trim() : "";
@@ -89,7 +91,7 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
-                    sourceSize: Qt.size(520, 328)
+                    sourceSize: Qt.size(390, 246)
                     mipmap: true
                     opacity: status === Image.Ready ? 1 : 0
 
@@ -166,7 +168,7 @@ Item {
                 }
 
                 Rectangle {
-                    visible: delegateRoot.isVideo
+                    visible: delegateRoot.isAnimated && delegateRoot.mediaBadge !== ""
                     width: videoLbl.implicitWidth + 12
                     height: 20
                     radius: Tokens.radiusPill
@@ -178,7 +180,7 @@ Item {
                         id: videoLbl
 
                         anchors.centerIn: parent
-                        text: delegateRoot.videoExt || "VIDEO"
+                        text: delegateRoot.mediaBadge
                         customSize: 9
                         font.bold: true
                         font.letterSpacing: 0.6

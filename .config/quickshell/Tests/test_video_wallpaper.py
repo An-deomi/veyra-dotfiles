@@ -151,18 +151,67 @@ class VideoWallpaperTests(unittest.TestCase):
             by_name = {item["name"]: item for item in items}
             self.assertFalse(by_name["alpha.png"]["isVideo"])
             self.assertEqual(by_name["alpha.png"]["videoExt"], "")
+            self.assertFalse(by_name["alpha.png"]["isAnimated"])
+            self.assertEqual(by_name["alpha.png"]["mediaBadge"], "")
             self.assertEqual(by_name["alpha.png"]["previewPath"], str(png))
             self.assertEqual(by_name["alpha.png"]["filePath"], f"file://{png}")
 
             self.assertTrue(by_name["bravo.mp4"]["isVideo"])
             self.assertEqual(by_name["bravo.mp4"]["videoExt"], "MP4")
+            self.assertTrue(by_name["bravo.mp4"]["isAnimated"])
+            self.assertEqual(by_name["bravo.mp4"]["mediaBadge"], "MP4")
             self.assertTrue(by_name["bravo.mp4"]["previewPath"].endswith(".png"))
             self.assertTrue(by_name["bravo.mp4"]["filePath"].startswith("file://"))
             self.assertTrue(Path(by_name["bravo.mp4"]["previewPath"]).is_file())
 
             self.assertTrue(by_name["charlie.webm"]["isVideo"])
             self.assertEqual(by_name["charlie.webm"]["videoExt"], "WEBM")
+            self.assertTrue(by_name["charlie.webm"]["isAnimated"])
+            self.assertEqual(by_name["charlie.webm"]["mediaBadge"], "WEBM")
             self.assertEqual(by_name["charlie.webm"]["previewPath"], str(fake_thumb))
+
+    def test_animated_media_detection_and_badges(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            wp_dir = root / "Wallpapers"
+            wp_dir.mkdir(parents=True)
+
+            gif = wp_dir / "loop.gif"
+            gif.write_bytes(b"GIF89a\x01\x00\x01\x00")
+
+            anim_webp = wp_dir / "anim.webp"
+            anim_webp.write_bytes(b"RIFF\x24\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00ANIM\x06\x00\x00\x00")
+
+            static_webp = wp_dir / "still.webp"
+            static_webp.write_bytes(b"RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00")
+
+            static_png = wp_dir / "still.png"
+            static_png.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+            self.assertTrue(video_wallpaper.is_animated_webp(anim_webp))
+            self.assertFalse(video_wallpaper.is_animated_webp(static_webp))
+            self.assertTrue(video_wallpaper.is_animated_path(gif))
+            self.assertTrue(video_wallpaper.is_animated_path(anim_webp))
+            self.assertFalse(video_wallpaper.is_animated_path(static_webp))
+            self.assertFalse(video_wallpaper.is_animated_path(static_png))
+
+            items = video_wallpaper.scan_wallpapers(wp_dir, home=home)
+            by_name = {item["name"]: item for item in items}
+
+            self.assertTrue(by_name["loop.gif"]["isAnimated"])
+            self.assertEqual(by_name["loop.gif"]["mediaBadge"], "GIF")
+            self.assertFalse(by_name["loop.gif"]["isVideo"])
+
+            self.assertTrue(by_name["anim.webp"]["isAnimated"])
+            self.assertEqual(by_name["anim.webp"]["mediaBadge"], "WEBP")
+            self.assertFalse(by_name["anim.webp"]["isVideo"])
+
+            self.assertFalse(by_name["still.webp"]["isAnimated"])
+            self.assertEqual(by_name["still.webp"]["mediaBadge"], "")
+
+            self.assertFalse(by_name["still.png"]["isAnimated"])
+            self.assertEqual(by_name["still.png"]["mediaBadge"], "")
 
     def test_play_video_missing_mpvpaper_returns_clean_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

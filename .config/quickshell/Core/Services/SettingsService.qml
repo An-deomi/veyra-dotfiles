@@ -105,6 +105,7 @@ Item {
     property alias fontFamily: themeConfig.fontFamily
     property alias fontScale: themeConfig.fontScale
     property alias wallpaperDirectory: themeConfig.wallpaperDirectory
+    property alias animatedWallpaperPlayback: themeConfig.animatedWallpaperPlayback
     property alias cursorTheme: themeConfig.cursorTheme
     property alias cursorSize: themeConfig.cursorSize
     property alias matugenSchemeType: themeConfig.matugenSchemeType

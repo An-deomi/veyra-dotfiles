@@ -26,10 +26,25 @@ Item {
 
     property var favoriteNames: []
     property var favoriteEntries: []
+    property var allWallpapers: []
     property bool favoritesOnly: false
+    property bool animatedOnly: false
+    readonly property int animatedCount: {
+        let count = 0;
+        const list = root.allWallpapers || [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i] && list[i].isAnimated)
+                count += 1;
+        }
+        return count;
+    }
     property bool vibesMode: false
     property var vibesList: AppState.vibeList || []
     property bool saveVibeDialogOpen: false
+    property string _scanStdoutText: ""
+    property bool _scanStdoutDone: false
+    property bool _scanExited: false
+    property int _scanExitCode: -1
     readonly property string favoritesPath: XdgPaths.stateDir + "/wallpaper_favorites.json"
 
     function isFavorite(name) {
@@ -110,8 +125,15 @@ Item {
             return wallView.originX;
         const clamped = Math.max(0, Math.min(index, filteredModel.count - 1));
         const step = root.cardItemWidth + root.cardSpacing;
-        const pad = Math.max(0, (wallView.width - root.cardItemWidth) / 2);
-        return (clamped * step) - pad;
+        return wallView.originX + (clamped * step);
+    }
+
+    function snapToCurrent() {
+        scrollAnim.stop();
+        if (wallView.currentIndex >= 0 && filteredModel.count > 0)
+            wallView.contentX = root.centeredContentX(wallView.currentIndex);
+        else
+            wallView.contentX = wallView.originX;
     }
 
     function ensureVisible(index) {
@@ -137,6 +159,22 @@ Item {
     }
 
     function handleKey(event) {
+        if (event.key === Qt.Key_Escape) {
+            if (root.widget && root.widget.close !== undefined)
+                root.widget.close();
+            else if (root.widget && root.widget.isOpen !== undefined)
+                root.widget.isOpen = false;
+            else
+                AppState.closeWidget("wallpaper");
+            event.accepted = true;
+            return;
+        }
+        if (root.vibesMode)
+            return;
+        const hasShift = Boolean(event.modifiers & Qt.ShiftModifier);
+        if (hasShift && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_Home || event.key === Qt.Key_End))
+            return;
+
         if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) {
             if (filteredModel.count > 0)
                 root.selectIndex((wallView.currentIndex + 1) % filteredModel.count);
@@ -164,31 +202,55 @@ Item {
                 setWallpaper(wall.rawPath, wall.previewPath || "");
                 event.accepted = true;
             }
-        } else if (event.key === Qt.Key_Escape) {
-            if (root.widget && root.widget.close !== undefined)
-                root.widget.close();
-            else if (root.widget && root.widget.isOpen !== undefined)
-                root.widget.isOpen = false;
-            else
-                AppState.closeWidget("wallpaper");
-            event.accepted = true;
         }
     }
 
     function filterWallpapers(query) {
         scrollAnim.stop();
         filteredModel.clear();
-        const q = (query || "").toLowerCase();
-        for (let i = 0; i < wallModel.count; i++) {
-            const wall = wallModel.get(i);
+        const q = (query || "").toLowerCase().trim();
+        const source = root.allWallpapers || [];
+        const matches = [];
+        for (let i = 0; i < source.length; i++) {
+            const wall = source[i];
+            if (!wall)
+                continue;
             if (root.favoritesOnly && !root.isFavorite(wall.name))
                 continue;
+            if (root.animatedOnly && !wall.isAnimated)
+                continue;
             if (q === "" || wall.name.toLowerCase().includes(q))
-                filteredModel.append(wall);
+                matches.push(wall);
+        }
+
+        if (q !== "") {
+            matches.sort(function(a, b) {
+                const al = a.name.toLowerCase();
+                const bl = b.name.toLowerCase();
+                const ap = al.startsWith(q) ? 0 : 1;
+                const bp = bl.startsWith(q) ? 0 : 1;
+                if (ap !== bp)
+                    return ap - bp;
+                return al.localeCompare(bl);
+            });
+        }
+
+        for (let m = 0; m < matches.length; m++) {
+            const item = matches[m];
+            filteredModel.append({
+                "name": String(item.name || ""),
+                "rawPath": String(item.rawPath || ""),
+                "previewPath": String(item.previewPath || ""),
+                "filePath": String(item.filePath || ""),
+                "isVideo": Boolean(item.isVideo),
+                "videoExt": String(item.videoExt || ""),
+                "isAnimated": Boolean(item.isAnimated),
+                "mediaBadge": String(item.mediaBadge || "")
+            });
         }
 
         let targetIdx = filteredModel.count > 0 ? 0 : -1;
-        if (WallpaperManager.currentWallpaper) {
+        if (q === "" && WallpaperManager.currentWallpaper) {
             for (let j = 0; j < filteredModel.count; j++) {
                 if (filteredModel.get(j).name === WallpaperManager.currentWallpaper) {
                     targetIdx = j;
@@ -197,12 +259,79 @@ Item {
             }
         }
         wallView.currentIndex = targetIdx;
-        wallView.contentX = root.centeredContentX(targetIdx);
+        root.snapToCurrent();
         root.rebuildFavoriteEntries();
         Qt.callLater(() => {
-            if (wallView.currentIndex >= 0 && !scrollAnim.running)
-                wallView.contentX = root.centeredContentX(wallView.currentIndex);
+            if (!scrollAnim.running)
+                root.snapToCurrent();
         });
+    }
+
+    function _startWallpaperScan() {
+        scanGraceTimer.stop();
+        root._scanStdoutText = "";
+        root._scanStdoutDone = false;
+        root._scanExited = false;
+        root._scanExitCode = -1;
+        loadWallpapersProc.running = false;
+        loadWallpapersProc.running = true;
+    }
+
+    function _tryFinishWallpaperScan() {
+        if (!root._scanExited || !root._scanStdoutDone)
+            return false;
+        scanGraceTimer.stop();
+        const exitCode = root._scanExitCode;
+        const rawText = root._scanStdoutText;
+        root._scanExited = false;
+        root._scanStdoutDone = false;
+        if (exitCode !== 0)
+            return true;
+
+        const entries = [];
+        try {
+            const parsed = JSON.parse((rawText || "").trim());
+            if (Array.isArray(parsed)) {
+                for (let i = 0; i < parsed.length; i++) {
+                    const item = parsed[i];
+                    if (!item || !item.rawPath)
+                        continue;
+                    entries.push({
+                        "name": String(item.name || ""),
+                        "rawPath": String(item.rawPath || ""),
+                        "previewPath": String(item.previewPath || ""),
+                        "filePath": String(item.filePath || ""),
+                        "isVideo": Boolean(item.isVideo),
+                        "videoExt": String(item.videoExt || ""),
+                        "isAnimated": Boolean(item.isAnimated),
+                        "mediaBadge": String(item.mediaBadge || "")
+                    });
+                }
+            }
+        } catch (e) {
+            return true;
+        }
+
+        WallpaperManager.cachedWallpapersDir = SettingsService.wallpaperDirectory;
+        WallpaperManager.cachedWallpapers = entries;
+
+        const prev = root.allWallpapers || [];
+        let changed = (entries.length !== prev.length);
+        if (!changed) {
+            for (let k = 0; k < entries.length; k++) {
+                if (entries[k].rawPath !== prev[k].rawPath
+                        || entries[k].filePath !== prev[k].filePath
+                        || entries[k].isAnimated !== prev[k].isAnimated) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (changed || prev.length === 0) {
+            root.allWallpapers = entries;
+            root.filterWallpapers(searchField.text);
+        }
+        return true;
     }
 
     function setWallpaper(targetPath, previewPath) {
@@ -222,13 +351,22 @@ Item {
 
     function resetWallpaperSelector() {
         scrollAnim.stop();
-        wallView.contentX = wallView.originX;
+        searchDebounceTimer.stop();
+        root.vibesMode = false;
         searchField.text = "";
-        if (wallModel.count > 0)
-            filterWallpapers("");
+        const dir = SettingsService.wallpaperDirectory;
+        if (WallpaperManager.cachedWallpapersDir === dir
+                && WallpaperManager.cachedWallpapers
+                && WallpaperManager.cachedWallpapers.length > 0) {
+            root.allWallpapers = WallpaperManager.cachedWallpapers;
+            root.filterWallpapers("");
+        } else if (root.allWallpapers.length > 0) {
+            root.filterWallpapers("");
+        } else {
+            wallView.contentX = wallView.originX;
+        }
 
-        loadWallpapersProc.running = false;
-        loadWallpapersProc.running = true;
+        root._startWallpaperScan();
         searchField.forceActiveFocus();
     }
 
@@ -255,7 +393,7 @@ Item {
                 const parsed = JSON.parse(text());
                 if (Array.isArray(parsed)) {
                     root.favoriteNames = parsed;
-                    if (root.favoritesOnly && wallModel.count > 0)
+                    if (root.favoritesOnly && root.allWallpapers.length > 0)
                         root.filterWallpapers(searchField.text);
                     else
                         root.rebuildFavoriteEntries();
@@ -376,8 +514,29 @@ Item {
         target: SettingsService
 
         function onWallpaperDirectoryChanged() {
-            loadWallpapersProc.running = false;
-            loadWallpapersProc.running = true;
+            root._startWallpaperScan();
+        }
+    }
+
+    Timer {
+        id: searchDebounceTimer
+
+        interval: 45
+        repeat: false
+        onTriggered: root.filterWallpapers(searchField.text)
+    }
+
+    Timer {
+        id: scanGraceTimer
+
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (root._scanExited && !root._scanStdoutDone) {
+                root._scanStdoutText = loadWallpapersOut.text || "";
+                root._scanStdoutDone = true;
+                root._tryFinishWallpaperScan();
+            }
         }
     }
 
@@ -391,10 +550,6 @@ Item {
     }
 
     ListModel {
-        id: wallModel
-    }
-
-    ListModel {
         id: filteredModel
     }
 
@@ -403,52 +558,20 @@ Item {
 
         command: ["python3", Quickshell.shellDir + "/Scripts/system/video_wallpaper.py", "scan", SettingsService.wallpaperDirectory]
         onExited: function(exitCode) {
-            if (exitCode !== 0)
-                return;
-
-            let entries = [];
-            try {
-                const parsed = JSON.parse((loadWallpapersOut.text || "").trim());
-                if (Array.isArray(parsed)) {
-                    for (let i = 0; i < parsed.length; i++) {
-                        const item = parsed[i];
-                        if (!item || !item.rawPath)
-                            continue;
-                        entries.push({
-                            "name": String(item.name || ""),
-                            "rawPath": String(item.rawPath || ""),
-                            "previewPath": String(item.previewPath || ""),
-                            "filePath": String(item.filePath || ""),
-                            "isVideo": Boolean(item.isVideo),
-                            "videoExt": String(item.videoExt || "")
-                        });
-                    }
-                }
-            } catch (e) {
-                return;
-            }
-
-            let changed = (entries.length !== wallModel.count);
-            if (!changed) {
-                for (let k = 0; k < entries.length; k++) {
-                    const cur = wallModel.get(k);
-                    if (entries[k].rawPath !== cur.rawPath || entries[k].filePath !== cur.filePath) {
-                        changed = true;
-                        break;
-                    }
-                }
-            }
-            if (changed || wallModel.count === 0) {
-                wallModel.clear();
-                for (let j = 0; j < entries.length; j++) {
-                    wallModel.append(entries[j]);
-                }
-                filterWallpapers(searchField.text);
-            }
+            root._scanExited = true;
+            root._scanExitCode = exitCode;
+            if (!root._tryFinishWallpaperScan())
+                scanGraceTimer.restart();
         }
 
         stdout: StdioCollector {
             id: loadWallpapersOut
+
+            onStreamFinished: {
+                root._scanStdoutText = text;
+                root._scanStdoutDone = true;
+                root._tryFinishWallpaperScan();
+            }
         }
     }
 
@@ -477,7 +600,9 @@ Item {
                 visible: !root.vibesMode && filteredModel.count === 0 && !loadWallpapersProc.running
                 text: root.favoritesOnly
                     ? "No favorite wallpapers yet — tap ★ on a card"
-                    : (searchField.text === "" ? "No wallpapers in " + SettingsService.wallpaperDirectory : "No wallpapers found")
+                    : (root.animatedOnly
+                        ? "No animated wallpapers found"
+                        : (searchField.text === "" ? "No wallpapers in " + SettingsService.wallpaperDirectory : "No wallpapers found"))
                 isAnimating: visible
             }
 
@@ -497,6 +622,14 @@ Item {
 
                 onWidthChanged: {
                     if (currentIndex >= 0 && !scrollAnim.running)
+                        contentX = root.centeredContentX(currentIndex);
+                }
+                onOriginXChanged: {
+                    if (currentIndex >= 0 && !scrollAnim.running && !moving && !dragging)
+                        contentX = root.centeredContentX(currentIndex);
+                }
+                onContentWidthChanged: {
+                    if (currentIndex >= 0 && !scrollAnim.running && !moving && !dragging)
                         contentX = root.centeredContentX(currentIndex);
                 }
 
@@ -923,26 +1056,36 @@ Item {
             placeholderText: "Search wallpapers..."
             customSize: Constants.sizeMd
             onSearchRequested: (text) => {
-                root.filterWallpapers(text);
-            }
-            textField.Keys.onPressed: (event) => {
-                root.handleKey(event);
+                if (text !== "")
+                    root.vibesMode = false;
+                if (text === "") {
+                    searchDebounceTimer.stop();
+                    root.filterWallpapers("");
+                } else {
+                    searchDebounceTimer.restart();
+                }
             }
         }
 
         // Quick action pills
         Repeater {
-            model: ["random", "polarity", "favorites", "vibes"]
+            model: ["random", "animated", "polarity", "favorites", "vibes"]
 
             delegate: Item {
                 id: actionPill
 
                 required property string modelData
                 readonly property string pillKey: modelData
-                readonly property bool isActive: pillKey === "polarity" || (pillKey === "favorites" && root.favoritesOnly) || (pillKey === "vibes" && root.vibesMode)
+                readonly property bool isFilterPill: pillKey === "animated" || pillKey === "favorites" || pillKey === "vibes"
+                readonly property bool isActive: pillKey === "polarity"
+                    || (pillKey === "animated" && root.animatedOnly)
+                    || (pillKey === "favorites" && root.favoritesOnly)
+                    || (pillKey === "vibes" && root.vibesMode)
                 readonly property string pillLabel: {
                     if (pillKey === "random")
                         return "Random";
+                    if (pillKey === "animated")
+                        return root.animatedCount > 0 ? ("Anim (" + root.animatedCount + ")") : "Animated";
                     if (pillKey === "polarity")
                         return Theme.isDark ? "Dark" : "Light";
                     if (pillKey === "vibes")
@@ -952,6 +1095,8 @@ Item {
                 readonly property string pillIcon: {
                     if (pillKey === "random")
                         return "pixel-shuffle";
+                    if (pillKey === "animated")
+                        return "pixel-video";
                     if (pillKey === "polarity")
                         return Theme.isDark ? "pixel-moon" : "pixel-sun";
                     if (pillKey === "vibes")
@@ -961,6 +1106,8 @@ Item {
                 readonly property string pillTooltip: {
                     if (pillKey === "random")
                         return "Pick & apply a random wallpaper";
+                    if (pillKey === "animated")
+                        return root.animatedOnly ? "Show all wallpapers" : "Filter animated wallpapers (MP4, WebM, GIF, animated WebP)";
                     if (pillKey === "polarity")
                         return "Toggle Dark / Light Matugen theme";
                     if (pillKey === "vibes")
@@ -989,7 +1136,7 @@ Item {
                     height: Math.max(0, parent.height - Tokens.buttonShadowOffset)
                     radius: Tokens.radiusMd
                     color: {
-                        if ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
+                        if (actionPill.isFilterPill && actionPill.isActive)
                             return Tokens.accent;
                         if (actionPill.pillKey === "polarity")
                             return actionMouse.containsMouse ? Tokens.surfaceAccentStrong : Tokens.surfaceAccentWarm;
@@ -1000,7 +1147,7 @@ Item {
                         return Tokens.surface1;
                     }
                     border.width: Tokens.outlineWidth
-                    border.color: ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
+                    border.color: (actionPill.isFilterPill && actionPill.isActive)
                         ? Tokens.outlineContrast
                         : ((actionPill.isActive || actionMouse.containsMouse)
                             ? Tokens.outlineActive
@@ -1021,7 +1168,7 @@ Item {
                             crisp: true
                             iconSize: 16
                             flat: true
-                            iconColor: ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
+                            iconColor: (actionPill.isFilterPill && actionPill.isActive)
                                 ? Tokens.surface0
                                 : (actionPill.isActive || actionMouse.containsMouse ? Tokens.accent : Tokens.textPrimary)
                         }
@@ -1030,7 +1177,7 @@ Item {
                             text: actionPill.pillLabel
                             customSize: Constants.sizeXs + 3
                             font.bold: true
-                            color: ((actionPill.pillKey === "favorites" || actionPill.pillKey === "vibes") && actionPill.isActive)
+                            color: (actionPill.isFilterPill && actionPill.isActive)
                                 ? Tokens.surface0
                                 : Tokens.textPrimary
                         }
@@ -1047,6 +1194,11 @@ Item {
                         if (actionPill.pillKey === "random") {
                             root.vibesMode = false;
                             root.shuffleRandom();
+                        } else if (actionPill.pillKey === "animated") {
+                            root.vibesMode = false;
+                            root.animatedOnly = !root.animatedOnly;
+                            searchDebounceTimer.stop();
+                            root.filterWallpapers(searchField.text);
                         } else if (actionPill.pillKey === "polarity") {
                             root.toggleMatugenPolarity();
                         } else if (actionPill.pillKey === "vibes") {
@@ -1056,6 +1208,7 @@ Item {
                         } else if (actionPill.pillKey === "favorites") {
                             root.vibesMode = false;
                             root.favoritesOnly = !root.favoritesOnly;
+                            searchDebounceTimer.stop();
                             root.filterWallpapers(searchField.text);
                         }
                     }
