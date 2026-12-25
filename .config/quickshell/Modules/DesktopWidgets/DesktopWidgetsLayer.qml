@@ -252,6 +252,56 @@ Scope {
                     : 1.0;
             }
 
+            function instanceByUid(uid, _rev) {
+                void _rev;
+                const list = screenWin.screenWidgets || [];
+                for (let i = 0; i < list.length; i++) {
+                    if (list[i] && list[i].uid === uid)
+                        return list[i];
+                }
+                return null;
+            }
+
+            function syncWidgetModel() {
+                const list = screenWin.screenWidgets || [];
+                const indexByUid = ({});
+                for (let i = 0; i < list.length; i++) {
+                    const item = list[i];
+                    if (item && typeof item.uid === "string" && item.uid !== "")
+                        indexByUid[item.uid] = i;
+                }
+                for (let m = widgetListModel.count - 1; m >= 0; m--) {
+                    const row = widgetListModel.get(m);
+                    if (indexByUid[row.uid] === undefined)
+                        widgetListModel.remove(m, 1);
+                }
+                const present = ({});
+                for (let m = 0; m < widgetListModel.count; m++) {
+                    const row = widgetListModel.get(m);
+                    const uid = String(row.uid);
+                    present[uid] = true;
+                    const targetIdx = indexByUid[uid];
+                    if (row.registryIndex !== targetIdx)
+                        widgetListModel.setProperty(m, "registryIndex", targetIdx);
+                }
+                for (let i = 0; i < list.length; i++) {
+                    const item = list[i];
+                    if (!item || typeof item.uid !== "string" || item.uid === "")
+                        continue;
+                    if (!present[item.uid]) {
+                        widgetListModel.append({ "uid": item.uid, "registryIndex": i });
+                        present[item.uid] = true;
+                    }
+                }
+            }
+
+            onScreenWidgetsChanged: syncWidgetModel()
+            Component.onCompleted: syncWidgetModel()
+
+            ListModel {
+                id: widgetListModel
+            }
+
             function rebuildRegions() {
                 const next = [];
                 for (let i = 0; i < widgetRepeater.count; i++) {
@@ -321,22 +371,25 @@ Scope {
                     onClicked: screenWin.menuOpen = false
                 }
 
-                // Using count as model keeps DraggableDesktopWidget delegates alive across
-                // position/scale/widgetData updates.
+                // Keying delegates by stable uid inside ListModel prevents destroying and
+                // recreating sibling widgets when one instance is added or removed.
                 Repeater {
                     id: widgetRepeater
 
-                    model: screenWin.screenWidgets.length
+                    model: widgetListModel
                     onItemAdded: Qt.callLater(screenWin.rebuildRegions)
                     onItemRemoved: Qt.callLater(screenWin.rebuildRegions)
                     onCountChanged: Qt.callLater(screenWin.rebuildRegions)
 
                     delegate: DraggableDesktopWidget {
-                        required property int index
+                        id: widgetDelegate
+
+                        required property string uid
+                        required property int registryIndex
 
                         screenName: screenWin.screenName
-                        widgetIndex: index
-                        instanceData: screenWin.screenWidgets[index] || null
+                        widgetIndex: widgetDelegate.registryIndex
+                        instanceData: screenWin.instanceByUid(widgetDelegate.uid, DesktopWidgetRegistry.revision)
                         mediaApi: sharedMediaApi
                         ecoApi: sharedEcoApi
                         audioApi: sharedAudioApi

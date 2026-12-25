@@ -722,7 +722,7 @@ AppContainer {
 
                             VeyraSwitch {
                                 checked: pluginCard.isActiveOnScreen
-                                onToggled: DesktopWidgetRegistry.togglePluginOnScreen(pluginCard.pluginId, root.selectedScreen, checked)
+                                onToggled: (checked) => DesktopWidgetRegistry.togglePluginOnScreen(pluginCard.pluginId, root.selectedScreen, checked)
                             }
                         }
                     }

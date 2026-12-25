@@ -18,6 +18,7 @@ Item {
     property bool loaded: false
     property var monitorWidgets: ({})
     property int revision: 0
+    property int _uidSeq: 0
     property bool writeBlocked: false
 
     readonly property int totalWidgetCount: {
@@ -35,6 +36,11 @@ Item {
     readonly property bool hasActiveWidgets: totalWidgetCount > 0
 
     signal widgetsChanged()
+
+    function generateUid() {
+        _uidSeq += 1;
+        return "dw_" + Date.now() + "_" + _uidSeq;
+    }
 
     function isPlainObject(val) {
         return val !== null && typeof val === "object" && !Array.isArray(val);
@@ -77,12 +83,15 @@ Item {
         const pid = String(raw.pluginId || "").trim();
         if (pid === "")
             return null;
+        const rawUid = typeof raw.uid === "string" ? raw.uid.trim() : "";
+        const uid = rawUid !== "" ? rawUid : generateUid();
         const pos = defaultPositionForIndex(fallbackIndex);
         const xVal = Number(raw.x);
         const yVal = Number(raw.y);
         const zVal = Number(raw.zIndex);
         const dataCopy = isPlainObject(raw.widgetData) ? Object.assign({}, raw.widgetData) : {};
         return {
+            "uid": uid,
             "pluginId": pid,
             "x": Number.isFinite(xVal) ? Math.round(xVal) : pos.x,
             "y": Number.isFinite(yVal) ? Math.round(yVal) : pos.y,
@@ -115,6 +124,7 @@ Item {
             if (!Array.isArray(list))
                 continue;
             next[k] = list.map((item) => ({
+                "uid": (typeof item.uid === "string" && item.uid !== "") ? item.uid : generateUid(),
                 "pluginId": item.pluginId,
                 "x": item.x,
                 "y": item.y,
@@ -192,6 +202,7 @@ Item {
             ? Object.assign({}, opts.widgetData)
             : (meta && isPlainObject(meta.defaultData) ? Object.assign({}, meta.defaultData) : {});
         const entry = {
+            "uid": generateUid(),
             "pluginId": pid,
             "x": Number.isFinite(Number(opts.x)) ? Math.round(Number(opts.x)) : pos.x,
             "y": Number.isFinite(Number(opts.y)) ? Math.round(Number(opts.y)) : pos.y,
@@ -324,7 +335,7 @@ Item {
                 }
             }
         }
-        const reservedKeys = { "pluginId": true, "x": true, "y": true, "scale": true, "opacity": true, "zIndex": true, "widgetData": true };
+        const reservedKeys = { "uid": true, "pluginId": true, "x": true, "y": true, "scale": true, "opacity": true, "zIndex": true, "widgetData": true };
         const pKeys = Object.keys(props);
         for (let i = 0; i < pKeys.length; i++) {
             const k = pKeys[i];
