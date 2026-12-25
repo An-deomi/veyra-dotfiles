@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "PixelWeatherEngine.js" as Engine
 
-// Native Veyra v2 Desktop Widget port of ravenZ3/pixel-weather (MIT License).
+// Native Veyra v2 Desktop Widget port of ravenZ3/pixel-weather (0e442b9, MIT License).
 // Pure QtQuick + QtQuick.Layouts + QML Canvas using color-bucketed horizontal
 // run-length fillRect() rendering (no putImageData / CanvasImageData issues).
 Item {
@@ -60,22 +60,31 @@ Item {
     property real latitude: 33.5138
     property real longitude: 36.2765
     property bool useFahrenheit: false
+    property bool use24Hour: false
 
     // Forecast & animation state
     property var engineState: null
     property var forecastHours: []
+    property string forecastDateStr: ""
     property real sunriseHour: 6.5
     property real sunsetHour: 18.2
     property int utcOffsetSeconds: 0
     property int liveHour: (new Date()).getHours()
+    property real shownHour: (new Date()).getHours()
+    property real targetHour: (new Date()).getHours()
+    property double lastEaseEpochMs: 0
     property real currentAnchorMinutes: -1
     property double currentAnchorEpochMs: 0
     property bool hasLiveCurrent: false
     property real liveCurrentTemp: 14
     property int liveCurrentCode: 0
     property int liveCurrentIsDay: 1
-    property bool isPreviewing: false
-    property int previewHour: 12
+    property bool isPinnedPreview: false
+    property bool hoverScrubbing: false
+    readonly property bool isPreviewing: root.isPinnedPreview || root.hoverScrubbing
+    property string displayTempDigits: "14"
+    property string prevTempDigits: ""
+    property real tempRollProgress: 1.0
     property bool hasLiveData: false
     property bool isOffline: false
     property bool isFetching: false
@@ -90,9 +99,9 @@ Item {
     property real fetchedLat: 999
     property real fetchedLon: 999
 
-    readonly property int activeHour: root.isPreviewing ? root.previewHour : root.liveHour
+    readonly property int activeHour: Math.max(0, Math.min(23, Math.round(root.shownHour)))
     readonly property var activeEntry: (root.forecastHours && root.forecastHours.length === 24)
-        ? root.forecastHours[Math.max(0, Math.min(23, root.activeHour))]
+        ? root.forecastHours[root.activeHour]
         : ({ "temp": 14, "code": 0 })
     readonly property real activeTemp: (!root.isPreviewing && root.hasLiveCurrent)
         ? root.liveCurrentTemp
@@ -100,10 +109,15 @@ Item {
     readonly property int activeCode: (!root.isPreviewing && root.hasLiveCurrent)
         ? root.liveCurrentCode
         : (root.activeEntry ? Number(root.activeEntry.code) : 0)
-    readonly property string activeDesc: Engine.describeWeather(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour, false)
+    readonly property string currentTempDigits: root.formatTemp(root.activeTemp)
+    readonly property string activeDesc: Engine.describeWeather(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour, root.use24Hour)
     readonly property string activeIconKind: Engine.weatherIconKind(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour)
     readonly property int activeSceneIdx: Engine.sceneFor(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour)
     readonly property bool activeDimmed: Engine.isDimmed(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour)
+    readonly property bool isWetWeather: {
+        const m = Engine.moodFor(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour);
+        return m.rain > 0 || m.snow > 0;
+    }
 
     // Scene-matched palette so the bottom forecast strip continues the foreground silhouette seamlessly.
     readonly property var scenePalette: {
@@ -169,6 +183,29 @@ Item {
     function requestAllRepaints() {
         sceneCanvas.requestPaint();
         weatherIconCanvas.requestPaint();
+        barsCanvas.requestPaint();
+    }
+
+    function setTargetHour(nextHour, immediate) {
+        const clamped = Math.max(0, Math.min(23, Number(nextHour)));
+        if (!Number.isFinite(clamped))
+            return;
+        root.targetHour = clamped;
+        if (immediate || root.ecoMax || root.desktopCovered || Math.abs(clamped - root.shownHour) < 0.015) {
+            root.shownHour = clamped;
+            root.lastEaseEpochMs = 0;
+            root.requestAllRepaints();
+        } else if (root.lastEaseEpochMs <= 0) {
+            root.lastEaseEpochMs = Date.now();
+        }
+    }
+
+    function localDateStringFromEpoch(ms) {
+        const shifted = new Date(ms + root.utcOffsetSeconds * 1000);
+        const y = shifted.getUTCFullYear();
+        const m = shifted.getUTCMonth() + 1;
+        const d = shifted.getUTCDate();
+        return y + "-" + (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d;
     }
 
     function parseIsoHour(isoStr, fallback) {
@@ -187,23 +224,31 @@ Item {
 
     function updateLiveHourFromClock() {
         let nextHour = (new Date()).getHours();
+        let rolledDay = false;
         if (root.hasLiveData && root.currentAnchorEpochMs > 0 && root.currentAnchorMinutes >= 0) {
             const elapsedMin = Math.max(0, (Date.now() - root.currentAnchorEpochMs) / 60000.0);
             const totalMin = root.currentAnchorMinutes + elapsedMin;
             nextHour = ((Math.floor(totalMin / 60.0) % 24) + 24) % 24;
-            if (totalMin >= 1440 && !root.isFetching && root.hasValidCoords)
-                root.fetchForecast();
+            if (totalMin >= 1440)
+                rolledDay = true;
         }
+        if (root.hasLiveData && root.forecastDateStr !== "" && root.localDateStringFromEpoch(Date.now()) !== root.forecastDateStr)
+            rolledDay = true;
+        if (rolledDay && !root.isFetching && root.hasValidCoords)
+            root.fetchForecast();
         if (nextHour !== root.liveHour) {
             root.liveHour = nextHour;
             if (!root.isPreviewing)
-                root.requestAllRepaints();
+                root.setTargetHour(root.liveHour, false);
+        } else if (!root.isPreviewing && Math.abs(root.targetHour - root.liveHour) >= 0.015) {
+            root.setTargetHour(root.liveHour, false);
         }
     }
 
     function applyFallbackData() {
         const fb = Engine.fallbackForecast();
         root.forecastHours = fb.hours;
+        root.forecastDateStr = "";
         root.sunriseHour = fb.sunrise;
         root.sunsetHour = fb.sunset;
         root.utcOffsetSeconds = fb.utcOffset;
@@ -212,6 +257,8 @@ Item {
         root.currentAnchorEpochMs = 0;
         root.forecastVersion += 1;
         root.updateLiveHourFromClock();
+        if (!root.isPreviewing)
+            root.setTargetHour(root.liveHour, true);
         root.requestAllRepaints();
     }
 
@@ -239,6 +286,8 @@ Item {
         }
         if (typeof wd.useFahrenheit === "boolean")
             root.useFahrenheit = wd.useFahrenheit;
+        if (typeof wd.use24Hour === "boolean")
+            root.use24Hour = wd.use24Hour;
 
         const rawCity = typeof wd.city === "string" ? wd.city.trim() : "";
         const nextLat = Number(wd.latitude);
@@ -517,6 +566,9 @@ Item {
                     }
 
                     root.forecastHours = nextHours;
+                    root.forecastDateStr = (Array.isArray(data.daily.time) && data.daily.time.length > 0)
+                        ? String(data.daily.time[0])
+                        : "";
                     root.sunriseHour = sr;
                     root.sunsetHour = ss;
                     root.utcOffsetSeconds = Number.isFinite(off) ? Math.round(off) : 0;
@@ -525,6 +577,8 @@ Item {
                     root.fetchedLat = reqLat;
                     root.fetchedLon = reqLon;
                     root.forecastVersion += 1;
+                    if (!root.isPreviewing)
+                        root.setTargetHour(root.liveHour, false);
                     console.log(
                         "pixel-weather: forecast loaded",
                         root.cityName,
@@ -584,11 +638,19 @@ Item {
         root.persistData({ "useFahrenheit": next });
     }
 
+    function toggleClockFormat() {
+        root.playTick();
+        const next = !root.use24Hour;
+        root.use24Hour = next;
+        root.persistData({ "use24Hour": next });
+    }
+
     function selectAutoLocation() {
         root.playTick();
         root.autoLocation = true;
         root.cityPickerOpen = false;
-        root.isPreviewing = false;
+        root.isPinnedPreview = false;
+        root.hoverScrubbing = false;
         root.resolveAutoLocation(true);
     }
 
@@ -602,7 +664,8 @@ Item {
         root.longitude = Number(entry.longitude);
         root.hasValidCoords = true;
         root.cityPickerOpen = false;
-        root.isPreviewing = false;
+        root.isPinnedPreview = false;
+        root.hoverScrubbing = false;
         root.persistData({
             "autoLocation": false,
             "city": root.cityName,
@@ -612,15 +675,44 @@ Item {
         root.fetchForecast();
     }
 
-    function scrubAt(localX, trackWidth) {
+    function scrubAt(localX, trackWidth, pin) {
         if (trackWidth <= 0)
             return;
         const ratio = Math.max(0, Math.min(0.9999, localX / trackWidth));
         const idx = Math.floor(ratio * 24);
-        if (!root.isPreviewing || idx !== root.previewHour) {
-            root.isPreviewing = true;
-            root.previewHour = idx;
-            root.requestAllRepaints();
+        if (pin)
+            root.isPinnedPreview = true;
+        root.setTargetHour(idx, false);
+    }
+
+    onCurrentTempDigitsChanged: {
+        Qt.callLater(() => {
+            if (root.displayTempDigits === "" || root.ecoMax || root.desktopCovered || !root.initialized) {
+                tempRollAnim.stop();
+                root.prevTempDigits = "";
+                root.displayTempDigits = root.currentTempDigits;
+                root.tempRollProgress = 1.0;
+                return;
+            }
+            if (root.currentTempDigits === root.displayTempDigits)
+                return;
+            root.prevTempDigits = root.displayTempDigits;
+            root.displayTempDigits = root.currentTempDigits;
+            tempRollAnim.restart();
+        });
+    }
+
+    onDesktopCoveredChanged: {
+        if (root.desktopCovered && Math.abs(root.targetHour - root.shownHour) >= 0.015) {
+            root.shownHour = root.targetHour;
+            root.lastEaseEpochMs = 0;
+        }
+    }
+
+    onEcoMaxChanged: {
+        if (root.ecoMax && Math.abs(root.targetHour - root.shownHour) >= 0.015) {
+            root.shownHour = root.targetHour;
+            root.lastEaseEpochMs = 0;
         }
     }
 
@@ -648,8 +740,10 @@ Item {
         root.syncFromWidgetData();
         Engine.setScene(root.engineState, root.sceneKind);
         root.applyFallbackData();
+        root.displayTempDigits = root.currentTempDigits;
+        root.tempRollProgress = 1.0;
         root.initialized = true;
-        sceneCanvas.requestPaint();
+        root.requestAllRepaints();
         if (root.pluginApi)
             root.startInitialLoad();
         else
@@ -669,17 +763,52 @@ Item {
         onTriggered: root.startInitialLoad()
     }
 
-    // Battery-friendly stepped animation (~5.5 FPS), strictly paused when Eco Max or desktop is covered.
+    // Adaptive stepped animation (125ms rain/snow, 180ms calm), strictly paused when Eco Max or desktop is covered.
     Timer {
         id: animTimer
 
-        interval: 180
+        interval: root.isWetWeather ? 125 : 180
         repeat: true
         running: root.visible && !root.ecoMax && !root.desktopCovered && !root.cityPickerOpen
         onTriggered: {
-            root.animClock += 0.18;
+            root.animClock += interval / 1000.0;
             sceneCanvas.requestPaint();
         }
+    }
+
+    // Smooth fractional hour easing for Bayer dot-by-dot cross-fades while scrubbing.
+    Timer {
+        id: scrubEaseTimer
+
+        interval: 50
+        repeat: true
+        running: root.visible && !root.ecoMax && !root.desktopCovered && Math.abs(root.targetHour - root.shownHour) >= 0.015
+        onTriggered: {
+            const nowMs = Date.now();
+            const dt = root.lastEaseEpochMs > 0
+                ? Math.min(0.05, Math.max(0.005, (nowMs - root.lastEaseEpochMs) / 1000.0))
+                : 0.05;
+            root.lastEaseEpochMs = nowMs;
+            const next = root.shownHour + (root.targetHour - root.shownHour) * (1 - Math.exp(-dt * 8));
+            if (Math.abs(root.targetHour - next) < 0.015) {
+                root.shownHour = root.targetHour;
+                root.lastEaseEpochMs = 0;
+            } else {
+                root.shownHour = next;
+            }
+            root.requestAllRepaints();
+        }
+    }
+
+    NumberAnimation {
+        id: tempRollAnim
+
+        target: root
+        property: "tempRollProgress"
+        from: 0.0
+        to: 1.0
+        duration: 240
+        easing.type: Easing.OutCubic
     }
 
     // Refresh Open-Meteo forecast every 30 minutes.
@@ -767,7 +896,7 @@ Item {
                     Engine.renderFrame(
                         root.engineState,
                         root.forecastHours,
-                        root.activeHour,
+                        root.shownHour,
                         root.sunriseHour,
                         root.sunsetHour,
                         root.animClock
@@ -904,36 +1033,127 @@ Item {
             }
         }
 
-        // Upper-right sky HUD overlay (large chunky temperature + crisp hard drop shadow)
-        Item {
+        // Upper-right sky HUD overlay (rolling temperature digits + stationary degree symbol)
+        Row {
             anchors.right: parent.right
             anchors.rightMargin: 12
             y: 4
             z: 5
-            width: tempHudMain.implicitWidth + 2
-            height: tempHudMain.implicitHeight + 2
+            spacing: 0
             visible: !root.cityPickerOpen
 
-            Text {
-                x: 2
-                y: 2
-                text: root.formatTemp(root.activeTemp) + "°"
+            TextMetrics {
+                id: tempOutMetrics
+
                 font.family: root.fontDisplay
                 font.pixelSize: 40
                 font.bold: true
-                color: root.scenePanelColor
+                text: root.tempRollProgress < 0.999 ? root.prevTempDigits : ""
             }
 
-            Text {
-                id: tempHudMain
+            TextMetrics {
+                id: tempInMetrics
 
-                x: 0
-                y: 0
-                text: root.formatTemp(root.activeTemp) + "°"
                 font.family: root.fontDisplay
                 font.pixelSize: 40
                 font.bold: true
-                color: root.sceneTextColor
+                text: root.displayTempDigits
+            }
+
+            Item {
+                width: Math.ceil(Math.max(tempOutMetrics.width, tempInMetrics.width)) + 4
+                height: 48
+                clip: true
+
+                Item {
+                    visible: root.tempRollProgress < 0.999 && root.prevTempDigits !== ""
+                    width: parent.width
+                    height: parent.height
+                    y: Math.round(-root.tempRollProgress * 42)
+                    opacity: Math.max(0, 1.0 - root.tempRollProgress)
+
+                    Text {
+                        x: Math.round(parent.width - width)
+                        y: 2
+                        text: root.prevTempDigits
+                        font.family: root.fontDisplay
+                        font.pixelSize: 40
+                        font.bold: true
+                        color: root.scenePanelColor
+                    }
+
+                    Text {
+                        id: tempOutMain
+
+                        x: Math.round(parent.width - width - 2)
+                        y: 0
+                        text: root.prevTempDigits
+                        font.family: root.fontDisplay
+                        font.pixelSize: 40
+                        font.bold: true
+                        color: root.sceneTextColor
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: parent.height
+                    y: (root.tempRollProgress < 0.999 && root.prevTempDigits !== "")
+                        ? Math.round((1.0 - root.tempRollProgress) * 42)
+                        : 0
+                    opacity: (root.tempRollProgress < 0.999 && root.prevTempDigits !== "")
+                        ? Math.min(1.0, root.tempRollProgress * 1.15)
+                        : 1.0
+
+                    Text {
+                        x: Math.round(parent.width - width)
+                        y: 2
+                        text: tempInMetrics.text
+                        font.family: root.fontDisplay
+                        font.pixelSize: 40
+                        font.bold: true
+                        color: root.scenePanelColor
+                    }
+
+                    Text {
+                        id: tempInMain
+
+                        x: Math.round(parent.width - width - 2)
+                        y: 0
+                        text: tempInMetrics.text
+                        font.family: root.fontDisplay
+                        font.pixelSize: 40
+                        font.bold: true
+                        color: root.sceneTextColor
+                    }
+                }
+            }
+
+            Item {
+                width: degHudMain.implicitWidth + 2
+                height: 48
+
+                Text {
+                    x: 2
+                    y: 2
+                    text: "°"
+                    font.family: root.fontDisplay
+                    font.pixelSize: 40
+                    font.bold: true
+                    color: root.scenePanelColor
+                }
+
+                Text {
+                    id: degHudMain
+
+                    x: 0
+                    y: 0
+                    text: "°"
+                    font.family: root.fontDisplay
+                    font.pixelSize: 40
+                    font.bold: true
+                    color: root.sceneTextColor
+                }
             }
         }
 
@@ -991,7 +1211,7 @@ Item {
 
                 // City picker pill
                 Rectangle {
-                    implicitWidth: Math.min(110, cityPillLbl.implicitWidth + 10)
+                    implicitWidth: Math.min(96, cityPillLbl.implicitWidth + 10)
                     implicitHeight: 19
                     radius: 0
                     color: root.cityPickerOpen
@@ -1057,13 +1277,44 @@ Item {
                         onClicked: root.toggleUnits()
                     }
                 }
+
+                // 12h / 24h clock format pill
+                Rectangle {
+                    implicitWidth: clockPillLbl.implicitWidth + 10
+                    implicitHeight: 19
+                    radius: 0
+                    color: clockPillMouse.containsMouse ? root.colSurfaceAccent : root.colSurface0
+                    border.width: 1
+                    border.color: clockPillMouse.containsMouse ? root.colAccent : root.colOutline
+
+                    Text {
+                        id: clockPillLbl
+
+                        anchors.centerIn: parent
+                        text: root.use24Hour ? "24H" : "12H"
+                        font.family: root.fontDisplay
+                        font.pixelSize: 8
+                        font.bold: true
+                        color: root.colText
+                    }
+
+                    MouseArea {
+                        id: clockPillMouse
+
+                        anchors.fill: parent
+                        enabled: !root.editMode && hoverPills.opacity > 0.1
+                        hoverEnabled: enabled
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: root.toggleClockFormat()
+                    }
+                }
             }
 
             Item { Layout.fillWidth: true }
 
-            // Return-to-live-hour chip whenever scrubbing preview hours
+            // Return-to-live-hour chip whenever user clicked/pinned a preview hour
             Rectangle {
-                visible: root.isPreviewing && !root.editMode && !root.cityPickerOpen
+                visible: root.isPinnedPreview && !root.editMode && !root.cityPickerOpen
                 implicitWidth: resetNowLbl.implicitWidth + 10
                 implicitHeight: 19
                 radius: 0
@@ -1086,14 +1337,15 @@ Item {
                     id: resetNowMouse
 
                     anchors.fill: parent
-                    enabled: !root.editMode && root.isPreviewing && !root.cityPickerOpen
+                    enabled: !root.editMode && root.isPinnedPreview && !root.cityPickerOpen
                     hoverEnabled: enabled
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: {
                         root.playTick();
-                        root.isPreviewing = false;
+                        root.isPinnedPreview = false;
+                        root.hoverScrubbing = false;
                         root.updateLiveHourFromClock();
-                        root.requestAllRepaints();
+                        root.setTargetHour(root.liveHour, false);
                     }
                 }
             }
@@ -1109,40 +1361,104 @@ Item {
             height: 64
             z: 4
 
-            // Floating active hour label + pixel weather icon perched over active bar dip
+            // Floating active hour label + upstream exact pixel weather icon perched over active bar dip
             Column {
                 id: activeMarker
 
                 readonly property real barStep: barsArea.width / 24
-                readonly property real targetX: barsArea.x + (root.activeHour + 0.5) * barStep - (width / 2)
+                readonly property real targetX: barsArea.x + (root.shownHour + 0.5) * barStep - (width / 2)
 
                 x: Math.max(8, Math.min(forecastStrip.width - width - 8, Math.round(targetX)))
-                y: 2
-                spacing: 3
+                y: 0
+                spacing: 2
                 z: 3
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Engine.formatClock(root.activeHour, false, false)
+                    text: Engine.formatClock(root.activeHour, root.use24Hour, false)
                     font.family: root.fontBody
                     font.pixelSize: 9
                     font.bold: true
                     color: root.sceneTextColor
                 }
 
-                Canvas {
-                    id: weatherIconCanvas
-
-                    width: 16
-                    height: 16
+                Item {
+                    width: 18
+                    height: 18
                     anchors.horizontalCenter: parent.horizontalCenter
+
+                    Canvas {
+                        id: weatherIconCanvas
+
+                        anchors.centerIn: parent
+                        width: 24
+                        height: 24
+                        scale: 0.75
+                        smooth: false
+                        antialiasing: false
+                        renderTarget: Canvas.Image
+                        renderStrategy: Canvas.Immediate
+
+                        Connections {
+                            target: root
+                            function onActiveCodeChanged() { weatherIconCanvas.requestPaint(); }
+                            function onActiveHourChanged() { weatherIconCanvas.requestPaint(); }
+                            function onSceneTextColorChanged() { weatherIconCanvas.requestPaint(); }
+                            function onColAccentAltChanged() { weatherIconCanvas.requestPaint(); }
+                        }
+
+                        onAvailableChanged: {
+                            if (available)
+                                requestPaint();
+                        }
+
+                        onPaint: {
+                            try {
+                                const ctx = getContext("2d");
+                                if (!ctx)
+                                    return;
+                                Engine.paintWeatherIcon(
+                                    ctx,
+                                    width,
+                                    height,
+                                    root.activeCode,
+                                    root.activeHour,
+                                    root.sunriseHour,
+                                    root.sunsetHour,
+                                    root.sceneTextColor.toString(),
+                                    root.colAccentAlt.toString()
+                                );
+                            } catch (err) {
+                                console.warn("pixel-weather icon onPaint error:", err);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 24 vertical pixel temperature bars with checkerboard wet hours & smooth dip
+            Item {
+                id: barsArea
+
+                x: 12
+                y: 26
+                width: 264
+                height: 24
+
+                Canvas {
+                    id: barsCanvas
+
+                    anchors.fill: parent
                     antialiasing: false
+                    renderTarget: Canvas.Image
+                    renderStrategy: Canvas.Immediate
 
                     Connections {
                         target: root
-                        function onActiveIconKindChanged() { weatherIconCanvas.requestPaint(); }
-                        function onSceneTextColorChanged() { weatherIconCanvas.requestPaint(); }
-                        function onColAccentAltChanged() { weatherIconCanvas.requestPaint(); }
+                        function onForecastVersionChanged() { barsCanvas.requestPaint(); }
+                        function onScenePastColorChanged() { barsCanvas.requestPaint(); }
+                        function onSceneFutureColorChanged() { barsCanvas.requestPaint(); }
+                        function onIsPinnedPreviewChanged() { barsCanvas.requestPaint(); }
                     }
 
                     onAvailableChanged: {
@@ -1155,128 +1471,25 @@ Item {
                             const ctx = getContext("2d");
                             if (!ctx)
                                 return;
-                            ctx.clearRect(0, 0, width, height);
-                            const kind = root.activeIconKind;
-                            const txt = root.sceneTextColor.toString();
-                            const alt = root.colAccentAlt.toString();
-
-                            if (kind === "sun") {
-                                ctx.fillStyle = txt;
-                                ctx.fillRect(4, 4, 8, 8);
-                                ctx.fillRect(5, 3, 6, 10);
-                                ctx.fillRect(3, 5, 10, 6);
-                            } else if (kind === "moon") {
-                                ctx.fillStyle = txt;
-                                ctx.fillRect(5, 2, 6, 2);
-                                ctx.fillRect(3, 4, 5, 2);
-                                ctx.fillRect(2, 6, 4, 4);
-                                ctx.fillRect(3, 10, 7, 2);
-                                ctx.fillRect(5, 12, 6, 2);
-                                ctx.fillRect(10, 10, 2, 2);
-                            } else if (kind === "cloud") {
-                                ctx.fillStyle = txt;
-                                ctx.fillRect(5, 4, 6, 2);
-                                ctx.fillRect(3, 6, 10, 3);
-                                ctx.fillRect(1, 9, 14, 3);
-                            } else if (kind === "fog") {
-                                ctx.fillStyle = txt;
-                                ctx.fillRect(2, 3, 10, 2);
-                                ctx.fillRect(4, 7, 10, 2);
-                                ctx.fillRect(1, 11, 11, 2);
-                            } else if (kind === "rain") {
-                                ctx.fillStyle = txt;
-                                ctx.fillRect(7, 1, 2, 3);
-                                ctx.fillRect(6, 4, 4, 2);
-                                ctx.fillRect(4, 6, 8, 5);
-                                ctx.fillRect(5, 11, 6, 2);
-                            } else if (kind === "storm") {
-                                ctx.fillStyle = alt;
-                                ctx.fillRect(7, 1, 5, 2);
-                                ctx.fillRect(5, 3, 6, 3);
-                                ctx.fillRect(3, 6, 9, 2);
-                                ctx.fillRect(6, 8, 5, 2);
-                                ctx.fillRect(5, 10, 4, 2);
-                                ctx.fillRect(4, 12, 2, 2);
-                            } else if (kind === "snow") {
-                                ctx.fillStyle = txt;
-                                ctx.fillRect(7, 1, 2, 14);
-                                ctx.fillRect(1, 7, 14, 2);
-                                ctx.fillRect(3, 3, 2, 2);
-                                ctx.fillRect(11, 3, 2, 2);
-                                ctx.fillRect(3, 11, 2, 2);
-                                ctx.fillRect(11, 11, 2, 2);
-                            }
+                            Engine.paintForecastBars(
+                                ctx,
+                                width,
+                                height,
+                                root.forecastHours,
+                                root.shownHour,
+                                root.sunriseHour,
+                                root.sunsetHour,
+                                root.scenePastColor.toString(),
+                                (root.isPinnedPreview ? root.colAccent : root.sceneFutureColor).toString()
+                            );
                         } catch (err) {
-                            console.warn("pixel-weather icon onPaint error:", err);
+                            console.warn("pixel-weather bars onPaint error:", err);
                         }
                     }
                 }
             }
 
-            // 24 vertical pixel temperature bars with OG dip around activeHour
-            Item {
-                id: barsArea
-
-                x: 12
-                y: 26
-                width: 264
-                height: 24
-
-                Repeater {
-                    model: 24
-
-                    delegate: Item {
-                        id: barSlot
-
-                        required property int index
-                        readonly property var hEntry: (root.forecastHours && root.forecastHours.length === 24)
-                            ? root.forecastHours[index]
-                            : ({ "temp": 12, "code": 0 })
-                        readonly property real hTemp: hEntry ? Number(hEntry.temp) : 12
-                        readonly property int hCode: hEntry ? Number(hEntry.code) : 0
-                        readonly property var hMood: Engine.moodFor(hCode, index, root.sunriseHour, root.sunsetHour)
-                        readonly property bool isWet: hMood.rain > 0 || hMood.snow > 0
-                        readonly property bool isPast: index < root.activeHour
-                        readonly property int colStart: Math.round((index * barsArea.width) / 24)
-                        readonly property int colEnd: Math.round(((index + 1) * barsArea.width) / 24)
-                        readonly property int barHeight: {
-                            const span = Math.max(4, root.maxTemp - root.minTemp);
-                            const frac = Math.max(0, Math.min(1, (hTemp - root.minTemp) / span));
-                            const rawH = 6 + (frac * 18);
-                            const dip = Engine.smooth((Math.abs(index - root.activeHour) - 0.55) / 1.3);
-                            return Math.round(rawH * dip);
-                        }
-
-                        x: barSlot.colStart
-                        width: Math.max(2, barSlot.colEnd - barSlot.colStart - (barSlot.index < 23 ? 3 : 0))
-                        height: barsArea.height
-
-                        Rectangle {
-                            visible: barSlot.barHeight > 0
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: barSlot.barHeight
-                            radius: 0
-                            color: barSlot.isPast
-                                ? root.scenePastColor
-                                : (root.isPreviewing ? root.colAccent : root.sceneFutureColor)
-
-                            // Wet / snowy hour cap accent
-                            Rectangle {
-                                visible: barSlot.isWet && barSlot.barHeight >= 3
-                                anchors.top: parent.top
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                height: 2
-                                color: root.colAccentAlt
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Bottom hour ticks aligned with the 24 bars
+            // Bottom hour ticks aligned with the 24 bars (12h / 24h)
             Item {
                 x: barsArea.x
                 y: 52
@@ -1285,7 +1498,7 @@ Item {
 
                 Text {
                     x: 0
-                    text: "12 am"
+                    text: Engine.formatClock(0, root.use24Hour, false)
                     font.family: root.fontBody
                     font.pixelSize: 8
                     color: root.scenePastColor
@@ -1293,7 +1506,7 @@ Item {
 
                 Text {
                     x: Math.round(parent.width * 0.25) - (width / 2)
-                    text: "6 am"
+                    text: Engine.formatClock(6, root.use24Hour, false)
                     font.family: root.fontBody
                     font.pixelSize: 8
                     color: root.scenePastColor
@@ -1301,7 +1514,7 @@ Item {
 
                 Text {
                     x: Math.round(parent.width * 0.5) - (width / 2)
-                    text: "Noon"
+                    text: Engine.formatClock(12, root.use24Hour, false)
                     font.family: root.fontBody
                     font.pixelSize: 8
                     color: root.scenePastColor
@@ -1309,28 +1522,41 @@ Item {
 
                 Text {
                     x: Math.round(parent.width * 0.75) - (width / 2)
-                    text: "6 pm"
+                    text: Engine.formatClock(18, root.use24Hour, false)
                     font.family: root.fontBody
                     font.pixelSize: 8
                     color: root.scenePastColor
                 }
             }
 
-            // Full-strip click & drag scrubber (disabled during editMode)
+            // Full-strip hover, click & drag scrubber (disabled during editMode)
             MouseArea {
                 anchors.fill: parent
                 enabled: !root.editMode && !root.cityPickerOpen
+                hoverEnabled: enabled
                 cursorShape: enabled ? Qt.SizeHorCursor : Qt.ArrowCursor
                 onPressed: (mouse) => {
                     root.playTick();
-                    root.scrubAt(mouse.x - barsArea.x, barsArea.width);
+                    root.hoverScrubbing = false;
+                    root.scrubAt(mouse.x - barsArea.x, barsArea.width, true);
                 }
                 onPositionChanged: (mouse) => {
-                    if (pressed)
-                        root.scrubAt(mouse.x - barsArea.x, barsArea.width);
+                    if (pressed) {
+                        root.hoverScrubbing = false;
+                        root.scrubAt(mouse.x - barsArea.x, barsArea.width, true);
+                    } else if (containsMouse) {
+                        root.hoverScrubbing = true;
+                        root.scrubAt(mouse.x - barsArea.x, barsArea.width, false);
+                    }
                 }
                 onClicked: (mouse) => {
-                    root.scrubAt(mouse.x - barsArea.x, barsArea.width);
+                    root.hoverScrubbing = false;
+                    root.scrubAt(mouse.x - barsArea.x, barsArea.width, true);
+                }
+                onExited: {
+                    root.hoverScrubbing = false;
+                    if (!root.isPinnedPreview)
+                        root.setTargetHour(root.liveHour, false);
                 }
             }
         }

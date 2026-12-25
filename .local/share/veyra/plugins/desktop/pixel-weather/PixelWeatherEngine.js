@@ -2247,3 +2247,148 @@ function paintCanvasRLE(state, ctx) {
 
     return { colors: uniqueCount, runs: drawnRuns };
 }
+
+// Upstream ravenZ3/pixel-weather (0e442b9, MIT) 24-hour bar chart painter.
+// Draws rounded-top vertical bars with a dip around shownHour and (x + y) & 1
+// checkerboard dithering for rain/snow hours.
+function paintForecastBars(ctx, width, height, hours, shownHour, sunrise, sunset, pastHex, futureHex) {
+    ctx.clearRect(0, 0, width, height);
+    var count = 24;
+    var lo = 1e9;
+    var hi = -1e9;
+    var hasHours = Array.isArray(hours) && hours.length === count;
+    if (hasHours) {
+        for (var k = 0; k < count; k++) {
+            var tv = Number(hours[k].temp);
+            if (Number.isFinite(tv)) {
+                if (tv < lo) lo = tv;
+                if (tv > hi) hi = tv;
+            }
+        }
+    }
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo > hi) {
+        lo = 8;
+        hi = 18;
+    }
+    var span = Math.max(4, hi - lo);
+    var sr = (sunrise > 0 && sunrise < 24) ? sunrise : 6.5;
+    var ss = (sunset > sr && sunset < 24) ? sunset : 18.2;
+
+    for (var i = 0; i < count; i++) {
+        var colStart = Math.round((i * width) / count);
+        var colEnd = Math.round(((i + 1) * width) / count);
+        var barW = Math.max(2, colEnd - colStart - (i < count - 1 ? 3 : 0));
+        var hTemp = hasHours ? Number(hours[i].temp) : 12;
+        var hCode = hasHours ? Number(hours[i].code) : 0;
+        var m = moodFor(hCode, i, sr, ss);
+        var isWet = m.rain > 0 || m.snow > 0;
+        var frac = clamp((hTemp - lo) / span, 0, 1);
+        var rawH = 5 + frac * 18;
+        var dip = smooth((Math.abs(i - shownHour) - 0.55) / 1.3);
+        var barH = Math.round(rawH * dip);
+        if (barH <= 0)
+            continue;
+
+        var topY = height - barH;
+        ctx.fillStyle = i < shownHour ? pastHex : futureHex;
+
+        if (!isWet) {
+            if (barH > 4 && barW > 2) {
+                ctx.fillRect(colStart + 1, topY, barW - 2, 1);
+                ctx.fillRect(colStart, topY + 1, barW, barH - 1);
+            } else {
+                ctx.fillRect(colStart, topY, barW, barH);
+            }
+        } else {
+            // Upstream checkerboard dots for rainy/snowy hours on a 2px-like crisp grid
+            for (var y = topY; y < height; y++) {
+                var xBegin = (barH > 4 && y === topY && barW > 2) ? 1 : 0;
+                var xLimit = (barH > 4 && y === topY && barW > 2) ? (barW - 1) : barW;
+                var rowPar = (y >> 1) & 1;
+                var runStart = -1;
+                for (var dx = xBegin; dx < xLimit; dx++) {
+                    var px = colStart + dx;
+                    var dotOn = (((px >> 1) + rowPar) & 1) === 1;
+                    if (dotOn) {
+                        if (runStart < 0)
+                            runStart = px;
+                    } else if (runStart >= 0) {
+                        ctx.fillRect(runStart, y, px - runStart, 1);
+                        runStart = -1;
+                    }
+                }
+                if (runStart >= 0)
+                    ctx.fillRect(runStart, y, (colStart + xLimit) - runStart, 1);
+            }
+        }
+    }
+}
+
+// Upstream ravenZ3/pixel-weather (0e442b9, MIT) exact weather icon geometry,
+// including the updated storm bolt, 6-arm barbed snowflake, teardrop, wavy fog,
+// puffy cloud, crescent moon, and sun disc.
+function paintWeatherIcon(ctx, width, height, code, hour, sunrise, sunset, inkHex, stormHex) {
+    ctx.clearRect(0, 0, width, height);
+    var sr = (sunrise > 0 && sunrise < 24) ? sunrise : 6.5;
+    var ss = (sunset > sr && sunset < 24) ? sunset : 18.2;
+    var m = moodFor(code, hour, sr, ss);
+    ctx.fillStyle = m.storm > 0 ? stormHex : inkHex;
+
+    var arm = Math.PI / 3;
+    var cx = width * 0.5;
+    var cy = height * 0.52;
+    var scaleX = 24 / Math.max(1, width);
+    var scaleY = 22 / Math.max(1, height);
+
+    for (var py = 0; py < height; py++) {
+        var y = (py + 0.5 - cy) * scaleY;
+        var runStart = -1;
+        for (var px = 0; px < width; px++) {
+            var x = (px + 0.5 - cx) * scaleX;
+            var d = Math.hypot(x, y);
+            var on = false;
+
+            if (m.snow > 0) {
+                var a = Math.atan2(y, x);
+                var k = a - arm * Math.round(a / arm);
+                var u = d * Math.cos(k);
+                var v = Math.abs(d * Math.sin(k));
+                on = u < 9.5 && (v < 0.65 || (u > 4 && Math.abs(u - 5.2 - v) < 0.6 && v < 2.8) || (u > 7 && Math.abs(u - 7.4 - v) < 0.55 && v < 1.6));
+            } else if (m.storm > 0) {
+                on = (y > -11 && y < 1.6 && x > -5 - y * 0.45 && x < 2.6 - y * 0.45)
+                    || (y > -1.6 && y < 11 && x > 0.5 - (y + 1.5) * 0.55 && x < 7 - (y + 1.5) * 0.9);
+            } else if (m.rain > 0) {
+                on = y > -1
+                    ? Math.hypot(x, y - 1) < 7.4
+                    : (y > -11.5 && Math.abs(x) < 7.4 * Math.pow((y + 11.5) / 10.5, 1.15));
+            } else if (m.fog > 0) {
+                var fk = y + 6 - 0.9 * Math.sin(x * 0.55);
+                var frow = Math.round(fk / 4);
+                on = frow >= 0 && frow <= 3
+                    && Math.abs(fk - frow * 4) < 0.95
+                    && Math.abs(x + ((frow % 2) ? 1.5 : -1)) < 8.5 - ((frow === 0 || frow === 3) ? 2.5 : 0);
+            } else if (m.cover >= 1) {
+                on = y <= 5 && (
+                    Math.hypot(x + 5, y - 1) < 4.6
+                    || Math.hypot(x - 5, y - 1) < 4.6
+                    || Math.hypot(x, y + 2) < 6.2
+                    || (y > 1 && Math.abs(x) < 5)
+                );
+            } else if (m.night > 0) {
+                on = d < 8.6 && Math.hypot(x - 4, y + 3) > 7.4;
+            } else {
+                on = d < 8.6;
+            }
+
+            if (on) {
+                if (runStart < 0)
+                    runStart = px;
+            } else if (runStart >= 0) {
+                ctx.fillRect(runStart, py, px - runStart, 1);
+                runStart = -1;
+            }
+        }
+        if (runStart >= 0)
+            ctx.fillRect(runStart, py, width - runStart, 1);
+    }
+}

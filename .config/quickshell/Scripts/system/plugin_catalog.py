@@ -26,7 +26,7 @@ DEFAULT_REGISTRY_URL = "https://raw.githubusercontent.com/An-deomi/veyra-plugins
 DEFAULT_RAW_BASE_URL = "https://raw.githubusercontent.com/An-deomi/veyra-plugins/main"
 SAFE_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,80}")
 MAX_FILES_PER_PLUGIN = 64
-MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_FILE_BYTES = 10 * 1024 * 1024
 USER_AGENT = "veyra-plugin-catalog/1.0"
 
 Fetcher = Callable[[str, int, int], bytes]
@@ -190,6 +190,24 @@ def read_local_installed_versions(plugins_root: Path) -> dict[str, str]:
     return installed
 
 
+def _validate_executables(raw_execs: Any, allowed_files: set[str], pid: str) -> list[str]:
+    if raw_execs is None:
+        return []
+    if not isinstance(raw_execs, list):
+        raise ValueError(f"{pid}: 'executables' must be an array")
+    clean_execs: list[str] = []
+    for item in raw_execs:
+        rel = validate_relative_path(item).as_posix()
+        if rel not in allowed_files:
+            raise ValueError(f"{pid}: executable path {rel!r} is not listed in 'files'")
+        clean_execs.append(rel)
+    return clean_execs
+
+
+def _should_mark_executable(rel_posix: str, content: bytes, declared_execs: set[str]) -> bool:
+    return rel_posix in declared_execs or content.startswith(b"\x7fELF") or content.startswith(b"#!")
+
+
 def _assert_no_symlinks(root_dir: Path) -> None:
     for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
         base = Path(dirpath)
@@ -231,6 +249,7 @@ def cmd_fetch(
             if not isinstance(raw_files, list) or not raw_files:
                 raise ValueError(f"{pid}: missing 'files' list")
             clean_files = [validate_relative_path(f).as_posix() for f in raw_files]
+            clean_execs = _validate_executables(entry.get("executables"), set(clean_files), pid)
         except ValueError as exc:
             warnings.append(str(exc))
             continue
@@ -250,6 +269,7 @@ def cmd_fetch(
             "icon": str(entry.get("icon") or "pixel-layers"),
             "path": rel_path.as_posix(),
             "files": clean_files,
+            "executables": clean_execs,
         })
 
     raw_schema = reg.get("schemaVersion")
@@ -319,8 +339,10 @@ def cmd_install(
     if len(raw_files) > MAX_FILES_PER_PLUGIN:
         raise ValueError(f"Catalog entry {pid!r} exceeds maximum file count ({MAX_FILES_PER_PLUGIN})")
     clean_files = [validate_relative_path(f) for f in raw_files]
-    if "manifest.json" not in {f.as_posix() for f in clean_files}:
+    clean_file_set = {f.as_posix() for f in clean_files}
+    if "manifest.json" not in clean_file_set:
         raise ValueError(f"Catalog entry {pid!r} must include manifest.json")
+    declared_execs = set(_validate_executables(entry.get("executables"), clean_file_set, pid))
 
     raw_base = (raw_base_url or registry_url.rsplit("/", 1)[0]).rstrip("/")
     encoded_catalog_path = _encode_rel_url(catalog_path)
@@ -338,7 +360,8 @@ def cmd_install(
     staging_dir = Path(tempfile.mkdtemp(prefix=f".tmp-install-{pid}-", dir=plugins_root_resolved))
     try:
         for rel_file in clean_files:
-            target_file = safe_join_under(staging_dir, rel_file.as_posix())
+            rel_posix = rel_file.as_posix()
+            target_file = safe_join_under(staging_dir, rel_posix)
             url = f"{raw_base}/{encoded_catalog_path}/{_encode_rel_url(rel_file)}"
             content = _fetch_bytes(url, timeout, MAX_FILE_BYTES, fetcher)
             if len(content) > MAX_FILE_BYTES:
@@ -346,8 +369,9 @@ def cmd_install(
             # Ensure every parent directory below staging_dir exists and is not a symlink.
             parent = target_file.parent
             parent.mkdir(parents=True, exist_ok=True)
-            safe_join_under(staging_dir, rel_file.as_posix())
+            safe_join_under(staging_dir, rel_posix)
             target_file.write_bytes(content)
+            os.chmod(target_file, 0o755 if _should_mark_executable(rel_posix, content, declared_execs) else 0o644)
 
         _assert_no_symlinks(staging_dir)
         manifest = _validate_staged_manifest(staging_dir, pid)

@@ -1,7 +1,7 @@
 {
   "id": "pixel-weather",
   "name": "Pixel Weather",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "ravenZ3 (Veyra v2 QML port)",
   "license": "MIT",
   "upstream": "https://github.com/ravenZ3/pixel-weather",
@@ -18,6 +18,7 @@
     "autoLocation": false,
     "latitude": 33.5138,
     "longitude": 36.2765,
-    "useFahrenheit": false
+    "useFahrenheit": false,
+    "use24Hour": false
   }
 }

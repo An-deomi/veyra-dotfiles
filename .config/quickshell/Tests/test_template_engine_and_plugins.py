@@ -637,3 +637,69 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
             self.assertEqual(removed_again, {"ok": True, "id": "demo-widget", "removed": False})
             with self.assertRaises(ValueError):
                 plugin_catalog.cmd_uninstall("../evil", data_dir=data_dir)
+
+    def test_plugin_catalog_preserves_executable_permissions(self):
+        import os
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "veyra"
+            files_map = {
+                "manifest.json": json.dumps({
+                    "id": "exec-widget",
+                    "name": "Exec Widget",
+                    "version": "1.0.0",
+                    "entryPoints": {"desktopWidget": "DesktopWidget.qml"},
+                }).encode("utf-8"),
+                "DesktopWidget.qml": b"import QtQuick\nItem {}\n",
+                "bin/helper": b"\x7fELF\x02\x01\x01\x00fake-elf",
+                "bridge.py": b"#!/usr/bin/env python3\nprint('ok')\n",
+                "declared.tool": b"plain-declared-exec\n",
+            }
+            reg = {
+                "schemaVersion": 1,
+                "repo": "An-deomi/veyra-plugins",
+                "plugins": [
+                    {
+                        "id": "exec-widget",
+                        "kind": "desktop",
+                        "name": "Exec Widget",
+                        "version": "1.0.0",
+                        "path": "desktop/exec-widget",
+                        "files": list(files_map.keys()),
+                        "executables": ["declared.tool"],
+                    }
+                ],
+            }
+
+            def fake_fetcher(url, _timeout, _max_bytes):
+                if url.endswith("registry.json"):
+                    return json.dumps(reg).encode("utf-8")
+                for rel, payload in files_map.items():
+                    if url.endswith("/" + rel):
+                        return payload
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            res = plugin_catalog.cmd_install("exec-widget", data_dir=data_dir, fetcher=fake_fetcher)
+            self.assertTrue(res["ok"])
+            dest = Path(res["dir"])
+            for rel in ("bin/helper", "bridge.py", "declared.tool"):
+                mode = stat.S_IMODE((dest / rel).stat().st_mode)
+                self.assertEqual(mode, 0o755, f"{rel} expected 0755, got {oct(mode)}")
+                self.assertTrue(os.access(dest / rel, os.X_OK))
+            for rel in ("manifest.json", "DesktopWidget.qml"):
+                mode = stat.S_IMODE((dest / rel).stat().st_mode)
+                self.assertEqual(mode, 0o644, f"{rel} expected 0644, got {oct(mode)}")
+
+            # Reject path traversal and undeclared executables
+            for bad_execs in (["../escape"], ["not-in-files"]):
+                bad_reg = json.loads(json.dumps(reg))
+                bad_reg["plugins"][0]["executables"] = bad_execs
+
+                def bad_fetcher(url, _t, _m, _r=bad_reg):
+                    if url.endswith("registry.json"):
+                        return json.dumps(_r).encode("utf-8")
+                    raise AssertionError(f"Should not download files for invalid executables: {url}")
+
+                with self.assertRaises(ValueError):
+                    plugin_catalog.cmd_install("exec-widget", data_dir=data_dir, fetcher=bad_fetcher)

@@ -1,0 +1,26 @@
+{
+  "id": "nordic-weather",
+  "name": "Nordic Pixel Weather",
+  "version": "1.0.0",
+  "author": "Ove Stokke (Veyra v2 QML port)",
+  "license": "MIT",
+  "upstream": "https://github.com/ovestokke/pixel-weather",
+  "noctaliaPlugin": "https://github.com/ovestokke/noctalia-plugins/tree/main/pixel-weather",
+  "weatherAttribution": "Weather data by MET Norway (CC BY 4.0)",
+  "icon": "pixel-partly-cloudy",
+  "description": "Norwegian pixel-art weather scenes (Fjord, Bryggene in Trondheim, Tjern) powered by ovestokke's static Rust engine with live sun/moon lighting and optional MET Norway forecasts. MIT License.",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 320,
+  "defaultHeight": 324,
+  "defaultData": {
+    "motif": "fjord",
+    "city": "Damascus",
+    "autoLocation": false,
+    "latitude": 33.5138,
+    "longitude": 36.2765,
+    "tempUnit": "c",
+    "useMet": true
+  }
+}
