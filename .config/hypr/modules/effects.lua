@@ -5,10 +5,12 @@ hl.config({
     },
 })
 
--- Backdrop blur for Veyra's translucent shell overlay (Island, panel, and desktop widget surfaces).
+-- Backdrop blur for transient Veyra popup surfaces only.
+-- Fullscreen always-open layers (veyra-shell-overlay, veyra-desktop-widgets)
+-- are intentionally excluded to prevent continuous full-screen Kawase blur overhead.
 hl.layer_rule({
-    name = "veyra-shell-overlay-blur",
-    match = { namespace = "^(veyra-shell-overlay|veyra-island-popup|veyra-desktop-widgets)$" },
+    name = "veyra-island-popup-blur",
+    match = { namespace = "^veyra-island-popup$" },
     blur = true,
     blur_popups = true,
     ignore_alpha = 0.12,
