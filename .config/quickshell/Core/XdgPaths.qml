@@ -11,6 +11,8 @@ QtObject {
     readonly property string picturesDir: Quickshell.env("XDG_PICTURES_DIR") || (homeDir + "/Pictures")
     // The opt-in safe test mode keeps shell testing from changing host settings.
     readonly property bool safeTestMode: Quickshell.env("VEYRA_SAFE_TEST") === "1"
+    // Standalone utility windows skip background wallpaper/theme watchers.
+    readonly property bool standaloneWindowMode: Quickshell.env("VEYRA_STANDALONE_WINDOW") === "1"
 
     // Keep the existing Veyra/Quickshell directory names while honoring XDG overrides.
     readonly property string configDir: configHome + "/quickshell"

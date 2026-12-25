@@ -11,7 +11,7 @@ Item {
 
     property var widget: null
     property var notificationService: null
-    readonly property bool isWidgetOpen: widget ? (widget.isOpen !== undefined ? widget.isOpen : true) : true
+    readonly property bool isWidgetOpen: root.visible && (widget ? (widget.isOpen !== undefined ? widget.isOpen : true) : true)
     property bool frameless: Boolean(
         (root.widget && (root.widget.activeBarStyle === "island" || root.widget.isHostPanel !== undefined))
         || (root.parent && root.parent.activeTrayItem !== undefined)

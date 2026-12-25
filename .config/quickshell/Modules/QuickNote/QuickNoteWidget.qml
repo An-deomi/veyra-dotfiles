@@ -428,16 +428,19 @@ Item {
                     }
 
                     ScrollView {
+                        id: noteScroll
+
                         anchors.fill: parent
                         anchors.margins: Math.max(6, Constants.sizeXs - Tokens.outlineWidth)
                         contentWidth: availableWidth
                         clip: true
+                        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                         ScrollBar.vertical: VeyraScrollBar {}
 
                         TextArea {
                             id: noteArea
 
-                            width: parent.width
+                            width: Math.max(1, noteScroll.availableWidth)
                             font.family: Tokens.fontFamily
                             font.pixelSize: Math.round(Constants.sizeSm * SettingsService.fontScale)
                             color: Tokens.textPrimary

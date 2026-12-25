@@ -13,9 +13,13 @@ ColumnLayout {
     property var widget: null
     property var notificationService: null
     property var activeTrayItem: null
+    onVisibleChanged: {
+        if (!visible)
+            activeTrayItem = null;
+    }
     spacing: Constants.sizeSm
-    implicitWidth: Math.max(420, trayHeader.implicitWidth, activeTrayItem ? trayMenu.implicitWidth : controlCenter.implicitWidth)
-    implicitHeight: (trayRepeater.count > 0 ? trayHeader.implicitHeight + spacing : 0) + (activeTrayItem ? (menuHeader.implicitHeight + spacing + trayMenu.implicitHeight) : controlCenter.implicitHeight)
+    implicitWidth: Math.max(420, trayHeader.implicitWidth, activeTrayItem ? (trayMenuLoader.item ? trayMenuLoader.item.implicitWidth : 340) : controlCenter.implicitWidth)
+    implicitHeight: (trayRepeater.count > 0 ? trayHeader.implicitHeight + spacing : 0) + (activeTrayItem ? (menuHeader.implicitHeight + spacing + (trayMenuLoader.item ? trayMenuLoader.item.implicitHeight : 380)) : controlCenter.implicitHeight)
 
     RowLayout {
         id: trayHeader
@@ -91,17 +95,24 @@ ColumnLayout {
         }
     }
 
-    TrayModule.TrayMenu {
-        id: trayMenu
-        visible: root.activeTrayItem !== null
+    Loader {
+        id: trayMenuLoader
+
+        active: root.activeTrayItem !== null
+        visible: active
         Layout.fillWidth: true
-        implicitWidth: 340
-        maxContentHeight: 380
-        menuHandle: root.activeTrayItem ? root.activeTrayItem.menu : null
-        title: (root.activeTrayItem && root.activeTrayItem.title && root.activeTrayItem.title.toString().trim() !== "") ? root.activeTrayItem.title.toString().trim() : "Menu"
-        onMenuHandleChanged: resetToRoot()
-        onCloseRequested: root.activeTrayItem = null
-        onBackRequested: root.activeTrayItem = null
+
+        sourceComponent: Component {
+            TrayModule.TrayMenu {
+                implicitWidth: 340
+                maxContentHeight: 380
+                menuHandle: root.activeTrayItem ? root.activeTrayItem.menu : null
+                title: (root.activeTrayItem && root.activeTrayItem.title && root.activeTrayItem.title.toString().trim() !== "") ? root.activeTrayItem.title.toString().trim() : "Menu"
+                onMenuHandleChanged: resetToRoot()
+                onCloseRequested: root.activeTrayItem = null
+                onBackRequested: root.activeTrayItem = null
+            }
+        }
     }
 
     ControlCenterModule.ControlCenterContent {

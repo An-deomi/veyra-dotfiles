@@ -67,5 +67,10 @@ if igpuHandle then
     igpuHandle:close()
     if igpuCard and igpuCard:match("^/dev/dri/card%d+$") then
         hl.env("AQ_DRM_DEVICES", igpuCard)
+        local ihd = io.open("/usr/lib/dri/iHD_drv_video.so", "r") or io.open("/usr/lib64/dri/iHD_drv_video.so", "r")
+        if ihd then
+            ihd:close()
+            hl.env("LIBVA_DRIVER_NAME", "iHD")
+        end
     end
 end

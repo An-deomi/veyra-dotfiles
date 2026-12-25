@@ -11,6 +11,8 @@ Item {
     property Component sourceComponent
     property bool enabled: true
     property bool exclusive: true
+    property bool asynchronous: false
+    property bool keepAlive: false
     property bool _isInternalActive: false
     readonly property bool isBarOverlayHandled: AppState.isBarOverlayWidget(widgetId)
     readonly property bool isIslandHandled: !DisplayProfileService.gameModeActive && SettingsService.barIslandMode && isBarOverlayHandled
@@ -32,10 +34,13 @@ Item {
                 loader.item.isOpen = true;
 
         } else {
-            if (loader.item)
+            if (loader.item) {
                 loader.item.isOpen = false;
-
-            _isClosing = true;
+                _isClosing = true;
+            } else {
+                loader.active = false;
+                _isClosing = false;
+            }
         }
     }
 
@@ -62,6 +67,7 @@ Item {
 
         anchors.fill: parent
         active: false
+        asynchronous: root.asynchronous
         sourceComponent: root.sourceComponent
         onStatusChanged: {
             if (status === Loader.Ready && root._isActive && item)
@@ -71,7 +77,8 @@ Item {
 
         Connections {
             function onFullyClosed() {
-                loader.active = false;
+                if (!root.keepAlive)
+                    loader.active = false;
                 root._isClosing = false;
                 if (!root.exclusive)
                     root._isInternalActive = false;

@@ -88,6 +88,8 @@ Rectangle {
             ColorImage {
                 id: iconImage
 
+                asynchronous: true
+
                 readonly property color targetColor: {
                     if (disabled)
                         return Theme.muted;

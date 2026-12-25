@@ -1037,11 +1037,21 @@ AppContainer {
 
                         required property int index
                         readonly property var inst: root.activeInstances[index] || ({})
+                        readonly property real syncedScale: inst.scale !== undefined
+                            ? DesktopWidgetRegistry.clampScale(inst.scale)
+                            : 1.0
                         readonly property real syncedOpacity: inst.opacity !== undefined
                             ? DesktopWidgetRegistry.clampOpacity(inst.opacity)
                             : 1.0
+                        property real draftScale: syncedScale
+                        property real pendingScale: syncedScale
                         property real draftOpacity: syncedOpacity
                         property real pendingOpacity: syncedOpacity
+
+                        onSyncedScaleChanged: {
+                            if (!scaleDebounce.running && !scaleSlider.pressed)
+                                instCard.draftScale = instCard.syncedScale;
+                        }
 
                         onSyncedOpacityChanged: {
                             if (!opacityDebounce.running && !opacitySlider.pressed)
@@ -1055,6 +1065,18 @@ AppContainer {
                         shadowOffset: Tokens.buttonShadowOffset
                         backgroundColor: Tokens.surface2
                         borderColor: Tokens.outlineSubtle
+
+                        Timer {
+                            id: scaleDebounce
+
+                            interval: 80
+                            repeat: false
+                            onTriggered: {
+                                DesktopWidgetRegistry.updateWidgetData(root.selectedScreen, instCard.index, {
+                                    "scale": instCard.pendingScale
+                                });
+                            }
+                        }
 
                         Timer {
                             id: opacityDebounce
@@ -1095,7 +1117,7 @@ AppContainer {
 
                                     ThemedText {
                                         text: "(" + (instCard.inst.x || 0) + ", " + (instCard.inst.y || 0) + ") · "
-                                            + Math.round(((instCard.inst.scale !== undefined ? instCard.inst.scale : 1.0)) * 100) + "% · "
+                                            + Math.round(instCard.draftScale * 100) + "% · "
                                             + Math.round(instCard.draftOpacity * 100) + "% op · z"
                                             + (instCard.inst.zIndex || 0)
                                         customSize: Tokens.fontMicro + 1
@@ -1133,33 +1155,71 @@ AppContainer {
                                 }
                             }
 
-                            RowLayout {
+                            GridLayout {
                                 Layout.fillWidth: true
-                                spacing: Tokens.spaceSm
+                                columns: width >= 540 ? 2 : 1
+                                columnSpacing: Tokens.spaceMd
+                                rowSpacing: Tokens.spaceXs
 
-                                ThemedText {
-                                    text: "Opacity"
-                                    customSize: Tokens.fontMicro + 1
-                                    font.family: Tokens.displayFontFamily
-                                    font.bold: true
-                                    color: Tokens.textMuted
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spaceSm
+
+                                    ThemedText {
+                                        text: "Scale"
+                                        customSize: Tokens.fontMicro + 1
+                                        font.family: Tokens.displayFontFamily
+                                        font.bold: true
+                                        color: Tokens.textMuted
+                                    }
+
+                                    ThemedSlider {
+                                        id: scaleSlider
+
+                                        Layout.fillWidth: true
+                                        from: 50
+                                        to: 250
+                                        stepSize: 5
+                                        suffix: "%"
+                                        showValue: true
+                                        value: Math.round(instCard.draftScale * 100)
+                                        onMoved: (val) => {
+                                            const clamped = DesktopWidgetRegistry.clampScale(val / 100.0);
+                                            instCard.draftScale = clamped;
+                                            instCard.pendingScale = clamped;
+                                            scaleDebounce.restart();
+                                        }
+                                    }
                                 }
 
-                                ThemedSlider {
-                                    id: opacitySlider
-
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    from: 25
-                                    to: 100
-                                    stepSize: 5
-                                    suffix: "%"
-                                    showValue: true
-                                    value: Math.round(instCard.draftOpacity * 100)
-                                    onMoved: (val) => {
-                                        const clamped = DesktopWidgetRegistry.clampOpacity(val / 100.0);
-                                        instCard.draftOpacity = clamped;
-                                        instCard.pendingOpacity = clamped;
-                                        opacityDebounce.restart();
+                                    spacing: Tokens.spaceSm
+
+                                    ThemedText {
+                                        text: "Opacity"
+                                        customSize: Tokens.fontMicro + 1
+                                        font.family: Tokens.displayFontFamily
+                                        font.bold: true
+                                        color: Tokens.textMuted
+                                    }
+
+                                    ThemedSlider {
+                                        id: opacitySlider
+
+                                        Layout.fillWidth: true
+                                        from: 25
+                                        to: 100
+                                        stepSize: 5
+                                        suffix: "%"
+                                        showValue: true
+                                        value: Math.round(instCard.draftOpacity * 100)
+                                        onMoved: (val) => {
+                                            const clamped = DesktopWidgetRegistry.clampOpacity(val / 100.0);
+                                            instCard.draftOpacity = clamped;
+                                            instCard.pendingOpacity = clamped;
+                                            opacityDebounce.restart();
+                                        }
                                     }
                                 }
                             }

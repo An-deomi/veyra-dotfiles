@@ -13,15 +13,21 @@ AppWindow {
 
     property var hyprlandData: []
     property string searchText: ""
+    property string debouncedSearchText: ""
     property string selectedCategory: "All"
     property string filterMode: "all" // "all" | "custom" | "modified" | "disabled"
     property bool allCollapsed: false
+    property bool isLoading: false
+    property bool _hyprExited: false
+    property bool _hyprStreamDone: false
+    property int _hyprExitCode: 0
     property string pendingDeleteId: ""
     property string pendingDeleteName: ""
     property string managerAction: ""
     property string statusBannerText: ""
     property bool statusBannerError: false
     readonly property alias searchField: sidebar.searchField
+    readonly property bool anyModalVisible: Boolean((editorLoader.item && editorLoader.item.visible) || (deleteDialogLoader.item && deleteDialogLoader.item.visible) || (resetAllDialogLoader.item && resetAllDialogLoader.item.visible))
 
     property var categories: {
         let cats = ["All"];
@@ -72,7 +78,7 @@ AppWindow {
             return [];
 
         let matches = [];
-        let lowerSearch = searchText.trim().toLowerCase();
+        let lowerSearch = debouncedSearchText.trim().toLowerCase();
         let flatFiltering = (lowerSearch !== "" || filterMode !== "all");
 
         for (let i = 0; i < hyprlandData.length; i++) {
@@ -156,15 +162,18 @@ AppWindow {
             return;
 
         root.allCollapsed = false;
+        bindsList.setAllCollapsed(false);
         let prevIdx = root.categories.indexOf(root.selectedCategory);
         let nextIdx = root.categories.indexOf(cat);
         let dir = (prevIdx !== -1 && nextIdx !== -1) ? (nextIdx > prevIdx ? 1 : -1) : 1;
         if (typeof pageTransition !== "undefined" && pageTransition) {
             pageTransition.triggerTransition(dir, function() {
                 root.selectedCategory = cat;
+                bindsList.resetScroll();
             });
         } else {
             root.selectedCategory = cat;
+            bindsList.resetScroll();
         }
     }
 
@@ -230,8 +239,27 @@ AppWindow {
     }
 
     function loadKeybinds() {
+        root.isLoading = (root.hyprlandData.length === 0);
+        root._hyprExited = false;
+        root._hyprStreamDone = false;
+        root._hyprExitCode = 0;
         hyprProc.running = false;
         hyprProc.running = true;
+    }
+
+    function finishHyprLoad() {
+        if (!root._hyprExited || !root._hyprStreamDone)
+            return;
+
+        root.isLoading = false;
+        if (root._hyprExitCode === 0) {
+            try {
+                let rawData = JSON.parse(hyprOutput.text);
+                root.hyprlandData = processKeybindData(rawData);
+            } catch (e) {
+                console.error("Error parsing Hyprland keybinds: " + e);
+            }
+        }
     }
 
     function normalizeCombo(combo) {
@@ -291,12 +319,19 @@ AppWindow {
         const defaultCat = (root.selectedCategory !== "All" && ["Applications", "Windows", "Workspaces", "System", "Quickshell", "My Shortcuts"].indexOf(root.selectedCategory) !== -1)
             ? root.selectedCategory
             : "My Shortcuts";
-        shortcutEditor.openNew(defaultCat);
+        if (!editorLoader.active)
+            editorLoader.active = true;
+        if (editorLoader.item)
+            editorLoader.item.openNew(defaultCat);
     }
 
     function editShortcut(data) {
-        if (data && data.editable !== false)
-            shortcutEditor.openForEdit(data);
+        if (data && data.editable !== false) {
+            if (!editorLoader.active)
+                editorLoader.active = true;
+            if (editorLoader.item)
+                editorLoader.item.openForEdit(data);
+        }
     }
 
     function requestDeleteShortcut(data) {
@@ -304,11 +339,17 @@ AppWindow {
             return;
         pendingDeleteId = data.id;
         pendingDeleteName = data.desc || "this shortcut";
-        deleteDialog.open();
+        if (!deleteDialogLoader.active)
+            deleteDialogLoader.active = true;
+        if (deleteDialogLoader.item)
+            deleteDialogLoader.item.open();
     }
 
     function requestResetAll() {
-        resetAllDialog.open();
+        if (!resetAllDialogLoader.active)
+            resetAllDialogLoader.active = true;
+        if (resetAllDialogLoader.item)
+            resetAllDialogLoader.item.open();
     }
 
     function runManager(action, args) {
@@ -321,22 +362,27 @@ AppWindow {
     function saveShortcut(data) {
         let conflict = comboConflict(data.combo, data.id || "", "");
         if (conflict) {
-            shortcutEditor.errorMessage = "That key combination is already assigned to: " + (conflict.desc || "another shortcut") + ".";
+            if (editorLoader.item)
+                editorLoader.item.errorMessage = "That key combination is already assigned to: " + (conflict.desc || "another shortcut") + ".";
             return;
         }
-        shortcutEditor.errorMessage = "";
+        if (editorLoader.item)
+            editorLoader.item.errorMessage = "";
         runManager("save", [JSON.stringify(data)]);
     }
 
     function saveBuiltinOverride(data) {
         if (!data.disabled) {
-            let conflict = comboConflict(data.combo, "", shortcutEditor.canonicalDefault || "");
+            const ignoredCanonical = editorLoader.item ? (editorLoader.item.canonicalDefault || "") : "";
+            let conflict = comboConflict(data.combo, "", ignoredCanonical);
             if (conflict) {
-                shortcutEditor.errorMessage = "That key combination is already assigned to: " + (conflict.desc || "another shortcut") + ".";
+                if (editorLoader.item)
+                    editorLoader.item.errorMessage = "That key combination is already assigned to: " + (conflict.desc || "another shortcut") + ".";
                 return;
             }
         }
-        shortcutEditor.errorMessage = "";
+        if (editorLoader.item)
+            editorLoader.item.errorMessage = "";
         runManager("override", [JSON.stringify(data)]);
     }
 
@@ -446,6 +492,17 @@ AppWindow {
         root.displayedBinds = root.computedBinds;
     }
 
+    onSearchTextChanged: {
+        if (root.searchText.trim() === "") {
+            searchDebounceTimer.stop();
+            root.debouncedSearchText = "";
+        } else {
+            searchDebounceTimer.restart();
+        }
+    }
+
+    onFilterModeChanged: bindsList.resetScroll()
+
     implicitWidth: 1180
     implicitHeight: 760
     minimumSize: Qt.size(900, 600)
@@ -462,13 +519,13 @@ AppWindow {
     }
 
     onWindowReadyForFocus: {
-        if (!shortcutEditor.visible)
+        if (!root.anyModalVisible)
             searchField.textField.forceActiveFocus();
     }
 
     Shortcut {
         sequence: "/"
-        enabled: root.isOpen && !shortcutEditor.visible && !deleteDialog.visible && !resetAllDialog.visible
+        enabled: root.isOpen && !root.anyModalVisible
         onActivated: {
             if (!searchField.textField.activeFocus) {
                 searchField.textField.forceActiveFocus();
@@ -479,7 +536,7 @@ AppWindow {
 
     Shortcut {
         sequence: "Ctrl+K"
-        enabled: root.isOpen && !shortcutEditor.visible && !deleteDialog.visible && !resetAllDialog.visible
+        enabled: root.isOpen && !root.anyModalVisible
         onActivated: {
             searchField.textField.forceActiveFocus();
             searchField.textField.selectAll();
@@ -488,7 +545,7 @@ AppWindow {
 
     Shortcut {
         sequence: "Ctrl+F"
-        enabled: root.isOpen && !shortcutEditor.visible && !deleteDialog.visible && !resetAllDialog.visible
+        enabled: root.isOpen && !root.anyModalVisible
         onActivated: {
             searchField.textField.forceActiveFocus();
             searchField.textField.selectAll();
@@ -497,13 +554,13 @@ AppWindow {
 
     Shortcut {
         sequence: "Ctrl+N"
-        enabled: root.isOpen && !shortcutEditor.visible && !deleteDialog.visible && !resetAllDialog.visible
+        enabled: root.isOpen && !root.anyModalVisible
         onActivated: root.openNewShortcut()
     }
 
     Shortcut {
         sequence: "Ctrl+Tab"
-        enabled: root.isOpen && !shortcutEditor.visible && !deleteDialog.visible && !resetAllDialog.visible
+        enabled: root.isOpen && !root.anyModalVisible
         onActivated: {
             let cats = root.categories;
             if (cats.length === 0)
@@ -517,7 +574,7 @@ AppWindow {
 
     Shortcut {
         sequence: "Ctrl+Shift+Tab"
-        enabled: root.isOpen && !shortcutEditor.visible && !deleteDialog.visible && !resetAllDialog.visible
+        enabled: root.isOpen && !root.anyModalVisible
         onActivated: {
             let cats = root.categories;
             if (cats.length === 0)
@@ -527,6 +584,13 @@ AppWindow {
                 idx = 0;
             root.selectCategory(cats[(idx - 1 + cats.length) % cats.length]);
         }
+    }
+
+    Timer {
+        id: searchDebounceTimer
+        interval: 50
+        repeat: false
+        onTriggered: root.debouncedSearchText = root.searchText
     }
 
     Timer {
@@ -541,17 +605,18 @@ AppWindow {
 
         command: ["python3", Quickshell.shellDir + "/Modules/KeybindsCheatSheet/scripts/parse_keybinds.py"]
         onExited: function(exitCode) {
-            if (exitCode === 0) {
-                try {
-                    let rawData = JSON.parse(hyprOutput.text);
-                    root.hyprlandData = processKeybindData(rawData);
-                } catch (e) {
-                    console.error("Error parsing Hyprland keybinds: " + e);
-                }
-            }
+            root._hyprExitCode = exitCode;
+            root._hyprExited = true;
+            root.finishHyprLoad();
         }
 
-        stdout: StdioCollector { id: hyprOutput }
+        stdout: StdioCollector {
+            id: hyprOutput
+            onStreamFinished: {
+                root._hyprStreamDone = true;
+                root.finishHyprLoad();
+            }
+        }
     }
 
     Process {
@@ -577,12 +642,16 @@ AppWindow {
         stderr: StdioCollector { id: managerError }
         onExited: function(exitCode) {
             if (exitCode === 0) {
-                if (managerAction === "save" || managerAction === "override" || managerAction === "reset-builtin")
-                    shortcutEditor.close();
-                else if (managerAction === "delete")
-                    deleteDialog.close();
-                else if (managerAction === "reset-all")
-                    resetAllDialog.close();
+                if (managerAction === "save" || managerAction === "override" || managerAction === "reset-builtin") {
+                    if (editorLoader.item)
+                        editorLoader.item.close();
+                } else if (managerAction === "delete") {
+                    if (deleteDialogLoader.item)
+                        deleteDialogLoader.item.close();
+                } else if (managerAction === "reset-all") {
+                    if (resetAllDialogLoader.item)
+                        resetAllDialogLoader.item.close();
+                }
 
                 let info = {};
                 try {
@@ -607,10 +676,12 @@ AppWindow {
                 root.loadKeybinds();
             } else {
                 let message = managerError.text.trim() || "Could not update shortcut.";
-                if (managerAction === "save" || managerAction === "override" || managerAction === "reset-builtin")
-                    shortcutEditor.errorMessage = message;
-                else
+                if (managerAction === "save" || managerAction === "override" || managerAction === "reset-builtin") {
+                    if (editorLoader.item)
+                        editorLoader.item.errorMessage = message;
+                } else {
                     root.showStatusBanner(message, true);
+                }
             }
         }
     }
@@ -661,150 +732,177 @@ AppWindow {
         }
     }
 
-    KeybindEditorDialog {
-        id: shortcutEditor
-        keybindsRoot: root
-        onSaveCustomRequested: (data) => root.saveShortcut(data)
-        onSaveBuiltinRequested: (data) => root.saveBuiltinOverride(data)
-        onResetBuiltinRequested: (defaultCombo) => root.resetBuiltin(defaultCombo)
-        onDeleteCustomRequested: (data) => root.requestDeleteShortcut(data)
-    }
+    Item {
+        Layout.preferredWidth: 0
+        Layout.preferredHeight: 0
+        Layout.maximumWidth: 0
+        Layout.maximumHeight: 0
 
-    Dialog {
-        id: deleteDialog
+        Loader {
+            id: editorLoader
+            active: false
 
-        modal: true
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(420, root.width - 40)
-        padding: Constants.sizeLg
-        standardButtons: Dialog.NoButton
-        header: Item {}
-
-        background: Item {
-            Rectangle {
-                x: Tokens.cardShadowOffset
-                y: Tokens.cardShadowOffset
-                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
-                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
-                radius: Tokens.radiusLg
-                color: Tokens.cardShadowColor
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.rightMargin: Tokens.cardShadowOffset
-                anchors.bottomMargin: Tokens.cardShadowOffset
-                color: Tokens.surface0
-                radius: Tokens.radiusLg
-                border.width: Tokens.outlineWidth
-                border.color: Tokens.outlineActive
-            }
-        }
-
-        contentItem: ColumnLayout {
-            spacing: Constants.sizeMd
-
-            ThemedText {
-                text: "Remove custom shortcut?"
-                customSize: Constants.sizeLg
-                font.weight: Font.Bold
-                color: Theme.fg
-                Layout.fillWidth: true
-            }
-
-            ThemedText {
-                text: "Remove ‘" + root.pendingDeleteName + "’? This removes the custom shortcut and reloads Hyprland."
-                color: Theme.muted
-                customSize: Constants.sizeSm
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Constants.sizeSm
-
-                Item { Layout.fillWidth: true }
-
-                VeyraButton {
-                    text: "Cancel"
-                    onClicked: deleteDialog.reject()
-                }
-
-                VeyraButton {
-                    text: "Remove"
-                    variant: "primary"
-                    onClicked: root.deleteShortcut(root.pendingDeleteId)
+            sourceComponent: Component {
+                KeybindEditorDialog {
+                    keybindsRoot: root
+                    onSaveCustomRequested: (data) => root.saveShortcut(data)
+                    onSaveBuiltinRequested: (data) => root.saveBuiltinOverride(data)
+                    onResetBuiltinRequested: (defaultCombo) => root.resetBuiltin(defaultCombo)
+                    onDeleteCustomRequested: (data) => root.requestDeleteShortcut(data)
                 }
             }
         }
-    }
 
-    Dialog {
-        id: resetAllDialog
+        Loader {
+            id: deleteDialogLoader
+            active: false
 
-        modal: true
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(420, root.width - 40)
-        padding: Constants.sizeLg
-        standardButtons: Dialog.NoButton
-        header: Item {}
+            sourceComponent: Component {
+                Dialog {
+                    id: deleteDialog
 
-        background: Item {
-            Rectangle {
-                x: Tokens.cardShadowOffset
-                y: Tokens.cardShadowOffset
-                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
-                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
-                radius: Tokens.radiusLg
-                color: Tokens.cardShadowColor
-            }
+                    modal: true
+                    anchors.centerIn: Overlay.overlay
+                    width: Math.min(420, root.width - 40)
+                    padding: Constants.sizeLg
+                    standardButtons: Dialog.NoButton
+                    header: Item {}
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.rightMargin: Tokens.cardShadowOffset
-                anchors.bottomMargin: Tokens.cardShadowOffset
-                color: Tokens.surface0
-                radius: Tokens.radiusLg
-                border.width: Tokens.outlineWidth
-                border.color: Tokens.outlineActive
+                    background: Item {
+                        Rectangle {
+                            x: Tokens.cardShadowOffset
+                            y: Tokens.cardShadowOffset
+                            width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                            height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                            radius: Tokens.radiusLg
+                            color: Tokens.cardShadowColor
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.rightMargin: Tokens.cardShadowOffset
+                            anchors.bottomMargin: Tokens.cardShadowOffset
+                            color: Tokens.surface0
+                            radius: Tokens.radiusLg
+                            border.width: Tokens.outlineWidth
+                            border.color: Tokens.outlineActive
+                        }
+                    }
+
+                    contentItem: ColumnLayout {
+                        spacing: Constants.sizeMd
+
+                        ThemedText {
+                            text: "Remove custom shortcut?"
+                            customSize: Constants.sizeLg
+                            font.weight: Font.Bold
+                            color: Theme.fg
+                            Layout.fillWidth: true
+                        }
+
+                        ThemedText {
+                            text: "Remove ‘" + root.pendingDeleteName + "’? This removes the custom shortcut and reloads Hyprland."
+                            color: Theme.muted
+                            customSize: Constants.sizeSm
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeSm
+
+                            Item { Layout.fillWidth: true }
+
+                            VeyraButton {
+                                text: "Cancel"
+                                onClicked: deleteDialog.reject()
+                            }
+
+                            VeyraButton {
+                                text: "Remove"
+                                variant: "primary"
+                                onClicked: root.deleteShortcut(root.pendingDeleteId)
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        contentItem: ColumnLayout {
-            spacing: Constants.sizeMd
+        Loader {
+            id: resetAllDialogLoader
+            active: false
 
-            ThemedText {
-                text: "Reset all built-in overrides?"
-                customSize: Constants.sizeLg
-                font.weight: Font.Bold
-                color: Theme.fg
-                Layout.fillWidth: true
-            }
+            sourceComponent: Component {
+                Dialog {
+                    id: resetAllDialog
 
-            ThemedText {
-                text: "Restore all " + root.modifiedKeybinds + " rebound, overridden, or disabled built-in shortcuts back to defaults? Custom shortcuts you added will be kept."
-                color: Theme.muted
-                customSize: Constants.sizeSm
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
+                    modal: true
+                    anchors.centerIn: Overlay.overlay
+                    width: Math.min(420, root.width - 40)
+                    padding: Constants.sizeLg
+                    standardButtons: Dialog.NoButton
+                    header: Item {}
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Constants.sizeSm
+                    background: Item {
+                        Rectangle {
+                            x: Tokens.cardShadowOffset
+                            y: Tokens.cardShadowOffset
+                            width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                            height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                            radius: Tokens.radiusLg
+                            color: Tokens.cardShadowColor
+                        }
 
-                Item { Layout.fillWidth: true }
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.rightMargin: Tokens.cardShadowOffset
+                            anchors.bottomMargin: Tokens.cardShadowOffset
+                            color: Tokens.surface0
+                            radius: Tokens.radiusLg
+                            border.width: Tokens.outlineWidth
+                            border.color: Tokens.outlineActive
+                        }
+                    }
 
-                VeyraButton {
-                    text: "Cancel"
-                    onClicked: resetAllDialog.reject()
-                }
+                    contentItem: ColumnLayout {
+                        spacing: Constants.sizeMd
 
-                VeyraButton {
-                    text: "Reset Overrides"
-                    variant: "primary"
-                    onClicked: root.resetAllOverrides()
+                        ThemedText {
+                            text: "Reset all built-in overrides?"
+                            customSize: Constants.sizeLg
+                            font.weight: Font.Bold
+                            color: Theme.fg
+                            Layout.fillWidth: true
+                        }
+
+                        ThemedText {
+                            text: "Restore all " + root.modifiedKeybinds + " rebound, overridden, or disabled built-in shortcuts back to defaults? Custom shortcuts you added will be kept."
+                            color: Theme.muted
+                            customSize: Constants.sizeSm
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Constants.sizeSm
+
+                            Item { Layout.fillWidth: true }
+
+                            VeyraButton {
+                                text: "Cancel"
+                                onClicked: resetAllDialog.reject()
+                            }
+
+                            VeyraButton {
+                                text: "Reset Overrides"
+                                variant: "primary"
+                                onClicked: root.resetAllOverrides()
+                            }
+                        }
+                    }
                 }
             }
         }

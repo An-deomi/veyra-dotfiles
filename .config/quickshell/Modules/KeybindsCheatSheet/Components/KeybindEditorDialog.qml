@@ -250,7 +250,7 @@ Dialog {
 
     modal: true
     anchors.centerIn: Overlay.overlay
-    width: Math.min(540, parent ? parent.width - 40 : 540)
+    width: Math.min(540, keybindsRoot ? keybindsRoot.width - 40 : 540)
     padding: Constants.sizeLg
     standardButtons: Dialog.NoButton
     onVisibleChanged: {

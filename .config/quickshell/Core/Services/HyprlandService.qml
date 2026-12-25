@@ -80,6 +80,7 @@ Item {
     property bool hyprPrefsLoaded: false
     property bool isSyncing: false
     property bool isTrueFullscreen: false
+    property bool desktopOccluded: false
     property var pendingPowerSaverMode: null
 
     function reloadHyprPrefs() {
@@ -736,17 +737,39 @@ Item {
         id: applyLayoutOptionsProc
     }
 
+    Timer {
+        id: workspaceCoverTimer
+
+        interval: 80
+        repeat: false
+        onTriggered: hyprlandService.checkFullscreen()
+    }
+
     Process {
         id: checkFullscreenProc
 
-        command: ["sh", "-c", "hyprctl activewindow -j 2>/dev/null | jq -r '(.fullscreen == 2) // false' 2>/dev/null"]
+        command: [
+            "sh", "-c",
+            "aw=$(hyprctl activewindow -j 2>/dev/null || echo '{}'); "
+            + "ws=$(hyprctl activeworkspace -j 2>/dev/null || echo '{}'); "
+            + "cl=$(hyprctl clients -j 2>/dev/null || echo '[]'); "
+            + "jq -nr --argjson aw \"$aw\" --argjson ws \"$ws\" --argjson cl \"$cl\" "
+            + "'(($aw.fullscreen // 0) == 2) as $fs | "
+            + "($ws.id // -999) as $wid | "
+            + "(($fs) or ($cl | any((.mapped // false) and ((.hidden // false) | not) and (.workspace.id == $wid) and (((.floating // false) | not) or ((.fullscreen // 0) == 1))))) as $occ | "
+            + "\"\\(if $fs then 1 else 0 end) \\(if $occ then 1 else 0 end)\"' 2>/dev/null"
+        ]
 
         stdout: SplitParser {
             onRead: (data) => {
                 if (!data)
                     return ;
 
-                hyprlandService.isTrueFullscreen = (data.trim() === "true");
+                const parts = data.trim().split(/\s+/);
+                if (parts.length >= 2) {
+                    hyprlandService.isTrueFullscreen = (parts[0] === "1");
+                    hyprlandService.desktopOccluded = (parts[1] === "1");
+                }
             }
         }
 
@@ -771,10 +794,9 @@ Item {
             } else if (event.name === "fullscreen") {
                 if (event.data === "0")
                     hyprlandService.isTrueFullscreen = false;
-                else
-                    hyprlandService.checkFullscreen();
-            } else if (event.name === "activewindow" || event.name === "activewindowv2" || event.name === "workspace" || event.name === "workspacev2") {
-                hyprlandService.checkFullscreen();
+                workspaceCoverTimer.restart();
+            } else if (event.name === "openwindow" || event.name === "closewindow" || event.name === "movewindow" || event.name === "movewindowv2" || event.name === "changefloatingmode" || event.name === "activewindow" || event.name === "activewindowv2" || event.name === "workspace" || event.name === "workspacev2") {
+                workspaceCoverTimer.restart();
             } else if (event.name === "configreloaded") {
                 if (DisplayProfileService.gameModeActive)
                     reapplyGameModeTimer.restart();

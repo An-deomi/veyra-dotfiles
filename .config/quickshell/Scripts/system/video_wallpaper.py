@@ -8,6 +8,8 @@ sys.dont_write_bytecode = True
 
 import argparse
 import concurrent.futures
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -17,12 +19,13 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 VIDEO_EXTS = {".mp4", ".webm"}
 ALL_EXTS = IMAGE_EXTS | VIDEO_EXTS
-DEFAULT_MPV_OPTIONS = "--loop --no-audio --hwdec=auto --panscan=1.0"
+DEFAULT_MPV_OPTIONS = "no-config load-scripts=no osc=no osd-level=0 no-audio loop hwdec=auto-safe panscan=1.0"
+INTEL_VAAPI_MPV_OPTIONS = "no-config load-scripts=no osc=no osd-level=0 no-audio loop hwdec=vaapi panscan=1.0"
 THUMB_MAX_WIDTH = 1920
 
 
@@ -247,8 +250,39 @@ def pick_random_wallpaper(directory: str | Path, home: str | Path | None = None)
     return _build_entry(chosen, preview)
 
 
-def stop_mpvpaper() -> bool:
-    """Stop any running mpvpaper process and wait briefly for exit."""
+@contextlib.contextmanager
+def _mpvpaper_lock() -> Iterator[None]:
+    """Serialize mpvpaper play/stop transitions across concurrent helper calls."""
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "").strip() or tempfile.gettempdir()
+    lock_path = Path(runtime_dir) / f"veyra-mpvpaper-{os.getuid()}.lock"
+    handle = None
+    try:
+        handle = open(lock_path, "a+", encoding="utf-8")
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        yield
+    finally:
+        if handle is not None:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+            handle.close()
+
+
+def _wait_mpvpaper_exit(pgrep: str, attempts: int = 10) -> bool:
+    for _ in range(attempts):
+        try:
+            chk = subprocess.run([pgrep, "-x", "mpvpaper"], capture_output=True, timeout=2, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if chk.returncode != 0:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _stop_mpvpaper_unlocked() -> bool:
+    """Stop any running mpvpaper process, escalating to SIGKILL if it refuses SIGTERM."""
     pkill = shutil.which("pkill")
     if not pkill:
         return False
@@ -259,16 +293,19 @@ def stop_mpvpaper() -> bool:
 
     if res.returncode == 0:
         pgrep = shutil.which("pgrep")
-        if pgrep:
-            for _ in range(10):
-                try:
-                    chk = subprocess.run([pgrep, "-x", "mpvpaper"], capture_output=True, timeout=2, check=False)
-                except (OSError, subprocess.SubprocessError):
-                    break
-                if chk.returncode != 0:
-                    break
-                time.sleep(0.05)
+        if pgrep and not _wait_mpvpaper_exit(pgrep, attempts=10):
+            try:
+                subprocess.run([pkill, "-KILL", "-x", "mpvpaper"], capture_output=True, text=True, timeout=3, check=False)
+            except (OSError, subprocess.SubprocessError):
+                return False
+            _wait_mpvpaper_exit(pgrep, attempts=10)
     return True
+
+
+def stop_mpvpaper() -> bool:
+    """Stop any running mpvpaper process under the transition lock."""
+    with _mpvpaper_lock():
+        return _stop_mpvpaper_unlocked()
 
 
 def mpvpaper_supports_auto_pause(binary: str) -> bool:
@@ -279,6 +316,45 @@ def mpvpaper_supports_auto_pause(binary: str) -> bool:
         return "--auto-pause" in text
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def _drm_vendor_for_device(device_path: str) -> str:
+    card_name = os.path.basename(str(device_path or "").strip())
+    if not card_name.startswith("card"):
+        return ""
+    vendor_file = Path("/sys/class/drm") / card_name / "device" / "vendor"
+    try:
+        return vendor_file.read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return ""
+
+
+def _mpvpaper_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Use Intel iHD VA-API when Hyprland renders on Intel DRM despite NVIDIA env vars."""
+    env = dict(os.environ if base_env is None else base_env)
+    drm_devices = env.get("AQ_DRM_DEVICES", "").strip()
+    primary_drm = drm_devices.split(":", 1)[0].strip() if drm_devices else ""
+    vendor = _drm_vendor_for_device(primary_drm) if primary_drm else ""
+    if vendor == "0x8086" and env.get("LIBVA_DRIVER_NAME", "").strip().lower() == "nvidia":
+        has_ihd = any(
+            os.path.isfile(path)
+            for path in ("/usr/lib/dri/iHD_drv_video.so", "/usr/lib64/dri/iHD_drv_video.so")
+        )
+        if has_ihd:
+            env["LIBVA_DRIVER_NAME"] = "iHD"
+        else:
+            env.pop("LIBVA_DRIVER_NAME", None)
+        if env.get("GBM_BACKEND", "").strip().lower().startswith("nvidia"):
+            env.pop("GBM_BACKEND", None)
+        if env.get("__GLX_VENDOR_LIBRARY_NAME", "").strip().lower() == "nvidia":
+            env.pop("__GLX_VENDOR_LIBRARY_NAME", None)
+    return env
+
+
+def _mpv_options_for_env(env: dict[str, str]) -> str:
+    if env.get("LIBVA_DRIVER_NAME", "").strip() == "iHD":
+        return INTEL_VAAPI_MPV_OPTIONS
+    return DEFAULT_MPV_OPTIONS
 
 
 def play_video(video_path: str | Path, output: str = "ALL") -> dict[str, Any]:
@@ -299,39 +375,39 @@ def play_video(video_path: str | Path, output: str = "ALL") -> dict[str, Any]:
             "error": f"Video wallpaper not found: {src}",
         }
 
-    stop_mpvpaper()
+    with _mpvpaper_lock():
+        _stop_mpvpaper_unlocked()
 
-    cmd = [binary]
-    if mpvpaper_supports_auto_pause(binary):
-        cmd.extend(["--auto-pause", "--auto-mode", "FULL"])
-    cmd.extend(["-o", DEFAULT_MPV_OPTIONS, output or "ALL", src])
+        mpv_env = _mpvpaper_env()
+        cmd = [binary, "-o", _mpv_options_for_env(mpv_env), output or "ALL", src]
 
-    with tempfile.TemporaryFile() as err_file:
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=err_file,
-                start_new_session=True,
-            )
-        except OSError as exc:
-            return {
-                "ok": False,
-                "code": "launch-failed",
-                "error": f"Failed to launch mpvpaper: {exc}",
-            }
+        with tempfile.TemporaryFile() as err_file:
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=err_file,
+                    env=mpv_env,
+                    start_new_session=True,
+                )
+            except OSError as exc:
+                return {
+                    "ok": False,
+                    "code": "launch-failed",
+                    "error": f"Failed to launch mpvpaper: {exc}",
+                }
 
-        time.sleep(0.15)
-        rc = proc.poll()
-        if rc is not None and rc != 0:
-            err_file.seek(0)
-            detail = err_file.read(400).decode("utf-8", errors="replace").strip()
-            return {
-                "ok": False,
-                "code": "launch-failed",
-                "error": detail or f"mpvpaper exited with code {rc}",
-            }
+            time.sleep(0.15)
+            rc = proc.poll()
+            if rc is not None and rc != 0:
+                err_file.seek(0)
+                detail = err_file.read(400).decode("utf-8", errors="replace").strip()
+                return {
+                    "ok": False,
+                    "code": "launch-failed",
+                    "error": detail or f"mpvpaper exited with code {rc}",
+                }
 
     return {"ok": True, "path": src, "output": output or "ALL"}
 

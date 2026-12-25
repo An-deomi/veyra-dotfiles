@@ -1,0 +1,17 @@
+{
+  "id": "pixel-sysmon",
+  "name": "Pixel Cyber-Deck",
+  "version": "1.0.0",
+  "author": "veyra",
+  "icon": "pixel-cpu",
+  "description": "Neo-Cartoon pixel LED system monitor showing CPU, RAM, temperature, battery, sparkline history, and live network throughput with zero extra daemons.",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 268,
+  "defaultHeight": 196,
+  "defaultData": {
+    "frameMode": "card",
+    "showNet": true
+  }
+}

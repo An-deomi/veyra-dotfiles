@@ -180,7 +180,9 @@ AppContainer {
             icon: "pixel-apps"
 
             Repeater {
-                model: root.notificationService ? root.notificationService.knownAppNames : []
+                model: root.notificationService
+                    ? root.notificationService.knownAppNames
+                    : ["Discord", "Firefox", "Heroic", "Slack", "Spotify", "Steam", "Telegram", "VSCodium", "WhatsApp"]
 
                 delegate: SettingToggle {
                     label: modelData

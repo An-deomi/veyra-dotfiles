@@ -106,6 +106,7 @@ Item {
     property alias fontScale: themeConfig.fontScale
     property alias wallpaperDirectory: themeConfig.wallpaperDirectory
     property alias animatedWallpaperPlayback: themeConfig.animatedWallpaperPlayback
+    property alias pauseDesktopWhenCovered: themeConfig.pauseDesktopWhenCovered
     property alias cursorTheme: themeConfig.cursorTheme
     property alias cursorSize: themeConfig.cursorSize
     property alias matugenSchemeType: themeConfig.matugenSchemeType
@@ -427,6 +428,10 @@ Item {
 
         loaded: storage.settingsLoaded
         onDirty: storage.saveSettings()
+    }
+
+    function reloadFromDisk() {
+        storage.reloadFromDisk();
     }
 
     Component.onCompleted: load()

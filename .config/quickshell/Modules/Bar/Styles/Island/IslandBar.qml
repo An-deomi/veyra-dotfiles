@@ -16,6 +16,8 @@ Item {
     // still chooses which view to show; activePanelName makes the transition
     // atomic instead of letting a transient AppState change reset the capsule.
     property string activePanelName: ""
+    property var _lastResetItem: null
+    property string _lastResetPanel: ""
     readonly property string effectivePanel: ((isOpen || isRemoving) && activePanelName !== "") ? activePanelName : ((AppState.activeWidget !== "" && islandBar.isHostPanel) ? AppState.activeWidget : activePanelName)
     property bool isOpen: false
     property bool isRemoving: false
@@ -132,37 +134,61 @@ Item {
         }
     }
 
+    function resetItemOnce(it) {
+        if (!it)
+            return;
+        if (it === islandBar._lastResetItem && islandBar.effectivePanel === islandBar._lastResetPanel)
+            return;
+        islandBar._lastResetItem = it;
+        islandBar._lastResetPanel = islandBar.effectivePanel;
+        if (it.resetLauncher)
+            it.resetLauncher();
+        else if (it.resetClipboard)
+            it.resetClipboard();
+        else if (it.resetWallpaperSelector)
+            it.resetWallpaperSelector();
+        else if (it.resetEmoji)
+            it.resetEmoji();
+        else if (it.resetPowerMenu)
+            it.resetPowerMenu();
+        else if (it.resetScreenCapture)
+            it.resetScreenCapture();
+    }
+
+    function applyFocusOnly() {
+        if (!needsFocus)
+            return;
+
+        let it = activeItem;
+        if (!it)
+            return;
+        if (it.initialFocusItem) {
+            if (it.initialFocusItem.textField)
+                it.initialFocusItem.textField.forceActiveFocus();
+            else
+                it.initialFocusItem.forceActiveFocus();
+        } else {
+            it.forceActiveFocus();
+        }
+    }
+
+    function onCenterItemReady(it) {
+        resetItemOnce(it);
+        applyFocusOnly();
+        focusRetryTimer.restart();
+    }
+
     function requestFocus() {
         if (!needsFocus)
             return ;
 
-        let it = activeItem;
-        if (it) {
-            if (it.resetLauncher)
-                it.resetLauncher();
-            else if (it.resetClipboard)
-                it.resetClipboard();
-            else if (it.resetWallpaperSelector)
-                it.resetWallpaperSelector();
-            else if (it.resetEmoji)
-                it.resetEmoji();
-            else if (it.resetPowerMenu)
-                it.resetPowerMenu();
-            else if (it.resetScreenCapture)
-                it.resetScreenCapture();
-            if (it.initialFocusItem) {
-                if (it.initialFocusItem.textField)
-                    it.initialFocusItem.textField.forceActiveFocus();
-                else
-                    it.initialFocusItem.forceActiveFocus();
-            } else {
-                it.forceActiveFocus();
-            }
-        }
+        resetItemOnce(activeItem);
+        applyFocusOnly();
     }
 
     function triggerFocus() {
-        focusTimer.restart();
+        applyFocusOnly();
+        focusRetryTimer.restart();
     }
 
     function updateContent(newPanel) {
@@ -185,6 +211,8 @@ Item {
         // same capsule, swap its view in place. Keep its expansion progress and
         // the other capsules untouched so quicknote -> calendar feels native.
         if (isOpen && !isRemoving && currentIslandTarget === target) {
+            islandBar._lastResetItem = null;
+            islandBar._lastResetPanel = "";
             activePanelName = newPanel;
             AppState.isIslandOpen = true;
             return ;
@@ -230,6 +258,8 @@ Item {
             isRemoving = false;
             currentIslandTarget = "";
             activePanelName = "";
+            _lastResetItem = null;
+            _lastResetPanel = "";
             AppState.isIslandOpen = false;
             if (closingPanel !== "" && AppState.isWidgetOpen(closingPanel))
                 AppState.closeWidget(closingPanel);
@@ -251,6 +281,8 @@ Item {
         centerPill.openProgress = 0;
         rightPill.openProgress = 0;
         activePanelName = "";
+        _lastResetItem = null;
+        _lastResetPanel = "";
         AppState.isIslandOpen = false;
         if (SettingsService.barIslandMode) {
             if (closingPanel !== "" && AppState.isWidgetOpen(closingPanel))
@@ -294,22 +326,11 @@ Item {
     }
 
     Timer {
-        id: focusTimer
-
-        interval: 30
-        repeat: false
-        onTriggered: {
-            islandBar.requestFocus();
-            focusRetryTimer.restart();
-        }
-    }
-
-    Timer {
         id: focusRetryTimer
 
-        interval: 90
+        interval: 40
         repeat: false
-        onTriggered: islandBar.requestFocus()
+        onTriggered: islandBar.applyFocusOnly()
     }
 
     IslandComponents {

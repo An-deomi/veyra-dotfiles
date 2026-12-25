@@ -6,28 +6,7 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Windows
-import qs.Modules.Settings.AudioSettings
-import qs.Modules.Settings.BarSettings
-import qs.Modules.Settings.BluetoothSettings
 import qs.Modules.Settings.Components
-import qs.Modules.Settings.HotspotSettings
-import qs.Modules.Settings.InputAndClipboardSettings
-import qs.Modules.Settings.IntegrationsSettings
-import qs.Modules.Settings.LockScreenSettings
-import qs.Modules.Settings.MouseSettings
-import qs.Modules.Settings.NotificationsSettings
-import qs.Modules.Settings.ScreenCaptureSettings
-import qs.Modules.Settings.DefaultAppsSettings
-import qs.Modules.Settings.DesktopWidgetsSettings
-import qs.Modules.Settings.PersonalizationSettings
-import qs.Modules.Settings.PowerSettings
-import qs.Modules.Settings.StartupSettings
-import qs.Modules.Settings.SystemInfo
-import qs.Modules.Settings.WallpaperSettings
-import qs.Modules.Settings.WifiSettings
-import qs.Modules.Settings.WindowSettings
-import qs.Modules.Settings.HyprlandTools
-import qs.Modules.Settings.ThemeStudio
 
 AppWindow {
     id: root
@@ -37,7 +16,35 @@ AppWindow {
 
     // Index 2 is the single Hyprland page. Index 3 remains an alias for older
     // internal tab references created by previous Veyra versions.
-    property var pageComponents: [personalizationComp, barSettingsComp, windowComp, windowComp, integrationsComp, mouseComp, inputAndClipboardComp, systemInfoComp, wallpaperComp, lockScreenComp, notificationsComp, screenCaptureComp, defaultAppsComp, powerComp, startupComp, wifiComp, hyprToolsComp, themeStudioComp, hotspotComp, bluetoothComp, audioComp, desktopWidgetsComp]
+    readonly property var pageUrls: [
+        "PersonalizationSettings/PersonalizationSettings.qml",
+        "BarSettings/BarSettings.qml",
+        "WindowSettings/WindowSettings.qml",
+        "WindowSettings/WindowSettings.qml",
+        "IntegrationsSettings/IntegrationsSettings.qml",
+        "MouseSettings/MouseSettings.qml",
+        "InputAndClipboardSettings/InputAndClipboardSettings.qml",
+        "SystemInfo/SystemInfo.qml",
+        "WallpaperSettings/WallpaperSettings.qml",
+        "LockScreenSettings/LockScreenSettings.qml",
+        "NotificationsSettings/NotificationsSettings.qml",
+        "ScreenCaptureSettings/ScreenCaptureSettings.qml",
+        "DefaultAppsSettings/DefaultAppsSettings.qml",
+        "PowerSettings/PowerSettings.qml",
+        "StartupSettings/StartupSettings.qml",
+        "WifiSettings/WifiSettings.qml",
+        "HyprlandTools/HyprlandToolsSettings.qml",
+        "ThemeStudio/ThemeStudioSettings.qml",
+        "HotspotSettings/HotspotSettings.qml",
+        "BluetoothSettings/BluetoothSettings.qml",
+        "AudioSettings/AudioSettings.qml",
+        "DesktopWidgetsSettings/DesktopWidgetsSettings.qml"
+    ]
+
+    function pageUrlForTab(tabIndex) {
+        const rel = root.pageUrls[tabIndex] || root.pageUrls[0];
+        return Qt.resolvedUrl(rel);
+    }
     property int activeTab: 0
     property string activeCategoryId: "personalization"
     property var lastTabByCategory: ({})
@@ -330,12 +337,10 @@ AppWindow {
     onIsOpenChanged: {
         if (isOpen) {
             sidebar.clearSearch();
-            if (AppState.pendingSettingsTab !== -1) {
-                activeTab = AppState.pendingSettingsTab;
-                AppState.pendingSettingsTab = -1;
-            } else {
-                activeTab = 0;
-            }
+            const targetTab = (AppState.pendingSettingsTab !== -1) ? AppState.pendingSettingsTab : 0;
+            AppState.pendingSettingsTab = -1;
+            activeTab = targetTab;
+            pageLoader.source = root.pageUrlForTab(targetTab);
         }
     }
 
@@ -353,8 +358,12 @@ AppWindow {
             AppState.pendingSettingLabel = label;
             AppState.pendingSettingGroup = group;
             AppState.pendingSettingSubTab = subTab;
-            if (pageLoader.item && typeof pageLoader.item.applyPendingFocus === "function")
+            if (pageLoader.status === Loader.Ready && pageLoader.item && typeof pageLoader.item.applyPendingFocus === "function") {
+                pageLoader.pendingFocusApply = false;
                 pageLoader.item.applyPendingFocus();
+            } else {
+                pageLoader.pendingFocusApply = true;
+            }
         }
     }
 
@@ -448,14 +457,45 @@ AppWindow {
                     activeIndex: root.activeTab
                     order: root.navOrder
                     onContentNeedsUpdate: (index) => {
-                        pageLoader.sourceComponent = root.pageComponents[index];
+                        pageLoader.source = root.pageUrlForTab(index);
                     }
 
                     Loader {
                         id: pageLoader
 
+                        property bool pendingFocusApply: false
+
                         anchors.fill: parent
-                        sourceComponent: personalizationComp
+                        active: root.isOpen
+                        asynchronous: true
+                        source: root.pageUrlForTab(0)
+                        onStatusChanged: {
+                            if (status === Loader.Ready && pendingFocusApply) {
+                                pendingFocusApply = false;
+                                if (item && typeof item.applyPendingFocus === "function") {
+                                    Qt.callLater(() => {
+                                        if (pageLoader.item && typeof pageLoader.item.applyPendingFocus === "function")
+                                            pageLoader.item.applyPendingFocus();
+                                    });
+                                }
+                            }
+                        }
+                    }
+
+                    Binding {
+                        target: (pageLoader.status === Loader.Ready && pageLoader.item && "windowOpen" in pageLoader.item)
+                            ? pageLoader.item
+                            : null
+                        property: "windowOpen"
+                        value: root.isOpen
+                    }
+
+                    Binding {
+                        target: (pageLoader.status === Loader.Ready && pageLoader.item && "notificationService" in pageLoader.item)
+                            ? pageLoader.item
+                            : null
+                        property: "notificationService"
+                        value: root.notificationService
                     }
 
                 }
@@ -468,7 +508,7 @@ AppWindow {
 
     Shortcut {
         sequence: "Ctrl+Tab"
-        enabled: root.isOpen && root.pageComponents && root.pageComponents.length > 1
+        enabled: root.isOpen && root.pageUrls && root.pageUrls.length > 1
         onActivated: {
             let currentIdx = root.navOrder.indexOf(root.activeTab);
             if (currentIdx === -1)
@@ -481,7 +521,7 @@ AppWindow {
 
     Shortcut {
         sequence: "Ctrl+Shift+Tab"
-        enabled: root.isOpen && root.pageComponents && root.pageComponents.length > 1
+        enabled: root.isOpen && root.pageUrls && root.pageUrls.length > 1
         onActivated: {
             let currentIdx = root.navOrder.indexOf(root.activeTab);
             if (currentIdx === -1)
@@ -514,193 +554,6 @@ AppWindow {
         sequence: "Alt+Down"
         enabled: root.isOpen
         onActivated: root.stepWithinCategory(1)
-    }
-
-    Component {
-        id: personalizationComp
-
-        PersonalizationSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: barSettingsComp
-
-        BarSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: windowComp
-
-        WindowSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: integrationsComp
-
-        IntegrationsSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: mouseComp
-
-        MouseSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: inputAndClipboardComp
-
-        InputAndClipboardSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: systemInfoComp
-
-        SystemInfo {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: wallpaperComp
-
-        WallpaperSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: lockScreenComp
-
-        LockScreenSettings {
-            anchors.fill: parent
-        }
-
-    }
-
-    Component {
-        id: notificationsComp
-
-        NotificationsSettings {
-            anchors.fill: parent
-            notificationService: root.notificationService
-        }
-
-    }
-
-
-    // Screen Capture settings page (v35)
-    Component {
-        id: screenCaptureComp
-
-        ScreenCaptureSettings {
-            anchors.fill: parent
-        }
-    }
-
-    Component {
-        id: defaultAppsComp
-
-        DefaultAppsSettings {
-            anchors.fill: parent
-        }
-    }
-
-    Component {
-        id: powerComp
-
-        PowerSettings {
-            anchors.fill: parent
-        }
-    }
-
-    Component {
-        id: startupComp
-
-        StartupSettings {
-            anchors.fill: parent
-        }
-    }
-
-
-    Component {
-        id: hyprToolsComp
-
-        HyprlandToolsSettings {
-            anchors.fill: parent
-        }
-    }
-
-
-    Component {
-        id: themeStudioComp
-
-        ThemeStudioSettings {
-            anchors.fill: parent
-        }
-    }
-
-    Component {
-        id: wifiComp
-
-        WifiSettings {
-            anchors.fill: parent
-            windowOpen: root.isOpen
-        }
-    }
-
-    Component {
-        id: hotspotComp
-
-        HotspotSettings {
-            anchors.fill: parent
-            windowOpen: root.isOpen
-        }
-    }
-
-    Component {
-        id: bluetoothComp
-
-        BluetoothSettings {
-            anchors.fill: parent
-            windowOpen: root.isOpen
-        }
-    }
-
-    Component {
-        id: audioComp
-
-        AudioSettings {
-            anchors.fill: parent
-            windowOpen: root.isOpen
-        }
-    }
-
-    Component {
-        id: desktopWidgetsComp
-
-        DesktopWidgetsSettings {
-            anchors.fill: parent
-        }
     }
 
 }

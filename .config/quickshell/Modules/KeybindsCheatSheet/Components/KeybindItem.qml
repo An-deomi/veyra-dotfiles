@@ -16,6 +16,42 @@ Rectangle {
     property bool disabled: false
     property var bindData: ({})
 
+    readonly property string statusBadgeText: {
+        if (root.custom)
+            return "CUSTOM";
+        if (root.disabled)
+            return "DISABLED";
+        if (root.modified)
+            return "MODIFIED";
+        if (!root.editable)
+            return "GROUPED";
+        return "";
+    }
+
+    readonly property color statusBadgeFill: {
+        if (root.custom || root.modified)
+            return Tokens.surfaceAccentWarm;
+        if (root.disabled)
+            return Tokens.dangerTint;
+        return Tokens.surface1;
+    }
+
+    readonly property color statusBadgeBorder: {
+        if (root.custom || root.modified)
+            return Tokens.outlineActive;
+        if (root.disabled)
+            return Tokens.danger;
+        return Tokens.outlineSubtle;
+    }
+
+    readonly property color statusBadgeFg: {
+        if (root.custom || root.modified)
+            return Tokens.accent;
+        if (root.disabled)
+            return Tokens.danger;
+        return Tokens.textMuted;
+    }
+
     readonly property string subLineText: {
         let parts = [];
         if (!root.custom && root.modified && root.defaultKeys && root.defaultKeys.length > 0 && root.bindData.rawCombo !== root.bindData.defaultCombo)
@@ -78,85 +114,22 @@ Rectangle {
                 }
 
                 Rectangle {
-                    visible: root.custom
+                    visible: root.statusBadgeText !== ""
                     implicitHeight: 20
-                    implicitWidth: customBadgeText.implicitWidth + 12
+                    implicitWidth: statusBadgeLabel.implicitWidth + 12
                     radius: Tokens.radiusPill
-                    color: Tokens.surfaceAccentWarm
+                    color: root.statusBadgeFill
                     border.width: Tokens.outlineWidth
-                    border.color: Tokens.outlineActive
+                    border.color: root.statusBadgeBorder
                     Layout.alignment: Qt.AlignVCenter
 
                     ThemedText {
-                        id: customBadgeText
+                        id: statusBadgeLabel
                         anchors.centerIn: parent
-                        text: "CUSTOM"
+                        text: root.statusBadgeText
                         customSize: Constants.sizeXs
-                        color: Tokens.accent
-                        font.weight: Font.Bold
-                        font.letterSpacing: 0.5
-                    }
-                }
-
-                Rectangle {
-                    visible: !root.custom && root.modified && !root.disabled
-                    implicitHeight: 20
-                    implicitWidth: modBadgeText.implicitWidth + 12
-                    radius: Tokens.radiusPill
-                    color: Tokens.surfaceAccentWarm
-                    border.width: Tokens.outlineWidth
-                    border.color: Tokens.outlineActive
-                    Layout.alignment: Qt.AlignVCenter
-
-                    ThemedText {
-                        id: modBadgeText
-                        anchors.centerIn: parent
-                        text: "MODIFIED"
-                        customSize: Constants.sizeXs
-                        color: Tokens.accent
-                        font.weight: Font.Bold
-                        font.letterSpacing: 0.5
-                    }
-                }
-
-                Rectangle {
-                    visible: root.disabled
-                    implicitHeight: 20
-                    implicitWidth: disBadgeText.implicitWidth + 12
-                    radius: Tokens.radiusPill
-                    color: Tokens.dangerTint
-                    border.width: Tokens.outlineWidth
-                    border.color: Tokens.danger
-                    Layout.alignment: Qt.AlignVCenter
-
-                    ThemedText {
-                        id: disBadgeText
-                        anchors.centerIn: parent
-                        text: "DISABLED"
-                        customSize: Constants.sizeXs
-                        color: Tokens.danger
-                        font.weight: Font.Bold
-                        font.letterSpacing: 0.5
-                    }
-                }
-
-                Rectangle {
-                    visible: !root.editable
-                    implicitHeight: 20
-                    implicitWidth: grpBadgeText.implicitWidth + 12
-                    radius: Tokens.radiusPill
-                    color: Tokens.surface1
-                    border.width: Tokens.outlineWidth
-                    border.color: Tokens.outlineSubtle
-                    Layout.alignment: Qt.AlignVCenter
-
-                    ThemedText {
-                        id: grpBadgeText
-                        anchors.centerIn: parent
-                        text: "GROUPED"
-                        customSize: Constants.sizeXs
-                        color: Tokens.textMuted
-                        font.weight: Font.DemiBold
+                        color: root.statusBadgeFg
+                        font.weight: root.editable ? Font.Bold : Font.DemiBold
                         font.letterSpacing: 0.5
                     }
                 }
@@ -225,12 +198,8 @@ Rectangle {
                 flat: true
                 iconColor: Theme.muted
                 hoverColor: Theme.accent
+                tooltipText: root.custom ? "Edit shortcut" : "Rebind / edit"
                 onClicked: root.editRequested(root.bindData)
-
-                ThemedTooltip {
-                    visible: parent.hovered
-                    text: root.custom ? "Edit shortcut" : "Rebind / edit"
-                }
             }
 
             SvgIconButton {
@@ -241,45 +210,33 @@ Rectangle {
                 flat: true
                 iconColor: root.disabled ? Tokens.danger : Tokens.textMuted
                 hoverColor: root.disabled ? Tokens.accent : Tokens.danger
+                tooltipText: root.disabled ? "Enable shortcut" : "Disable shortcut"
                 onClicked: root.toggleDisabledRequested(root.bindData)
-
-                ThemedTooltip {
-                    visible: parent.hovered
-                    text: root.disabled ? "Enable shortcut" : "Disable shortcut"
-                }
             }
 
             SvgIconButton {
                 visible: !root.custom && root.modified
-                icon: "pixel-refresh"
+                icon: visible ? "pixel-refresh" : ""
                 iconSize: Constants.sizeSm
                 padding: Constants.size2Xs
                 flat: true
                 iconColor: Theme.muted
                 hoverColor: Theme.accent
+                tooltipText: "Reset to default"
                 onClicked: root.resetRequested(root.bindData)
-
-                ThemedTooltip {
-                    visible: parent.hovered
-                    text: "Reset to default"
-                }
             }
 
             SvgIconButton {
                 visible: root.custom
-                icon: "pixel-trash"
+                icon: visible ? "pixel-trash" : ""
                 crisp: true
                 iconSize: Constants.sizeSm
                 padding: Constants.size2Xs
                 flat: true
                 iconColor: Tokens.textMuted
                 hoverColor: Tokens.danger
+                tooltipText: "Delete shortcut"
                 onClicked: root.deleteRequested(root.bindData)
-
-                ThemedTooltip {
-                    visible: parent.hovered
-                    text: "Delete shortcut"
-                }
             }
         }
     }

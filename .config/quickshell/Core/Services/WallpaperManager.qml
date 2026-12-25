@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Core
 import qs.Core.Services
@@ -16,9 +17,12 @@ QtObject {
     readonly property bool isCurrentVideo: isVideoFile(currentWallpaperPath || currentWallpaper)
     readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
         && SettingsService.autoBatteryEcoLevel === "max"
+    readonly property bool onGamingWorkspace: Hyprland.focusedWorkspace !== null
+        && Hyprland.focusedWorkspace.name === "gaming"
     readonly property bool videoPlaybackSuspended: !SettingsService.animatedWallpaperPlayback
         || DisplayProfileService.gameModeActive
         || ecoVisualsMax
+        || onGamingWorkspace
     property string _pendingVideoPath: ""
     property bool _pendingVideoInstant: false
     property string _delayedPlayVideoPath: ""
@@ -75,6 +79,8 @@ QtObject {
         if (!videoPath || currentWallpaperPath !== videoPath)
             return;
         currentImagePath = thumbPath || "";
+        if (XdgPaths.standaloneWindowMode)
+            return;
         if (thumbPath) {
             if (instant)
                 applyWallpaperInstant(thumbPath);
@@ -96,7 +102,7 @@ QtObject {
     }
 
     function startVideoPlayback(videoPath) {
-        if (!videoPath || XdgPaths.safeTestMode)
+        if (!videoPath || XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode)
             return;
         videoStartDelayTimer.stop();
         _delayedPlayVideoPath = "";
@@ -115,7 +121,7 @@ QtObject {
     function stopVideoPlayback() {
         videoStartDelayTimer.stop();
         _delayedPlayVideoPath = "";
-        if (XdgPaths.safeTestMode)
+        if (XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode)
             return;
         _videoPlayCancelled = true;
         videoPlayProc.running = false;
@@ -168,7 +174,7 @@ QtObject {
     }
 
     onVideoPlaybackSuspendedChanged: {
-        if (!isCurrentVideo || !currentWallpaperPath)
+        if (XdgPaths.standaloneWindowMode || !isCurrentVideo || !currentWallpaperPath)
             return;
         if (videoPlaybackSuspended)
             stopVideoPlayback();
@@ -177,8 +183,9 @@ QtObject {
     }
 
     function applyWallpaperInstant(rawPath) {
-        if (XdgPaths.safeTestMode) {
-            console.info("Veyra safe test: skipped wallpaper changes.");
+        if (XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode) {
+            if (XdgPaths.safeTestMode)
+                console.info("Veyra safe test: skipped wallpaper changes.");
             return;
         }
         wallpaperApplyProc.running = false;
@@ -194,8 +201,9 @@ QtObject {
     }
 
     function applyWallpaper(rawPath) {
-        if (XdgPaths.safeTestMode) {
-            console.info("Veyra safe test: skipped wallpaper changes.");
+        if (XdgPaths.safeTestMode || XdgPaths.standaloneWindowMode) {
+            if (XdgPaths.safeTestMode)
+                console.info("Veyra safe test: skipped wallpaper changes.");
             return;
         }
         wallpaperApplyProc.running = false;
@@ -251,13 +259,18 @@ QtObject {
         randomWallpaperProc.running = true;
     }
 
+    function reloadCurrentWallpaper() {
+        if (!wallpaperLoader.running)
+            wallpaperLoader.running = true;
+    }
+
     Component.onCompleted: {
         wallpaperLoader.running = true;
     }
 
     shuffleTimer: Timer {
         interval: root.shuffleInterval * 60000
-        running: root.autoShuffle
+        running: root.autoShuffle && !XdgPaths.standaloneWindowMode
         repeat: true
         onTriggered: root.shuffle()
     }

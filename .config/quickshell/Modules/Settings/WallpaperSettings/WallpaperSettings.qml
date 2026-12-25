@@ -108,6 +108,16 @@ AppContainer {
             }
 
             SettingToggle {
+                label: "Pause Behind Tiled Windows"
+                description: "Pause animated desktop widgets when covered by tiled or maximized windows (saves battery & CPU)"
+                defaultValue: false
+                checked: SettingsService.pauseDesktopWhenCovered
+                onToggled: (checked) => {
+                    SettingsService.pauseDesktopWhenCovered = checked;
+                }
+            }
+
+            SettingToggle {
                 id: autoShuffleToggle
 
                 label: "Auto-shuffle Wallpapers"

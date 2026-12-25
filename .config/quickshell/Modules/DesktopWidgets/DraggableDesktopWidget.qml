@@ -18,6 +18,10 @@ Item {
     required property var ecoApi
     required property var audioApi
     required property var todosApi
+    required property var systemApi
+    property var snapFn: null
+    property var clearGuidesFn: null
+    property var systemSubscribeFn: null
     property real screenWidth: 1920
     property real screenHeight: 1080
 
@@ -45,11 +49,17 @@ Item {
     property bool isDragging: false
     property bool isResizing: false
     property bool audioSubscribed: false
+    property bool systemSubscribed: false
 
     Component.onDestruction: {
         if (root.audioSubscribed) {
             root.audioSubscribed = false;
             CavaService.pluginConsumerCount = Math.max(0, CavaService.pluginConsumerCount - 1);
+        }
+        if (root.systemSubscribed) {
+            root.systemSubscribed = false;
+            if (typeof root.systemSubscribeFn === "function")
+                root.systemSubscribeFn(false);
         }
     }
 
@@ -112,6 +122,34 @@ Item {
     }
 
     QtObject {
+        id: widgetSystemApi
+
+        readonly property int cpuPercent: root.systemApi ? Number(root.systemApi.cpuPercent || 0) : 0
+        readonly property real memUsedGb: root.systemApi ? Number(root.systemApi.memUsedGb || 0) : 0
+        readonly property real memTotalGb: root.systemApi ? Number(root.systemApi.memTotalGb || 0) : 0
+        readonly property int memPercent: root.systemApi ? Number(root.systemApi.memPercent || 0) : 0
+        readonly property int cpuTempC: root.systemApi ? Number(root.systemApi.cpuTempC !== undefined ? root.systemApi.cpuTempC : -1) : -1
+        readonly property int batteryPercent: root.systemApi ? Number(root.systemApi.batteryPercent || 0) : 0
+        readonly property bool hasBattery: Boolean(root.systemApi && root.systemApi.hasBattery)
+        readonly property string batteryStatus: root.systemApi ? String(root.systemApi.batteryStatus || "") : ""
+        readonly property string powerProfile: root.systemApi ? String(root.systemApi.powerProfile || "") : ""
+        readonly property real downloadBps: root.systemApi ? Number(root.systemApi.downloadBps || 0) : 0
+        readonly property real uploadBps: root.systemApi ? Number(root.systemApi.uploadBps || 0) : 0
+        readonly property bool active: Boolean(root.systemApi && root.systemApi.active)
+        readonly property var history: root.systemApi && root.systemApi.history ? root.systemApi.history : []
+        readonly property bool subscribed: root.systemSubscribed
+
+        function setSubscribed(wantSystem) {
+            const want = Boolean(wantSystem);
+            if (want === root.systemSubscribed)
+                return;
+            root.systemSubscribed = want;
+            if (typeof root.systemSubscribeFn === "function")
+                root.systemSubscribeFn(want);
+        }
+    }
+
+    QtObject {
         id: widgetPluginApi
 
         readonly property string pluginId: root.pluginId
@@ -128,6 +166,7 @@ Item {
         readonly property var eco: root.ecoApi
         readonly property var audio: widgetAudioApi
         readonly property var todos: root.todosApi
+        readonly property var system: widgetSystemApi
 
         function updateWidgetData(props) {
             DesktopWidgetRegistry.updateWidgetData(root.screenName, root.widgetIndex, {
@@ -338,14 +377,26 @@ Item {
             if (!root.isDragging)
                 return;
             const pt = dragArea.mapToItem(root.parent, mouse.x, mouse.y);
-            root.liveX = root.clampX(originX + (pt.x - startParentX));
-            root.liveY = root.clampY(originY + (pt.y - startParentY));
+            const rawX = root.clampX(originX + (pt.x - startParentX));
+            const rawY = root.clampY(originY + (pt.y - startParentY));
+            if (typeof root.snapFn === "function") {
+                const uid = root.instanceData && root.instanceData.uid ? String(root.instanceData.uid) : "";
+                const skipSnap = Boolean(mouse.modifiers & Qt.ShiftModifier);
+                const snapped = root.snapFn(uid, rawX, rawY, root.width, root.height, skipSnap);
+                root.liveX = root.clampX(snapped.x);
+                root.liveY = root.clampY(snapped.y);
+            } else {
+                root.liveX = rawX;
+                root.liveY = rawY;
+            }
         }
 
         onReleased: (mouse) => {
             if (!root.isDragging || mouse.button !== Qt.LeftButton)
                 return;
             root.isDragging = false;
+            if (typeof root.clearGuidesFn === "function")
+                root.clearGuidesFn();
             DesktopWidgetRegistry.updateWidgetData(root.screenName, root.widgetIndex, {
                 "x": root.clampX(root.liveX),
                 "y": root.clampY(root.liveY)
@@ -354,6 +405,8 @@ Item {
 
         onCanceled: {
             root.isDragging = false;
+            if (typeof root.clearGuidesFn === "function")
+                root.clearGuidesFn();
             root.syncFromInstanceData();
         }
     }

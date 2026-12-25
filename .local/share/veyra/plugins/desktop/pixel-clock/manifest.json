@@ -1,0 +1,18 @@
+{
+  "id": "pixel-clock",
+  "name": "Pixel Flip-Clock",
+  "version": "1.0.0",
+  "author": "veyra",
+  "icon": "pixel-timer",
+  "description": "Retro Neo-Cartoon split-flap pixel desk clock with 12H/24H toggle, optional seconds, date strip, and Eco-aware timer scheduling.",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 264,
+  "defaultHeight": 136,
+  "defaultData": {
+    "use24Hour": true,
+    "showSeconds": false,
+    "frameMode": "card"
+  }
+}

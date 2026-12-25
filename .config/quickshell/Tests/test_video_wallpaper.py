@@ -224,6 +224,63 @@ class VideoWallpaperTests(unittest.TestCase):
                 exit_code = video_wallpaper.main(["play", str(clip)])
                 self.assertEqual(exit_code, 2)
 
+    def test_stop_mpvpaper_escalates_to_sigkill(self) -> None:
+        calls: list[list[str]] = []
+
+        def fake_which(name: str) -> str | None:
+            if name in ("pkill", "pgrep"):
+                return f"/usr/bin/{name}"
+            return None
+
+        def fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            calls.append(list(cmd))
+            # Pretend mpvpaper survives SIGTERM polls and exits only after SIGKILL.
+            if cmd[0].endswith("pgrep"):
+                killed = any("-KILL" in c for c in calls)
+                return subprocess.CompletedProcess(cmd, 1 if killed else 0, "", "")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with (
+            mock.patch.object(video_wallpaper.shutil, "which", side_effect=fake_which),
+            mock.patch.object(video_wallpaper.subprocess, "run", side_effect=fake_run),
+            mock.patch.object(video_wallpaper.time, "sleep", return_value=None),
+        ):
+            self.assertTrue(video_wallpaper.stop_mpvpaper())
+
+        self.assertIn(["/usr/bin/pkill", "-x", "mpvpaper"], calls)
+        self.assertIn(["/usr/bin/pkill", "-KILL", "-x", "mpvpaper"], calls)
+
+    def test_mpvpaper_env_uses_intel_vaapi_on_hybrid_drm(self) -> None:
+        for token in video_wallpaper.DEFAULT_MPV_OPTIONS.split():
+            self.assertFalse(token.startswith("--"), f"Unexpected leading dashes in {token!r}")
+
+        base = {
+            "AQ_DRM_DEVICES": "/dev/dri/card1:/dev/dri/card0",
+            "LIBVA_DRIVER_NAME": "nvidia",
+            "GBM_BACKEND": "nvidia-drm",
+            "__GLX_VENDOR_LIBRARY_NAME": "nvidia",
+        }
+        with (
+            mock.patch.object(video_wallpaper, "_drm_vendor_for_device", return_value="0x8086"),
+            mock.patch.object(
+                video_wallpaper.os.path,
+                "isfile",
+                side_effect=lambda p: p == "/usr/lib/dri/iHD_drv_video.so",
+            ),
+        ):
+            out = video_wallpaper._mpvpaper_env(base)
+
+        self.assertEqual(out.get("LIBVA_DRIVER_NAME"), "iHD")
+        self.assertNotIn("GBM_BACKEND", out)
+        self.assertNotIn("__GLX_VENDOR_LIBRARY_NAME", out)
+
+        opts = video_wallpaper._mpv_options_for_env(out)
+        self.assertIn("hwdec=vaapi", opts)
+        self.assertIn("load-scripts=no", opts)
+        self.assertIn("no-config", opts)
+        for token in opts.split():
+            self.assertFalse(token.startswith("--"), f"Unexpected leading dashes in {token!r}")
+
     def test_sddm_stage_resolves_video_to_cached_png(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"

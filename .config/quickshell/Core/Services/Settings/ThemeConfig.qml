@@ -15,6 +15,7 @@ Item {
     property real fontScale: 1
     property string wallpaperDirectory: XdgPaths.picturesDir + "/Wallpapers"
     property bool animatedWallpaperPlayback: true
+    property bool pauseDesktopWhenCovered: false
     property string cursorTheme: "Bibata-Modern-Classic"
     property int cursorSize: Constants.size2Xl
     property string matugenSchemeType: "auto"
@@ -89,6 +90,7 @@ Item {
     function writeToPrefs(data) {
         data.wallpaperDirectory = cfg.wallpaperDirectory;
         data.animatedWallpaperPlayback = cfg.animatedWallpaperPlayback;
+        data.pauseDesktopWhenCovered = cfg.pauseDesktopWhenCovered;
         data.fontFamily = cfg.fontFamily;
         data.fontScale = cfg.fontScale;
         data.cursorTheme = cfg.cursorTheme;
@@ -120,6 +122,8 @@ Item {
             cfg.setWallpaperDirectory(prefs.wallpaperDirectory);
         if (prefs.animatedWallpaperPlayback !== undefined)
             cfg.animatedWallpaperPlayback = Boolean(prefs.animatedWallpaperPlayback);
+        if (prefs.pauseDesktopWhenCovered !== undefined)
+            cfg.pauseDesktopWhenCovered = Boolean(prefs.pauseDesktopWhenCovered);
         if (prefs.fontFamily !== undefined)
             cfg.fontFamily = prefs.fontFamily;
         if (prefs.fontScale !== undefined)
@@ -176,6 +180,7 @@ Item {
 
     onWallpaperDirectoryChanged: { if (loaded) dirty(); }
     onAnimatedWallpaperPlaybackChanged: { if (loaded) dirty(); }
+    onPauseDesktopWhenCoveredChanged: { if (loaded) dirty(); }
     onMatugenSchemeTypeChanged: { if (loaded) dirty(); }
     onMatugenContrastChanged: { if (loaded) dirty(); }
     onPixelModeEnabledChanged: { if (loaded) dirty(); }

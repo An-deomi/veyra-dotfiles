@@ -41,6 +41,7 @@ Rectangle {
         id: iconImage
 
         anchors.centerIn: parent
+        asynchronous: true
         source: {
             if (!root.icon)
                 return "";

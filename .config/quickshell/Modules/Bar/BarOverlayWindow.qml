@@ -143,8 +143,14 @@ PanelWindow {
         windows: [root]
         onCleared: {
             // Do not treat Polkit's modal as an outside-dismissal click.
-            if (!AppState.polkitAuthActive)
-                slurpCheckProcess.running = true;
+            if (!AppState.polkitAuthActive) {
+                if (activeHost && activeHost.isOpen) {
+                    if (activeHost.effectivePanel === "screenshot")
+                        slurpCheckProcess.running = true;
+                    else
+                        activeHost.close();
+                }
+            }
         }
     }
 

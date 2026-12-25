@@ -262,7 +262,7 @@ Item {
         root.snapToCurrent();
         root.rebuildFavoriteEntries();
         Qt.callLater(() => {
-            if (!scrollAnim.running)
+            if (scrollAnim && !scrollAnim.running)
                 root.snapToCurrent();
         });
     }

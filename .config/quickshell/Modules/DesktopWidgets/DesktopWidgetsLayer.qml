@@ -15,6 +15,95 @@ Scope {
     id: root
 
     property bool gamingWorkspaceHidden: false
+    property int systemConsumerCount: 0
+    property string _cpuTempPath: ""
+    property bool _cpuTempProbed: false
+    property real _prevCpuTotal: 0
+    property real _prevCpuIdle: 0
+
+    readonly property bool systemSamplingActive: root.systemConsumerCount > 0 && !sharedEcoApi.desktopCovered
+
+    function setSystemSubscribed(want) {
+        if (want)
+            root.systemConsumerCount += 1;
+        else
+            root.systemConsumerCount = Math.max(0, root.systemConsumerCount - 1);
+    }
+
+    function parseCpuStat(rawText) {
+        const lines = String(rawText || "").split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line.startsWith("cpu "))
+                continue;
+            const parts = line.split(/\s+/);
+            if (parts.length < 5)
+                return;
+            let total = 0;
+            for (let j = 1; j < parts.length; j++) {
+                const v = Number(parts[j]);
+                if (Number.isFinite(v))
+                    total += v;
+            }
+            const idle = (Number(parts[4]) || 0) + (Number(parts[5]) || 0);
+            if (root._prevCpuTotal > 0 && total > root._prevCpuTotal) {
+                const dTotal = total - root._prevCpuTotal;
+                const dIdle = Math.max(0, idle - root._prevCpuIdle);
+                const pct = Math.round(Math.max(0, Math.min(100, (1 - (dIdle / dTotal)) * 100)));
+                sharedSystemApi.cpuPercent = pct;
+                const nextHist = sharedSystemApi.history.slice();
+                nextHist.push(pct);
+                if (nextHist.length > 24)
+                    nextHist.splice(0, nextHist.length - 24);
+                sharedSystemApi.history = nextHist;
+            }
+            root._prevCpuTotal = total;
+            root._prevCpuIdle = idle;
+            return;
+        }
+    }
+
+    function parseMemInfo(rawText) {
+        const lines = String(rawText || "").split(/\r?\n/);
+        let memTotalKb = 0;
+        let memAvailKb = -1;
+        let memFreeKb = 0;
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (line.startsWith("MemTotal:"))
+                memTotalKb = Number(line.replace(/[^0-9]/g, "")) || 0;
+            else if (line.startsWith("MemAvailable:"))
+                memAvailKb = Number(line.replace(/[^0-9]/g, ""));
+            else if (line.startsWith("MemFree:"))
+                memFreeKb = Number(line.replace(/[^0-9]/g, "")) || 0;
+        }
+        if (memTotalKb <= 0)
+            return;
+        const avail = memAvailKb >= 0 ? memAvailKb : memFreeKb;
+        const usedKb = Math.max(0, memTotalKb - avail);
+        const totalGb = memTotalKb / (1024 * 1024);
+        const usedGb = usedKb / (1024 * 1024);
+        sharedSystemApi.memTotalGb = Math.round(totalGb * 10) / 10;
+        sharedSystemApi.memUsedGb = Math.round(usedGb * 10) / 10;
+        sharedSystemApi.memPercent = Math.round(Math.max(0, Math.min(100, (usedKb / memTotalKb) * 100)));
+    }
+
+    function parseCpuTemp(rawText) {
+        const raw = Number(String(rawText || "").trim());
+        if (!Number.isFinite(raw) || raw <= 0) {
+            sharedSystemApi.cpuTempC = -1;
+            return;
+        }
+        const deg = raw >= 1000 ? Math.round(raw / 1000) : Math.round(raw);
+        sharedSystemApi.cpuTempC = (deg >= 0 && deg <= 150) ? deg : -1;
+    }
+
+    onSystemSamplingActiveChanged: {
+        if (root.systemSamplingActive && !root._cpuTempProbed) {
+            root._cpuTempProbed = true;
+            cpuTempProbeProc.running = true;
+        }
+    }
 
     // Shared reactive media facade backed directly by Veyra's MprisService.
     // Prevents plugins from spawning duplicate playerctl processes.
@@ -81,6 +170,7 @@ Scope {
         readonly property bool screenLocked: AppState.screenLocked
         readonly property bool desktopCovered: AppState.screenLocked
             || HyprlandService.isTrueFullscreen
+            || (SettingsService.pauseDesktopWhenCovered && HyprlandService.desktopOccluded)
             || DisplayProfileService.gameModeActive
             || root.gamingWorkspaceHidden
     }
@@ -94,6 +184,94 @@ Scope {
         readonly property bool hasSignal: CavaService.hasAudioSignal
         readonly property bool isPlaying: MprisService.isPlaying
         readonly property bool anyAudio: SettingsService.desktopCavaAnyAudio
+    }
+
+    // Zero-daemon ref-counted system metrics facade reading /proc and one probed
+    // hwmon/thermal sensor file only while at least one visible widget subscribes.
+    QtObject {
+        id: sharedSystemApi
+
+        property int cpuPercent: 0
+        property real memUsedGb: 0
+        property real memTotalGb: 0
+        property int memPercent: 0
+        property int cpuTempC: -1
+        property var history: []
+        readonly property int batteryPercent: SystemInfoService.batteryLevel
+        readonly property bool hasBattery: SystemInfoService.hasBattery
+        readonly property string batteryStatus: SystemInfoService.batteryStatus
+        readonly property string powerProfile: SystemInfoService.effectivePowerProfile
+        readonly property real downloadBps: NetSpeedService.downloadBps
+        readonly property real uploadBps: NetSpeedService.uploadBps
+        readonly property bool active: root.systemSamplingActive
+    }
+
+    Process {
+        id: cpuTempProbeProc
+
+        command: [
+            "sh", "-c",
+            "for d in /sys/class/hwmon/hwmon*; do "
+            + "n=$(cat \"$d/name\" 2>/dev/null); "
+            + "case \"$n\" in coretemp|k10temp|zenpower) [ -r \"$d/temp1_input\" ] && echo \"$d/temp1_input\" && exit 0 ;; esac; "
+            + "done; "
+            + "for z in /sys/class/thermal/thermal_zone*; do "
+            + "t=$(cat \"$z/type\" 2>/dev/null); "
+            + "case \"$t\" in x86_pkg_temp|cpu-thermal|Tctl|acpitz) [ -r \"$z/temp\" ] && echo \"$z/temp\" && exit 0 ;; esac; "
+            + "done"
+        ]
+        stdout: StdioCollector {
+            id: cpuTempProbeOut
+            onStreamFinished: {
+                const candidate = String(cpuTempProbeOut.text || "").trim().split(/\r?\n/)[0] || "";
+                if (candidate !== "") {
+                    root._cpuTempPath = candidate;
+                    cpuTempView.reload();
+                }
+            }
+        }
+    }
+
+    FileView {
+        id: cpuStatView
+
+        path: "/proc/stat"
+        watchChanges: false
+        printErrors: false
+        onLoaded: root.parseCpuStat(text())
+    }
+
+    FileView {
+        id: memInfoView
+
+        path: "/proc/meminfo"
+        watchChanges: false
+        printErrors: false
+        onLoaded: root.parseMemInfo(text())
+    }
+
+    FileView {
+        id: cpuTempView
+
+        path: root._cpuTempPath
+        watchChanges: false
+        printErrors: false
+        onLoaded: root.parseCpuTemp(text())
+    }
+
+    Timer {
+        id: systemSampleTimer
+
+        interval: sharedEcoApi.isMax ? 4000 : 2000
+        repeat: true
+        running: root.systemSamplingActive
+        triggeredOnStart: true
+        onTriggered: {
+            cpuStatView.reload();
+            memInfoView.reload();
+            if (root._cpuTempPath !== "")
+                cpuTempView.reload();
+        }
     }
 
     // Shared reactive todo.json facade synced live with Clock/Dashboard planner.
@@ -248,6 +426,107 @@ Scope {
             property int menuWidgetIndex: -1
             property real menuX: 0
             property real menuY: 0
+            property bool snapEnabled: true
+            property var activeGuidesV: []
+            property var activeGuidesH: []
+
+            function clearGuides() {
+                if (activeGuidesV.length > 0)
+                    activeGuidesV = [];
+                if (activeGuidesH.length > 0)
+                    activeGuidesH = [];
+            }
+
+            function computeSnap(dragUid, rawX, rawY, w, h, skipSnap) {
+                const x = Math.round(Number(rawX) || 0);
+                const y = Math.round(Number(rawY) || 0);
+                if (skipSnap || !snapEnabled) {
+                    clearGuides();
+                    return { "x": x, "y": y };
+                }
+
+                const threshold = 10;
+                const gridSize = 16;
+                const xTargets = [screenWin.width / 2];
+                const yTargets = [screenWin.height / 2];
+
+                for (let i = 0; i < widgetRepeater.count; i++) {
+                    const sib = widgetRepeater.itemAt(i);
+                    if (!sib || !sib.instanceData || sib.instanceData.uid === dragUid)
+                        continue;
+                    xTargets.push(sib.x, sib.x + sib.width / 2, sib.x + sib.width);
+                    yTargets.push(sib.y, sib.y + sib.height / 2, sib.y + sib.height);
+                }
+
+                const xOffsets = [0, w / 2, w];
+                const yOffsets = [0, h / 2, h];
+
+                let bestDx = threshold + 1;
+                let snappedX = x;
+                let matchedX = false;
+                for (let oi = 0; oi < xOffsets.length; oi++) {
+                    const edge = rawX + xOffsets[oi];
+                    for (let ti = 0; ti < xTargets.length; ti++) {
+                        const d = Math.abs(edge - xTargets[ti]);
+                        if (d <= threshold && d < bestDx) {
+                            bestDx = d;
+                            snappedX = Math.round(xTargets[ti] - xOffsets[oi]);
+                            matchedX = true;
+                        }
+                    }
+                }
+
+                let bestDy = threshold + 1;
+                let snappedY = y;
+                let matchedY = false;
+                for (let oi = 0; oi < yOffsets.length; oi++) {
+                    const edge = rawY + yOffsets[oi];
+                    for (let ti = 0; ti < yTargets.length; ti++) {
+                        const d = Math.abs(edge - yTargets[ti]);
+                        if (d <= threshold && d < bestDy) {
+                            bestDy = d;
+                            snappedY = Math.round(yTargets[ti] - yOffsets[oi]);
+                            matchedY = true;
+                        }
+                    }
+                }
+
+                const vGuides = [];
+                if (matchedX) {
+                    for (let oi = 0; oi < xOffsets.length; oi++) {
+                        const edge = snappedX + xOffsets[oi];
+                        for (let ti = 0; ti < xTargets.length; ti++) {
+                            if (Math.abs(edge - xTargets[ti]) <= 1) {
+                                const gx = Math.round(xTargets[ti]);
+                                if (vGuides.indexOf(gx) === -1)
+                                    vGuides.push(gx);
+                            }
+                        }
+                    }
+                } else {
+                    snappedX = Math.round(x / gridSize) * gridSize;
+                }
+
+                const hGuides = [];
+                if (matchedY) {
+                    for (let oi = 0; oi < yOffsets.length; oi++) {
+                        const edge = snappedY + yOffsets[oi];
+                        for (let ti = 0; ti < yTargets.length; ti++) {
+                            if (Math.abs(edge - yTargets[ti]) <= 1) {
+                                const gy = Math.round(yTargets[ti]);
+                                if (hGuides.indexOf(gy) === -1)
+                                    hGuides.push(gy);
+                            }
+                        }
+                    }
+                } else {
+                    snappedY = Math.round(y / gridSize) * gridSize;
+                }
+
+                activeGuidesV = vGuides;
+                activeGuidesH = hGuides;
+                return { "x": snappedX, "y": snappedY };
+            }
 
             readonly property real menuWidgetOpacity: {
                 const list = screenWin.screenWidgets || [];
@@ -358,8 +637,10 @@ Scope {
             Connections {
                 target: DesktopWidgetRegistry
                 function onEditModeChanged() {
-                    if (!DesktopWidgetRegistry.editMode)
+                    if (!DesktopWidgetRegistry.editMode) {
                         screenWin.menuOpen = false;
+                        screenWin.clearGuides();
+                    }
                 }
             }
 
@@ -401,9 +682,48 @@ Scope {
                         ecoApi: sharedEcoApi
                         audioApi: sharedAudioApi
                         todosApi: sharedTodosApi
+                        systemApi: sharedSystemApi
+                        systemSubscribeFn: root.setSystemSubscribed
+                        snapFn: screenWin.computeSnap
+                        clearGuidesFn: screenWin.clearGuides
                         screenWidth: screenWin.width
                         screenHeight: screenWin.height
                         onContextMenuRequested: (wIdx, sx, sy) => screenWin.openContextMenu(wIdx, sx, sy)
+                    }
+                }
+
+                // Edit Mode magnetic alignment guides
+                Repeater {
+                    model: screenWin.activeGuidesV
+
+                    delegate: Rectangle {
+                        required property real modelData
+
+                        x: Math.round(modelData)
+                        y: 0
+                        width: 1
+                        height: canvasRoot.height
+                        z: 1400
+                        visible: DesktopWidgetRegistry.editMode
+                        color: Tokens.accent
+                        opacity: 0.78
+                    }
+                }
+
+                Repeater {
+                    model: screenWin.activeGuidesH
+
+                    delegate: Rectangle {
+                        required property real modelData
+
+                        x: 0
+                        y: Math.round(modelData)
+                        width: canvasRoot.width
+                        height: 1
+                        z: 1400
+                        visible: DesktopWidgetRegistry.editMode
+                        color: Tokens.accent
+                        opacity: 0.78
                     }
                 }
 
@@ -453,11 +773,22 @@ Scope {
                             }
 
                             ThemedText {
-                                text: "WIDGET EDIT MODE · Drag to move · Corner handle to scale · Right-click for menu"
+                                text: "WIDGET EDIT MODE · Drag (Shift = free) · Corner = scale · Right-click = menu"
                                 customSize: Tokens.fontCaption
                                 font.family: Tokens.displayFontFamily
                                 font.bold: true
                                 color: Tokens.textPrimary
+                            }
+
+                            VeyraButton {
+                                variant: screenWin.snapEnabled ? "secondary" : "ghost"
+                                implicitHeight: 28
+                                text: screenWin.snapEnabled ? "Snap: ON" : "Snap: OFF"
+                                onClicked: {
+                                    screenWin.snapEnabled = !screenWin.snapEnabled;
+                                    if (!screenWin.snapEnabled)
+                                        screenWin.clearGuides();
+                                }
                             }
 
                             VeyraButton {

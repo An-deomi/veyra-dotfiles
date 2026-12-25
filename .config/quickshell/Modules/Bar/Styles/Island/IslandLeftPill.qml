@@ -80,8 +80,8 @@ IslandBackground {
     Item {
         anchors.fill: parent
         anchors.margins: Constants.sizeLg
-        opacity: islandBar.isRemoving ? Math.min(1, Math.max(0, (root.openProgress - 0.4) / 0.6)) : Math.min(1, Math.max(0, (root.openProgress - 0.2) / 0.8))
-        scale: islandBar.isRemoving ? (0.94 + 0.06 * Math.min(1, Math.max(0, (root.openProgress - 0.3) / 0.7))) : (0.94 + 0.06 * Math.min(1, Math.max(0, (root.openProgress - 0.15) / 0.85)))
+        opacity: islandBar.isRemoving ? Math.min(1, Math.max(0, (root.openProgress - 0.35) / 0.65)) : Math.min(1, Math.max(0, (root.openProgress - 0.1) / 0.65))
+        scale: islandBar.isRemoving ? (0.95 + 0.05 * Math.min(1, Math.max(0, (root.openProgress - 0.25) / 0.75))) : (0.95 + 0.05 * Math.min(1, Math.max(0, (root.openProgress - 0.1) / 0.75)))
         visible: opacity > 0.001
         clip: true
 
@@ -97,12 +97,22 @@ IslandBackground {
             anchors.horizontalCenter: parent.horizontalCenter
             active: root.isTarget
             sourceComponent: islandComponents.getComponent(islandBar.effectivePanel)
+            opacity: status === Loader.Ready ? 1 : 0
             onStatusChanged: {
                 if (status === Loader.Ready && item) {
                     if (item.widget !== undefined)
                         item.widget = islandBar;
 
+                    islandComponents.recordSize(islandBar.effectivePanel, item);
                 }
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Math.round(110 * Constants.durationFactor)
+                    easing.type: Easing.OutCubic
+                }
+
             }
         }
 
@@ -138,7 +148,7 @@ IslandBackground {
         enabled: HyprlandService.enableAnimations
 
         NumberAnimation {
-            duration: islandBar.isRemoving ? Constants.animNormal : Constants.animExpressive
+            duration: islandBar.isRemoving ? Math.round(160 * Constants.durationFactor) : Math.round(240 * Constants.durationFactor)
             easing.type: islandBar.isRemoving ? Easing.OutCubic : Easing.OutQuint
             onRunningChanged: {
                 if (!running && islandBar.isRemoving)

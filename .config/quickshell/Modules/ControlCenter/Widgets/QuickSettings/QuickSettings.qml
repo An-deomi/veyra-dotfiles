@@ -56,7 +56,7 @@ Item {
     Timer {
         id: subPageUnloadTimer
 
-        interval: Constants.animNormal + 50
+        interval: Math.round(180 * Constants.durationFactor) + 50
         repeat: false
         onTriggered: {
             if (root._closingPageIndex !== root.activePageIndex)
@@ -67,7 +67,7 @@ Item {
     Timer {
         id: resetPageTimer
 
-        interval: Constants.animNormal + 50
+        interval: Math.round(180 * Constants.durationFactor) + 50
         repeat: false
         onTriggered: {
             if (!root.quickSettingsOpen)
@@ -328,7 +328,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
 
@@ -433,7 +433,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }
@@ -505,7 +505,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }
@@ -572,7 +572,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }
@@ -599,7 +599,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }
@@ -693,7 +693,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }
@@ -717,7 +717,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }
@@ -746,7 +746,7 @@ Item {
                 enabled: root.quickSettingsOpen
 
                 NumberAnimation {
-                    duration: Constants.animNormal
+                    duration: Math.round(180 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
             }

@@ -22,6 +22,53 @@ Item {
 
     required property var islandBar
     required property var notificationService
+    property var measuredSizes: ({})
+
+    function recordSize(panel, item) {
+        if (!panel || !item || !(item.implicitWidth > 0 && item.implicitHeight > 0))
+            return;
+        const prev = root.measuredSizes[panel];
+        if (prev && Math.abs(prev.w - item.implicitWidth) < 1 && Math.abs(prev.h - item.implicitHeight) < 1)
+            return;
+        const next = Object.assign({}, root.measuredSizes);
+        next[panel] = { "w": Math.round(item.implicitWidth), "h": Math.round(item.implicitHeight) };
+        root.measuredSizes = next;
+    }
+
+    function getFallbackSize(panel) {
+        if (panel && panel.indexOf("systemTray_") === 0)
+            return { "w": 300, "h": 340 };
+        switch (panel) {
+        case "controlCenter":
+            return { "w": 592, "h": 396 };
+        case "clock":
+            return { "w": 620, "h": 340 };
+        case "quicknote":
+            return { "w": 384, "h": 300 };
+        case "notificationsCenter":
+            return { "w": 424, "h": 492 };
+        case "music":
+            return { "w": 380, "h": 156 };
+        case "launcher":
+            return { "w": 660, "h": 440 };
+        case "clipboard":
+            return { "w": 560, "h": 440 };
+        case "wallpaper":
+            return { "w": 940, "h": 310 };
+        case "emoji":
+            return { "w": 564, "h": 420 };
+        case "screenshot":
+            return { "w": 460, "h": 164 };
+        case "powerMenu":
+            return { "w": 448, "h": 164 };
+        case "sysmon":
+            return { "w": 356, "h": 340 };
+        case "islandOverview":
+            return { "w": 468, "h": 320 };
+        default:
+            return null;
+        }
+    }
 
     function getTargetPadding(panel) {
         if (panel === "" || panel === "screenshot" || panel === "powerMenu")
@@ -35,6 +82,14 @@ Item {
         if (item && item.implicitWidth > 0)
             return item.implicitWidth + (pad * 2);
 
+        const cached = panel ? root.measuredSizes[panel] : null;
+        if (cached && cached.w > 0)
+            return cached.w + (pad * 2);
+
+        const fallback = getFallbackSize(panel);
+        if (fallback && fallback.w > 0)
+            return fallback.w + (pad * 2);
+
         let w = Math.round(idleContentW) + 24;
         return (w % 2 === 0) ? w : (w + 1);
     }
@@ -43,6 +98,14 @@ Item {
         let pad = getTargetPadding(panel);
         if (item && item.implicitHeight > 0)
             return item.implicitHeight + (pad * 2);
+
+        const cached = panel ? root.measuredSizes[panel] : null;
+        if (cached && cached.h > 0)
+            return cached.h + (pad * 2);
+
+        const fallback = getFallbackSize(panel);
+        if (fallback && fallback.h > 0)
+            return fallback.h + (pad * 2);
 
         return 36;
     }

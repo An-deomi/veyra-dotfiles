@@ -13,6 +13,8 @@ IslandBackground {
     required property var notificationService
     property real openProgress: 0
     readonly property bool isTarget: islandBar.activeIslandTarget === "center" && (islandBar.isOpen || islandBar.isRemoving)
+    readonly property string activePanel: root.isTarget ? islandBar.effectivePanel : ""
+    readonly property bool isCachedPanel: activePanel === "controlCenter" || activePanel === "clock" || activePanel === "launcher" || activePanel === "clipboard"
     readonly property bool hasActiveNotifications: notifLayer.hasActiveNotifications
     readonly property bool isRemovingNotif: notifLayer.isRemovingNotif
     property real notifProgress: (hasActiveNotifications && !isRemovingNotif) ? 1 : 0
@@ -33,8 +35,8 @@ IslandBackground {
     readonly property real idleH: SettingsService.islandCenterHeight
     readonly property real idleR: Math.min(SettingsService.islandCornerRadius, idleH / 2)
     property real smoothIdleW: idleW
-    readonly property real panelW: isTarget ? islandComponents.getTargetWidth(islandBar.effectivePanel, centerLoader.item, 0) : smoothIdleW
-    readonly property real panelH: isTarget ? islandComponents.getTargetHeight(islandBar.effectivePanel, centerLoader.item) : idleH
+    readonly property real panelW: isTarget ? islandComponents.getTargetWidth(islandBar.effectivePanel, root.activeItem, 0) : smoothIdleW
+    readonly property real panelH: isTarget ? islandComponents.getTargetHeight(islandBar.effectivePanel, root.activeItem) : idleH
     readonly property real panelR: isTarget ? islandComponents.getTargetRadius(islandBar.effectivePanel) : idleR
     readonly property real baseW: smoothIdleW + (notifW - smoothIdleW) * notifProgress
     readonly property real baseH: idleH + (notifH - idleH) * notifProgress
@@ -42,7 +44,28 @@ IslandBackground {
     property real smoothPanelW: panelW
     property real smoothPanelH: panelH
     property real smoothPanelR: panelR
-    readonly property alias activeItem: centerLoader.item
+    readonly property var activeItem: {
+        if (activePanel === "controlCenter")
+            return ccCacheLoader.item;
+        if (activePanel === "clock")
+            return clockCacheLoader.item;
+        if (activePanel === "launcher")
+            return launcherCacheLoader.item;
+        if (activePanel === "clipboard")
+            return clipboardCacheLoader.item;
+        return centerLoader.item;
+    }
+
+    onActivePanelChanged: {
+        if (activePanel === "controlCenter")
+            ccCacheLoader.warm = true;
+        else if (activePanel === "clock")
+            clockCacheLoader.warm = true;
+        else if (activePanel === "launcher")
+            launcherCacheLoader.warm = true;
+        else if (activePanel === "clipboard")
+            clipboardCacheLoader.warm = true;
+    }
 
     function restartDisplayTimer() {
         notifLayer.restartDisplayTimer();
@@ -147,10 +170,134 @@ IslandBackground {
     Item {
         anchors.fill: parent
         anchors.margins: islandComponents.getTargetPadding(islandBar.effectivePanel)
-        opacity: islandBar.isRemoving ? Math.min(1, Math.max(0, (root.openProgress - 0.4) / 0.6)) : Math.min(1, Math.max(0, (root.openProgress - 0.2) / 0.8))
-        scale: islandBar.isRemoving ? (0.94 + 0.06 * Math.min(1, Math.max(0, (root.openProgress - 0.3) / 0.7))) : (0.94 + 0.06 * Math.min(1, Math.max(0, (root.openProgress - 0.15) / 0.85)))
+        opacity: islandBar.isRemoving ? Math.min(1, Math.max(0, (root.openProgress - 0.35) / 0.65)) : Math.min(1, Math.max(0, (root.openProgress - 0.1) / 0.65))
+        scale: islandBar.isRemoving ? (0.95 + 0.05 * Math.min(1, Math.max(0, (root.openProgress - 0.25) / 0.75))) : (0.95 + 0.05 * Math.min(1, Math.max(0, (root.openProgress - 0.1) / 0.75)))
         visible: opacity > 0.001
         clip: true
+
+        Loader {
+            id: ccCacheLoader
+
+            property bool warm: false
+            property real targetW: islandComponents.getContentWidth("controlCenter", item)
+            property real targetH: islandComponents.getContentHeight("controlCenter", item)
+
+            width: targetW > 0 ? targetW : parent.width
+            height: targetH > 0 ? targetH : parent.height
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            active: warm
+            visible: root.activePanel === "controlCenter"
+            sourceComponent: warm ? islandComponents.getComponent("controlCenter") : null
+            onLoaded: {
+                if (item) {
+                    if (item.widget !== undefined)
+                        item.widget = islandBar;
+                    islandComponents.recordSize("controlCenter", item);
+                    if (visible)
+                        islandBar.onCenterItemReady(item);
+                }
+            }
+            onVisibleChanged: {
+                if (visible && item) {
+                    islandComponents.recordSize("controlCenter", item);
+                    islandBar.onCenterItemReady(item);
+                }
+            }
+        }
+
+        Loader {
+            id: clockCacheLoader
+
+            property bool warm: false
+            property real targetW: islandComponents.getContentWidth("clock", item)
+            property real targetH: islandComponents.getContentHeight("clock", item)
+
+            width: targetW > 0 ? targetW : parent.width
+            height: targetH > 0 ? targetH : parent.height
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            active: warm
+            visible: root.activePanel === "clock"
+            sourceComponent: warm ? islandComponents.getComponent("clock") : null
+            onLoaded: {
+                if (item) {
+                    if (item.widget !== undefined)
+                        item.widget = islandBar;
+                    islandComponents.recordSize("clock", item);
+                    if (visible)
+                        islandBar.onCenterItemReady(item);
+                }
+            }
+            onVisibleChanged: {
+                if (visible && item) {
+                    islandComponents.recordSize("clock", item);
+                    islandBar.onCenterItemReady(item);
+                }
+            }
+        }
+
+        Loader {
+            id: launcherCacheLoader
+
+            property bool warm: false
+            property real targetW: islandComponents.getContentWidth("launcher", item)
+            property real targetH: islandComponents.getContentHeight("launcher", item)
+
+            width: targetW > 0 ? targetW : parent.width
+            height: targetH > 0 ? targetH : parent.height
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            active: warm
+            visible: root.activePanel === "launcher"
+            sourceComponent: warm ? islandComponents.getComponent("launcher") : null
+            onLoaded: {
+                if (item) {
+                    if (item.widget !== undefined)
+                        item.widget = islandBar;
+                    islandComponents.recordSize("launcher", item);
+                    if (visible)
+                        islandBar.onCenterItemReady(item);
+                }
+            }
+            onVisibleChanged: {
+                if (visible && item) {
+                    islandComponents.recordSize("launcher", item);
+                    islandBar.onCenterItemReady(item);
+                }
+            }
+        }
+
+        Loader {
+            id: clipboardCacheLoader
+
+            property bool warm: false
+            property real targetW: islandComponents.getContentWidth("clipboard", item)
+            property real targetH: islandComponents.getContentHeight("clipboard", item)
+
+            width: targetW > 0 ? targetW : parent.width
+            height: targetH > 0 ? targetH : parent.height
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            active: warm
+            visible: root.activePanel === "clipboard"
+            sourceComponent: warm ? islandComponents.getComponent("clipboard") : null
+            onLoaded: {
+                if (item) {
+                    if (item.widget !== undefined)
+                        item.widget = islandBar;
+                    islandComponents.recordSize("clipboard", item);
+                    if (visible)
+                        islandBar.onCenterItemReady(item);
+                }
+            }
+            onVisibleChanged: {
+                if (visible && item) {
+                    islandComponents.recordSize("clipboard", item);
+                    islandBar.onCenterItemReady(item);
+                }
+            }
+        }
 
         Loader {
             id: centerLoader
@@ -162,21 +309,23 @@ IslandBackground {
             height: targetH > 0 ? targetH : parent.height
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
-            active: root.isTarget
-            sourceComponent: islandComponents.getComponent(islandBar.effectivePanel)
+            active: root.isTarget && !root.isCachedPanel
+            visible: active
+            sourceComponent: active ? islandComponents.getComponent(islandBar.effectivePanel) : null
             opacity: status === Loader.Ready ? 1 : 0
             onStatusChanged: {
                 if (status === Loader.Ready && item) {
                     if (item.widget !== undefined)
                         item.widget = islandBar;
 
-                    islandBar.triggerFocus();
+                    islandComponents.recordSize(islandBar.effectivePanel, item);
+                    islandBar.onCenterItemReady(item);
                 }
             }
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: Constants.animFast
+                    duration: Math.round(110 * Constants.durationFactor)
                     easing.type: Easing.OutCubic
                 }
 
@@ -215,7 +364,7 @@ IslandBackground {
         enabled: HyprlandService.enableAnimations && root.openProgress >= 0.85
 
         NumberAnimation {
-            duration: Constants.animSlow
+            duration: Math.round(200 * Constants.durationFactor)
             easing.type: Easing.OutQuint
         }
 
@@ -225,7 +374,7 @@ IslandBackground {
         enabled: HyprlandService.enableAnimations && root.openProgress >= 0.85
 
         NumberAnimation {
-            duration: Constants.animSlow
+            duration: Math.round(200 * Constants.durationFactor)
             easing.type: Easing.OutQuint
         }
 
@@ -235,7 +384,7 @@ IslandBackground {
         enabled: HyprlandService.enableAnimations && root.openProgress >= 0.85
 
         NumberAnimation {
-            duration: Constants.animSlow
+            duration: Math.round(200 * Constants.durationFactor)
             easing.type: Easing.OutQuint
         }
 
@@ -261,7 +410,7 @@ IslandBackground {
         enabled: HyprlandService.enableAnimations
 
         NumberAnimation {
-            duration: islandBar.isRemoving ? Constants.animNormal : Constants.animExpressive
+            duration: islandBar.isRemoving ? Math.round(160 * Constants.durationFactor) : Math.round(240 * Constants.durationFactor)
             easing.type: islandBar.isRemoving ? Easing.OutCubic : Easing.OutQuint
             onRunningChanged: {
                 if (!running && islandBar.isRemoving)

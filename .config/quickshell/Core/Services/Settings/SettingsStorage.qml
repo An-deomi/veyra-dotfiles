@@ -17,12 +17,16 @@ Item {
     property bool settingsWriteBlocked: false
     property string settingsLoadIssue: ""
     property bool settingsBlockWarned: false
-    // Tracks whether the settings loader received a non-empty preferences payload.
+    // Tracks whether the settings loader completed process exit and stdout stream.
     property bool settingsLoadDataReceived: false
+    property bool _settingsLoadExited: false
+    property bool _settingsLoadStreamDone: false
+    property int _settingsLoadExitCode: -1
     // Super+R waits for the latest successful settings write before restarting Quickshell.
     property bool settingsRestartAfterWrite: false
     property bool settingsRestartWriteStarted: false
     property bool restartBlocked: false
+    property bool _reloadingFromDisk: false
     readonly property bool isSettingsLoading: settingsLoader.running
 
     signal collectPayload(var data)
@@ -31,6 +35,8 @@ Item {
     signal loadFinished()
 
     function saveSettings() {
+        if (storage._reloadingFromDisk)
+            return;
         if (settingsWriteBlocked) {
             if (!settingsBlockWarned) {
                 settingsBlockWarned = true;
@@ -42,8 +48,71 @@ Item {
     }
 
     function load() {
-        if (!settingsLoaded && !isSettingsLoading)
+        if (!settingsLoaded && !isSettingsLoading) {
+            storage._settingsLoadExited = false;
+            storage._settingsLoadStreamDone = false;
+            storage._settingsLoadExitCode = -1;
+            storage.settingsLoadDataReceived = false;
             settingsLoader.running = true;
+        }
+    }
+
+    function reloadFromDisk() {
+        if (settingsLoader.running || settingsSaver.running || saveTimer.running)
+            return;
+        storage._reloadingFromDisk = true;
+        storage._settingsLoadExited = false;
+        storage._settingsLoadStreamDone = false;
+        storage._settingsLoadExitCode = -1;
+        storage.settingsLoadDataReceived = false;
+        settingsLoader.running = true;
+    }
+
+    function finishSettingsLoad() {
+        if (!storage._settingsLoadExited || !storage._settingsLoadStreamDone)
+            return;
+
+        const exitCode = storage._settingsLoadExitCode;
+        const rawText = (settingsLoaderStdout.text || "").trim();
+
+        if (exitCode !== 0 || rawText === "") {
+            if (exitCode === 0)
+                console.warn("Veyra: settings file was empty; keeping it untouched and using defaults.");
+            else
+                console.warn("Veyra: settings file could not be read; keeping it untouched and using defaults (exit " + exitCode + ").");
+
+            // Never overwrite the preferences file after a failed read:
+            // a transient error must not erase the user's settings.
+            storage.loadFallback();
+            storage._reloadingFromDisk = false;
+            storage.settingsLoaded = true;
+            storage.loadFinished();
+            return;
+        }
+
+        storage.settingsLoadDataReceived = true;
+        try {
+            let prefs = JSON.parse(rawText);
+            let storedVersion = Number(prefs.schemaVersion);
+            if (Number.isFinite(storedVersion) && storedVersion > storage.supportedPrefsVersion) {
+                storage.settingsWriteBlocked = true;
+                storage.settingsLoadIssue = "file uses schema v" + storedVersion + ", newer than v" + storage.supportedPrefsVersion;
+                console.warn("Veyra: " + storage.settingsLoadIssue + "; keeping it untouched.");
+            }
+            storage.applyPayload(prefs);
+        } catch (e) {
+            console.error("Error loading settings: " + e);
+            // Preserve the corrupt file for manual recovery and
+            // leave defaults in memory; do not overwrite it.
+            storage.settingsWriteBlocked = true;
+            storage.settingsLoadIssue = "file could not be parsed";
+            saveTimer.stop();
+            corruptSettingsBackupProc.running = true;
+            storage.loadFallback();
+        }
+        storage._reloadingFromDisk = false;
+        storage.settingsLoaded = true;
+        storage.loadFinished();
     }
 
     Timer {
@@ -106,47 +175,16 @@ Item {
 
         command: ["bash", "-c", XdgPaths.migrateCatSnippet, "veyra-settings-loader", XdgPaths.stateDir + "/settings_prefs.json", XdgPaths.cacheDir + "/settings_prefs.json"]
         onExited: function(exitCode) {
-            // cat exits successfully for an empty file, so check the payload as well.
-            if (exitCode !== 0 || !storage.settingsLoadDataReceived) {
-                if (exitCode === 0)
-                    console.warn("Veyra: settings file was empty; keeping it untouched and using defaults.");
-                else
-                    console.warn("Veyra: settings file could not be read; keeping it untouched and using defaults (exit " + exitCode + ").");
-
-                // Never overwrite the preferences file after a failed read:
-                // a transient error must not erase the user's settings.
-                storage.loadFallback();
-                storage.settingsLoaded = true;
-                storage.loadFinished();
-            }
+            storage._settingsLoadExitCode = exitCode;
+            storage._settingsLoadExited = true;
+            storage.finishSettingsLoad();
         }
 
-        stdout: SplitParser {
-            onRead: (data) => {
-                if (data && data.trim() !== "") {
-                    storage.settingsLoadDataReceived = true;
-                    try {
-                        let prefs = JSON.parse(data.trim());
-                        let storedVersion = Number(prefs.schemaVersion);
-                        if (Number.isFinite(storedVersion) && storedVersion > storage.supportedPrefsVersion) {
-                            storage.settingsWriteBlocked = true;
-                            storage.settingsLoadIssue = "file uses schema v" + storedVersion + ", newer than v" + storage.supportedPrefsVersion;
-                            console.warn("Veyra: " + storage.settingsLoadIssue + "; keeping it untouched.");
-                        }
-                        storage.applyPayload(prefs);
-                    } catch (e) {
-                        console.error("Error loading settings: " + e);
-                        // Preserve the corrupt file for manual recovery and
-                        // leave defaults in memory; do not overwrite it.
-                        storage.settingsWriteBlocked = true;
-                        storage.settingsLoadIssue = "file could not be parsed";
-                        saveTimer.stop();
-                        corruptSettingsBackupProc.running = true;
-                        storage.loadFallback();
-                    }
-                }
-                storage.settingsLoaded = true;
-                storage.loadFinished();
+        stdout: StdioCollector {
+            id: settingsLoaderStdout
+            onStreamFinished: {
+                storage._settingsLoadStreamDone = true;
+                storage.finishSettingsLoad();
             }
         }
     }
@@ -164,10 +202,18 @@ Item {
     }
 
     Process {
+        id: standaloneSyncProc
+
+        command: ["qs", "-p", Quickshell.shellDir, "ipc", "call", "veyraSync", "reloadSettings"]
+    }
+
+    Process {
         id: settingsSaver
 
         stdinEnabled: true
         onExited: (exitCode) => {
+            if (exitCode === 0 && XdgPaths.standaloneWindowMode && !saveTimer.running)
+                standaloneSyncProc.startDetached();
             if (!storage.settingsRestartAfterWrite || !storage.settingsRestartWriteStarted)
                 return;
             storage.settingsRestartWriteStarted = false;
