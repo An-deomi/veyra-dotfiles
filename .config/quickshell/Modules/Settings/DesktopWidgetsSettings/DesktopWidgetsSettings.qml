@@ -436,70 +436,131 @@ AppContainer {
 
                         required property int index
                         readonly property var inst: root.activeInstances[index] || ({})
+                        readonly property real syncedOpacity: inst.opacity !== undefined
+                            ? DesktopWidgetRegistry.clampOpacity(inst.opacity)
+                            : 1.0
+                        property real draftOpacity: syncedOpacity
+                        property real pendingOpacity: syncedOpacity
+
+                        onSyncedOpacityChanged: {
+                            if (!opacityDebounce.running && !opacitySlider.pressed)
+                                instCard.draftOpacity = instCard.syncedOpacity;
+                        }
 
                         Layout.fillWidth: true
-                        implicitHeight: instRow.implicitHeight + Tokens.spaceSm * 2 + Tokens.buttonShadowOffset
+                        implicitHeight: instCol.implicitHeight + Tokens.spaceSm * 2 + Tokens.buttonShadowOffset
                         contentPadding: Tokens.spaceSm
                         cardRadius: Tokens.radiusMd
                         shadowOffset: Tokens.buttonShadowOffset
                         backgroundColor: Tokens.surface2
                         borderColor: Tokens.outlineSubtle
 
-                        RowLayout {
-                            id: instRow
+                        Timer {
+                            id: opacityDebounce
+
+                            interval: 80
+                            repeat: false
+                            onTriggered: {
+                                DesktopWidgetRegistry.updateWidgetData(root.selectedScreen, instCard.index, {
+                                    "opacity": instCard.pendingOpacity
+                                });
+                            }
+                        }
+
+                        ColumnLayout {
+                            id: instCol
 
                             anchors.fill: parent
-                            spacing: Tokens.spaceSm
+                            spacing: Tokens.spaceXs
 
-                            ColumnLayout {
+                            RowLayout {
+                                id: instRow
+
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 1
+                                spacing: Tokens.spaceSm
 
-                                ThemedText {
-                                    text: "#" + (instCard.index + 1) + " · " + root.pluginLabel(instCard.inst.pluginId)
-                                    customSize: Tokens.fontCaption + 1
-                                    font.weight: Font.Bold
-                                    color: Tokens.textPrimary
-                                    elide: Text.ElideRight
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    spacing: 1
+
+                                    ThemedText {
+                                        text: "#" + (instCard.index + 1) + " · " + root.pluginLabel(instCard.inst.pluginId)
+                                        customSize: Tokens.fontCaption + 1
+                                        font.weight: Font.Bold
+                                        color: Tokens.textPrimary
+                                        elide: Text.ElideRight
+                                    }
+
+                                    ThemedText {
+                                        text: "(" + (instCard.inst.x || 0) + ", " + (instCard.inst.y || 0) + ") · "
+                                            + Math.round(((instCard.inst.scale !== undefined ? instCard.inst.scale : 1.0)) * 100) + "% · "
+                                            + Math.round(instCard.draftOpacity * 100) + "% op · z"
+                                            + (instCard.inst.zIndex || 0)
+                                        customSize: Tokens.fontMicro + 1
+                                        font.family: Tokens.displayFontFamily
+                                        color: Tokens.textMuted
+                                    }
                                 }
 
+                                VeyraButton {
+                                    variant: "ghost"
+                                    implicitHeight: 28
+                                    text: "Reset"
+                                    onClicked: DesktopWidgetRegistry.resetWidget(root.selectedScreen, instCard.index)
+                                }
+
+                                VeyraButton {
+                                    variant: "ghost"
+                                    implicitHeight: 28
+                                    text: "Raise"
+                                    onClicked: DesktopWidgetRegistry.raiseWidget(root.selectedScreen, instCard.index)
+                                }
+
+                                VeyraButton {
+                                    variant: "ghost"
+                                    implicitHeight: 28
+                                    text: "Lower"
+                                    onClicked: DesktopWidgetRegistry.lowerWidget(root.selectedScreen, instCard.index)
+                                }
+
+                                VeyraButton {
+                                    variant: "danger"
+                                    implicitHeight: 28
+                                    text: "Remove"
+                                    onClicked: DesktopWidgetRegistry.removeWidget(root.selectedScreen, instCard.index)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Tokens.spaceSm
+
                                 ThemedText {
-                                    text: "(" + (instCard.inst.x || 0) + ", " + (instCard.inst.y || 0) + ") · "
-                                        + Math.round(((instCard.inst.scale !== undefined ? instCard.inst.scale : 1.0)) * 100) + "% · z"
-                                        + (instCard.inst.zIndex || 0)
+                                    text: "Opacity"
                                     customSize: Tokens.fontMicro + 1
                                     font.family: Tokens.displayFontFamily
+                                    font.bold: true
                                     color: Tokens.textMuted
                                 }
-                            }
 
-                            VeyraButton {
-                                variant: "ghost"
-                                implicitHeight: 28
-                                text: "Reset"
-                                onClicked: DesktopWidgetRegistry.resetWidget(root.selectedScreen, instCard.index)
-                            }
+                                ThemedSlider {
+                                    id: opacitySlider
 
-                            VeyraButton {
-                                variant: "ghost"
-                                implicitHeight: 28
-                                text: "Raise"
-                                onClicked: DesktopWidgetRegistry.raiseWidget(root.selectedScreen, instCard.index)
-                            }
-
-                            VeyraButton {
-                                variant: "ghost"
-                                implicitHeight: 28
-                                text: "Lower"
-                                onClicked: DesktopWidgetRegistry.lowerWidget(root.selectedScreen, instCard.index)
-                            }
-
-                            VeyraButton {
-                                variant: "danger"
-                                implicitHeight: 28
-                                text: "Remove"
-                                onClicked: DesktopWidgetRegistry.removeWidget(root.selectedScreen, instCard.index)
+                                    Layout.fillWidth: true
+                                    from: 25
+                                    to: 100
+                                    stepSize: 5
+                                    suffix: "%"
+                                    showValue: true
+                                    value: Math.round(instCard.draftOpacity * 100)
+                                    onMoved: (val) => {
+                                        const clamped = DesktopWidgetRegistry.clampOpacity(val / 100.0);
+                                        instCard.draftOpacity = clamped;
+                                        instCard.pendingOpacity = clamped;
+                                        opacityDebounce.restart();
+                                    }
+                                }
                             }
                         }
                     }

@@ -1,0 +1,16 @@
+{
+  "id": "pixel-focus",
+  "name": "Pixel Focus",
+  "version": "1.0.0",
+  "author": "veyra",
+  "icon": "pixel-timer",
+  "description": "Procedural pixel-art desk lamp and Pomodoro focus timer with stepped warm light cone, presets, and completion chime.",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 244,
+  "defaultHeight": 268,
+  "defaultData": {
+    "preset": "focus"
+  }
+}

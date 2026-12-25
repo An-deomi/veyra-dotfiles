@@ -47,6 +47,13 @@ Item {
         return Math.round(Math.max(0.5, Math.min(2.5, num)) * 100) / 100;
     }
 
+    function clampOpacity(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num))
+            return 1.0;
+        return Math.round(Math.max(0.25, Math.min(1.0, num)) * 100) / 100;
+    }
+
     function defaultPositionForIndex(idx) {
         const step = Math.max(0, Number(idx) || 0) % 5;
         return {
@@ -80,6 +87,7 @@ Item {
             "x": Number.isFinite(xVal) ? Math.round(xVal) : pos.x,
             "y": Number.isFinite(yVal) ? Math.round(yVal) : pos.y,
             "scale": clampScale(raw.scale !== undefined ? raw.scale : 1.0),
+            "opacity": clampOpacity(raw.opacity !== undefined ? raw.opacity : 1.0),
             "zIndex": Number.isFinite(zVal) ? Math.round(zVal) : fallbackIndex,
             "widgetData": dataCopy
         };
@@ -111,6 +119,7 @@ Item {
                 "x": item.x,
                 "y": item.y,
                 "scale": item.scale,
+                "opacity": clampOpacity(item.opacity !== undefined ? item.opacity : 1.0),
                 "zIndex": item.zIndex,
                 "widgetData": isPlainObject(item.widgetData) ? Object.assign({}, item.widgetData) : {}
             }));
@@ -187,6 +196,7 @@ Item {
             "x": Number.isFinite(Number(opts.x)) ? Math.round(Number(opts.x)) : pos.x,
             "y": Number.isFinite(Number(opts.y)) ? Math.round(Number(opts.y)) : pos.y,
             "scale": clampScale(opts.scale !== undefined ? opts.scale : 1.0),
+            "opacity": clampOpacity(opts.opacity !== undefined ? opts.opacity : 1.0),
             "zIndex": maxZ + 1,
             "widgetData": seedData
         };
@@ -286,6 +296,14 @@ Item {
                 changed = true;
             }
         }
+        if (props.opacity !== undefined) {
+            const nextOpacity = clampOpacity(props.opacity);
+            const curOpacity = clampOpacity(item.opacity !== undefined ? item.opacity : 1.0);
+            if (Math.abs(curOpacity - nextOpacity) > 0.001) {
+                item.opacity = nextOpacity;
+                changed = true;
+            }
+        }
         if (props.zIndex !== undefined && Number.isFinite(Number(props.zIndex))) {
             const nextZ = Math.round(Number(props.zIndex));
             if (item.zIndex !== nextZ) {
@@ -306,7 +324,7 @@ Item {
                 }
             }
         }
-        const reservedKeys = { "pluginId": true, "x": true, "y": true, "scale": true, "zIndex": true, "widgetData": true };
+        const reservedKeys = { "pluginId": true, "x": true, "y": true, "scale": true, "opacity": true, "zIndex": true, "widgetData": true };
         const pKeys = Object.keys(props);
         for (let i = 0; i < pKeys.length; i++) {
             const k = pKeys[i];
@@ -369,7 +387,8 @@ Item {
         updateWidgetData(screenName, widgetIndex, {
             "x": pos.x,
             "y": pos.y,
-            "scale": 1.0
+            "scale": 1.0,
+            "opacity": 1.0
         });
     }
 

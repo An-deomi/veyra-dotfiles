@@ -17,6 +17,7 @@ Item {
     required property var mediaApi
     required property var ecoApi
     required property var audioApi
+    required property var todosApi
     property real screenWidth: 1920
     property real screenHeight: 1080
 
@@ -38,6 +39,9 @@ Item {
     property real liveX: instanceData && instanceData.x !== undefined ? Number(instanceData.x) : 80
     property real liveY: instanceData && instanceData.y !== undefined ? Number(instanceData.y) : 96
     property real liveScale: instanceData && instanceData.scale !== undefined ? Number(instanceData.scale) : 1.0
+    property real liveOpacity: instanceData && instanceData.opacity !== undefined
+        ? DesktopWidgetRegistry.clampOpacity(instanceData.opacity)
+        : 1.0
     property bool isDragging: false
     property bool isResizing: false
     property bool audioSubscribed: false
@@ -64,6 +68,10 @@ Item {
             liveY = Number(instanceData.y);
         if (instanceData.scale !== undefined && Number.isFinite(Number(instanceData.scale)))
             liveScale = DesktopWidgetRegistry.clampScale(instanceData.scale);
+        if (instanceData.opacity !== undefined && Number.isFinite(Number(instanceData.opacity)))
+            liveOpacity = DesktopWidgetRegistry.clampOpacity(instanceData.opacity);
+        else
+            liveOpacity = 1.0;
     }
 
     function clampX(val) {
@@ -119,6 +127,7 @@ Item {
         readonly property var media: root.mediaApi
         readonly property var eco: root.ecoApi
         readonly property var audio: widgetAudioApi
+        readonly property var todos: root.todosApi
 
         function updateWidgetData(props) {
             DesktopWidgetRegistry.updateWidgetData(root.screenName, root.widgetIndex, {
@@ -145,6 +154,7 @@ Item {
             anchors.fill: parent
             active: root.entryUrl !== ""
             source: root.entryUrl
+            opacity: root.liveOpacity
             onLoaded: {
                 if (item && "pluginApi" in item)
                     item.pluginApi = widgetPluginApi;
@@ -286,6 +296,7 @@ Item {
 
             anchors.centerIn: parent
             text: root.pluginName + " · " + Math.round(root.liveScale * 100) + "%"
+                + (root.liveOpacity < 0.995 ? (" · " + Math.round(root.liveOpacity * 100) + "% op") : "")
             customSize: 10
             font.family: Tokens.displayFontFamily
             font.bold: true

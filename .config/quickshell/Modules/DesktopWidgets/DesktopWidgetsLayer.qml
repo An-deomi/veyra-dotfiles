@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.Core
 import qs.Core.Components
@@ -88,6 +89,140 @@ Scope {
         readonly property bool anyAudio: SettingsService.desktopCavaAnyAudio
     }
 
+    // Shared reactive todo.json facade synced live with Clock/Dashboard planner.
+    // Uses FileView watchChanges for live updates and one-shot todo.py save on toggle.
+    FileView {
+        id: sharedTodoFile
+
+        path: XdgPaths.dataDir + "/todo.json"
+        watchChanges: true
+        printErrors: false
+        onLoaded: sharedTodosApi.applyRawJson(text())
+        onLoadFailed: sharedTodosApi.applyEmpty()
+        onFileChanged: reload()
+    }
+
+    Process {
+        id: sharedTodoSaveProc
+
+        stdinEnabled: true
+        onExited: {
+            if (sharedTodosApi.savePending) {
+                sharedTodosApi.savePending = false;
+                sharedTodosApi.persistItems();
+            }
+        }
+    }
+
+    QtObject {
+        id: sharedTodosApi
+
+        property var items: []
+        property int revision: 0
+        property bool loaded: false
+        property bool savePending: false
+
+        readonly property int totalCount: items.length
+        readonly property int doneCount: {
+            const _rev = revision;
+            let c = 0;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i] && items[i].done)
+                    c += 1;
+            }
+            return c + (_rev * 0);
+        }
+        readonly property int openCount: Math.max(0, totalCount - doneCount)
+
+        function sanitizeList(raw) {
+            const out = [];
+            if (!Array.isArray(raw))
+                return out;
+            for (let i = 0; i < raw.length; i++) {
+                const t = raw[i];
+                if (!t || typeof t !== "object")
+                    continue;
+                const text = String(t.text || "").trim();
+                if (text === "")
+                    continue;
+                const rawDue = String(t.dueDate || "").trim();
+                const due = /^\d{4}-\d{2}-\d{2}$/.test(rawDue) ? rawDue : "";
+                const rawPrio = String(t.priority || "normal").toLowerCase();
+                const prio = (rawPrio === "high" || rawPrio === "low") ? rawPrio : "normal";
+                out.push({
+                    "text": text,
+                    "done": Boolean(t.done),
+                    "dueDate": due,
+                    "priority": prio
+                });
+            }
+            return out;
+        }
+
+        function applyRawJson(rawText) {
+            const trimmed = String(rawText || "").trim();
+            if (trimmed === "") {
+                applyEmpty();
+                return;
+            }
+            try {
+                const parsed = JSON.parse(trimmed);
+                items = sanitizeList(parsed);
+            } catch (err) {
+                console.warn("Veyra DesktopWidgetsLayer: could not parse todo.json:", err);
+                items = [];
+            }
+            loaded = true;
+            revision += 1;
+        }
+
+        function applyEmpty() {
+            items = [];
+            loaded = true;
+            revision += 1;
+        }
+
+        function reload() {
+            sharedTodoFile.reload();
+        }
+
+        function persistItems() {
+            if (XdgPaths.safeTestMode)
+                return;
+            if (sharedTodoSaveProc.running) {
+                savePending = true;
+                return;
+            }
+            sharedTodoSaveProc.stdinEnabled = true;
+            sharedTodoSaveProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Scripts/system/todo.py",
+                "save"
+            ];
+            sharedTodoSaveProc.running = true;
+            sharedTodoSaveProc.write(JSON.stringify(items));
+            sharedTodoSaveProc.stdinEnabled = false;
+        }
+
+        function toggle(index) {
+            const idx = Number(index);
+            if (!Number.isInteger(idx) || idx < 0 || idx >= items.length)
+                return false;
+            const next = items.slice();
+            const old = next[idx];
+            next[idx] = {
+                "text": String(old.text || ""),
+                "done": !Boolean(old.done),
+                "dueDate": String(old.dueDate || ""),
+                "priority": String(old.priority || "normal")
+            };
+            items = next;
+            revision += 1;
+            persistItems();
+            return true;
+        }
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -107,6 +242,16 @@ Scope {
             property real menuX: 0
             property real menuY: 0
 
+            readonly property real menuWidgetOpacity: {
+                const list = screenWin.screenWidgets || [];
+                const inst = (screenWin.menuWidgetIndex >= 0 && screenWin.menuWidgetIndex < list.length)
+                    ? list[screenWin.menuWidgetIndex]
+                    : null;
+                return (inst && inst.opacity !== undefined)
+                    ? DesktopWidgetRegistry.clampOpacity(inst.opacity)
+                    : 1.0;
+            }
+
             function rebuildRegions() {
                 const next = [];
                 for (let i = 0; i < widgetRepeater.count; i++) {
@@ -119,8 +264,8 @@ Scope {
 
             function openContextMenu(idx, px, py) {
                 menuWidgetIndex = idx;
-                menuX = Math.max(12, Math.min(Math.max(12, screenWin.width - 212), px));
-                menuY = Math.max(12, Math.min(Math.max(12, screenWin.height - 178), py));
+                menuX = Math.max(12, Math.min(Math.max(12, screenWin.width - 228), px));
+                menuY = Math.max(12, Math.min(Math.max(12, screenWin.height - 236), py));
                 menuOpen = true;
             }
 
@@ -195,6 +340,7 @@ Scope {
                         mediaApi: sharedMediaApi
                         ecoApi: sharedEcoApi
                         audioApi: sharedAudioApi
+                        todosApi: sharedTodosApi
                         screenWidth: screenWin.width
                         screenHeight: screenWin.height
                         onContextMenuRequested: (wIdx, sx, sy) => screenWin.openContextMenu(wIdx, sx, sy)
@@ -272,7 +418,7 @@ Scope {
                     z: 2000
                     x: screenWin.menuX
                     y: screenWin.menuY
-                    width: 200
+                    width: 216
                     height: menuCol.implicitHeight + 16 + Tokens.cardShadowOffset
 
                     Rectangle {
@@ -299,9 +445,88 @@ Scope {
                             anchors.margins: 8
                             spacing: 4
 
+                            // Quick opacity presets (100% / 85% / 70% / 50%)
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.bottomMargin: 4
+                                spacing: 4
+
+                                ThemedText {
+                                    Layout.leftMargin: 4
+                                    text: "OPACITY"
+                                    customSize: Tokens.fontMicro
+                                    font.family: Tokens.displayFontFamily
+                                    font.bold: true
+                                    color: Tokens.textMuted
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    Repeater {
+                                        model: [
+                                            { "label": "100%", "value": 1.0 },
+                                            { "label": "85%", "value": 0.85 },
+                                            { "label": "70%", "value": 0.70 },
+                                            { "label": "50%", "value": 0.50 }
+                                        ]
+
+                                        delegate: Rectangle {
+                                            id: opChip
+
+                                            required property var modelData
+                                            readonly property bool selected: Math.abs(screenWin.menuWidgetOpacity - modelData.value) < 0.02
+
+                                            Layout.fillWidth: true
+                                            implicitHeight: 24
+                                            radius: Tokens.radiusSm
+                                            color: opChip.selected
+                                                ? Tokens.accent
+                                                : (opChipMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface0)
+                                            border.width: Tokens.outlineWidth
+                                            border.color: opChip.selected || opChipMouse.containsMouse
+                                                ? Tokens.accent
+                                                : Tokens.outlineSubtle
+
+                                            ThemedText {
+                                                anchors.centerIn: parent
+                                                text: opChip.modelData.label
+                                                customSize: Tokens.fontMicro
+                                                font.family: Tokens.displayFontFamily
+                                                font.bold: true
+                                                color: opChip.selected ? Tokens.surface0 : Tokens.textPrimary
+                                            }
+
+                                            MouseArea {
+                                                id: opChipMouse
+
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    SettingsService.playUiSound("ui-tick");
+                                                    const idx = screenWin.menuWidgetIndex;
+                                                    screenWin.menuOpen = false;
+                                                    DesktopWidgetRegistry.updateWidgetData(screenWin.screenName, idx, {
+                                                        "opacity": opChip.modelData.value
+                                                    });
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                color: Tokens.outlineSubtle
+                            }
+
                             Repeater {
                                 model: [
-                                    { "id": "reset", "label": "Reset position/scale", "icon": "pixel-refresh", "danger": false },
+                                    { "id": "reset", "label": "Reset layout & opacity", "icon": "pixel-refresh", "danger": false },
                                     { "id": "raise", "label": "Raise", "icon": "pixel-chevron-down", "danger": false },
                                     { "id": "lower", "label": "Lower", "icon": "pixel-chevron-down", "danger": false },
                                     { "id": "remove", "label": "Remove", "icon": "pixel-trash", "danger": true }

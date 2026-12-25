@@ -1,0 +1,16 @@
+{
+  "id": "quest-notes",
+  "name": "Quest Notes",
+  "version": "1.0.0",
+  "author": "veyra",
+  "icon": "pixel-checkbox",
+  "description": "Retro RPG Active Quests log synced live with Veyra todo.json, featuring clickable pixel checkboxes and an XP completion bar.",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 260,
+  "defaultHeight": 284,
+  "defaultData": {
+    "filter": "all"
+  }
+}
