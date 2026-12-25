@@ -62,7 +62,7 @@ AppWindow {
             icon: "pixel-bar",
             items: [
                 { id: 1, label: "Shell", icon: "pixel-bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" },
-                { id: 21, label: "Desktop Widgets", icon: "pixel-layers", blurb: "Canvas widgets & visualizer", keywords: "desktop widgets plugins vinyl player edit mode drag canvas overlay cava visualizer audio bars" }
+                { id: 21, label: "Desktop Widgets", icon: "pixel-layers", blurb: "Canvas widgets & plugins", keywords: "desktop widgets plugins vinyl player pixel weather pixel visualizer edit mode drag canvas overlay audio bars" }
             ]
         },
         {

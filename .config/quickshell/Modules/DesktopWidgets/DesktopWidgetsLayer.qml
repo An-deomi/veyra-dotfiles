@@ -77,6 +77,17 @@ Scope {
         readonly property bool animationsEnabled: HyprlandService.enableAnimations && !isMax
     }
 
+    // Shared Cava audio spectrum facade backed by Veyra's single CavaService process.
+    QtObject {
+        id: sharedAudioApi
+
+        readonly property var bars: CavaService.cavaData
+        readonly property bool active: CavaService.isCavaActive
+        readonly property bool hasSignal: CavaService.hasAudioSignal
+        readonly property bool isPlaying: MprisService.isPlaying
+        readonly property bool anyAudio: SettingsService.desktopCavaAnyAudio
+    }
+
     Variants {
         model: Quickshell.screens
 
@@ -183,6 +194,7 @@ Scope {
                         instanceData: screenWin.screenWidgets[index] || null
                         mediaApi: sharedMediaApi
                         ecoApi: sharedEcoApi
+                        audioApi: sharedAudioApi
                         screenWidth: screenWin.width
                         screenHeight: screenWin.height
                         onContextMenuRequested: (wIdx, sx, sy) => screenWin.openContextMenu(wIdx, sx, sy)

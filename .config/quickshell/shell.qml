@@ -11,7 +11,6 @@ import qs.Modules.Bar.Styles.Convex
 import qs.Modules.Bar.Styles.Gaming
 import qs.Modules.DesktopWidgets
 import qs.Modules.Polkit
-import qs.Modules.Music
 import qs.Modules.Pixel
 
 ShellRoot {
@@ -210,24 +209,6 @@ ShellRoot {
 
         component: Component {
             DesktopWidgetsLayer {
-            }
-        }
-    }
-
-    LazyLoader {
-        id: desktopCavaLoader
-
-        active: SettingsService.settingsLoaded
-            && SettingsService.desktopCavaEnabled
-            && !root.isGaming
-            && !root.onGamingWorkspace
-            && !root.ecoVisualsMax
-            && SystemInfoService.effectivePowerProfile !== "power-saver"
-
-        component: Component {
-            DesktopCavaVisualizer {
-                gameMode: root.isGaming
-                onGamingWorkspace: root.onGamingWorkspace
             }
         }
     }

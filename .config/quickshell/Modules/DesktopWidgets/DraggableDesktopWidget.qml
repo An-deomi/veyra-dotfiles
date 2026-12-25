@@ -16,6 +16,7 @@ Item {
     required property var instanceData
     required property var mediaApi
     required property var ecoApi
+    required property var audioApi
     property real screenWidth: 1920
     property real screenHeight: 1080
 
@@ -39,6 +40,14 @@ Item {
     property real liveScale: instanceData && instanceData.scale !== undefined ? Number(instanceData.scale) : 1.0
     property bool isDragging: false
     property bool isResizing: false
+    property bool audioSubscribed: false
+
+    Component.onDestruction: {
+        if (root.audioSubscribed) {
+            root.audioSubscribed = false;
+            CavaService.pluginConsumerCount = Math.max(0, CavaService.pluginConsumerCount - 1);
+        }
+    }
 
     readonly property Region widgetRegion: Region {
         item: root
@@ -74,6 +83,27 @@ Item {
     z: ((instanceData && Number(instanceData.zIndex)) || 0) + ((isDragging || isResizing) ? 1000 : 0)
 
     QtObject {
+        id: widgetAudioApi
+
+        readonly property var bars: root.audioApi ? root.audioApi.bars : []
+        readonly property bool active: Boolean(root.audioApi && root.audioApi.active)
+        readonly property bool hasSignal: Boolean(root.audioApi && root.audioApi.hasSignal)
+        readonly property bool isPlaying: Boolean(root.audioApi && root.audioApi.isPlaying)
+        readonly property bool subscribed: root.audioSubscribed
+
+        function setSubscribed(wantAudio) {
+            const want = Boolean(wantAudio);
+            if (want === root.audioSubscribed)
+                return;
+            root.audioSubscribed = want;
+            if (want)
+                CavaService.pluginConsumerCount += 1;
+            else
+                CavaService.pluginConsumerCount = Math.max(0, CavaService.pluginConsumerCount - 1);
+        }
+    }
+
+    QtObject {
         id: widgetPluginApi
 
         readonly property string pluginId: root.pluginId
@@ -88,6 +118,7 @@ Item {
         readonly property var colors: Theme
         readonly property var media: root.mediaApi
         readonly property var eco: root.ecoApi
+        readonly property var audio: widgetAudioApi
 
         function updateWidgetData(props) {
             DesktopWidgetRegistry.updateWidgetData(root.screenName, root.widgetIndex, {

@@ -34,7 +34,7 @@ QtObject {
 
     // Independent bar-capsule and desktop music visualizer preferences.
     property bool barMediaVisualizerEnabled: true
-    property bool desktopCavaEnabled: true
+    property bool desktopCavaEnabled: false
     property int desktopCavaHeight: 92
     property int desktopCavaWidth: 720
     property int desktopCavaBarCount: 36

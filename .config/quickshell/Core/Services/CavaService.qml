@@ -9,15 +9,17 @@ Item {
 
     property var cavaData: []
     property bool hasAudioSignal: false
+    property int pluginConsumerCount: 0
+    readonly property bool hasPluginConsumer: pluginConsumerCount > 0
     readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
         && SettingsService.autoBatteryEcoLevel === "max"
     readonly property bool isCavaActive: (MprisService.isPlaying
-            || (SettingsService.desktopCavaEnabled && SettingsService.desktopCavaAnyAudio))
+            || (root.hasPluginConsumer && SettingsService.desktopCavaAnyAudio))
         && SystemInfoService.effectivePowerProfile !== "power-saver"
         && !root.ecoVisualsMax
         && !DisplayProfileService.gameModeActive
         && (SettingsService.barMediaVisualizerEnabled
-            || SettingsService.desktopCavaEnabled
+            || root.hasPluginConsumer
             || AppState.isWidgetOpen("music"))
 
     Timer {

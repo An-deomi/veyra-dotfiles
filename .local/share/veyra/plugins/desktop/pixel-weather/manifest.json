@@ -1,0 +1,23 @@
+{
+  "id": "pixel-weather",
+  "name": "Pixel Weather",
+  "version": "1.0.0",
+  "author": "ravenZ3 (Veyra v2 QML port)",
+  "license": "MIT",
+  "upstream": "https://github.com/ravenZ3/pixel-weather",
+  "icon": "pixel-partly-cloudy",
+  "description": "Procedural pixel-art weather scenes (coast & castle) synced to live Open-Meteo hourly forecasts with interactive day scrubber. Ported from ravenZ3/pixel-weather (MIT).",
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml"
+  },
+  "defaultWidth": 296,
+  "defaultHeight": 298,
+  "defaultData": {
+    "scene": "coast",
+    "city": "Damascus",
+    "autoLocation": false,
+    "latitude": 33.5138,
+    "longitude": 36.2765,
+    "useFahrenheit": false
+  }
+}
