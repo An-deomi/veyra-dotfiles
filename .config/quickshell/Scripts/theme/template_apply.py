@@ -3,10 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -24,7 +22,6 @@ from template_registry import (
     _paths_for_home,
     _resolve_source_file,
     _save_state_for_template,
-    _set_builtin_active,
     discover_templates,
     effective_mappings_for,
     emit,

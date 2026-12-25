@@ -14,6 +14,7 @@ for p in (THEME_DIR, SYSTEM_DIR):
 
 import app_theme_manager
 import custom_template_manager
+import plugin_catalog
 import scan_plugins
 import template_engine
 
@@ -418,3 +419,221 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
             self.assertEqual(default_item["defaultData"], {})
 
             self.assertTrue(any("bad-desk" in err for err in result["errors"]))
+
+    def test_plugin_catalog_path_traversal_and_symlink_rejection(self):
+        for bad_id in ("../evil", "Bad_ID", "", "a/b", "foo..bar", ".hidden"):
+            with self.assertRaises(ValueError):
+                plugin_catalog.validate_plugin_id(bad_id)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "staging"
+            base.mkdir()
+            for bad_rel in (
+                "../outside.qml",
+                "/etc/passwd",
+                "sub/../../escape.qml",
+                "a\\b.qml",
+                "./a.qml",
+                "dir//file.qml",
+                "dir/",
+                "",
+            ):
+                with self.assertRaises(ValueError):
+                    plugin_catalog.validate_relative_path(bad_rel)
+                with self.assertRaises(ValueError):
+                    plugin_catalog.safe_join_under(base, bad_rel)
+
+            outside = Path(tmp) / "secret.txt"
+            outside.write_text("nope", encoding="utf-8")
+            (base / "link.qml").symlink_to(outside)
+            with self.assertRaises(ValueError):
+                plugin_catalog.safe_join_under(base, "link.qml")
+
+            # cmd_install rejects traversal in catalog path or files list
+            data_dir = Path(tmp) / "veyra"
+            bad_registry = {
+                "schemaVersion": 1,
+                "plugins": [
+                    {
+                        "id": "bad-file",
+                        "kind": "desktop",
+                        "version": "1.0.0",
+                        "path": "desktop/bad-file",
+                        "files": ["manifest.json", "../escape.qml"],
+                    },
+                    {
+                        "id": "abs-file",
+                        "kind": "desktop",
+                        "version": "1.0.0",
+                        "path": "desktop/abs-file",
+                        "files": ["manifest.json", "/etc/passwd"],
+                    },
+                    {
+                        "id": "bad-path",
+                        "kind": "desktop",
+                        "version": "1.0.0",
+                        "path": "../outside",
+                        "files": ["manifest.json", "DesktopWidget.qml"],
+                    },
+                    {
+                        "id": "sym-dest",
+                        "kind": "desktop",
+                        "version": "1.0.0",
+                        "path": "desktop/sym-dest",
+                        "files": ["manifest.json", "DesktopWidget.qml"],
+                    },
+                ],
+            }
+
+            def fake_fetcher(url, _timeout, _max_bytes):
+                if url.endswith("registry.json"):
+                    return json.dumps(bad_registry).encode("utf-8")
+                return b"unused"
+
+            for pid in ("bad-file", "abs-file", "bad-path"):
+                with self.assertRaises(ValueError):
+                    plugin_catalog.cmd_install(pid, data_dir=data_dir, fetcher=fake_fetcher)
+
+            plugins_root = data_dir / "plugins" / "desktop"
+            plugins_root.mkdir(parents=True, exist_ok=True)
+            real_target = Path(tmp) / "real-target"
+            real_target.mkdir()
+            (plugins_root / "sym-dest").symlink_to(real_target)
+            with self.assertRaises(ValueError):
+                plugin_catalog.cmd_install("sym-dest", data_dir=data_dir, fetcher=fake_fetcher)
+            self.assertEqual(list(real_target.iterdir()), [])
+            self.assertEqual([p.name for p in plugins_root.iterdir()], ["sym-dest"])
+
+    def test_plugin_catalog_version_comparison_and_fetch_statuses(self):
+        self.assertEqual(plugin_catalog.compare_versions("1.0.0", "1.0.0"), 0)
+        self.assertEqual(plugin_catalog.compare_versions("1.2.0", "1.10.0"), -1)
+        self.assertEqual(plugin_catalog.compare_versions("2.0.0", "1.9.9"), 1)
+        self.assertEqual(plugin_catalog.compare_versions("1.2", "1.2.0"), 0)
+        self.assertEqual(plugin_catalog.compare_versions("1.0.0-beta.1", "1.0.0"), -1)
+        self.assertEqual(plugin_catalog.classify_plugin_status(None, "1.0.0"), "available")
+        self.assertEqual(plugin_catalog.classify_plugin_status("1.0.0", "1.0.0"), "installed")
+        self.assertEqual(plugin_catalog.classify_plugin_status("1.0.0", "1.2.0"), "update-available")
+        self.assertEqual(plugin_catalog.classify_plugin_status("2.0.0", "1.9.0"), "installed")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "veyra"
+            for pid, ver in (("same-ver", "1.0.0"), ("old-ver", "1.0.0")):
+                d = data_dir / "plugins" / "desktop" / pid
+                d.mkdir(parents=True)
+                (d / "manifest.json").write_text(json.dumps({"id": pid, "version": ver}), encoding="utf-8")
+
+            registry = {
+                "schemaVersion": 1,
+                "repo": "An-deomi/veyra-plugins",
+                "plugins": [
+                    {
+                        "id": "same-ver",
+                        "kind": "desktop",
+                        "name": "Same Version",
+                        "version": "1.0.0",
+                        "author": "veyra",
+                        "description": "Up to date",
+                        "icon": "pixel-apps",
+                        "path": "desktop/same-ver",
+                        "files": ["manifest.json", "DesktopWidget.qml"],
+                    },
+                    {
+                        "id": "old-ver",
+                        "kind": "desktop",
+                        "name": "Old Version",
+                        "version": "1.2.0",
+                        "author": "veyra",
+                        "description": "Has update",
+                        "icon": "pixel-apps",
+                        "path": "desktop/old-ver",
+                        "files": ["manifest.json", "DesktopWidget.qml"],
+                    },
+                    {
+                        "id": "new-plugin",
+                        "kind": "desktop",
+                        "name": "New Plugin",
+                        "version": "0.5.0",
+                        "author": "community",
+                        "description": "Not installed",
+                        "icon": "pixel-apps",
+                        "path": "desktop/new-plugin",
+                        "files": ["manifest.json", "DesktopWidget.qml"],
+                    },
+                ],
+            }
+
+            result = plugin_catalog.cmd_fetch(
+                data_dir=data_dir,
+                fetcher=lambda _url, _t, _m: json.dumps(registry).encode("utf-8"),
+            )
+            self.assertTrue(result["ok"])
+            by_id = {p["id"]: p for p in result["plugins"]}
+            self.assertEqual(by_id["same-ver"]["status"], "installed")
+            self.assertEqual(by_id["same-ver"]["installedVersion"], "1.0.0")
+            self.assertEqual(by_id["old-ver"]["status"], "update-available")
+            self.assertEqual(by_id["old-ver"]["installedVersion"], "1.0.0")
+            self.assertEqual(by_id["new-plugin"]["status"], "available")
+            self.assertEqual(by_id["new-plugin"]["installedVersion"], "")
+
+    def test_plugin_catalog_install_update_and_uninstall(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "veyra"
+            current_ver = {"v": "1.0.0"}
+
+            def fake_fetcher(url, _timeout, _max_bytes):
+                if url.endswith("registry.json"):
+                    return json.dumps({
+                        "schemaVersion": 1,
+                        "repo": "An-deomi/veyra-plugins",
+                        "plugins": [
+                            {
+                                "id": "demo-widget",
+                                "kind": "desktop",
+                                "name": "Demo Widget",
+                                "version": current_ver["v"],
+                                "path": "desktop/demo-widget",
+                                "files": ["manifest.json", "DesktopWidget.qml", "sub/helper.js"],
+                            }
+                        ],
+                    }).encode("utf-8")
+                if url.endswith("manifest.json"):
+                    return json.dumps({
+                        "id": "demo-widget",
+                        "name": "Demo Widget",
+                        "version": current_ver["v"],
+                        "entryPoints": {"desktopWidget": "DesktopWidget.qml"},
+                    }).encode("utf-8")
+                if url.endswith("DesktopWidget.qml"):
+                    return f"import QtQuick\nItem {{ property string ver: \"{current_ver['v']}\" }}\n".encode("utf-8")
+                if url.endswith("sub/helper.js"):
+                    return f"var VERSION = '{current_ver['v']}';\n".encode("utf-8")
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            installed = plugin_catalog.cmd_install("demo-widget", data_dir=data_dir, fetcher=fake_fetcher)
+            self.assertTrue(installed["ok"])
+            self.assertEqual(installed["version"], "1.0.0")
+            self.assertEqual(installed["files"], 3)
+
+            plugins_root = data_dir / "plugins" / "desktop"
+            dest = plugins_root / "demo-widget"
+            self.assertTrue((dest / "DesktopWidget.qml").is_file())
+            self.assertTrue((dest / "sub" / "helper.js").is_file())
+            self.assertEqual([p.name for p in plugins_root.iterdir()], ["demo-widget"])
+
+            # Atomic update replaces existing install cleanly
+            current_ver["v"] = "1.1.0"
+            updated = plugin_catalog.cmd_install("demo-widget", data_dir=data_dir, fetcher=fake_fetcher)
+            self.assertTrue(updated["ok"])
+            self.assertEqual(updated["version"], "1.1.0")
+            self.assertIn('1.1.0', (dest / "DesktopWidget.qml").read_text(encoding="utf-8"))
+            self.assertIn('1.1.0', (dest / "sub" / "helper.js").read_text(encoding="utf-8"))
+            self.assertEqual([p.name for p in plugins_root.iterdir()], ["demo-widget"])
+
+            # Uninstall removes plugin cleanly; second uninstall is a no-op
+            removed = plugin_catalog.cmd_uninstall("demo-widget", data_dir=data_dir)
+            self.assertEqual(removed, {"ok": True, "id": "demo-widget", "removed": True})
+            self.assertFalse(dest.exists())
+            removed_again = plugin_catalog.cmd_uninstall("demo-widget", data_dir=data_dir)
+            self.assertEqual(removed_again, {"ok": True, "id": "demo-widget", "removed": False})
+            with self.assertRaises(ValueError):
+                plugin_catalog.cmd_uninstall("../evil", data_dir=data_dir)

@@ -111,6 +111,21 @@ Per-monitor widget placement and state are persisted atomically (written only wh
 - Keep all hard-offset shadows inside the declared `defaultWidth × defaultHeight` bounding box so edit-mode outlines and `HyprlandWindow.visibleMask` match the visual frame.
 - Manage placement, edit mode, and installed widgets in **Settings Studio → Veyra Shell → Desktop Widgets**.
 
+### Community Plugin Catalog
+
+Veyra includes an **on-demand** Community Plugin Catalog (zero background polling) backed by the official registry:
+
+- **Repository**: `https://github.com/An-deomi/veyra-plugins`
+- **Registry URL**: `https://raw.githubusercontent.com/An-deomi/veyra-plugins/main/registry.json`
+
+Open **Settings Studio → Veyra Shell → Desktop Widgets → Community Plugin Catalog** and click **Browse Catalog** to fetch available desktop widgets, compare versions against local installs, and install, update, or uninstall plugins atomically. The same operations are available via CLI:
+
+```bash
+python3 ~/.config/quickshell/Scripts/system/plugin_catalog.py fetch
+python3 ~/.config/quickshell/Scripts/system/plugin_catalog.py install <plugin-id>
+python3 ~/.config/quickshell/Scripts/system/plugin_catalog.py uninstall <plugin-id>
+```
+
 ---
 
 ## 3. Declarative App Template (`templates/<id>/manifest.json`)

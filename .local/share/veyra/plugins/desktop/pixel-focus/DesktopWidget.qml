@@ -42,13 +42,19 @@ Item {
 
     property string activePreset: "focus"
     property int remainingSeconds: 1500
+    property double endEpochMs: 0
     property bool isRunning: false
     property bool isCompleted: false
     property int completedSessions: 0
     property int animFrame: 0
+    property bool _persisting: false
+    property double _handledExpiredEpoch: 0
 
     readonly property int totalSeconds: root.presetDuration(root.activePreset)
+    readonly property bool isLit: root.isRunning
+    readonly property bool isBreakMode: root.activePreset !== "focus"
     readonly property bool isFocusing: root.isRunning && root.activePreset === "focus"
+    readonly property color activeHighlightColor: root.isBreakMode ? root.colAccentAlt : root.colAccent
     readonly property real progress: root.totalSeconds > 0
         ? Math.max(0, Math.min(1, 1 - (root.remainingSeconds / root.totalSeconds)))
         : 0
@@ -81,13 +87,43 @@ Item {
             root.pluginApi.updateWidgetData(patch);
     }
 
+    function persistState() {
+        root._persisting = true;
+        try {
+            root.persistData({
+                "mode": root.activePreset,
+                "preset": root.activePreset,
+                "endEpochMs": root.isRunning ? root.endEpochMs : 0,
+                "pausedRemainingSec": root.isRunning ? -1 : root.remainingSeconds,
+                "sessionsCompleted": root.completedSessions
+            });
+        } finally {
+            root._persisting = false;
+        }
+    }
+
+    function completeSession(playChime) {
+        root.endEpochMs = 0;
+        root.remainingSeconds = 0;
+        root.isRunning = false;
+        root.isCompleted = true;
+        if (root.activePreset === "focus")
+            root.completedSessions += 1;
+        root.persistState();
+        if (playChime)
+            root.playSound("timer-done");
+        lampCanvas.requestPaint();
+    }
+
     function statusText() {
         if (root.isCompleted)
             return "SESSION DONE";
-        if (root.isFocusing)
-            return root.ecoMax ? "FOCUS · ECO" : "FOCUS · LIT";
-        if (root.isRunning)
-            return "BREAK · DIM";
+        if (root.isRunning) {
+            const label = root.activePreset === "break"
+                ? "BREAK"
+                : (root.activePreset === "long" ? "LONG" : "FOCUS");
+            return root.ecoMax ? (label + " · ECO") : (label + " · LIT");
+        }
         if (root.remainingSeconds < root.totalSeconds)
             return "LAMP · PAUSED";
         return "LAMP · IDLE";
@@ -99,20 +135,34 @@ Item {
         root.playSound("ui-tick");
         root.isRunning = false;
         root.isCompleted = false;
+        root.endEpochMs = 0;
         root.activePreset = key;
         root.remainingSeconds = root.presetDuration(key);
-        root.persistData({ "preset": key });
+        root.persistState();
         lampCanvas.requestPaint();
     }
 
     function toggleStartPause() {
         root.playSound("ui-tick");
-        if (root.isCompleted || root.remainingSeconds <= 0) {
-            root.remainingSeconds = root.totalSeconds;
+        if (!root.isRunning) {
+            if (root.isCompleted || root.remainingSeconds <= 0)
+                root.remainingSeconds = root.totalSeconds;
             root.isCompleted = false;
+            root.endEpochMs = Date.now() + root.remainingSeconds * 1000;
             root.isRunning = true;
+            root.persistState();
         } else {
-            root.isRunning = !root.isRunning;
+            const rem = root.endEpochMs > 0
+                ? Math.max(0, Math.ceil((root.endEpochMs - Date.now()) / 1000))
+                : root.remainingSeconds;
+            if (rem <= 0) {
+                root.completeSession(true);
+                return;
+            }
+            root.remainingSeconds = rem;
+            root.endEpochMs = 0;
+            root.isRunning = false;
+            root.persistState();
         }
         lampCanvas.requestPaint();
     }
@@ -121,27 +171,71 @@ Item {
         root.playSound("ui-tick");
         root.isRunning = false;
         root.isCompleted = false;
+        root.endEpochMs = 0;
         root.remainingSeconds = root.totalSeconds;
+        root.persistState();
         lampCanvas.requestPaint();
     }
 
     function syncFromWidgetData() {
+        if (root._persisting)
+            return;
         const wd = (root.pluginApi && root.pluginApi.widgetData && typeof root.pluginApi.widgetData === "object")
             ? root.pluginApi.widgetData
             : root.widgetData;
         if (!wd || typeof wd !== "object")
             return;
-        if (typeof wd.preset === "string") {
-            const k = wd.preset.toLowerCase();
-            if ((k === "focus" || k === "break" || k === "long") && k !== root.activePreset) {
+
+        const rawMode = (typeof wd.mode === "string" && wd.mode !== "")
+            ? wd.mode
+            : (typeof wd.preset === "string" ? wd.preset : "");
+        if (rawMode !== "") {
+            const k = rawMode.toLowerCase();
+            if (k === "focus" || k === "break" || k === "long")
                 root.activePreset = k;
-                if (!root.isRunning) {
-                    root.remainingSeconds = root.presetDuration(k);
-                    root.isCompleted = false;
-                }
-                lampCanvas.requestPaint();
-            }
         }
+
+        if (wd.sessionsCompleted !== undefined) {
+            const sc = Number(wd.sessionsCompleted);
+            if (Number.isFinite(sc))
+                root.completedSessions = Math.max(0, Math.floor(sc));
+        }
+
+        const rawEnd = Number(wd.endEpochMs);
+        const rawPaused = Number(wd.pausedRemainingSec);
+
+        if (Number.isFinite(rawEnd) && rawEnd > 0) {
+            const rem = Math.max(0, Math.ceil((rawEnd - Date.now()) / 1000));
+            if (rem > 0) {
+                root.endEpochMs = rawEnd;
+                root.remainingSeconds = rem;
+                root.isRunning = true;
+                root.isCompleted = false;
+            } else {
+                root.endEpochMs = 0;
+                root.remainingSeconds = 0;
+                root.isRunning = false;
+                root.isCompleted = true;
+                if (root._handledExpiredEpoch !== rawEnd) {
+                    root._handledExpiredEpoch = rawEnd;
+                    if (root.activePreset === "focus")
+                        root.completedSessions += 1;
+                    Qt.callLater(root.persistState);
+                }
+            }
+        } else if (Number.isFinite(rawPaused) && rawPaused >= 0) {
+            const clamped = Math.min(root.presetDuration(root.activePreset), Math.round(rawPaused));
+            root.endEpochMs = 0;
+            root.remainingSeconds = clamped;
+            root.isRunning = false;
+            root.isCompleted = (clamped === 0);
+        } else {
+            root.endEpochMs = 0;
+            root.remainingSeconds = root.presetDuration(root.activePreset);
+            root.isRunning = false;
+            root.isCompleted = false;
+        }
+        lampCanvas.requestPaint();
     }
 
     onPluginApiChanged: root.syncFromWidgetData()
@@ -159,35 +253,31 @@ Item {
         lampCanvas.requestPaint();
     }
 
-    // 1-second Pomodoro countdown timer
+    // Epoch-based Pomodoro countdown timer (accurate across suspend/restart/workspace switches)
     Timer {
         id: countdownTimer
 
-        interval: 1000
+        interval: 500
         repeat: true
         running: root.isRunning
         onTriggered: {
-            if (root.remainingSeconds > 1) {
-                root.remainingSeconds -= 1;
-            } else {
-                root.remainingSeconds = 0;
-                root.isRunning = false;
-                root.isCompleted = true;
-                if (root.activePreset === "focus")
-                    root.completedSessions += 1;
-                root.playSound("timer-done");
-                lampCanvas.requestPaint();
-            }
+            const rem = root.endEpochMs > 0
+                ? Math.max(0, Math.ceil((root.endEpochMs - Date.now()) / 1000))
+                : 0;
+            if (rem > 0)
+                root.remainingSeconds = rem;
+            else
+                root.completeSession(true);
         }
     }
 
-    // Subtle warm lamp dust-mote / flicker timer, strictly paused when Eco Max is active or not focusing.
+    // Subtle warm lamp dust-mote / flicker timer, strictly paused when Eco Max is active or timer is paused.
     Timer {
         id: lampTimer
 
         interval: 220
         repeat: true
-        running: root.visible && root.isFocusing && !root.ecoMax
+        running: root.visible && root.isRunning && !root.ecoMax
         onTriggered: {
             root.animFrame = (root.animFrame + 1) % 8;
             lampCanvas.requestPaint();
@@ -219,8 +309,8 @@ Item {
         radius: 0
         color: root.colSurface1
         border.width: 2
-        border.color: root.isFocusing
-            ? root.colAccent
+        border.color: root.isLit
+            ? root.activeHighlightColor
             : (root.isCompleted ? root.colAccentAlt : root.colOutline)
 
         // Pixel corner rivets
@@ -244,9 +334,9 @@ Item {
                     Layout.preferredWidth: 8
                     Layout.preferredHeight: 8
                     radius: 0
-                    color: root.isFocusing
-                        ? "#ffd27a"
-                        : (root.isCompleted ? root.colAccentAlt : (root.isRunning ? root.colAccent : root.colMuted))
+                    color: root.isLit
+                        ? (root.isBreakMode ? root.colAccentAlt : "#ffd27a")
+                        : (root.isCompleted ? root.colAccentAlt : root.colMuted)
                     border.width: 1
                     border.color: root.colOutlineContrast
                 }
@@ -256,7 +346,7 @@ Item {
                     font.family: root.fontDisplay
                     font.pixelSize: 9
                     font.bold: true
-                    color: root.isFocusing || root.isCompleted ? root.colText : root.colMuted
+                    color: root.isLit || root.isCompleted ? root.colText : root.colMuted
                 }
 
                 Item { Layout.fillWidth: true }
@@ -265,9 +355,9 @@ Item {
                     implicitWidth: sessLbl.implicitWidth + 8
                     implicitHeight: 15
                     radius: 0
-                    color: root.isFocusing ? root.colSurfaceAccent : root.colSurface0
+                    color: root.isLit ? root.colSurfaceAccent : root.colSurface0
                     border.width: 1
-                    border.color: root.isFocusing ? root.colAccent : root.colOutline
+                    border.color: root.isLit ? root.activeHighlightColor : root.colOutline
 
                     Text {
                         id: sessLbl
@@ -279,7 +369,7 @@ Item {
                         font.family: root.fontDisplay
                         font.pixelSize: 7
                         font.bold: true
-                        color: root.isFocusing ? root.colAccent : root.colMuted
+                        color: root.isLit ? root.activeHighlightColor : root.colMuted
                     }
                 }
             }
@@ -316,7 +406,8 @@ Item {
                         function onColAccentAltChanged() { lampCanvas.requestPaint(); }
                         function onColSurface0Changed() { lampCanvas.requestPaint(); }
                         function onColSurface1Changed() { lampCanvas.requestPaint(); }
-                        function onIsFocusingChanged() { lampCanvas.requestPaint(); }
+                        function onIsRunningChanged() { lampCanvas.requestPaint(); }
+                        function onActivePresetChanged() { lampCanvas.requestPaint(); }
                         function onIsCompletedChanged() { lampCanvas.requestPaint(); }
                     }
 
@@ -330,17 +421,18 @@ Item {
                             const ctx = getContext("2d");
                             if (!ctx)
                                 return;
-                            const lit = root.isFocusing;
+                            const lit = root.isRunning;
+                            const breakTint = root.isBreakMode;
                             const isDone = root.isCompleted;
                             const f = root.ecoMax ? 0 : root.animFrame;
                             const flick = lit && (f === 3 || f === 6);
 
                             // Background cozy studio wall
-                            ctx.fillStyle = lit ? "#221a24" : "#141622";
+                            ctx.fillStyle = lit ? (breakTint ? "#211928" : "#221a24") : "#141622";
                             ctx.fillRect(0, 0, 108, 42);
 
                             // Subtle wallpaper horizontal pixel stripes
-                            ctx.fillStyle = lit ? "#281f2a" : "#181b2a";
+                            ctx.fillStyle = lit ? (breakTint ? "#281e30" : "#281f2a") : "#181b2a";
                             for (let wy = 4; wy < 42; wy += 6)
                                 ctx.fillRect(0, wy, 108, 1);
 
@@ -363,36 +455,40 @@ Item {
                             ctx.fillRect(75, 19, 22, 2);
 
                             // Desk surface (wooden slab)
-                            ctx.fillStyle = lit ? "#4f3428" : "#241d21";
+                            ctx.fillStyle = lit ? (breakTint ? "#4a3038" : "#4f3428") : "#241d21";
                             ctx.fillRect(0, 42, 108, 14);
-                            ctx.fillStyle = lit ? "#6b4735" : "#30262b";
+                            ctx.fillStyle = lit ? (breakTint ? "#64424c" : "#6b4735") : "#30262b";
                             ctx.fillRect(0, 42, 108, 2);
                             ctx.fillStyle = "#0b0910";
                             ctx.fillRect(0, 41, 108, 1);
                             ctx.fillRect(0, 50, 108, 1);
 
-                            // Warm stepped pixel light cone when focusing
+                            // Stepped pixel light cone while any timer preset is running
                             if (lit) {
-                                // Outer soft amber wash
-                                ctx.fillStyle = flick ? "rgba(255, 200, 102, 0.14)" : "rgba(255, 200, 102, 0.18)";
+                                // Outer soft wash (amber for focus, cozy rose/warm tint for break/long)
+                                ctx.fillStyle = breakTint
+                                    ? (flick ? "rgba(245, 150, 186, 0.13)" : "rgba(245, 150, 186, 0.18)")
+                                    : (flick ? "rgba(255, 200, 102, 0.14)" : "rgba(255, 200, 102, 0.18)");
                                 for (let y = 19; y < 44; y++) {
                                     const k = y - 19;
                                     const x0 = Math.max(4, Math.floor(28 - k * 0.65));
                                     const x1 = Math.min(84, Math.floor(42 + k * 1.15));
                                     ctx.fillRect(x0, y, x1 - x0, 1);
                                 }
-                                // Mid warm cone
-                                ctx.fillStyle = flick ? "rgba(255, 220, 138, 0.24)" : "rgba(255, 220, 138, 0.30)";
+                                // Mid cone
+                                ctx.fillStyle = breakTint
+                                    ? (flick ? "rgba(250, 185, 208, 0.22)" : "rgba(250, 185, 208, 0.28)")
+                                    : (flick ? "rgba(255, 220, 138, 0.24)" : "rgba(255, 220, 138, 0.30)");
                                 for (let y = 19; y < 43; y++) {
                                     const k = y - 19;
                                     const x0 = Math.max(8, Math.floor(30 - k * 0.4));
                                     const x1 = Math.min(72, Math.floor(40 + k * 0.85));
                                     ctx.fillRect(x0, y, x1 - x0, 1);
                                 }
-                                // Warm elliptical desk puddle highlight
-                                ctx.fillStyle = "rgba(255, 232, 168, 0.38)";
+                                // Elliptical desk puddle highlight
+                                ctx.fillStyle = breakTint ? "rgba(255, 210, 226, 0.36)" : "rgba(255, 232, 168, 0.38)";
                                 ctx.fillRect(16, 42, 46, 4);
-                                ctx.fillStyle = "rgba(255, 238, 188, 0.48)";
+                                ctx.fillStyle = breakTint ? "rgba(255, 226, 238, 0.46)" : "rgba(255, 238, 188, 0.48)";
                                 ctx.fillRect(24, 42, 30, 2);
                             }
 
@@ -462,13 +558,15 @@ Item {
 
                             // Glowing bulb rim
                             ctx.fillStyle = lit
-                                ? (flick ? "#ffe5a1" : "#fff7d6")
+                                ? (breakTint
+                                    ? (flick ? "#ffd6e6" : "#fff0f6")
+                                    : (flick ? "#ffe5a1" : "#fff7d6"))
                                 : (isDone ? root.colAccentAlt.toString() : "#595468");
                             ctx.fillRect(27, 19, 12, 2);
 
-                            // Floating warm dust motes inside beam
+                            // Floating dust motes inside beam
                             if (lit) {
-                                ctx.fillStyle = "rgba(255, 245, 200, 0.72)";
+                                ctx.fillStyle = breakTint ? "rgba(255, 225, 238, 0.72)" : "rgba(255, 245, 200, 0.72)";
                                 const dy1 = f % 4;
                                 const dy2 = (f + 2) % 4;
                                 ctx.fillRect(36, 24 + dy1, 1, 1);
@@ -555,7 +653,7 @@ Item {
                 font.bold: true
                 color: root.isCompleted
                     ? root.colAccentAlt
-                    : (root.isFocusing ? root.colText : root.colMuted)
+                    : (root.isLit ? root.colText : root.colMuted)
             }
 
             // Stepped 14-segment pixel progress bar
@@ -572,7 +670,7 @@ Item {
                 radius: 0
                 color: root.colSurface0
                 border.width: 2
-                border.color: root.isFocusing ? root.colAccent : root.colOutlineContrast
+                border.color: root.isLit ? root.activeHighlightColor : root.colOutlineContrast
 
                 Item {
                     id: progInner

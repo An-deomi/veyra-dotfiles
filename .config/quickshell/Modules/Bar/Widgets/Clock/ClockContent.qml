@@ -15,14 +15,12 @@ Item {
 
     property var widget: null
     property date now: new Date()
-    property int pomoModeMinutes: 25
-    property int pomoRemainingSec: 25 * 60
-    property bool pomoRunning: false
-    property bool pomoGgVisible: false
+    readonly property int pomoModeMinutes: AppState.pomoModeMinutes
+    readonly property int pomoRemainingSec: AppState.pomoRemainingSec
+    readonly property bool pomoRunning: AppState.pomoRunning
+    readonly property bool pomoGgVisible: AppState.pomoGgVisible
     property int _pomoAnimStep: 0
     property bool calendarExpanded: false
-    onPomoRunningChanged: AppState.pomoRunning = root.pomoRunning
-    onPomoRemainingSecChanged: AppState.pomoRemainingSec = root.pomoRemainingSec
     readonly property string pomoFormatted: {
         const m = Math.floor(pomoRemainingSec / 60);
         const s = pomoRemainingSec % 60;
@@ -30,9 +28,7 @@ Item {
     }
 
     function selectPomoMode(mins) {
-        pomoRunning = false;
-        pomoModeMinutes = mins;
-        pomoRemainingSec = mins * 60;
+        AppState.selectPomoMode(mins);
     }
 
     function weatherIconName(data) {
@@ -549,27 +545,7 @@ Item {
         triggeredOnStart: true
         onTriggered: {
             root.now = new Date();
-            if (root.pomoRunning) {
-                if (root.pomoRemainingSec > 1) {
-                    root.pomoRemainingSec -= 1;
-                } else {
-                    root.pomoRemainingSec = 0;
-                    root.pomoRunning = false;
-                    root.pomoGgVisible = true;
-                    pomoGgTimer.restart();
-                    SettingsService.playUiSound("timer-done");
-                    IslandEventService.showEvent("pomodoro", "Focus Timer", root.pomoModeMinutes + "m complete!", "clock", 100, 3200);
-                }
-            }
         }
-    }
-
-    Timer {
-        id: pomoGgTimer
-
-        interval: 4500
-        repeat: false
-        onTriggered: root.pomoGgVisible = false
     }
 
     Timer {
@@ -997,11 +973,7 @@ Item {
                                 text: root.pomoRunning ? "Pause" : (root.pomoRemainingSec === 0 ? "Restart" : "Start")
                                 variant: root.pomoRunning ? "secondary" : "primary"
                                 implicitHeight: 32
-                                onClicked: {
-                                    if (root.pomoRemainingSec === 0)
-                                        root.pomoRemainingSec = root.pomoModeMinutes * 60;
-                                    root.pomoRunning = !root.pomoRunning;
-                                }
+                                onClicked: AppState.togglePomo()
                             }
 
                             SvgIconButton {
@@ -1009,7 +981,7 @@ Item {
                                 crisp: true
                                 iconSize: 15
                                 flat: true
-                                onClicked: root.selectPomoMode(root.pomoModeMinutes)
+                                onClicked: AppState.resetPomo()
                             }
                         }
 

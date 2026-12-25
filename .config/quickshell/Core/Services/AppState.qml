@@ -38,10 +38,60 @@ Item {
     property int lastArenaDurationSec: 0
     property double lastArenaExitMs: 0
     property var weatherSnapshot: null
+    property int pomoModeMinutes: 25
     property bool pomoRunning: false
-    property int pomoRemainingSec: 0
+    property int pomoRemainingSec: 25 * 60
+    property bool pomoGgVisible: false
     property var gameLibrary: []
     property var vibeList: []
+
+    function selectPomoMode(mins) {
+        const m = Math.max(1, Math.round(Number(mins) || 25));
+        pomoRunning = false;
+        pomoGgVisible = false;
+        pomoGgTimer.stop();
+        pomoModeMinutes = m;
+        pomoRemainingSec = m * 60;
+    }
+
+    function togglePomo() {
+        if (pomoRemainingSec <= 0)
+            pomoRemainingSec = pomoModeMinutes * 60;
+        pomoGgVisible = false;
+        pomoRunning = !pomoRunning;
+    }
+
+    function resetPomo() {
+        selectPomoMode(pomoModeMinutes);
+    }
+
+    Timer {
+        id: pomoTimer
+
+        interval: 1000
+        repeat: true
+        running: appState.pomoRunning
+        onTriggered: {
+            if (appState.pomoRemainingSec > 1) {
+                appState.pomoRemainingSec -= 1;
+            } else {
+                appState.pomoRemainingSec = 0;
+                appState.pomoRunning = false;
+                appState.pomoGgVisible = true;
+                pomoGgTimer.restart();
+                SettingsService.playUiSound("timer-done");
+                IslandEventService.showEvent("pomodoro", "Focus Timer", appState.pomoModeMinutes + "m complete!", "clock", 100, 3200);
+            }
+        }
+    }
+
+    Timer {
+        id: pomoGgTimer
+
+        interval: 4500
+        repeat: false
+        onTriggered: appState.pomoGgVisible = false
+    }
     readonly property var focusWidgets: ["launcher", "clipboard", "wallpaper", "emoji", "screenshot", "powerMenu"]
     readonly property var standaloneWindows: ["veyra_settings", "veyra_keybinds"]
 

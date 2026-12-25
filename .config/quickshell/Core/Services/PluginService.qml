@@ -30,6 +30,10 @@ Item {
         scanProc.running = true;
     }
 
+    function reload() {
+        refresh();
+    }
+
     function findDesktopWidget(pluginId) {
         return findById("desktop", pluginId);
     }

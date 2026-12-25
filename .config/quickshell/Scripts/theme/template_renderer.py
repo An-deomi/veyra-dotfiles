@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import colorsys
-import json
 import re
 import sys
 from pathlib import Path
@@ -10,18 +9,14 @@ from typing import Any
 
 from core.io_utils import read_json_dict
 from core.template_importer import TemplateError
-from xdg_paths import cache_home, state_home
 
 from template_registry import (
     COLOR_FORMATS,
     PALETTE_TOKEN_SET,
-    PALETTE_TOKENS,
     ROLE_ALIASES,
     _MODE_PALETTE_CACHE,
     _home_path,
     _paths_for_home,
-    _resolve_source_file,
-    emit,
 )
 
 sys.dont_write_bytecode = True
