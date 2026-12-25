@@ -200,9 +200,9 @@ Item {
 
         target: WallpaperManager
 
-        function onCurrentWallpaperPathChanged() {
-            if (root.generateFromWallpaper && WallpaperManager.currentWallpaperPath !== "")
-                root.generateTheme(WallpaperManager.currentWallpaperPath);
+        function onCurrentImagePathChanged() {
+            if (root.generateFromWallpaper && WallpaperManager.currentImagePath !== "")
+                root.generateTheme(WallpaperManager.currentImagePath);
 
         }
     }

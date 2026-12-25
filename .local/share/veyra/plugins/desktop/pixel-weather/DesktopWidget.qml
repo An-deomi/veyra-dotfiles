@@ -16,6 +16,7 @@ Item {
     readonly property var eco: pluginApi ? pluginApi.eco : null
     readonly property bool editMode: Boolean(pluginApi && pluginApi.editMode)
     readonly property bool ecoMax: Boolean(eco && eco.isMax)
+    readonly property bool desktopCovered: Boolean(eco && eco.desktopCovered)
     readonly property var widgetData: (pluginApi && pluginApi.widgetData && typeof pluginApi.widgetData === "object")
         ? pluginApi.widgetData
         : ({})
@@ -668,13 +669,13 @@ Item {
         onTriggered: root.startInitialLoad()
     }
 
-    // Battery-friendly stepped animation (~5.5 FPS), strictly paused when Eco Max is active.
+    // Battery-friendly stepped animation (~5.5 FPS), strictly paused when Eco Max or desktop is covered.
     Timer {
         id: animTimer
 
         interval: 180
         repeat: true
-        running: root.visible && !root.ecoMax && !root.cityPickerOpen
+        running: root.visible && !root.ecoMax && !root.desktopCovered && !root.cityPickerOpen
         onTriggered: {
             root.animClock += 0.18;
             sceneCanvas.requestPaint();

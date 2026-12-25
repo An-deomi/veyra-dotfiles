@@ -26,8 +26,8 @@ SettingsBentoGrid {
         headerActions: [
             VeyraButton {
                 text: "Regenerate"
-                enabled: WallpaperManager.currentWallpaperPath !== ""
-                onClicked: Theme.generateTheme(WallpaperManager.currentWallpaperPath)
+                enabled: WallpaperManager.currentImagePath !== ""
+                onClicked: Theme.generateTheme(WallpaperManager.currentImagePath)
             }
         ]
 
@@ -235,8 +235,8 @@ SettingsBentoGrid {
             onToggled: (checked) => {
                 Theme.generateFromWallpaper = checked;
                 Theme.saveScheme();
-                if (checked && WallpaperManager.currentWallpaperPath !== "")
-                    Theme.generateTheme(WallpaperManager.currentWallpaperPath);
+                if (checked && WallpaperManager.currentImagePath !== "")
+                    Theme.generateTheme(WallpaperManager.currentImagePath);
             }
         }
 

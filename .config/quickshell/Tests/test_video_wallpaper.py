@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Unit tests for video wallpaper discovery, thumbnail caching, mpvpaper fallback, and SDDM resolution."""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+QS_ROOT = Path(__file__).resolve().parents[1]
+SYSTEM_DIR = QS_ROOT / "Scripts" / "system"
+THEME_APPLIERS_DIR = QS_ROOT / "Scripts" / "theme" / "theme_appliers"
+
+for _dir in (str(SYSTEM_DIR), str(THEME_APPLIERS_DIR)):
+    if _dir not in sys.path:
+        sys.path.insert(0, _dir)
+
+import sddm_stage
+import video_wallpaper
+
+
+def _make_sample_video(path: Path, duration: str, color: str = "blue") -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise unittest.SkipTest("ffmpeg is not installed")
+    res = subprocess.run(
+        [
+            ffmpeg,
+            "-nostdin",
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c={color}:s=320x180:d={duration}",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise unittest.SkipTest(f"ffmpeg could not encode sample video: {res.stderr.strip()}")
+
+
+class VideoWallpaperTests(unittest.TestCase):
+    def test_is_video_path(self) -> None:
+        self.assertTrue(video_wallpaper.is_video_path("/tmp/demo.mp4"))
+        self.assertTrue(video_wallpaper.is_video_path("/tmp/DEMO.MP4"))
+        self.assertTrue(video_wallpaper.is_video_path("/tmp/clip.webm"))
+        self.assertTrue(video_wallpaper.is_video_path(Path("nested/loop.WEBM")))
+        self.assertFalse(video_wallpaper.is_video_path("/tmp/pic.png"))
+        self.assertFalse(video_wallpaper.is_video_path("/tmp/anim.gif"))
+        self.assertFalse(video_wallpaper.is_video_path("/tmp/wall.webp"))
+        self.assertFalse(video_wallpaper.is_video_path(""))
+
+    def test_thumb_path_for_sensitive_to_path_and_mtime(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            a = Path(tmp) / "a.mp4"
+            b = Path(tmp) / "b.mp4"
+            a.write_bytes(b"same")
+            b.write_bytes(b"same")
+
+            key_a = video_wallpaper.thumb_path_for(a, home=home)
+            key_b = video_wallpaper.thumb_path_for(b, home=home)
+            self.assertNotEqual(key_a, key_b)
+            self.assertEqual(key_a.suffix, ".png")
+            self.assertTrue(str(key_a).startswith(str(home / ".cache" / "veyra" / "video-thumbs")))
+
+            st = a.stat()
+            os.utime(a, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+            key_a_touched = video_wallpaper.thumb_path_for(a, home=home)
+            self.assertNotEqual(key_a, key_a_touched)
+
+    def test_ensure_thumbnail_extracts_long_and_short_clips_and_reuses_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            long_clip = root / "long.mp4"
+            short_clip = root / "short.mp4"
+            _make_sample_video(long_clip, "1.5", color="red")
+            _make_sample_video(short_clip, "0.4", color="green")
+
+            long_thumb = video_wallpaper.ensure_thumbnail(long_clip, home=home)
+            self.assertIsNotNone(long_thumb)
+            assert long_thumb is not None
+            self.assertTrue(long_thumb.is_file())
+            self.assertGreater(long_thumb.stat().st_size, 0)
+            self.assertEqual(long_thumb.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+            first_mtime_ns = long_thumb.stat().st_mtime_ns
+            time.sleep(0.02)
+            with mock.patch.object(video_wallpaper, "_run_ffmpeg_frame", side_effect=AssertionError("should reuse cache")):
+                cached_thumb = video_wallpaper.ensure_thumbnail(long_clip, home=home)
+            self.assertEqual(cached_thumb, long_thumb)
+            self.assertEqual(long_thumb.stat().st_mtime_ns, first_mtime_ns)
+
+            short_thumb = video_wallpaper.ensure_thumbnail(short_clip, home=home)
+            self.assertIsNotNone(short_thumb)
+            assert short_thumb is not None
+            self.assertTrue(short_thumb.is_file())
+            self.assertGreater(short_thumb.stat().st_size, 0)
+            self.assertEqual(short_thumb.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+    def test_scan_wallpapers_mixed_media(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            wp_dir = root / "Wallpapers"
+            sub_dir = wp_dir / "Loops"
+            sub_dir.mkdir(parents=True)
+
+            png = wp_dir / "alpha.png"
+            png.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+            ignored = wp_dir / "notes.txt"
+            ignored.write_text("ignore", encoding="utf-8")
+
+            mp4 = wp_dir / "bravo.mp4"
+            _make_sample_video(mp4, "0.4", color="blue")
+
+            webm_path = sub_dir / "charlie.webm"
+            webm_path.write_bytes(b"placeholder")
+            fake_thumb = root / "charlie.png"
+            fake_thumb.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+            real_ensure = video_wallpaper.ensure_thumbnail
+
+            def _fake_ensure(path: str | Path, home: str | Path | None = None, timeout: int = 12) -> Path | None:
+                if Path(str(path)).name == "charlie.webm":
+                    return fake_thumb
+                return real_ensure(path, home=home, timeout=timeout)
+
+            with mock.patch.object(video_wallpaper, "ensure_thumbnail", side_effect=_fake_ensure):
+                items = video_wallpaper.scan_wallpapers(wp_dir, home=home)
+
+            self.assertEqual([item["name"] for item in items], ["alpha.png", "bravo.mp4", "charlie.webm"])
+
+            by_name = {item["name"]: item for item in items}
+            self.assertFalse(by_name["alpha.png"]["isVideo"])
+            self.assertEqual(by_name["alpha.png"]["videoExt"], "")
+            self.assertEqual(by_name["alpha.png"]["previewPath"], str(png))
+            self.assertEqual(by_name["alpha.png"]["filePath"], f"file://{png}")
+
+            self.assertTrue(by_name["bravo.mp4"]["isVideo"])
+            self.assertEqual(by_name["bravo.mp4"]["videoExt"], "MP4")
+            self.assertTrue(by_name["bravo.mp4"]["previewPath"].endswith(".png"))
+            self.assertTrue(by_name["bravo.mp4"]["filePath"].startswith("file://"))
+            self.assertTrue(Path(by_name["bravo.mp4"]["previewPath"]).is_file())
+
+            self.assertTrue(by_name["charlie.webm"]["isVideo"])
+            self.assertEqual(by_name["charlie.webm"]["videoExt"], "WEBM")
+            self.assertEqual(by_name["charlie.webm"]["previewPath"], str(fake_thumb))
+
+    def test_play_video_missing_mpvpaper_returns_clean_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "clip.mp4"
+            clip.write_bytes(b"data")
+            with mock.patch.object(video_wallpaper.shutil, "which", return_value=None):
+                res = video_wallpaper.play_video(clip)
+                self.assertFalse(res["ok"])
+                self.assertEqual(res["code"], "missing-mpvpaper")
+                exit_code = video_wallpaper.main(["play", str(clip)])
+                self.assertEqual(exit_code, 2)
+
+    def test_sddm_stage_resolves_video_to_cached_png(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            wp_dir = home / "Pictures" / "Wallpapers"
+            cache_dir = home / ".cache"
+            wp_dir.mkdir(parents=True)
+            cache_dir.mkdir(parents=True)
+
+            clip = wp_dir / "night.mp4"
+            _make_sample_video(clip, "0.4", color="purple")
+            (cache_dir / "current_wallpaper").write_text("night.mp4\n", encoding="utf-8")
+
+            env_patch = {
+                "XDG_CACHE_HOME": str(cache_dir),
+                "XDG_STATE_HOME": str(home / ".local" / "state"),
+            }
+            with mock.patch.dict(os.environ, env_patch, clear=False):
+                resolved = sddm_stage._resolve_current_wallpaper(home)
+
+            self.assertIsNotNone(resolved)
+            assert resolved is not None
+            self.assertEqual(resolved.suffix.lower(), ".png")
+            self.assertTrue(resolved.is_file())
+            self.assertTrue(str(resolved).startswith(str(cache_dir / "veyra" / "video-thumbs")))
+
+
+if __name__ == "__main__":
+    unittest.main()

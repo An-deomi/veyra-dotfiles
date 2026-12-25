@@ -13,6 +13,9 @@ Item {
     required property string name
     required property string filePath
     required property string rawPath
+    required property string previewPath
+    required property bool isVideo
+    required property string videoExt
     readonly property bool isCurrent: ListView.isCurrentItem || (targetView && targetView.currentIndex === index)
     readonly property bool isApplied: {
         const cur = WallpaperManager.currentWallpaper ? WallpaperManager.currentWallpaper.trim() : "";
@@ -122,40 +125,65 @@ Item {
                     if (!delegateRoot.selectorRoot)
                         return;
                     if (delegateRoot.isCurrent) {
-                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath);
+                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath, delegateRoot.previewPath);
                     } else {
                         delegateRoot.selectorRoot.selectIndex(delegateRoot.index);
                     }
                 }
                 onDoubleClicked: {
                     if (delegateRoot.selectorRoot)
-                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath);
+                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath, delegateRoot.previewPath);
                 }
             }
 
-            // Applied badge
-            Rectangle {
-                visible: delegateRoot.isApplied
+            // Top-left status badges (Active + Video format)
+            Row {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.margins: 8
-                width: appliedLbl.implicitWidth + 12
-                height: 20
-                radius: Tokens.radiusPill
-                color: Tokens.accent
-                border.width: Tokens.outlineWidth
-                border.color: Tokens.surface0
+                spacing: 5
                 z: 14
 
-                ThemedText {
-                    id: appliedLbl
+                Rectangle {
+                    visible: delegateRoot.isApplied
+                    width: appliedLbl.implicitWidth + 12
+                    height: 20
+                    radius: Tokens.radiusPill
+                    color: Tokens.accent
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.surface0
 
-                    anchors.centerIn: parent
-                    text: "ACTIVE"
-                    customSize: 9
-                    font.bold: true
-                    font.letterSpacing: 0.6
-                    color: Tokens.surface0
+                    ThemedText {
+                        id: appliedLbl
+
+                        anchors.centerIn: parent
+                        text: "ACTIVE"
+                        customSize: 9
+                        font.bold: true
+                        font.letterSpacing: 0.6
+                        color: Tokens.surface0
+                    }
+                }
+
+                Rectangle {
+                    visible: delegateRoot.isVideo
+                    width: videoLbl.implicitWidth + 12
+                    height: 20
+                    radius: Tokens.radiusPill
+                    color: Qt.rgba(Tokens.surface0.r, Tokens.surface0.g, Tokens.surface0.b, 0.88)
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineStrong
+
+                    ThemedText {
+                        id: videoLbl
+
+                        anchors.centerIn: parent
+                        text: delegateRoot.videoExt || "VIDEO"
+                        customSize: 9
+                        font.bold: true
+                        font.letterSpacing: 0.6
+                        color: Tokens.accent
+                    }
                 }
             }
 

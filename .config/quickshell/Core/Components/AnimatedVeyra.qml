@@ -179,7 +179,14 @@ Item {
         SequentialAnimation {
             id: intervalAnim
 
-            running: HyprlandService.enableAnimations && root.enableIntervalAnim && !introAnim.running
+            running: root.visible
+                && HyprlandService.enableAnimations
+                && root.enableIntervalAnim
+                && !introAnim.running
+                && !DisplayProfileService.gameModeActive
+                && !AppState.screenLocked
+                && (SystemInfoService.effectivePowerProfile !== "power-saver")
+                && !(SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max")
             loops: Animation.Infinite
 
             PauseAnimation {

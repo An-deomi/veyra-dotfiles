@@ -43,7 +43,7 @@ Rectangle {
         anchors.fill: parent
         sourceSize: Qt.size(480, 270)
         source: {
-            let p = WallpaperManager.currentWallpaperPath;
+            let p = WallpaperManager.currentImagePath;
             if (!p)
                 return "";
 

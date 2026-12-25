@@ -16,6 +16,13 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
+    TextMetrics {
+        id: secondsMetrics
+
+        font: secondsText.font
+        text: ":88"
+    }
+
     RowLayout {
         id: clockRow
 
@@ -53,6 +60,7 @@ Item {
                     }
                     font.family: Tokens.displayFontFamily
                     font.bold: true
+                    font.features: ({ "tnum": 1 })
                     Layout.alignment: Qt.AlignVCenter
                 }
 
@@ -62,8 +70,10 @@ Item {
                     text: Qt.formatDateTime(SystemInfoService.currentTime, ":ss")
                     font.family: Tokens.displayFontFamily
                     font.bold: true
+                    font.features: ({ "tnum": 1 })
                     color: Theme.muted
                     visible: SettingsService.clockSeconds
+                    Layout.preferredWidth: Math.ceil(secondsMetrics.width)
                     Layout.alignment: Qt.AlignVCenter
                 }
 

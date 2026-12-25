@@ -9,9 +9,16 @@ Item {
 
     readonly property real downloadBps: NetSpeedService.downloadBps
 
-    // Width follows the reading so "8.9 MB/s" is not elided to "8.9 M…".
-    // The Island capsule adds its own outer padding around this item.
-    implicitWidth: Math.max(44, Math.ceil(rateText.implicitWidth) + Constants.sizeXs)
+    // Fixed width from worst-case metrics prevents IslandLeftPill + PixelBorderFrame
+    // FBO resize jitter across per-second network rate ticks.
+    TextMetrics {
+        id: rateMetrics
+
+        font: rateText.font
+        text: "99.9 MB/s"
+    }
+
+    implicitWidth: Math.max(52, Math.ceil(rateMetrics.width) + Constants.sizeXs)
     implicitHeight: 32
     width: implicitWidth
     height: implicitHeight
@@ -34,6 +41,7 @@ Item {
         font.family: Constants.fontFamily
         font.pixelSize: 8
         font.bold: true
+        font.features: ({ "tnum": 1 })
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }

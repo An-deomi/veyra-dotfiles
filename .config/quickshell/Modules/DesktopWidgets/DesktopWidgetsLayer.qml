@@ -14,6 +14,8 @@ import qs.Core.Services
 Scope {
     id: root
 
+    property bool gamingWorkspaceHidden: false
+
     // Shared reactive media facade backed directly by Veyra's MprisService.
     // Prevents plugins from spawning duplicate playerctl processes.
     QtObject {
@@ -76,6 +78,11 @@ Scope {
         readonly property string powerProfile: SystemInfoService.effectivePowerProfile
         readonly property bool powerSaver: powerProfile === "power-saver"
         readonly property bool animationsEnabled: HyprlandService.enableAnimations && !isMax
+        readonly property bool screenLocked: AppState.screenLocked
+        readonly property bool desktopCovered: AppState.screenLocked
+            || HyprlandService.isTrueFullscreen
+            || DisplayProfileService.gameModeActive
+            || root.gamingWorkspaceHidden
     }
 
     // Shared Cava audio spectrum facade backed by Veyra's single CavaService process.
@@ -323,7 +330,7 @@ Scope {
             surfaceFormat.opaque: false
             color: "transparent"
             focusable: false
-            visible: screenWidgets.length > 0 || DesktopWidgetRegistry.editMode
+            visible: !root.gamingWorkspaceHidden && (screenWidgets.length > 0 || DesktopWidgetRegistry.editMode)
 
             WlrLayershell.namespace: "veyra-desktop-widgets"
             WlrLayershell.layer: WlrLayer.Bottom

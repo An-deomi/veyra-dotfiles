@@ -85,9 +85,9 @@ Item {
         if (Theme.wallpaperColors && Theme.wallpaperColors.dark && Theme.wallpaperColors.light) {
             Theme.generateFromWallpaper = true;
             Theme.applyWallpaperTheme(targetDark);
-        } else if (WallpaperManager.currentWallpaperPath !== "") {
+        } else if (WallpaperManager.currentImagePath !== "") {
             Theme.generateFromWallpaper = true;
-            Theme.generateTheme(WallpaperManager.currentWallpaperPath);
+            Theme.generateTheme(WallpaperManager.currentImagePath);
         } else if (Theme.themes && Theme.themes.length > 0) {
             Theme.applyScheme(targetDark ? Theme.themes[0].dark : Theme.themes[0].light);
         }
@@ -102,7 +102,7 @@ Item {
         root.selectIndex(randIdx);
         const wall = filteredModel.get(randIdx);
         if (wall && wall.rawPath)
-            WallpaperManager.applyWallpaperWithSync(wall.name, wall.rawPath);
+            WallpaperManager.applyWallpaperWithSync(wall.name, wall.rawPath, wall.previewPath || "");
     }
 
     function centeredContentX(index) {
@@ -161,7 +161,7 @@ Item {
             const idx = wallView.currentIndex >= 0 ? wallView.currentIndex : 0;
             if (filteredModel.count > idx) {
                 const wall = filteredModel.get(idx);
-                setWallpaper(wall.rawPath);
+                setWallpaper(wall.rawPath, wall.previewPath || "");
                 event.accepted = true;
             }
         } else if (event.key === Qt.Key_Escape) {
@@ -205,13 +205,13 @@ Item {
         });
     }
 
-    function setWallpaper(targetPath) {
+    function setWallpaper(targetPath, previewPath) {
         if (!targetPath)
             return;
 
         const parts = targetPath.split('/');
         const wallName = parts[parts.length - 1];
-        WallpaperManager.applyWallpaperWithSync(wallName, targetPath);
+        WallpaperManager.applyWallpaperWithSync(wallName, targetPath, previewPath || "");
         if (root.widget && root.widget.close !== undefined)
             root.widget.close();
         else if (root.widget && root.widget.isOpen !== undefined)
@@ -227,7 +227,7 @@ Item {
         if (wallModel.count > 0)
             filterWallpapers("");
 
-        loadWallpapersProc.lines = [];
+        loadWallpapersProc.running = false;
         loadWallpapersProc.running = true;
         searchField.forceActiveFocus();
     }
@@ -376,7 +376,7 @@ Item {
         target: SettingsService
 
         function onWallpaperDirectoryChanged() {
-            loadWallpapersProc.lines = [];
+            loadWallpapersProc.running = false;
             loadWallpapersProc.running = true;
         }
     }
@@ -401,21 +401,38 @@ Item {
     Process {
         id: loadWallpapersProc
 
-        property var lines: []
-
-        command: ["bash", "-c", "find \"$1\" -maxdepth 2 -type f 2>/dev/null | grep -iE '\\.(jpg|jpeg|png|webp|gif)$'; test ${PIPESTATUS[0]} -eq 0", "veyra-wallpaper", SettingsService.wallpaperDirectory]
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/video_wallpaper.py", "scan", SettingsService.wallpaperDirectory]
         onExited: function(exitCode) {
-            if (exitCode !== 0 && lines.length === 0) {
-                lines = [];
+            if (exitCode !== 0)
+                return;
+
+            let entries = [];
+            try {
+                const parsed = JSON.parse((loadWallpapersOut.text || "").trim());
+                if (Array.isArray(parsed)) {
+                    for (let i = 0; i < parsed.length; i++) {
+                        const item = parsed[i];
+                        if (!item || !item.rawPath)
+                            continue;
+                        entries.push({
+                            "name": String(item.name || ""),
+                            "rawPath": String(item.rawPath || ""),
+                            "previewPath": String(item.previewPath || ""),
+                            "filePath": String(item.filePath || ""),
+                            "isVideo": Boolean(item.isVideo),
+                            "videoExt": String(item.videoExt || "")
+                        });
+                    }
+                }
+            } catch (e) {
                 return;
             }
-            let sortedLines = lines.sort(function(a, b) {
-                return a.name.localeCompare(b.name);
-            });
-            let changed = (sortedLines.length !== wallModel.count);
+
+            let changed = (entries.length !== wallModel.count);
             if (!changed) {
-                for (let k = 0; k < sortedLines.length; k++) {
-                    if (sortedLines[k].rawPath !== wallModel.get(k).rawPath) {
+                for (let k = 0; k < entries.length; k++) {
+                    const cur = wallModel.get(k);
+                    if (entries[k].rawPath !== cur.rawPath || entries[k].filePath !== cur.filePath) {
                         changed = true;
                         break;
                     }
@@ -423,30 +440,15 @@ Item {
             }
             if (changed || wallModel.count === 0) {
                 wallModel.clear();
-                for (let i = 0; i < sortedLines.length; i++) {
-                    wallModel.append(sortedLines[i]);
+                for (let j = 0; j < entries.length; j++) {
+                    wallModel.append(entries[j]);
                 }
                 filterWallpapers(searchField.text);
             }
-            lines = [];
         }
 
-        stdout: SplitParser {
-            onRead: function(data) {
-                let linesArr = data.split('\n');
-                for (let i = 0; i < linesArr.length; i++) {
-                    let rawPath = linesArr[i].trim();
-                    if (rawPath !== "") {
-                        let parts = rawPath.split('/');
-                        let fileName = parts[parts.length - 1];
-                        loadWallpapersProc.lines.push({
-                            "filePath": "file://" + rawPath,
-                            "rawPath": rawPath,
-                            "name": fileName
-                        });
-                    }
-                }
-            }
+        stdout: StdioCollector {
+            id: loadWallpapersOut
         }
     }
 

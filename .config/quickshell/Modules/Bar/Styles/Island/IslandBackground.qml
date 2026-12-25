@@ -16,6 +16,16 @@ Item {
     property real radius: height / 2
     readonly property int shadowOffset: Tokens.buttonShadowOffset
     readonly property bool useGradientBorder: SettingsService.islandBorderEnabled && SettingsService.islandBorderColorMode === "gradient"
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max"
+    readonly property bool spinBorderActive: root.visible
+        && !Tokens.pixelMode
+        && root.useGradientBorder
+        && SettingsService.hyprAnimBorderSpin
+        && HyprlandService.enableAnimations
+        && !DisplayProfileService.gameModeActive
+        && !AppState.screenLocked
+        && !root.ecoVisualsMax
+        && (SystemInfoService.effectivePowerProfile !== "power-saver")
     readonly property real effectiveBorderWidth: SettingsService.islandBorderEnabled
         ? Math.max(Tokens.outlineWidth, SettingsService.islandBorderWidth)
         : Tokens.outlineWidth
@@ -44,16 +54,17 @@ Item {
     property real borderAngle: 0.785398
     default property alias content: contentSlot.data
 
-    NumberAnimation on borderAngle {
-        from: 0
-        to: Math.PI * 2
-        duration: Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90)
-        loops: Animation.Infinite
-        running: root.useGradientBorder
-            && SettingsService.hyprAnimBorderSpin
-            && HyprlandService.enableAnimations
-            && !DisplayProfileService.gameModeActive
-            && (SystemInfoService.effectivePowerProfile !== "power-saver")
+    Timer {
+        id: borderSpinTimer
+
+        interval: 100
+        repeat: true
+        running: root.spinBorderActive
+        onTriggered: {
+            const periodMs = Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90);
+            const step = (Math.PI * 2) * (100 / periodMs);
+            root.borderAngle = (root.borderAngle + step) % (Math.PI * 2);
+        }
     }
 
     // Solid Neo-Cartoon hard-offset crescent below the pill (zero blur shader, zero bleed-through)
@@ -147,8 +158,8 @@ Item {
         readonly property real bw: root.effectiveBorderWidth
         readonly property real cx: width / 2
         readonly property real cy: height / 2
-        readonly property real dx: Math.cos(root.borderAngle) * cx
-        readonly property real dy: Math.sin(root.borderAngle) * cy
+        readonly property real dx: visible ? Math.cos(root.borderAngle) * cx : 0
+        readonly property real dy: visible ? Math.sin(root.borderAngle) * cy : 0
 
         anchors.fill: parent
         visible: !Tokens.pixelMode && !root.attachedTop && root.useGradientBorder && bw > 0
@@ -269,8 +280,8 @@ Item {
 
         readonly property real cx: width / 2
         readonly property real cy: height / 2
-        readonly property real dx: Math.cos(root.borderAngle) * cx
-        readonly property real dy: Math.sin(root.borderAngle) * cy
+        readonly property real dx: visible ? Math.cos(root.borderAngle) * cx : 0
+        readonly property real dy: visible ? Math.sin(root.borderAngle) * cy : 0
 
         anchors.fill: parent
         visible: !Tokens.pixelMode && root.attachedTop && root.useGradientBorder && root.attachedBorderPath !== ""

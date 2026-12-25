@@ -27,6 +27,16 @@ Item {
     readonly property color surfaceColor: Qt.rgba(Theme.opaqueBg.r, Theme.opaqueBg.g, Theme.opaqueBg.b, SettingsService.convexBackdropBlur ? SettingsService.convexBackgroundOpacity : 1)
     readonly property bool borderActive: SettingsService.convexBorderEnabled && root.hasFrame && root.bezelSize > 0
     readonly property bool useGradientBorder: root.borderActive && SettingsService.convexBorderColorMode === "gradient"
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max"
+    readonly property bool spinBorderActive: root.visible
+        && !Tokens.pixelMode
+        && root.useGradientBorder
+        && SettingsService.hyprAnimBorderSpin
+        && HyprlandService.enableAnimations
+        && !DisplayProfileService.gameModeActive
+        && !AppState.screenLocked
+        && !root.ecoVisualsMax
+        && (SystemInfoService.effectivePowerProfile !== "power-saver")
     readonly property color borderStrokeColor: SettingsService.convexBorderColorMode === "subtle" ? Theme.border : Theme.accent
 
     anchors.fill: parent
@@ -34,17 +44,17 @@ Item {
     visible: opacity > 0.001
     layer.enabled: false
 
-    NumberAnimation on borderAngle {
-        from: 0
-        to: Math.PI * 2
-        duration: Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90)
-        loops: Animation.Infinite
-        running: root.useGradientBorder
-            && root.visible
-            && SettingsService.hyprAnimBorderSpin
-            && HyprlandService.enableAnimations
-            && !DisplayProfileService.gameModeActive
-            && (SystemInfoService.effectivePowerProfile !== "power-saver")
+    Timer {
+        id: borderSpinTimer
+
+        interval: 100
+        repeat: true
+        running: root.spinBorderActive
+        onTriggered: {
+            const periodMs = Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90);
+            const step = (Math.PI * 2) * (100 / periodMs);
+            root.borderAngle = (root.borderAngle + step) % (Math.PI * 2);
+        }
     }
 
     function getBezelFillPath() {

@@ -13,6 +13,12 @@ from theme_extractors.image_utils import prepare_image
 from theme_extractors.magick_utils import extract_histogram_colors, get_brightness
 from theme_extractors.palette import generate_palette
 
+_SYSTEM_DIR = str(Path(__file__).resolve().parents[1] / "system")
+if _SYSTEM_DIR not in sys.path:
+    sys.path.insert(0, _SYSTEM_DIR)
+
+from video_wallpaper import is_video_path, resolve_image_path
+
 WALLPAPER_CACHE_VERSION = 1
 MAX_WALLPAPER_CACHE_ENTRIES = 128
 
@@ -80,10 +86,18 @@ def main():
         print("Usage: generate_theme.py <image_path>")
         sys.exit(1)
 
-    image_path = sys.argv[1]
-    if not os.path.exists(image_path):
-        print(f"Error: image not found: {image_path}")
+    raw_input = sys.argv[1]
+    if not os.path.exists(raw_input):
+        print(f"Error: image not found: {raw_input}")
         sys.exit(1)
+
+    if is_video_path(raw_input):
+        image_path = resolve_image_path(raw_input)
+        if not image_path or not os.path.exists(image_path):
+            print(f"Error: failed to extract thumbnail from video: {raw_input}")
+            sys.exit(1)
+    else:
+        image_path = raw_input
 
     cache_key, cached = _load_cached_extraction(image_path)
     if cached is not None:

@@ -47,6 +47,7 @@ Item {
     readonly property bool hasRecentArenaBadge: AppState.lastArenaExitMs > 0
         && (Date.now() - AppState.lastArenaExitMs) < 60000
 
+    readonly property bool ecoMax: SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max"
     readonly property bool isSleepy: SystemInfoService.effectivePowerProfile === "power-saver"
         || SystemInfoService.ecoVisualsActive
         || (SystemInfoService.hasBattery && SystemInfoService.batteryLevel <= 25 && SystemInfoService.batteryStatus !== "Charging")
@@ -176,9 +177,9 @@ Item {
     Timer {
         id: telemetryTimer
 
-        interval: root.isSleepy ? 10000 : 4000
+        interval: (root.isSleepy || root.ecoMax) ? 12000 : 5000
         repeat: true
-        running: root.visible
+        running: root.visible && !AppState.screenLocked && !DisplayProfileService.gameModeActive
         triggeredOnStart: true
         onTriggered: {
             procStatView.reload();
@@ -191,7 +192,7 @@ Item {
 
         interval: root.moodState === "stress" ? 280 : (root.moodState === "music" ? 360 : 2500)
         repeat: true
-        running: root.visible && root.moodState !== "idle"
+        running: root.visible && root.moodState !== "idle" && !AppState.screenLocked && !DisplayProfileService.gameModeActive && !root.ecoMax
         onTriggered: root._animStep = (root._animStep + 1) % 2
     }
 
@@ -200,7 +201,7 @@ Item {
 
         interval: 3200
         repeat: true
-        running: root.visible && root.moodState === "idle"
+        running: root.visible && root.moodState === "idle" && !AppState.screenLocked && !DisplayProfileService.gameModeActive && !root.ecoMax
         onTriggered: {
             root._blinking = true;
             blinkResetTimer.restart();
@@ -249,7 +250,7 @@ Item {
             y: 0
             smooth: false
             mipmap: false
-            cache: false
+            cache: true
             asynchronous: false
         }
     }

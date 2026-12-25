@@ -16,6 +16,7 @@ Item {
     readonly property var eco: pluginApi ? pluginApi.eco : null
     readonly property bool editMode: Boolean(pluginApi && pluginApi.editMode)
     readonly property bool ecoMax: Boolean(eco && eco.isMax)
+    readonly property bool desktopCovered: Boolean(eco && eco.desktopCovered)
     readonly property var widgetData: (pluginApi && pluginApi.widgetData && typeof pluginApi.widgetData === "object")
         ? pluginApi.widgetData
         : ({})
@@ -113,11 +114,13 @@ Item {
         }
         root.lastSubscribedAudio = nextAudio;
         if (nextAudio && typeof nextAudio.setSubscribed === "function")
-            nextAudio.setSubscribed(true);
+            nextAudio.setSubscribed(!root.desktopCovered && !root.ecoMax);
     }
 
     function syncFromWidgetData() {
-        const wd = root.widgetData;
+        const wd = (root.pluginApi && root.pluginApi.widgetData && typeof root.pluginApi.widgetData === "object")
+            ? root.pluginApi.widgetData
+            : root.widgetData;
         if (!wd || typeof wd !== "object")
             return;
         if (typeof wd.mode === "string") {
@@ -186,7 +189,22 @@ Item {
         vizCanvas.requestPaint();
     }
 
+    onWidgetDataChanged: {
+        root.syncFromWidgetData();
+        vizCanvas.requestPaint();
+    }
+
+    onDesktopCoveredChanged: {
+        root.syncSubscription();
+        if (root.desktopCovered) {
+            physics.reset();
+            root.hasResidualEnergy = false;
+        }
+        vizCanvas.requestPaint();
+    }
+
     onEcoMaxChanged: {
+        root.syncSubscription();
         if (root.ecoMax) {
             physics.reset();
             root.hasResidualEnergy = false;
@@ -236,9 +254,9 @@ Item {
     Timer {
         id: physicsTimer
 
-        interval: 33
+        interval: 42
         repeat: true
-        running: root.visible && !root.ecoMax && (root.audioLive || root.hasResidualEnergy)
+        running: root.visible && !root.ecoMax && !root.desktopCovered && (root.audioLive || root.hasResidualEnergy)
         onTriggered: {
             physics.ensureSize(root.barCount);
             const n = root.barCount;

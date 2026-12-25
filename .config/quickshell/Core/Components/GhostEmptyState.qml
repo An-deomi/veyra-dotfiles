@@ -2,12 +2,15 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
+import qs.Core.Services
 
 ColumnLayout {
     id: root
 
     property string text: "Nothing here..."
     property bool isAnimating: visible
+        && HyprlandService.enableAnimations
+        && !(SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max")
     property string icon: "pixel-ghost"
     property string iconColor: Tokens.textMuted
     property bool crisp: true

@@ -10,6 +10,15 @@ QtObject {
 
     property string currentWallpaper: ""
     property string currentWallpaperPath: ""
+    property string currentImagePath: ""
+    readonly property bool isCurrentVideo: isVideoFile(currentWallpaperPath || currentWallpaper)
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
+        && SettingsService.autoBatteryEcoLevel === "max"
+    readonly property bool videoPlaybackSuspended: DisplayProfileService.gameModeActive || ecoVisualsMax
+    property string _pendingVideoPath: ""
+    property bool _pendingVideoInstant: false
+    property string _delayedPlayVideoPath: ""
+    property bool _videoPlayCancelled: false
     property string transitionType: HyprlandService.wpTransitionType
     property int transitionStep: HyprlandService.wpTransitionStep
     property string transitionPos: HyprlandService.wpTransitionPos
@@ -24,7 +33,15 @@ QtObject {
     property Process wallpaperSaveProc
     property Process wallpaperLoader
     property Process randomWallpaperProc
+    property Process videoThumbProc
+    property Process videoPlayProc
+    property Process videoStopProc
+    property Timer videoStartDelayTimer
     property Timer shuffleTimer
+
+    function isVideoFile(path) {
+        return /\.(mp4|webm)$/i.test(String(path || "").trim());
+    }
 
     function wallpaperDirectory() {
         const dir = SettingsService.wallpaperDirectory;
@@ -37,18 +54,122 @@ QtObject {
         return name.startsWith("/") ? name : (wallpaperDirectory() + "/" + name);
     }
 
-    function applyWallpaperWithSync(wallpaperName, rawPath) {
+    function _requestVideoThumb(videoPath, instant) {
+        _pendingVideoPath = videoPath;
+        _pendingVideoInstant = Boolean(instant);
+        videoThumbProc.running = false;
+        videoThumbProc.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/video_wallpaper.py",
+            "thumb",
+            videoPath
+        ];
+        videoThumbProc.running = true;
+    }
+
+    function _applyVideoWithThumb(videoPath, thumbPath, instant) {
+        if (!videoPath || currentWallpaperPath !== videoPath)
+            return;
+        currentImagePath = thumbPath || "";
+        if (thumbPath) {
+            if (instant)
+                applyWallpaperInstant(thumbPath);
+            else
+                applyWallpaper(thumbPath);
+        } else {
+            console.warn("WallpaperManager: failed to generate thumbnail for", videoPath);
+        }
+
+        if (videoPlaybackSuspended) {
+            stopVideoPlayback();
+        } else if (instant) {
+            videoStartDelayTimer.stop();
+            startVideoPlayback(videoPath);
+        } else {
+            _delayedPlayVideoPath = videoPath;
+            videoStartDelayTimer.restart();
+        }
+    }
+
+    function startVideoPlayback(videoPath) {
+        if (!videoPath || XdgPaths.safeTestMode)
+            return;
+        videoStartDelayTimer.stop();
+        _delayedPlayVideoPath = "";
+        _videoPlayCancelled = true;
+        videoPlayProc.running = false;
+        _videoPlayCancelled = false;
+        videoPlayProc.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/video_wallpaper.py",
+            "play",
+            videoPath
+        ];
+        videoPlayProc.running = true;
+    }
+
+    function stopVideoPlayback() {
+        videoStartDelayTimer.stop();
+        _delayedPlayVideoPath = "";
+        if (XdgPaths.safeTestMode)
+            return;
+        _videoPlayCancelled = true;
+        videoPlayProc.running = false;
+        videoStopProc.running = false;
+        videoStopProc.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/video_wallpaper.py",
+            "stop"
+        ];
+        videoStopProc.running = true;
+    }
+
+    function applyWallpaperWithSync(wallpaperName, rawPath, previewPath) {
         currentWallpaper = wallpaperName;
         currentWallpaperPath = rawPath;
-        saveCurrentWallpaper(wallpaperName);
-        applyWallpaper(rawPath);
+        const saveTarget = (rawPath && rawPath !== (wallpaperDirectory() + "/" + wallpaperName))
+            ? rawPath
+            : wallpaperName;
+        saveCurrentWallpaper(saveTarget);
+
+        if (isVideoFile(rawPath)) {
+            const candidatePreview = String(previewPath || "").trim();
+            if (candidatePreview !== "" && !isVideoFile(candidatePreview)) {
+                _pendingVideoPath = "";
+                videoThumbProc.running = false;
+                _applyVideoWithThumb(rawPath, candidatePreview, false);
+            } else {
+                _requestVideoThumb(rawPath, false);
+            }
+        } else {
+            _pendingVideoPath = "";
+            videoThumbProc.running = false;
+            stopVideoPlayback();
+            currentImagePath = rawPath;
+            applyWallpaper(rawPath);
+        }
     }
 
     function reapplyCurrentWallpaper() {
         let p = resolveWallpaperPath(currentWallpaperPath || currentWallpaper);
-        if (p)
+        if (!p)
+            return;
+        if (isVideoFile(p)) {
+            _requestVideoThumb(p, true);
+        } else {
+            stopVideoPlayback();
+            currentImagePath = p;
             applyWallpaperInstant(p);
+        }
+    }
 
+    onVideoPlaybackSuspendedChanged: {
+        if (!isCurrentVideo || !currentWallpaperPath)
+            return;
+        if (videoPlaybackSuspended)
+            stopVideoPlayback();
+        else
+            startVideoPlayback(currentWallpaperPath);
     }
 
     function applyWallpaperInstant(rawPath) {
@@ -145,15 +266,15 @@ QtObject {
     }
 
     randomWallpaperProc: Process {
-        command: ["bash", "-c", "find \"$1\" -maxdepth 2 -type f 2>/dev/null | grep -iE '\\.(jpg|jpeg|png|webp|gif)$' | shuf -n 1", "veyra-wallpaper", root.wallpaperDirectory()]
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/video_wallpaper.py", "random", root.wallpaperDirectory()]
         onExited: function(exitCode) {
-            if (exitCode === 0) {
-                let path = randomWallOutput.text.trim();
-                if (path) {
-                    let parts = path.split('/');
-                    let wallName = parts[parts.length - 1];
-                    root.applyWallpaperWithSync(wallName, path);
-                }
+            if (exitCode !== 0)
+                return;
+            try {
+                const item = JSON.parse((randomWallOutput.text || "").trim());
+                if (item && item.rawPath)
+                    root.applyWallpaperWithSync(String(item.name || ""), String(item.rawPath), String(item.previewPath || ""));
+            } catch (e) {
             }
         }
 
@@ -163,14 +284,83 @@ QtObject {
 
     }
 
+    videoThumbProc: Process {
+        onExited: function(exitCode) {
+            const target = root._pendingVideoPath;
+            const instant = root._pendingVideoInstant;
+            root._pendingVideoPath = "";
+            if (!target)
+                return;
+            let thumbPath = "";
+            if (exitCode === 0) {
+                try {
+                    const parsed = JSON.parse((videoThumbOutput.text || "").trim());
+                    if (parsed && parsed.ok && parsed.thumbPath)
+                        thumbPath = String(parsed.thumbPath);
+                } catch (e) {
+                }
+            }
+            root._applyVideoWithThumb(target, thumbPath, instant);
+        }
+
+        stdout: StdioCollector {
+            id: videoThumbOutput
+        }
+    }
+
+    videoPlayProc: Process {
+        onExited: function(exitCode) {
+            if (exitCode === 0 || root._videoPlayCancelled || !root.isCurrentVideo || root.videoPlaybackSuspended)
+                return;
+            let msg = "";
+            try {
+                const parsed = JSON.parse((videoPlayOutput.text || "").trim());
+                if (parsed && parsed.error)
+                    msg = String(parsed.error);
+            } catch (e) {
+            }
+            if (!msg)
+                msg = (videoPlayError.text || "").trim() || ("mpvpaper exited with code " + String(exitCode));
+            IslandEventService.showEvent("wallpaper", "Video Wallpaper", msg, "warning", -1, 4500);
+        }
+
+        stdout: StdioCollector {
+            id: videoPlayOutput
+        }
+
+        stderr: StdioCollector {
+            id: videoPlayError
+        }
+    }
+
+    videoStopProc: Process {
+    }
+
+    videoStartDelayTimer: Timer {
+        interval: 450
+        repeat: false
+        onTriggered: {
+            const target = root._delayedPlayVideoPath;
+            root._delayedPlayVideoPath = "";
+            if (target && root.currentWallpaperPath === target && root.isCurrentVideo && !root.videoPlaybackSuspended)
+                root.startVideoPlayback(target);
+        }
+    }
+
     wallpaperLoader: Process {
         command: ["cat", XdgPaths.cacheDir + "/current_wallpaper"]
         onExited: function(exitCode) {
             if (exitCode === 0) {
                 let name = wallpaperLoaderOutput.text.trim();
                 if (name) {
+                    const fullPath = root.resolveWallpaperPath(name);
                     root.currentWallpaper = name;
-                    root.currentWallpaperPath = root.resolveWallpaperPath(name);
+                    root.currentWallpaperPath = fullPath;
+                    if (root.isVideoFile(fullPath)) {
+                        root._requestVideoThumb(fullPath, true);
+                    } else {
+                        root.currentImagePath = fullPath;
+                    }
                 }
             }
         }

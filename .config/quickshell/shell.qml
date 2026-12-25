@@ -205,10 +205,10 @@ ShellRoot {
             && DesktopWidgetRegistry.loaded
             && DesktopWidgetRegistry.hasActiveWidgets
             && !root.isGaming
-            && !root.onGamingWorkspace
 
         component: Component {
             DesktopWidgetsLayer {
+                gamingWorkspaceHidden: root.onGamingWorkspace
             }
         }
     }

@@ -15,6 +15,7 @@ Item {
     readonly property var eco: pluginApi ? pluginApi.eco : null
     readonly property bool editMode: Boolean(pluginApi && pluginApi.editMode)
     readonly property bool ecoMax: Boolean(eco && eco.isMax)
+    readonly property bool desktopCovered: Boolean(eco && eco.desktopCovered)
     readonly property var widgetData: (pluginApi && pluginApi.widgetData && typeof pluginApi.widgetData === "object")
         ? pluginApi.widgetData
         : ({})
@@ -277,7 +278,7 @@ Item {
 
         interval: 220
         repeat: true
-        running: root.visible && root.isRunning && !root.ecoMax
+        running: root.visible && root.isRunning && !root.ecoMax && !root.desktopCovered
         onTriggered: {
             root.animFrame = (root.animFrame + 1) % 8;
             lampCanvas.requestPaint();

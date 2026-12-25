@@ -12,12 +12,16 @@ from typing import Any
 _THEME_ROOT = str(Path(__file__).resolve().parents[1])
 if _THEME_ROOT not in sys.path:
     sys.path.insert(0, _THEME_ROOT)
+_SYSTEM_DIR = str(Path(__file__).resolve().parents[2] / "system")
+if _SYSTEM_DIR not in sys.path:
+    sys.path.insert(0, _SYSTEM_DIR)
 
 from core.io_utils import atomic_write_text, read_json_dict
+from video_wallpaper import ensure_thumbnail, is_video_path
 from xdg_paths import cache_home, data_home, state_home
 
 SYSTEM_SDDM_DIR = Path("/usr/share/sddm/themes/veyra-glass")
-CONVERT_SUFFIXES = {".gif", ".webp", ".avif", ".jxl", ".bmp", ".tiff", ".tif"}
+CONVERT_SUFFIXES = {".png", ".gif", ".webp", ".avif", ".jxl", ".bmp", ".tiff", ".tif"}
 
 
 def _resolve_current_wallpaper(home_path: Path) -> Path | None:
@@ -26,6 +30,7 @@ def _resolve_current_wallpaper(home_path: Path) -> Path | None:
     wp_dir_str = str(prefs.get("wallpaperDirectory") or "").strip()
     wp_dir = Path(wp_dir_str).expanduser() if wp_dir_str else (home_path / "Pictures" / "Wallpapers")
 
+    resolved_wp: Path | None = None
     for wp_file in (cache_root / "quickshell" / "current_wallpaper", cache_root / "current_wallpaper"):
         if not wp_file.is_file():
             continue
@@ -39,14 +44,16 @@ def _resolve_current_wallpaper(home_path: Path) -> Path | None:
         candidate = Path(raw)
         if candidate.is_absolute():
             if candidate.is_file():
-                return candidate
+                resolved_wp = candidate
+                break
         else:
             resolved = wp_dir / raw
             if resolved.is_file():
-                return resolved
+                resolved_wp = resolved
+                break
 
     # Fallback: query live awww daemon if available.
-    if shutil.which("awww"):
+    if resolved_wp is None and shutil.which("awww"):
         try:
             res = subprocess.run(["awww", "query"], capture_output=True, text=True, timeout=2, check=False)
             for line in res.stdout.splitlines():
@@ -54,10 +61,14 @@ def _resolve_current_wallpaper(home_path: Path) -> Path | None:
                 if marker in line:
                     p = Path(line.split(marker, 1)[1].strip())
                     if p.is_file():
-                        return p
+                        resolved_wp = p
+                        break
         except (OSError, subprocess.SubprocessError):
             pass
-    return None
+
+    if resolved_wp is not None and is_video_path(resolved_wp):
+        return ensure_thumbnail(resolved_wp, home=home_path)
+    return resolved_wp
 
 
 def _copy_if_changed(src: Path, dst: Path) -> bool:
@@ -73,8 +84,13 @@ def _copy_if_changed(src: Path, dst: Path) -> bool:
         return False
 
 
-def _stage_wallpaper_image(wp: Path, stage_dir: Path) -> bool:
+def _stage_wallpaper_image(wp: Path, stage_dir: Path, home_path: Path | None = None) -> bool:
     """Copy or render frame 0 of *wp* into stage_dir/background.jpg only when source changes."""
+    if is_video_path(wp):
+        thumb = ensure_thumbnail(wp, home=home_path)
+        if thumb is None:
+            return False
+        wp = thumb
     dst = stage_dir / "background.jpg"
     marker_file = stage_dir / ".bg-source"
     try:
@@ -173,7 +189,7 @@ def apply(home: str, colors: dict[str, Any], system_dir: Path | None = SYSTEM_SD
 
     wp = _resolve_current_wallpaper(home_path)
     if wp is not None:
-        if _stage_wallpaper_image(wp, stage_dir):
+        if _stage_wallpaper_image(wp, stage_dir, home_path=home_path):
             changed = True
 
     face = home_path / ".face"

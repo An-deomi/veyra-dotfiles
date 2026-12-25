@@ -26,17 +26,29 @@ Item {
     property real rightW: 0
     property real centerHeight: height
 
-    NumberAnimation on borderAngle {
-        from: 0
-        to: Math.PI * 2
-        duration: Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90)
-        loops: Animation.Infinite
-        running: root.useGradientBorder
-            && root.borderWidth > 0
-            && SettingsService.hyprAnimBorderSpin
-            && HyprlandService.enableAnimations
-            && !DisplayProfileService.gameModeActive
-            && (SystemInfoService.effectivePowerProfile !== "power-saver")
+    readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max"
+    readonly property bool spinBorderActive: root.visible
+        && !Tokens.pixelMode
+        && root.useGradientBorder
+        && root.borderWidth > 0
+        && SettingsService.hyprAnimBorderSpin
+        && HyprlandService.enableAnimations
+        && !DisplayProfileService.gameModeActive
+        && !AppState.screenLocked
+        && !root.ecoVisualsMax
+        && (SystemInfoService.effectivePowerProfile !== "power-saver")
+
+    Timer {
+        id: borderSpinTimer
+
+        interval: 100
+        repeat: true
+        running: root.spinBorderActive
+        onTriggered: {
+            const periodMs = Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90);
+            const step = (Math.PI * 2) * (100 / periodMs);
+            root.borderAngle = (root.borderAngle + step) % (Math.PI * 2);
+        }
     }
 
     function getInnerContour(w, h, lW, cX, cW, rW, tb, fw, fh, br, cH, baseH, cbr) {

@@ -9,7 +9,8 @@ import qs.Core.Services
 Card {
     id: root
 
-    readonly property string wallPath: WallpaperManager.resolveWallpaperPath(WallpaperManager.currentWallpaperPath || WallpaperManager.currentWallpaper)
+    readonly property string wallPath: WallpaperManager.currentImagePath
+        || (!WallpaperManager.isCurrentVideo ? WallpaperManager.resolveWallpaperPath(WallpaperManager.currentWallpaper) : "")
     readonly property real screenWidth: (root.Screen && root.Screen.width > 0) ? root.Screen.width : ((Quickshell.screens && Quickshell.screens.length > 0) ? Quickshell.screens[0].width : (Screen.width > 0 ? Screen.width : 1920))
     readonly property real screenHeight: (root.Screen && root.Screen.height > 0) ? root.Screen.height : ((Quickshell.screens && Quickshell.screens.length > 0) ? Quickshell.screens[0].height : (Screen.height > 0 ? Screen.height : 1080))
     readonly property real screenRatio: screenWidth / Math.max(1, screenHeight)

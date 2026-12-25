@@ -36,7 +36,8 @@ Item {
     readonly property bool hasPlayer: Boolean(media && media.hasPlayer)
     readonly property bool isPlaying: Boolean(media && media.isPlaying)
     readonly property bool ecoMax: Boolean(eco && eco.isMax)
-    readonly property bool spinning: root.isPlaying && !root.ecoMax
+    readonly property bool desktopCovered: Boolean(eco && eco.desktopCovered)
+    readonly property bool spinning: root.isPlaying && !root.ecoMax && !root.desktopCovered
     readonly property string playerName: media && media.playerName ? String(media.playerName) : "VINYL"
     readonly property string trackTitle: media && media.trackTitle ? String(media.trackTitle).trim() : ""
     readonly property string trackArtist: media && media.trackArtist ? String(media.trackArtist).trim() : ""
