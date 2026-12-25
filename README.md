@@ -167,7 +167,7 @@ systemctl --user enable --now fast-alt-tab.service
 | `SUPER + ,` | Emoji Picker |
 | `SUPER + A` | Notifications Center |
 | `SUPER + SHIFT + W` | Wallpaper Selector |
-| `SUPER + ALT + S` / `Print` | Screenshot Widget (`Shift + Print` launches [rishot](https://github.com/An-deomi/rishot) monitor capture or falls back to full screen, `Ctrl + Print` silent) |
+| `SUPER + ALT + S` / `Print` | Screenshot Widget (`Shift + Print` launches [rishot](https://github.com/An-deomi/rishot) or falls back to full screen, `Ctrl + Print` silent) |
 | `SUPER + ALT + N` | Toggle Night Light (`hyprsunset`) |
 | `SUPER + ALT + H` | Cycle GLSL Screen Shader (`Bloom`, `Vibrance`, `Film Grain`, `CRT`, `Warm`) |
 | `SUPER + L` | Lock Screen |

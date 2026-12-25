@@ -116,8 +116,8 @@ hl.bind(mainMod .. " + H", hl.dsp.exec_cmd([[sh -c 'python3 "${XDG_CONFIG_HOME:-
 
 -- # Screenshot (Veyra widget)
 hl.bind("Print", hl.dsp.exec_cmd("qs ipc call widgets toggle screenshot"))
--- # Screenshot Monitor
-hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[sh -c 'if command -v rishot >/dev/null 2>&1; then exec rishot monitor; fi; exec "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/Modules/ScreenCapture/scripts/screenshot.sh" full']]))
+-- # Screenshot (rishot)
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd([[sh -c 'if command -v rishot >/dev/null 2>&1; then exec rishot; fi; exec "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/Modules/ScreenCapture/scripts/screenshot.sh" full']]))
 -- # Silent Screenshot
 hl.bind("CTRL + Print", hl.dsp.exec_cmd([[sh -c 'if command -v silent-shot >/dev/null 2>&1; then exec silent-shot; fi; dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"; mkdir -p "$dir" && exec grim "$dir/shot-$(date +%Y%m%d-%H%M%S).png"']]))
 
