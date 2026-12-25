@@ -7,6 +7,7 @@ end
 hl.on("hyprland.start", function()
 	hl.exec_cmd("dbus-update-activation-environment --systemd --all")
 	hl.exec_cmd("(sleep 1 && command -v xrdb >/dev/null 2>&1 && [ -f \"$HOME/.Xresources\" ] && xrdb -merge \"$HOME/.Xresources\") &")
+	hl.exec_cmd("(sleep 1 && command -v xsettingsd >/dev/null 2>&1 && [ -f \"" .. configHome .. "/xsettingsd/xsettingsd.conf\" ] && ! pgrep -x xsettingsd >/dev/null 2>&1 && exec xsettingsd) &")
 	hl.exec_cmd("(sleep 2 && command -v udiskie >/dev/null 2>&1 && udiskie --no-notify) &")
 	hl.exec_cmd("command -v awww-daemon >/dev/null 2>&1 && awww-daemon")
 	hl.exec_cmd("command -v hypridle >/dev/null 2>&1 && hypridle")

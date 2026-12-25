@@ -180,7 +180,7 @@ command: ["sh", "-c", "find /usr/share/icons \"${XDG_DATA_HOME:-$HOME/.local/sha
                 }
 
                 label: "Cursor Theme"
-                description: "System-wide mouse pointer theme"
+                description: "Applies system-wide across Hyprland, GTK, Qt/KDE, XWayland/Steam, and Flatpak apps"
                 comboWidth: 260
                 searchable: true
                 model: root.availableCursors
