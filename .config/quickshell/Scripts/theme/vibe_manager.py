@@ -23,6 +23,7 @@ VALID_CAVA_STYLES = {"wave", "bars", "mirror", "radial"}
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
 
 STARTER_VIBES_BY_SLUG = {
+    "antigravity-zero-g": {"shader": "vibrance", "cavaStyle": "wave"},
     "girl-black-and-white": {"shader": "film-grain", "cavaStyle": "bars"},
     "zelda": {"shader": "warm", "cavaStyle": "wave"},
     "blue-miku": {"shader": "vibrance", "cavaStyle": "mirror"},

@@ -99,6 +99,13 @@ Item {
     property alias barSlotR3: barConfig.barSlotR3
     readonly property alias barWidgetHeight: barConfig.barWidgetHeight
     property alias pixelShieroEnabled: barConfig.pixelShieroEnabled
+    property alias companionType: barConfig.companionType
+    property alias companionMode: barConfig.companionMode
+    property alias companionScale: barConfig.companionScale
+    property alias companionPillBackdrop: barConfig.companionPillBackdrop
+    property alias companionX: barConfig.companionX
+    property alias companionY: barConfig.companionY
+    property alias companionLocked: barConfig.companionLocked
     property alias barKbLayoutBadgeEnabled: barConfig.barKbLayoutBadgeEnabled
 
     // Theme & Appearance domain

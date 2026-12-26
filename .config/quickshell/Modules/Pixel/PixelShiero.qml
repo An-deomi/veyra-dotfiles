@@ -10,6 +10,10 @@ Item {
 
     property string barAnchor: "island-right"
     property real barBottomY: 42
+    property int spriteScale: 1
+    property bool handleMouse: true
+
+    readonly property int effectiveScale: Math.max(1, Math.min(3, Math.round(Number(root.spriteScale) || 1)))
     property real cpuPercent: 0
     property real ramPercent: 0
     property double _prevCpuTotal: -1
@@ -145,16 +149,21 @@ Item {
             root.ramPercent = Math.max(0, Math.min(100, Math.round(100 * (memTotal - memAvail) / memTotal)));
     }
 
-    implicitWidth: 24
-    implicitHeight: 24
-    width: 24
-    height: 24
+    implicitWidth: 24 * root.effectiveScale
+    implicitHeight: 24 * root.effectiveScale
+    width: 24 * root.effectiveScale
+    height: 24 * root.effectiveScale
 
-    IpcHandler {
-        target: "pixelShiero"
+    Loader {
+        active: root.handleMouse
+        sourceComponent: Component {
+            IpcHandler {
+                target: "pixelShiero"
 
-        function poke() {
-            root.poke();
+                function poke() {
+                    root.poke();
+                }
+            }
         }
     }
 
@@ -227,11 +236,11 @@ Item {
     Item {
         id: spriteViewport
 
-        width: 24
-        height: 24
+        width: 24 * root.effectiveScale
+        height: 24 * root.effectiveScale
         anchors.centerIn: parent
         clip: true
-        scale: shieroMouse.pressed ? 0.92 : (shieroMouse.containsMouse ? 1.04 : 1.0)
+        scale: (root.handleMouse && shieroMouse.pressed) ? 0.92 : ((root.handleMouse && shieroMouse.containsMouse) ? 1.04 : 1.0)
 
         Behavior on scale {
             NumberAnimation {
@@ -244,9 +253,9 @@ Item {
             id: spriteSheet
 
             source: "file://" + Quickshell.shellDir + "/assets/pixel/shiero.png"
-            width: 192
-            height: 24
-            x: -root.currentFrame * 24
+            width: 192 * root.effectiveScale
+            height: 24 * root.effectiveScale
+            x: -root.currentFrame * 24 * root.effectiveScale
             y: 0
             smooth: false
             mipmap: false
@@ -258,37 +267,39 @@ Item {
     // Tiny crisp pixel umbrella overlay when local weather reports rain
     Item {
         visible: root.isRaining
-        width: 14
-        height: 10
-        x: 11
-        y: -4
+        width: 14 * root.effectiveScale
+        height: 10 * root.effectiveScale
+        x: 11 * root.effectiveScale
+        y: -4 * root.effectiveScale
         z: 2
 
-        Rectangle { x: 4; y: 0; width: 6; height: 2; color: Theme.accent }
-        Rectangle { x: 2; y: 2; width: 10; height: 2; color: Theme.accent }
-        Rectangle { x: 0; y: 4; width: 14; height: 2; color: Theme.accent }
-        Rectangle { x: 6; y: 6; width: 2; height: 4; color: Tokens.textPrimary }
+        Rectangle { x: 4 * root.effectiveScale; y: 0; width: 6 * root.effectiveScale; height: 2 * root.effectiveScale; color: Theme.accent }
+        Rectangle { x: 2 * root.effectiveScale; y: 2 * root.effectiveScale; width: 10 * root.effectiveScale; height: 2 * root.effectiveScale; color: Theme.accent }
+        Rectangle { x: 0; y: 4 * root.effectiveScale; width: 14 * root.effectiveScale; height: 2 * root.effectiveScale; color: Theme.accent }
+        Rectangle { x: 6 * root.effectiveScale; y: 6 * root.effectiveScale; width: 2 * root.effectiveScale; height: 4 * root.effectiveScale; color: Tokens.textPrimary }
     }
 
     // Brief pixel victory star badge for 60s after exiting the Boss Arena
     Item {
         visible: root.hasRecentArenaBadge
-        width: 7
-        height: 7
-        x: 18
-        y: -2
+        width: 7 * root.effectiveScale
+        height: 7 * root.effectiveScale
+        x: 18 * root.effectiveScale
+        y: -2 * root.effectiveScale
         z: 3
 
-        Rectangle { x: 3; y: 0; width: 1; height: 7; color: Theme.accent }
-        Rectangle { x: 0; y: 3; width: 7; height: 1; color: Theme.accent }
-        Rectangle { x: 2; y: 2; width: 3; height: 3; color: Theme.accentComplementary }
+        Rectangle { x: 3 * root.effectiveScale; y: 0; width: root.effectiveScale; height: 7 * root.effectiveScale; color: Theme.accent }
+        Rectangle { x: 0; y: 3 * root.effectiveScale; width: 7 * root.effectiveScale; height: root.effectiveScale; color: Theme.accent }
+        Rectangle { x: 2 * root.effectiveScale; y: 2 * root.effectiveScale; width: 3 * root.effectiveScale; height: 3 * root.effectiveScale; color: Theme.accentComplementary }
     }
 
     MouseArea {
         id: shieroMouse
 
         anchors.fill: parent
-        hoverEnabled: true
+        enabled: root.handleMouse
+        visible: root.handleMouse
+        hoverEnabled: root.handleMouse
         cursorShape: Qt.PointingHandCursor
         onClicked: root.poke()
     }

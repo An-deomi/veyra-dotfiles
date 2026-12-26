@@ -309,6 +309,97 @@ AppContainer {
             }
         }
 
+        AppGroup {
+            Layout.columnSpan: styleGrid.columns
+            title: "Companion Pill & Floating Overlay"
+            icon: "pixel-sparkles"
+            summary: (SettingsService.companionType === "off"
+                ? "Off"
+                : (SettingsService.companionType === "shiero" ? "Shiero" : "Ren")
+                  + " · " + (SettingsService.companionMode === "floating" ? "Floating" : "Island")
+                  + " · " + SettingsService.companionScale + "x")
+            collapsible: false
+
+            SettingSegmented {
+                label: "Companion"
+                description: "Choose Pixel Ren (Antigravity companion), Pixel Shiero (tabby cat), or turn off."
+                model: [
+                    { "text": "Ren", "value": "ren" },
+                    { "text": "Shiero", "value": "shiero" },
+                    { "text": "Off", "value": "off" }
+                ]
+                currentValue: SettingsService.companionType
+                defaultValue: "ren"
+                onActivated: (value) => SettingsService.companionType = value
+            }
+
+            SettingSegmented {
+                label: "Placement Mode"
+                description: "Dock inside the top bar or float always-on-top over apps with click-through masking."
+                enabled: SettingsService.companionType !== "off"
+                model: [
+                    { "text": "Island", "value": "island" },
+                    { "text": "Floating Overlay", "value": "floating" }
+                ]
+                currentValue: SettingsService.companionMode
+                defaultValue: "island"
+                onActivated: (value) => SettingsService.companionMode = value
+            }
+
+            SettingSegmented {
+                label: "Overlay Size"
+                description: "Integer pixel scale for the Floating Overlay sprite."
+                enabled: SettingsService.companionType !== "off"
+                model: [
+                    { "text": "Small · 1x", "value": 1 },
+                    { "text": "Medium · 2x", "value": 2 },
+                    { "text": "Large · 3x", "value": 3 }
+                ]
+                currentValue: SettingsService.companionScale
+                defaultValue: 2
+                onActivated: (value) => SettingsService.companionScale = Number(value)
+            }
+
+            SettingToggle {
+                label: "Pill Backdrop"
+                description: "Wrap the floating companion in a compact Veyra pill frame instead of a transparent sprite."
+                enabled: SettingsService.companionType !== "off"
+                checked: SettingsService.companionPillBackdrop
+                defaultValue: true
+                onToggled: (checked) => SettingsService.companionPillBackdrop = checked
+            }
+
+            SettingToggle {
+                label: "Lock Position"
+                description: "Prevent accidental clicks from dragging the Floating Overlay."
+                enabled: SettingsService.companionType !== "off" && SettingsService.companionMode === "floating"
+                checked: SettingsService.companionLocked
+                defaultValue: false
+                onToggled: (checked) => SettingsService.companionLocked = checked
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: SettingsService.companionType !== "off" && SettingsService.companionMode === "floating"
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: "Position: (" + SettingsService.companionX + ", " + SettingsService.companionY + ")"
+                    customSize: Constants.sizeXs + 1
+                    color: Tokens.textMuted
+                }
+
+                VeyraButton {
+                    text: "Reset Position"
+                    implicitHeight: 30
+                    onClicked: {
+                        SettingsService.companionX = 24;
+                        SettingsService.companionY = 72;
+                    }
+                }
+            }
+        }
+
         // Island mode left column
         ColumnLayout {
             visible: SettingsService.barIslandMode

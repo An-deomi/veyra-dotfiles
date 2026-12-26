@@ -105,6 +105,13 @@ QtObject {
     property string barSlotR3: "tray"
     readonly property int barWidgetHeight: 28
     property bool pixelShieroEnabled: true
+    property string companionType: "ren"
+    property string companionMode: "island"
+    property int companionScale: 2
+    property bool companionPillBackdrop: true
+    property int companionX: 24
+    property int companionY: 72
+    property bool companionLocked: false
     property bool barKbLayoutBadgeEnabled: true
 
     function cycleDesktopVisualizerStyle() {
@@ -188,6 +195,13 @@ QtObject {
         data.desktopCavaOpacity = cfg.desktopCavaOpacity;
         data.desktopCavaBottomMargin = cfg.desktopCavaBottomMargin;
         data.pixelShieroEnabled = cfg.pixelShieroEnabled;
+        data.companionType = cfg.companionType;
+        data.companionMode = cfg.companionMode;
+        data.companionScale = cfg.companionScale;
+        data.companionPillBackdrop = cfg.companionPillBackdrop;
+        data.companionX = cfg.companionX;
+        data.companionY = cfg.companionY;
+        data.companionLocked = cfg.companionLocked;
         data.barKbLayoutBadgeEnabled = cfg.barKbLayoutBadgeEnabled;
     }
 
@@ -389,6 +403,31 @@ QtObject {
             cfg.barSlotR3 = prefs.barSlotR3;
         if (prefs.pixelShieroEnabled !== undefined)
             cfg.pixelShieroEnabled = Boolean(prefs.pixelShieroEnabled);
+        if (["ren", "shiero", "off"].indexOf(prefs.companionType) !== -1)
+            cfg.companionType = prefs.companionType;
+        else if (prefs.pixelShieroEnabled === false)
+            cfg.companionType = "off";
+        if (["island", "floating"].indexOf(prefs.companionMode) !== -1)
+            cfg.companionMode = prefs.companionMode;
+        if (prefs.companionScale !== undefined) {
+            const cScale = Number(prefs.companionScale);
+            if (Number.isFinite(cScale))
+                cfg.companionScale = Math.max(1, Math.min(3, Math.round(cScale)));
+        }
+        if (prefs.companionPillBackdrop !== undefined)
+            cfg.companionPillBackdrop = Boolean(prefs.companionPillBackdrop);
+        if (prefs.companionX !== undefined) {
+            const cx = Number(prefs.companionX);
+            if (Number.isFinite(cx))
+                cfg.companionX = Math.max(0, Math.min(8192, Math.round(cx)));
+        }
+        if (prefs.companionY !== undefined) {
+            const cy = Number(prefs.companionY);
+            if (Number.isFinite(cy))
+                cfg.companionY = Math.max(0, Math.min(8192, Math.round(cy)));
+        }
+        if (prefs.companionLocked !== undefined)
+            cfg.companionLocked = Boolean(prefs.companionLocked);
         if (prefs.barKbLayoutBadgeEnabled !== undefined)
             cfg.barKbLayoutBadgeEnabled = Boolean(prefs.barKbLayoutBadgeEnabled);
     }
@@ -458,5 +497,12 @@ QtObject {
     onConvexFrameEnabledChanged: { if (loaded) dirty(); }
     onConvexFrameSizeChanged: { if (loaded) dirty(); }
     onPixelShieroEnabledChanged: { if (loaded) dirty(); }
+    onCompanionTypeChanged: { if (loaded) dirty(); }
+    onCompanionModeChanged: { if (loaded) dirty(); }
+    onCompanionScaleChanged: { if (loaded) dirty(); }
+    onCompanionPillBackdropChanged: { if (loaded) dirty(); }
+    onCompanionXChanged: { if (loaded) dirty(); }
+    onCompanionYChanged: { if (loaded) dirty(); }
+    onCompanionLockedChanged: { if (loaded) dirty(); }
     onBarKbLayoutBadgeEnabledChanged: { if (loaded) dirty(); }
 }

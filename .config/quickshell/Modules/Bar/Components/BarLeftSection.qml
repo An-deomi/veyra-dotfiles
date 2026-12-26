@@ -16,6 +16,7 @@ Rectangle {
     property QtObject mainBar: null
     property real sidePadding: Constants.size3Xl
     property real contentMargin: Constants.sizeLg
+    readonly property bool showBarCompanion: SettingsService.companionType !== "off" && SettingsService.companionMode === "island"
     readonly property real targetWidth: contentRow.implicitWidth + root.sidePadding
 
     height: parent ? parent.height : implicitHeight
@@ -57,23 +58,40 @@ Rectangle {
         Item {
             id: shieroSlot
 
-            visible: SettingsService.pixelShieroEnabled
-            Layout.preferredWidth: visible ? 28 : 0
+            visible: root.showBarCompanion
+            Layout.preferredWidth: visible ? (SettingsService.companionType === "ren" ? 40 : 28) : 0
             Layout.preferredHeight: visible ? SettingsService.barWidgetHeight : 0
             Layout.alignment: Qt.AlignVCenter
 
             LazyLoader {
                 id: shieroConvexLoader
 
-                active: SettingsService.pixelShieroEnabled
+                active: root.showBarCompanion
 
                 component: Component {
-                    PixelShiero {
+                    Loader {
                         parent: shieroSlot
                         anchors.centerIn: parent
-                        barAnchor: "convex-left"
-                        barBottomY: BarStyleConfig.barHeight("convex")
+                        sourceComponent: SettingsService.companionType === "ren" ? convexRenComp : convexShieroComp
                     }
+                }
+            }
+
+            Component {
+                id: convexRenComp
+
+                PixelRen {
+                    barAnchor: "convex-left"
+                    barBottomY: BarStyleConfig.barHeight("convex")
+                }
+            }
+
+            Component {
+                id: convexShieroComp
+
+                PixelShiero {
+                    barAnchor: "convex-left"
+                    barBottomY: BarStyleConfig.barHeight("convex")
                 }
             }
         }

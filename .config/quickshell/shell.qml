@@ -230,4 +230,19 @@ ShellRoot {
         }
     }
 
+    LazyLoader {
+        id: companionOverlayLoader
+
+        active: SettingsService.settingsLoaded
+            && SettingsService.companionType !== "off"
+            && SettingsService.companionMode === "floating"
+            && !root.isGaming
+            && !root.onGamingWorkspace
+
+        component: Component {
+            CompanionOverlay {
+            }
+        }
+    }
+
 }

@@ -28,6 +28,7 @@ Item {
     property string currentIslandTarget: ""
     readonly property string activeIslandTarget: (isOpen || isRemoving) && currentIslandTarget !== "" ? currentIslandTarget : getTargetPill(effectivePanel)
     readonly property bool isOverlayActive: isOpen || (leftPill.openProgress > 0.001) || (centerPill.openProgress > 0.001) || (rightPill.openProgress > 0.001) || isRemoving
+    readonly property bool showIslandCompanion: SettingsService.companionType !== "off" && SettingsService.companionMode === "island"
     readonly property real anyOpenProgress: Math.max(leftPill.openProgress, Math.max(centerPill.openProgress, rightPill.openProgress))
     readonly property bool needsFocus: !AppState.polkitAuthActive && (isOpen || AppState.textInputActive)
     readonly property bool hasActiveNotifications: centerPill.hasActiveNotifications
@@ -399,12 +400,13 @@ Item {
         LazyLoader {
             id: shieroPillLoader
 
-            active: SettingsService.pixelShieroEnabled
+            active: islandBar.showIslandCompanion
 
             component: Component {
                 IslandBackground {
                     id: shieroPill
 
+                    readonly property bool isRen: SettingsService.companionType === "ren"
                     readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
                     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
                     readonly property real idealX: rightPill.x + rightPill.width + SettingsService.islandGap
@@ -415,7 +417,9 @@ Item {
                     activeOutline: isHovered
                     x: Math.min(maxX, idealX)
                     y: 0
-                    width: Math.max(34, SettingsService.islandRightHeight + 2)
+                    width: shieroPill.isRen
+                        ? Math.max(46, SettingsService.islandRightHeight + 14)
+                        : Math.max(34, SettingsService.islandRightHeight + 2)
                     height: SettingsService.islandRightHeight
                     radius: Math.min(SettingsService.islandCornerRadius, height / 2)
                     opacity: idealX <= maxX ? 1 : Math.min(1, Math.max(0, 1 - (idealX - maxX) / 24))
@@ -427,10 +431,27 @@ Item {
                         enabled: !islandBar.isOpen && shieroPill.opacity > 0.9
                     }
 
-                    PixelShiero {
+                    Loader {
                         anchors.centerIn: parent
-                        barAnchor: "island-right"
-                        barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
+                        sourceComponent: shieroPill.isRen ? islandRenComp : islandShieroComp
+                    }
+
+                    Component {
+                        id: islandRenComp
+
+                        PixelRen {
+                            barAnchor: "island-right"
+                            barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
+                        }
+                    }
+
+                    Component {
+                        id: islandShieroComp
+
+                        PixelShiero {
+                            barAnchor: "island-right"
+                            barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
+                        }
                     }
 
                     transform: Translate {
