@@ -122,7 +122,7 @@ sync_dir "$HOME/.config/quickshell" "$REPO_DIR/.config/quickshell" \
 sync_dir "$HOME/.config/kitty" "$REPO_DIR/.config/kitty" \
     --exclude='/theme.conf'
 sync_dir "$HOME/.config/foot" "$REPO_DIR/.config/foot" \
-    --exclude='/themes/noctalia'
+    --exclude='/themes/veyra'
 sync_dir "$HOME/.config/fastfetch" "$REPO_DIR/.config/fastfetch" \
     --exclude='/themes/noctalia.jsonc'
 sync_dir "$HOME/.config/starship" "$REPO_DIR/.config/starship"

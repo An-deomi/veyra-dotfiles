@@ -559,7 +559,7 @@ is_excluded_relpath() {
         .config/hypr/colors.local.lua|\
         .config/quickshell/hotspot_backend.json|\
         .config/kitty/theme.conf|\
-        .config/foot/themes/noctalia|\
+        .config/foot/themes/veyra|\
         .config/btop/themes/quickshell.theme|\
         .config/fastfetch/themes/noctalia.jsonc|\
         .config/fish/fish_variables|\

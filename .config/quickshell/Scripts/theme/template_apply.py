@@ -336,7 +336,7 @@ def apply_template(
 
     ag_theme_resolved = (paths["home"] / ".gemini/config/theme.json").resolve(strict=False)
     ag_config_resolved = (paths["home"] / ".gemini/config/config.json").resolve(strict=False)
-    foot_theme_resolved = (paths["config"] / "foot/themes/noctalia").resolve(strict=False)
+    foot_theme_resolved = (paths["config"] / "foot/themes/veyra").resolve(strict=False)
     skip_builtin_paths: set[Path] = set()
     if ag_config_resolved in handled_targets:
         skip_builtin_paths.add(ag_theme_resolved)

@@ -216,7 +216,7 @@ dotfiles/
 │   │   └── examples/                # Templates for userprefs.local.lua, monitors.lua, veyra-settings.lua
 │   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, ControlCenter, QuickNote, Settings, LockScreen, pixel SVGs, Tests)
 │   ├── kitty/                       # Kitty config + fallback theme
-│   ├── foot/                        # Foot config wired to dynamic noctalia palette
+│   ├── foot/                        # Foot config wired to dynamic veyra palette
 │   ├── btop/                        # Btop config wired to dynamic quickshell theme
 │   ├── cava/                        # Live-themed Cava audio visualizer config
 │   ├── fastfetch/                   # Fastfetch layout + custom pixel-art cat ASCII logo

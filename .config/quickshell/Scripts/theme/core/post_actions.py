@@ -205,7 +205,7 @@ def run_builtin_actions_for_outputs(
     by_resolved = {target.resolve(): content for target, content in outputs}
 
     # 1. Foot live OSC PTY push
-    foot_path = (config_root / "foot/themes/noctalia").resolve()
+    foot_path = (config_root / "foot/themes/veyra").resolve()
     if live_session and foot_path in by_resolved and foot_path in changed_paths:
         try:
             payload = _build_foot_osc_payload(by_resolved[foot_path])
