@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -39,6 +40,22 @@ SCHEME_ALIASES: dict[str, str] = {
 
 DISK_CACHE_VERSION = 2
 MAX_DISK_CACHE_ENTRIES = 96
+
+DEFAULT_SURFACE_TINT = 1.0
+SURFACE_TINT_PRESETS = (0.0, 1.0, 1.5)
+
+# Per-role dark OKLab adjustment: (min_L_floor, extra_L_lift, chroma_blend_weight)
+_DARK_SURFACE_SPEC: dict[str, tuple[float, float, float]] = {
+    "m3_surface_container_lowest": (0.195, 0.025, 0.095),
+    "m3_background": (0.215, 0.024, 0.095),
+    "m3_surface_dim": (0.215, 0.024, 0.095),
+    "m3_surface": (0.215, 0.024, 0.095),
+    "m3_surface_container_low": (0.245, 0.020, 0.100),
+    "m3_surface_container": (0.268, 0.018, 0.105),
+    "m3_surface_container_high": (0.305, 0.014, 0.105),
+    "m3_surface_container_highest": (0.345, 0.010, 0.105),
+    "m3_surface_bright": (0.365, 0.008, 0.100),
+}
 
 _CACHE_LOCK = threading.Lock()
 _MEM_CACHE: dict[str, dict[str, str]] = {}
@@ -89,6 +106,156 @@ def _clamp_contrast(contrast: Any) -> float:
     except (TypeError, ValueError):
         return 0.0
     return round(max(-1.0, min(1.0, val)), 2)
+
+
+def clamp_surface_tint(value: Any, default: float = DEFAULT_SURFACE_TINT) -> float:
+    if value is None:
+        return default
+    try:
+        val = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(val):
+        return default
+    return round(max(0.0, min(2.0, val)), 2)
+
+
+def read_surface_tint(home: str | Path | None = None) -> float:
+    prefs = _core_read_json_dict(state_home(home) / "veyra" / "settings_prefs.json")
+    return clamp_surface_tint(prefs.get("darkSurfaceTint", DEFAULT_SURFACE_TINT))
+
+
+def _srgb_to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _linear_to_srgb(c: float) -> float:
+    clamped = max(0.0, min(1.0, c))
+    return 12.92 * clamped if clamped <= 0.0031308 else 1.055 * (clamped ** (1.0 / 2.4)) - 0.055
+
+
+def _hex_to_oklab(hex_color: str) -> tuple[float, float, float]:
+    h = str(hex_color).strip().lstrip("#")
+    if len(h) == 8:
+        h = h[2:]
+    if len(h) == 3:
+        h = "".join(ch * 2 for ch in h)
+    r, g, b = (_srgb_to_linear(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+    l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+    m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+    s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+    l_ = math.copysign(abs(l) ** (1.0 / 3.0), l)
+    m_ = math.copysign(abs(m) ** (1.0 / 3.0), m)
+    s_ = math.copysign(abs(s) ** (1.0 / 3.0), s)
+    L = 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_
+    a = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+    b_ = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+    return L, a, b_
+
+
+def _oklab_to_hex(L: float, a: float, b_: float) -> str:
+    l_ = L + 0.3963377774 * a + 0.2158037573 * b_
+    m_ = L - 0.1055613458 * a - 0.0638541728 * b_
+    s_ = L - 0.0894841775 * a - 1.2914855480 * b_
+    l = l_ ** 3
+    m = m_ ** 3
+    s = s_ ** 3
+    r = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    b = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    return "#{:02x}{:02x}{:02x}".format(
+        round(_linear_to_srgb(r) * 255),
+        round(_linear_to_srgb(g) * 255),
+        round(_linear_to_srgb(b) * 255),
+    )
+
+
+def lift_and_tint_dark_color(
+    surface_hex: str,
+    primary_hex: str,
+    min_l: float,
+    extra_lift: float,
+    chroma_w: float,
+    *,
+    strength: float = DEFAULT_SURFACE_TINT,
+    contrast: float = 0.0,
+    preserve_neutral: bool = False,
+) -> str:
+    norm_strength = clamp_surface_tint(strength, 0.0)
+    if norm_strength <= 0.0:
+        return surface_hex
+    try:
+        sL, sa, sb = _hex_to_oklab(surface_hex)
+        _, pa, pb = _hex_to_oklab(primary_hex)
+    except (TypeError, ValueError):
+        return surface_hex
+
+    lift_scale = max(0.35, 1.0 - max(0.0, float(contrast)) * 0.65)
+    eff_lift = min(1.0, norm_strength) * lift_scale
+    target_L = max(sL + extra_lift * eff_lift, min_l * eff_lift + sL * (1.0 - eff_lift))
+    target_L = min(target_L, sL + 0.065)
+
+    p_chroma = math.hypot(pa, pb)
+    if preserve_neutral:
+        ta, tb = 0.0, 0.0
+    elif p_chroma > 0.015:
+        w = min(0.22, chroma_w * norm_strength)
+        scale = min(1.0, 0.16 / p_chroma)
+        ta = sa * (1.0 - w) + (pa * scale) * w
+        tb = sb * (1.0 - w) + (pb * scale) * w
+    else:
+        ta, tb = (0.0, 0.0) if math.hypot(sa, sb) <= 0.01 else (sa, sb)
+
+    return _oklab_to_hex(target_L, ta, tb)
+
+
+def tint_dark_bg(
+    bg_hex: str,
+    accent_hex: str,
+    *,
+    strength: float = DEFAULT_SURFACE_TINT,
+    contrast: float = 0.0,
+    preserve_neutral: bool = False,
+) -> str:
+    min_l, extra_lift, chroma_w = _DARK_SURFACE_SPEC["m3_surface_container_lowest"]
+    neutral = preserve_neutral or (resolve_scheme_type(accent_hex, "auto") == "scheme-monochrome")
+    return lift_and_tint_dark_color(
+        bg_hex,
+        accent_hex,
+        min_l,
+        extra_lift,
+        chroma_w,
+        strength=strength,
+        contrast=contrast,
+        preserve_neutral=neutral,
+    )
+
+
+def tint_dark_surfaces(
+    dark_palette: dict[str, str],
+    resolved_scheme: str = "scheme-fidelity",
+    contrast: float = 0.0,
+    strength: float = DEFAULT_SURFACE_TINT,
+) -> dict[str, str]:
+    out = dict(dark_palette)
+    norm_strength = clamp_surface_tint(strength, 0.0)
+    if norm_strength <= 0.0 or not out:
+        return out
+    primary_hex = str(out.get("m3_primary") or "")
+    preserve_neutral = resolved_scheme == "scheme-monochrome"
+    for role, (min_l, extra_lift, chroma_w) in _DARK_SURFACE_SPEC.items():
+        if role in out:
+            out[role] = lift_and_tint_dark_color(
+                out[role],
+                primary_hex or out[role],
+                min_l,
+                extra_lift,
+                chroma_w,
+                strength=norm_strength,
+                contrast=contrast,
+                preserve_neutral=preserve_neutral,
+            )
+    return out
 
 
 def _extract_hex(entry: Any) -> str | None:
@@ -203,11 +370,14 @@ def generate_both(
     scheme_type: str | None = "auto",
     contrast: float = 0.0,
     home: str | Path | None = None,
+    *,
+    surface_tint: float | None = None,
 ) -> tuple[dict[str, str], dict[str, str]]:
     """Generate (or return cached) both dark and light Material 3 palettes in one Matugen call."""
     norm_accent = _normalize_accent(accent)
     resolved_scheme = resolve_scheme_type(norm_accent, scheme_type)
     clamped_contrast = _clamp_contrast(contrast)
+    tint = read_surface_tint(home) if surface_tint is None else clamp_surface_tint(surface_tint)
     dark_key = _cache_key(norm_accent, True, resolved_scheme, clamped_contrast)
     light_key = _cache_key(norm_accent, False, resolved_scheme, clamped_contrast)
 
@@ -218,7 +388,10 @@ def generate_both(
         if cached_dark and cached_light:
             _MEM_CACHE[dark_key] = _MEM_CACHE.pop(dark_key)
             _MEM_CACHE[light_key] = _MEM_CACHE.pop(light_key)
-            return dict(cached_dark), dict(cached_light)
+            return (
+                tint_dark_surfaces(cached_dark, resolved_scheme, clamped_contrast, tint),
+                dict(cached_light),
+            )
 
     # A single Matugen 4.x (and 3.x) invocation returns both dark and light palettes.
     data = _invoke_matugen_raw(norm_accent, True, resolved_scheme, clamped_contrast)
@@ -230,7 +403,10 @@ def generate_both(
         _MEM_CACHE[dark_key] = dict(dark_pal)
         _MEM_CACHE[light_key] = dict(light_pal)
         _save_disk_cache(home)
-    return dark_pal, light_pal
+    return (
+        tint_dark_surfaces(dark_pal, resolved_scheme, clamped_contrast, tint),
+        dict(light_pal),
+    )
 
 
 def generate(
@@ -241,11 +417,13 @@ def generate(
     home: str | Path | None = None,
     *,
     persist: bool = True,
+    surface_tint: float | None = None,
 ) -> dict[str, str]:
     """Generate (or return cached) Material 3 tokens for accent + polarity + scheme."""
     norm_accent = _normalize_accent(accent)
     resolved_scheme = resolve_scheme_type(norm_accent, scheme_type)
     clamped_contrast = _clamp_contrast(contrast)
+    tint = read_surface_tint(home) if surface_tint is None else clamp_surface_tint(surface_tint)
     key = _cache_key(norm_accent, bool(is_dark), resolved_scheme, clamped_contrast)
 
     with _CACHE_LOCK:
@@ -253,7 +431,8 @@ def generate(
         cached = _MEM_CACHE.get(key)
         if cached:
             _MEM_CACHE[key] = _MEM_CACHE.pop(key)
-            return dict(cached)
+            result = dict(cached)
+            return tint_dark_surfaces(result, resolved_scheme, clamped_contrast, tint) if is_dark else result
 
     palette = _invoke_matugen(norm_accent, bool(is_dark), resolved_scheme, clamped_contrast)
     if not palette:
@@ -263,7 +442,8 @@ def generate(
         _MEM_CACHE[key] = dict(palette)
         if persist:
             _save_disk_cache(home)
-    return palette
+    result = dict(palette)
+    return tint_dark_surfaces(result, resolved_scheme, clamped_contrast, tint) if is_dark else result
 
 
 def derive_veyra_colors(
@@ -331,6 +511,7 @@ def reapply_active_scheme(home: str | Path | None = None) -> bool:
     prefs = _read_json_dict(prefs_path)
     scheme_type = normalize_scheme_type(prefs.get("matugenSchemeType", "auto"))
     contrast = _clamp_contrast(prefs.get("matugenContrast", 0.0))
+    surface_tint = clamp_surface_tint(prefs.get("darkSurfaceTint", DEFAULT_SURFACE_TINT))
 
     seed_data = _read_json_dict(seed_path)
     last_derived = seed_data.get("lastDerived") if isinstance(seed_data.get("lastDerived"), dict) else {}
@@ -372,19 +553,49 @@ def reapply_active_scheme(home: str | Path | None = None) -> bool:
                 for k in ("bg", "fg", "accent", "accentComplementary"):
                     if k in wp_data:
                         next_scheme[k] = wp_data[k]
+                if is_dark:
+                    raw_bg = str(wp_data.get("rawBg") or seed_base.get("bg") or wp_data.get("bg") or current.get("bg", "#080a0b"))
+                    seed_base["bg"] = raw_bg
+                    tinted_bg = tint_dark_bg(
+                        raw_bg,
+                        str(next_scheme.get("accent", seed_base.get("accent", "#a77ef5"))),
+                        strength=surface_tint,
+                    )
+                    next_scheme["bg"] = tinted_bg
+                    updated_wp = dict(wp_data)
+                    updated_wp["rawBg"] = raw_bg
+                    updated_wp["bg"] = tinted_bg
+                    updated_wp["opaqueBg"] = tinted_bg
+                    try:
+                        _atomic_write_json(wp_variant, updated_wp)
+                    except OSError:
+                        pass
                 next_scheme["opaqueBg"] = next_scheme["bg"]
                 restored = True
         if not restored:
             for k in ("bg", "fg", "accent", "accentComplementary"):
                 if k in seed_base:
                     next_scheme[k] = seed_base[k]
+            if current.get("generateFromWallpaper") and is_dark:
+                raw_bg = str(seed_base.get("bg", current.get("bg", "#080a0b")))
+                next_scheme["bg"] = tint_dark_bg(
+                    raw_bg,
+                    str(next_scheme.get("accent", seed_base.get("accent", "#a77ef5"))),
+                    strength=surface_tint,
+                )
             next_scheme["opaqueBg"] = next_scheme["bg"]
         for derived_key in ("overlayBase", "bgSecondary", "bgTertiary", "bgAccent", "bgAccentComplementary", "muted", "border"):
             next_scheme.pop(derived_key, None)
     else:
         seed_accent = str(seed_base.get("accent", "#a77ef5"))
         resolved = resolve_scheme_type(seed_accent, scheme_type)
-        dark_pal, light_pal = generate_both(seed_accent, scheme_type=scheme_type, contrast=contrast, home=home_str)
+        dark_pal, light_pal = generate_both(
+            seed_accent,
+            scheme_type=scheme_type,
+            contrast=contrast,
+            home=home_str,
+            surface_tint=surface_tint,
+        )
         active_pal = dark_pal if is_dark else light_pal
         next_scheme = derive_veyra_colors(current, active_pal, is_dark, resolved)
 

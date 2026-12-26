@@ -273,8 +273,10 @@ def _apply_theme_locked(home):
     # template_engine never re-invokes matugen per template.
     scheme_type = settings_prefs.get("matugenSchemeType", "auto")
     contrast = settings_prefs.get("matugenContrast", 0.0)
+    surface_tint = settings_prefs.get("darkSurfaceTint", 1.0)
     colors["matugen_scheme_type"] = scheme_type
     colors["matugen_contrast"] = contrast
+    colors["dark_surface_tint"] = surface_tint
     try:
         from matugen_palette import generate_both as generate_matugen_both
         dark_m3, light_m3 = generate_matugen_both(
@@ -282,6 +284,7 @@ def _apply_theme_locked(home):
             scheme_type=scheme_type,
             contrast=contrast,
             home=home,
+            surface_tint=surface_tint,
         )
         colors["_m3_dark"] = dark_m3
         colors["_m3_light"] = light_m3

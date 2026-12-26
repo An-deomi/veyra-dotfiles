@@ -19,7 +19,7 @@ if _SYSTEM_DIR not in sys.path:
 
 from video_wallpaper import is_video_path, resolve_image_path
 
-WALLPAPER_CACHE_VERSION = 1
+WALLPAPER_CACHE_VERSION = 2
 MAX_WALLPAPER_CACHE_ENTRIES = 128
 
 
@@ -127,14 +127,7 @@ def main():
     state_dir = os.path.join(str(state_home()), "veyra")
     os.makedirs(state_dir, exist_ok=True)
 
-    # Keep the raw wallpaper variants on disk so switching back to Auto/Standard restores them.
-    wallpaper_file_dark = os.path.join(cache_dir, "wallpaper_colorscheme_dark.json")
-    write_json_atomic(wallpaper_file_dark, generated_dark)
-
-    wallpaper_file_light = os.path.join(cache_dir, "wallpaper_colorscheme_light.json")
-    write_json_atomic(wallpaper_file_light, generated_light)
-
-    # Apply the user's chosen Material You scheme style / contrast when non-default.
+    # Apply the user's chosen Material You scheme style / contrast / dark surface tint.
     effective_dark = dict(generated_dark)
     effective_light = dict(generated_light)
     prefs = read_json_dict(os.path.join(state_dir, "settings_prefs.json"))
@@ -144,16 +137,45 @@ def main():
     except (TypeError, ValueError):
         contrast = 0.0
 
+    from matugen_palette import clamp_surface_tint, derive_veyra_colors, generate_both, resolve_scheme_type, tint_dark_bg
+
+    surface_tint = clamp_surface_tint(prefs.get("darkSurfaceTint", 1.0))
+
+    raw_dark_bg = str(generated_dark.get("bg", "#080a0b"))
+    tinted_dark_bg = tint_dark_bg(
+        raw_dark_bg,
+        str(generated_dark.get("accent", "#a77ef5")),
+        strength=surface_tint,
+        contrast=contrast,
+    )
+    wallpaper_dark_out = dict(generated_dark)
+    wallpaper_dark_out["bg"] = tinted_dark_bg
+    wallpaper_dark_out["opaqueBg"] = tinted_dark_bg
+    wallpaper_dark_out["rawBg"] = raw_dark_bg
+    # Keep the raw wallpaper colors (plus lifted dark bg + rawBg) so switching back to Auto restores them losslessly.
+    wallpaper_file_dark = os.path.join(cache_dir, "wallpaper_colorscheme_dark.json")
+    write_json_atomic(wallpaper_file_dark, wallpaper_dark_out)
+
+    wallpaper_file_light = os.path.join(cache_dir, "wallpaper_colorscheme_light.json")
+    write_json_atomic(wallpaper_file_light, generated_light)
+
     if scheme_type != "auto" or abs(contrast) >= 0.01:
         try:
-            from matugen_palette import derive_veyra_colors, generate_both, resolve_scheme_type
             seed_accent = str(generated_dark.get("accent", "#a77ef5"))
             resolved = resolve_scheme_type(seed_accent, scheme_type)
-            dark_m3, light_m3 = generate_both(seed_accent, scheme_type=scheme_type, contrast=contrast)
+            dark_m3, light_m3 = generate_both(
+                seed_accent,
+                scheme_type=scheme_type,
+                contrast=contrast,
+                surface_tint=surface_tint,
+            )
             effective_dark = derive_veyra_colors(generated_dark, dark_m3, True, resolved)
             effective_light = derive_veyra_colors(generated_light, light_m3, False, resolved)
         except Exception as exc:
             print(f"Warning: Matugen scheme transform failed ({exc}); using histogram palette", file=sys.stderr)
+    else:
+        effective_dark["bg"] = tinted_dark_bg
+        effective_dark["opaqueBg"] = tinted_dark_bg
 
     active_file = os.path.join(state_dir, "colorscheme.json")
     legacy_active_file = os.path.join(cache_dir, "colorscheme.json")

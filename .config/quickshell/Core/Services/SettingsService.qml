@@ -111,6 +111,7 @@ Item {
     property alias cursorSize: themeConfig.cursorSize
     property alias matugenSchemeType: themeConfig.matugenSchemeType
     property alias matugenContrast: themeConfig.matugenContrast
+    property alias darkSurfaceTint: themeConfig.darkSurfaceTint
     property alias appThemeZenBrowserEnabled: themeConfig.appThemeZenBrowserEnabled
     property alias appThemeHeroicEnabled: themeConfig.appThemeHeroicEnabled
     property alias appThemePapirusEnabled: themeConfig.appThemePapirusEnabled

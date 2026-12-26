@@ -20,7 +20,7 @@ SettingsBentoGrid {
         Layout.columnSpan: paletteGrid.columns
         eyebrow: Theme.generateFromWallpaper ? "DYNAMIC WALLPAPER PALETTE" : "MANUAL PALETTE"
         title: Theme.currentScheme || "Custom"
-        subtitle: (studio.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + studio.contrastName(SettingsService.matugenContrast) + " contrast"
+        subtitle: (studio.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + studio.contrastName(SettingsService.matugenContrast) + " contrast · " + studio.surfaceTintName(SettingsService.darkSurfaceTint) + " tint"
         icon: "pixel-palette"
 
         headerActions: [
@@ -223,7 +223,7 @@ SettingsBentoGrid {
         Layout.columnSpan: paletteGrid.columns
         title: "Wallpaper Palette"
         icon: "pixel-picture"
-        summary: (studio.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + studio.contrastName(SettingsService.matugenContrast)
+        summary: (studio.schemeTypeNames[SettingsService.matugenSchemeType] || "Auto") + " · " + studio.contrastName(SettingsService.matugenContrast) + " · " + studio.surfaceTintName(SettingsService.darkSurfaceTint) + " tint"
         collapsible: false
         columns: paletteGrid.columns
         showDividers: false
@@ -265,6 +265,20 @@ SettingsBentoGrid {
             onActivated: (value) => {
                 SettingsService.matugenContrast = Number(value);
                 studio.statusText = "Updated palette contrast to " + Number(value).toFixed(1) + ".";
+                studio.scheduleSchemeReapply();
+            }
+        }
+
+        SettingSegmented {
+            Layout.columnSpan: paletteGrid.columns
+            label: "Dark Surface Tint"
+            description: "Lift dark surfaces off pure black with a subtle primary tint. Leaves light mode untouched."
+            model: studio.surfaceTintOptions
+            currentValue: studio.snappedSurfaceTint(SettingsService.darkSurfaceTint)
+            defaultValue: 1.0
+            onActivated: (value) => {
+                SettingsService.darkSurfaceTint = Number(value);
+                studio.statusText = "Updated dark surface tint to " + studio.surfaceTintName(value) + ".";
                 studio.scheduleSchemeReapply();
             }
         }

@@ -29,6 +29,7 @@ SCHEME_TYPES = {
 BAR_STYLES = {"island", "convex"}
 BORDER_STYLES = {"gradient", "accent", "complementary", "subtle"}
 CONTRAST_STEPS = (-0.5, 0.0, 0.5, 1.0)
+SURFACE_TINT_STEPS = (0.0, 1.0, 1.5)
 
 
 def state_home() -> Path:
@@ -71,6 +72,14 @@ def _snap_contrast(val: Any, default: float = 0.0) -> float:
     return min(CONTRAST_STEPS, key=lambda step: abs(step - num))
 
 
+def _snap_surface_tint(val: Any, default: float = 1.0) -> float:
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return default
+    return min(SURFACE_TINT_STEPS, key=lambda step: abs(step - num))
+
+
 def _bool(val: Any, default: bool) -> bool:
     if isinstance(val, bool):
         return val
@@ -98,6 +107,7 @@ def clean_settings(raw: Any) -> dict[str, Any]:
         "shellBackgroundOpacity": _clamp_float(raw.get("shellBackgroundOpacity"), 0.30, 1.0, 0.85, 2),
         "matugenSchemeType": scheme,
         "matugenContrast": _snap_contrast(raw.get("matugenContrast"), 0.0),
+        "darkSurfaceTint": _snap_surface_tint(raw.get("darkSurfaceTint"), 1.0),
         "hyprBorderSize": _clamp_int(raw.get("hyprBorderSize"), 0, 10, 2),
         "hyprBorderStyle": border_style,
         "hyprBorderAngle": _clamp_int(raw.get("hyprBorderAngle"), 0, 360, 45),

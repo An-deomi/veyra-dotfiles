@@ -20,6 +20,7 @@ Item {
     property int cursorSize: Constants.size2Xl
     property string matugenSchemeType: "auto"
     property real matugenContrast: 0.0
+    property real darkSurfaceTint: 1.0
     property bool pixelModeEnabled: false
 
     property bool appThemeZenBrowserEnabled: false
@@ -112,6 +113,7 @@ Item {
         data.dynamicThemeSvgAssetsEnabled = cfg.dynamicThemeSvgAssetsEnabled;
         data.matugenSchemeType = cfg.matugenSchemeType;
         data.matugenContrast = cfg.matugenContrast;
+        data.darkSurfaceTint = cfg.darkSurfaceTint;
         data.pixelModeEnabled = cfg.pixelModeEnabled;
     }
 
@@ -170,6 +172,8 @@ Item {
             cfg.matugenSchemeType = prefs.matugenSchemeType.trim();
         if (prefs.matugenContrast !== undefined && isFinite(Number(prefs.matugenContrast)))
             cfg.matugenContrast = Math.max(-1.0, Math.min(1.0, Number(prefs.matugenContrast)));
+        if (prefs.darkSurfaceTint !== undefined && isFinite(Number(prefs.darkSurfaceTint)))
+            cfg.darkSurfaceTint = Math.max(0.0, Math.min(2.0, Number(prefs.darkSurfaceTint)));
         if (prefs.pixelModeEnabled !== undefined)
             cfg.pixelModeEnabled = Boolean(prefs.pixelModeEnabled);
     }
@@ -179,6 +183,7 @@ Item {
     onPauseDesktopWhenCoveredChanged: { if (loaded) dirty(); }
     onMatugenSchemeTypeChanged: { if (loaded) dirty(); }
     onMatugenContrastChanged: { if (loaded) dirty(); }
+    onDarkSurfaceTintChanged: { if (loaded) dirty(); }
     onPixelModeEnabledChanged: { if (loaded) dirty(); }
     onFontFamilyChanged: {
         if (loaded) {

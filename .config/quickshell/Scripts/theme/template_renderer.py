@@ -155,7 +155,8 @@ def _palette_for_mode(colors: dict[str, Any], requested_mode: str, home: Path | 
         contrast = float(colors.get("matugen_contrast", 0.0))
     except (TypeError, ValueError):
         contrast = 0.0
-    cache_key = (accent.lower(), want_dark, scheme_type, contrast)
+    surface_tint = colors.get("dark_surface_tint", None)
+    cache_key = (accent.lower(), want_dark, scheme_type, contrast, surface_tint)
     cached = _MODE_PALETTE_CACHE.get(cache_key)
     if cached is not None:
         return cached
@@ -163,7 +164,16 @@ def _palette_for_mode(colors: dict[str, Any], requested_mode: str, home: Path | 
     alt["is_dark"] = want_dark
     try:
         from matugen_palette import generate as generate_matugen_palette
-        alt.update(generate_matugen_palette(accent, want_dark, scheme_type=scheme_type, contrast=contrast, home=home or _home_path()))
+        alt.update(
+            generate_matugen_palette(
+                accent,
+                want_dark,
+                scheme_type=scheme_type,
+                contrast=contrast,
+                home=home or _home_path(),
+                surface_tint=surface_tint,
+            )
+        )
     except Exception:
         pass
     _MODE_PALETTE_CACHE[cache_key] = alt
@@ -451,6 +461,8 @@ def enrich_palette(colors: dict[str, Any], home: str | Path | None = None) -> di
             contrast = 0.0
         out["matugen_scheme_type"] = scheme_type
         out["matugen_contrast"] = contrast
+        surface_tint = out.get("dark_surface_tint", prefs.get("darkSurfaceTint", 1.0))
+        out["dark_surface_tint"] = surface_tint
         try:
             from matugen_palette import generate_both as generate_matugen_both
             dark_m3, light_m3 = generate_matugen_both(
@@ -458,6 +470,7 @@ def enrich_palette(colors: dict[str, Any], home: str | Path | None = None) -> di
                 scheme_type=scheme_type,
                 contrast=contrast,
                 home=paths["home"],
+                surface_tint=surface_tint,
             )
             out["_m3_dark"] = dark_m3
             out["_m3_light"] = light_m3

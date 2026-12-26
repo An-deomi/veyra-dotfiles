@@ -169,6 +169,11 @@ AppContainer {
         { text: "High", value: 0.5 },
         { text: "Max", value: 1.0 }
     ]
+    readonly property var surfaceTintOptions: [
+        { text: "Off", value: 0.0 },
+        { text: "Subtle", value: 1.0 },
+        { text: "Rich", value: 1.5 }
+    ]
 
     function schemeTypeIndex(value) {
         const idx = schemeTypeChoices.indexOf(value);
@@ -195,6 +200,28 @@ AppContainer {
                 return contrastOptions[i].text;
         }
         return "Standard";
+    }
+
+    function snappedSurfaceTint(value) {
+        let best = 1.0;
+        let bestDiff = 999;
+        for (let i = 0; i < surfaceTintOptions.length; i++) {
+            const diff = Math.abs(Number(value) - surfaceTintOptions[i].value);
+            if (diff < bestDiff) {
+                bestDiff = diff;
+                best = surfaceTintOptions[i].value;
+            }
+        }
+        return best;
+    }
+
+    function surfaceTintName(value) {
+        const snapped = snappedSurfaceTint(value);
+        for (let i = 0; i < surfaceTintOptions.length; i++) {
+            if (surfaceTintOptions[i].value === snapped)
+                return surfaceTintOptions[i].text;
+        }
+        return "Subtle";
     }
 
     Timer {
@@ -727,6 +754,7 @@ AppContainer {
             shellBackgroundOpacity: Number(SettingsService.shellBackgroundOpacity.toFixed(2)),
             matugenSchemeType: SettingsService.matugenSchemeType,
             matugenContrast: root.snappedContrast(SettingsService.matugenContrast),
+            darkSurfaceTint: root.snappedSurfaceTint(SettingsService.darkSurfaceTint),
             hyprBorderSize: HyprlandService.hyprBorderSize,
             hyprBorderStyle: SettingsService.hyprBorderStyle,
             hyprBorderAngle: SettingsService.hyprBorderAngle,
@@ -787,6 +815,7 @@ AppContainer {
         const s = profile.settings;
         const prevScheme = SettingsService.matugenSchemeType;
         const prevContrast = SettingsService.matugenContrast;
+        const prevSurfaceTint = SettingsService.darkSurfaceTint;
 
         if (s.barStyle !== undefined)
             SettingsService.barStyle = s.barStyle;
@@ -800,6 +829,8 @@ AppContainer {
             SettingsService.matugenSchemeType = s.matugenSchemeType;
         if (s.matugenContrast !== undefined)
             SettingsService.matugenContrast = Number(s.matugenContrast);
+        if (s.darkSurfaceTint !== undefined)
+            SettingsService.darkSurfaceTint = Number(s.darkSurfaceTint);
         if (s.hyprBorderStyle !== undefined)
             SettingsService.hyprBorderStyle = s.hyprBorderStyle;
         if (s.hyprBorderAngle !== undefined)
@@ -855,7 +886,7 @@ AppContainer {
 
         HyprlandService.applyHyprlandSettings();
         SettingsService.scheduleHyprRiceSync();
-        if (SettingsService.matugenSchemeType !== prevScheme || SettingsService.matugenContrast !== prevContrast)
+        if (SettingsService.matugenSchemeType !== prevScheme || SettingsService.matugenContrast !== prevContrast || SettingsService.darkSurfaceTint !== prevSurfaceTint)
             schemeReapplyTimer.restart();
         riceProfileStatus = "Applied '" + profile.name + "' rice profile.";
     }

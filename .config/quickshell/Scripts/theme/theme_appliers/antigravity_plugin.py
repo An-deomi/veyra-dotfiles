@@ -429,6 +429,7 @@ def _load_colors_for_cli(home: Path) -> dict[str, Any]:
             scheme_type=prefs.get("matugenSchemeType", "auto"),
             contrast=prefs.get("matugenContrast", 0.0),
             home=str(home),
+            surface_tint=prefs.get("darkSurfaceTint", 1.0),
         )
         colors["_m3_dark"] = dark_m3
         colors["_m3_light"] = light_m3
