@@ -21,17 +21,12 @@ from theme_appliers import kcolorscheme
 
 from theme_appliers import (
     antigravity_plugin,
-    btop,
     cava,
     gtk,
     hyprland,
     hyprtoolkit,
-    kitty,
-    lazygit,
-    nvim,
     qt,
     sddm_stage,
-    starship,
     svg_assets,
 )
 from xdg_paths import cache_home, config_home, data_home, is_live_session, state_home
@@ -343,13 +338,8 @@ def _apply_theme_locked(home):
 
     parallel_tasks = [(_run_desktop_toolkits, (), {})]
     optional_appliers = (
-        ("dynamicThemeKittyEnabled", "Kitty", kitty.apply),
-        ("dynamicThemeNeovimEnabled", "Neovim", nvim.apply),
-        ("dynamicThemeStarshipEnabled", "Starship", starship.apply),
-        ("dynamicThemeBtopEnabled", "Btop", btop.apply),
         ("dynamicThemeCavaEnabled", "Cava", cava.apply),
         ("dynamicThemeSvgAssetsEnabled", "SVG assets", svg_assets.apply),
-        ("dynamicThemeLazygitEnabled", "LazyGit", lazygit.apply),
     )
     for pref_key, label, fn in optional_appliers:
         if applier_enabled(pref_key):

@@ -27,11 +27,6 @@ AppContainer {
         + (SettingsService.dynamicThemeQtEnabled ? 1 : 0)
         + (SettingsService.dynamicThemeHyprlandEnabled ? 1 : 0)
         + (SettingsService.dynamicThemeSvgAssetsEnabled ? 1 : 0)
-        + (SettingsService.dynamicThemeKittyEnabled ? 1 : 0)
-        + (SettingsService.dynamicThemeNeovimEnabled ? 1 : 0)
-        + (SettingsService.dynamicThemeStarshipEnabled ? 1 : 0)
-        + (SettingsService.dynamicThemeBtopEnabled ? 1 : 0)
-        + (SettingsService.dynamicThemeLazygitEnabled ? 1 : 0)
 
     function parseThemeStatus(raw) {
         try {
@@ -249,8 +244,8 @@ AppContainer {
                 BentoStatTile {
                     icon: "pixel-apps"
                     label: "CORE THEMES"
-                    value: appearanceRoot.enabledDynamicThemeCount + " / 10"
-                    detail: "Desktop, terminal & dev sync"
+                    value: appearanceRoot.enabledDynamicThemeCount + " / 5"
+                    detail: "GTK, KDE, Qt, Hyprland & SVGs"
                     active: appearanceRoot.enabledDynamicThemeCount > 0
                     clickable: false
                 }
@@ -362,16 +357,14 @@ AppContainer {
         }
 
         AppGroup {
+            Layout.columnSpan: typoGrid.columns
             Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignTop
             title: "Desktop & Appearance"
             icon: "pixel-palette"
-            badge: "5"
-            showBadge: true
+            summary: appearanceRoot.enabledDynamicThemeCount + " / 5 active"
+            columns: typoGrid.columns
             collapsible: false
-            showDividers: true
+            showDividers: false
 
             SettingToggle {
                 label: "GTK"
@@ -428,79 +421,6 @@ AppContainer {
                 onCheckedChanged: {
                     if (checked !== SettingsService.dynamicThemeSvgAssetsEnabled) {
                         SettingsService.dynamicThemeSvgAssetsEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-        }
-
-        AppGroup {
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignTop
-            title: "Terminal & Developer"
-            icon: "pixel-sliders"
-            badge: "5"
-            showBadge: true
-            collapsible: false
-            showDividers: true
-
-            SettingToggle {
-                label: "Kitty Terminal"
-                description: "Update the generated Kitty terminal palette."
-                checked: SettingsService.dynamicThemeKittyEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeKittyEnabled) {
-                        SettingsService.dynamicThemeKittyEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Neovim"
-                description: "Update Veyra's generated Neovim theme."
-                checked: SettingsService.dynamicThemeNeovimEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeNeovimEnabled) {
-                        SettingsService.dynamicThemeNeovimEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Starship"
-                description: "Update generated prompt colors in Starship's config."
-                checked: SettingsService.dynamicThemeStarshipEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeStarshipEnabled) {
-                        SettingsService.dynamicThemeStarshipEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "btop"
-                description: "Update the generated btop theme."
-                checked: SettingsService.dynamicThemeBtopEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeBtopEnabled) {
-                        SettingsService.dynamicThemeBtopEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "lazygit"
-                description: "Update the generated lazygit theme section."
-                checked: SettingsService.dynamicThemeLazygitEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.dynamicThemeLazygitEnabled) {
-                        SettingsService.dynamicThemeLazygitEnabled = checked;
                         appearanceRoot.refreshAppThemes();
                     }
                 }

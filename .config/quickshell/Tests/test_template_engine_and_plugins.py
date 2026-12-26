@@ -76,7 +76,7 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
         ids = {t["id"] for t in builtins}
         self.assertEqual(
             ids,
-            {"zen-browser", "heroiclauncher", "papirus-icons", "telegram", "vscodium", "steam"},
+            {"zen-browser", "heroiclauncher", "kitty", "papirus-icons", "telegram", "vscodium", "steam"},
         )
         for tpl in builtins:
             self.assertTrue(tpl["builtin"])
@@ -1043,7 +1043,10 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                     self.assertFalse(listed["cached"])
                     self.assertFalse(listed["offline"])
                     by_id = {t["id"]: t for t in listed["templates"]}
-                    self.assertEqual(set(by_id.keys()), {"antigravity", "spicetify", "veyra-pixel-steam"})
+                    self.assertEqual(
+                        set(by_id.keys()),
+                        {"antigravity", "btop", "lazygit", "neovim", "spicetify", "starship", "veyra-pixel-steam"},
+                    )
                     self.assertFalse(by_id["spicetify"]["overridesBuiltin"])
                     self.assertTrue(by_id["spicetify"]["hasScriptHooks"])
                     self.assertFalse(by_id["spicetify"]["scriptHooksAllowed"])
@@ -1310,3 +1313,51 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     template_catalog.cmd_install("sym-dest", home=home, fetcher=fake_fetcher)
                 self.assertEqual(list(real_target.iterdir()), [])
+
+    def test_declarative_yaml_merge_and_restore_hooks(self):
+        import yaml
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            cfg_dir = home / ".config/lazygit"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            cfg_file = cfg_dir / "config.yml"
+            original_text = (
+                "git:\n"
+                "  paging:\n"
+                "    pager: delta\n"
+                "gui:\n"
+                "  showIcons: true\n"
+                "  theme:\n"
+                "    selectedRangeBgColor:\n"
+                "      - '#222222'\n"
+            )
+            cfg_file.write_text(original_text, encoding="utf-8")
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            local_repo = Path("/home/andeomi/veyra-templates")
+            if not local_repo.is_dir():
+                self.skipTest("local /home/andeomi/veyra-templates not present")
+            with patch.dict("os.environ", env, clear=False):
+                inst = template_catalog.cmd_install("lazygit", home=home, local_repo=local_repo)
+                self.assertTrue(inst["ok"])
+                template_engine.set_enabled("lazygit", True, home=home)
+                template_engine.apply_all(home, PALETTE, template_id="lazygit")
+
+                merged = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+                self.assertEqual(merged["git"]["paging"]["pager"], "delta")
+                self.assertTrue(merged["gui"]["showIcons"])
+                self.assertEqual(merged["gui"]["border"], "rounded")
+                self.assertEqual(merged["gui"]["theme"]["activeBorderColor"], ["#7aa2f7"])
+                self.assertEqual(merged["gui"]["theme"]["selectedRangeBgColor"], ["#222222"])
+                self.assertTrue((cfg_dir / "config.yml.veyra-backup").is_file())
+
+                template_catalog.cmd_uninstall("lazygit", home=home)
+                self.assertEqual(cfg_file.read_text(encoding="utf-8"), original_text)
+                self.assertFalse((cfg_dir / "config.yml.veyra-backup").exists())

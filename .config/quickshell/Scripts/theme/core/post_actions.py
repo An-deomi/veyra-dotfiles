@@ -302,6 +302,79 @@ def run_json_restore(target_path: Path) -> bool:
     return True
 
 
+def _deep_merge_mapping(dst: dict[str, Any], updates: dict[str, Any]) -> bool:
+    changed = False
+    for key, val in updates.items():
+        if isinstance(val, dict) and isinstance(dst.get(key), dict):
+            if _deep_merge_mapping(dst[key], val):
+                changed = True
+        elif dst.get(key) != val:
+            dst[key] = val
+            changed = True
+    return changed
+
+
+def run_yaml_merge(
+    source_bytes: bytes,
+    target_path: Path,
+    *,
+    section_key: str,
+    merge_keys: tuple[str, ...],
+) -> tuple[bool, bool]:
+    """Safely merge *merge_keys* inside *section_key* from YAML *source_bytes* into *target_path*.
+
+    Returns (updated, initialized_new). Creates a one-time .veyra-backup before first merge.
+    """
+    try:
+        import yaml
+    except ImportError as exc:
+        raise RuntimeError("PyYAML is required for yaml_merge hooks") from exc
+
+    if target_path.is_symlink():
+        raise ValueError(f"Refusing to merge into symlink target: {target_path}")
+
+    payload = yaml.safe_load(source_bytes.decode("utf-8"))
+    if not isinstance(payload, dict):
+        return False, False
+    src_section = payload.get(section_key)
+    if not isinstance(src_section, dict):
+        return False, False
+    valid_updates = {k: src_section[k] for k in merge_keys if k in src_section}
+    if not valid_updates:
+        return False, False
+
+    if target_path.is_file():
+        backup_path = target_path.with_name(target_path.name + ".veyra-backup")
+        if not backup_path.exists():
+            shutil.copy2(target_path, backup_path)
+        existing_text = target_path.read_text(encoding="utf-8")
+        existing = yaml.safe_load(existing_text) if existing_text.strip() else {}
+        if existing is None:
+            existing = {}
+        if not isinstance(existing, dict):
+            raise ValueError(f"{target_path.name} root is not a YAML mapping")
+        dst_section = existing.setdefault(section_key, {})
+        if dst_section is None:
+            dst_section = {}
+            existing[section_key] = dst_section
+        if not isinstance(dst_section, dict):
+            raise ValueError(f"{target_path.name} {section_key} is not a YAML mapping")
+        changed = _deep_merge_mapping(dst_section, valid_updates)
+        if changed:
+            dumped = yaml.safe_dump(existing, sort_keys=False, allow_unicode=True)
+            atomic_write_bytes(target_path, dumped.encode("utf-8"), durable=True, skip_if_unchanged=True)
+        return changed, False
+
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_bytes(target_path, source_bytes, durable=True, skip_if_unchanged=True)
+    return True, True
+
+
+def run_yaml_restore(target_path: Path) -> bool:
+    """Restore *target_path* from its one-time .veyra-backup file if present and safe."""
+    return run_json_restore(target_path)
+
+
 def run_copy_files(
     template_folder: Path,
     rel_src: str,
@@ -430,6 +503,35 @@ def run_declarative_hooks(
             elif kind == "json_restore":
                 target_path = expand_path_fn(str(action["target"]), home=home)
                 restored = run_json_restore(target_path)
+                handled_targets.add(target_path.resolve(strict=False))
+                if restored:
+                    ran += 1
+                    emit(f"Veyra: restored backup for {target_path}.", False)
+                else:
+                    skipped += 1
+            elif kind == "yaml_merge":
+                src_path = expand_path_fn(str(action["source"]), home=home)
+                src_resolved = src_path.resolve(strict=False)
+                if src_resolved in outputs_by_resolved:
+                    src_bytes = outputs_by_resolved[src_resolved]
+                elif src_path.is_file():
+                    src_bytes = src_path.read_bytes()
+                else:
+                    skipped += 1
+                    continue
+                target_path = expand_path_fn(str(action["target"]), home=home)
+                section = str(action.get("section") or "").strip()
+                keys = tuple(str(k) for k in (action.get("keys") or []) if isinstance(k, str) and k.strip())
+                updated, initialized = run_yaml_merge(src_bytes, target_path, section_key=section, merge_keys=keys)
+                handled_targets.add(target_path.resolve(strict=False))
+                ran += 1
+                if initialized:
+                    emit(f"Veyra: initialized {target_path} from {tname}.", False)
+                elif updated:
+                    emit(f"Veyra: merged {tname} settings into {target_path}.", False)
+            elif kind == "yaml_restore":
+                target_path = expand_path_fn(str(action["target"]), home=home)
+                restored = run_yaml_restore(target_path)
                 handled_targets.add(target_path.resolve(strict=False))
                 if restored:
                     ran += 1

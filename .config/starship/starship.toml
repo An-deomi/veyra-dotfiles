@@ -64,10 +64,11 @@ success_symbol = "[❯](bold accent)"
 error_symbol = "[❯](bold red)"
 vimcmd_symbol = "[❮](bold accentcomplementary)"
 
-# --- Quickshell Palette ---
+# >>> VEYRA starship BEGIN
 [palettes.quickshell]
-bg = "0"
-fg = "15"
-accent = "74"
-accentcomplementary = "179"
-muted = "244"
+bg = "#0d1117"
+fg = "#e6e9ef"
+accent = "#7aa2f7"
+accentcomplementary = "#f7768e"
+muted = "#8c95a6"
+# <<< VEYRA starship END

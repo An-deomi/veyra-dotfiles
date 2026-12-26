@@ -60,7 +60,7 @@ Daily-driver **CachyOS + Hyprland + Quickshell** rice with an **Indie Game / Neo
 - **Bento Control Center & Popups**: 2-column quick toggles, Smart Ethernet/VPN hero + Mic pill, lazy-loaded sub-pages, App Launcher (`SUPER + Space`), Wallpaper Carousel with the **Shiero Platformer Track** (`SUPER + SHIFT + W`), Clipboard Memory Deck (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), and labeled Photo Mode capture/record (`Print`), plus optional [**rishot**](https://github.com/An-deomi/rishot) annotation capture (`SHIFT + Print`).
 - **Settings Studio (`SUPER + Z`)**: Dual-pane rail navigation with 2-column Bento cards, sticky sub-tabs, `Ctrl+K` instant search, and a persisted **Simple | Advanced** mode toggle.
 - **Hardened Lock Screen & Pixel SDDM (`veyra-glass`)**: `WlSessionLock` lock screen with reload/restart protection plus a matching Qt6 SDDM login theme synced to your wallpaper, avatar, and palette (with dot-matrix backdrop, perched pixel cat, and 3-heart HP bar).
-- **Live Wallpaper-Driven Theming**: Zero-restart theming across GTK 3/4, Qt/KDE, Hyprland, Kitty/Foot, Fastfetch (custom pixel-art cat logo), Starship, btop, live-reloaded Cava, themed `cbonsai`, **6 built-in app templates** (`heroiclauncher`, `papirus-icons`, `steam`, `telegram`, `vscodium`, `zen-browser`), plus on-demand **Community Templates** from [**veyra-templates**](https://github.com/An-deomi/veyra-templates) (with app detection and per-template script-hook consent), 5 GLSL shaders, and 1-click Rice Profiles.
+- **Live Wallpaper-Driven Theming**: Zero-restart theming across GTK 3/4, Qt/KDE, Hyprland, Foot, Fastfetch (custom pixel-art cat logo), live-reloaded Cava, themed `cbonsai`, **7 built-in app templates** (`heroiclauncher`, `kitty`, `papirus-icons`, `steam`, `telegram`, `vscodium`, `zen-browser`), plus on-demand **Community Templates** from [**veyra-templates**](https://github.com/An-deomi/veyra-templates) (with app detection and per-template script-hook consent), 5 GLSL shaders, and 1-click Rice Profiles.
 - **Laptop-Friendly & Extensible**: Zero-polling Quickshell architecture, Eco Visuals tiers, AC/battery rules, and drop-in [**Community Extensions**](docs/COMMUNITY_EXTENSIONS.md) (Island wings, desktop widgets via [**veyra-plugins**](https://github.com/An-deomi/veyra-plugins), app templates via [**veyra-templates**](https://github.com/An-deomi/veyra-templates), themes, and icon packs).
 
 ---
@@ -69,8 +69,8 @@ Daily-driver **CachyOS + Hyprland + Quickshell** rice with an **Indie Game / Neo
 
 Manage all app templates in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates**:
 
-- **Built-in Templates (6):** `heroiclauncher`, `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, and `zen-browser` — bundled directly with Veyra.
-- **Community Templates (on-demand):** Install, update, and uninstall templates such as `antigravity`, `spicetify`, and `veyra-pixel-steam` directly from [**An-deomi/veyra-templates**](https://github.com/An-deomi/veyra-templates) with zero background polling, automatic **App detected** badges (`requires`), color-slot overrides preserved across updates, and default-off per-template consent for script hooks.
+- **Built-in Templates (7):** `heroiclauncher`, `kitty` (with live `SIGUSR1` + multi-terminal OSC broadcast), `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, and `zen-browser` — bundled directly with Veyra.
+- **Community Templates (on-demand):** Install, update, and uninstall templates such as `antigravity`, `btop`, `lazygit`, `neovim`, `spicetify`, `starship`, and `veyra-pixel-steam` directly from [**An-deomi/veyra-templates**](https://github.com/An-deomi/veyra-templates) with zero background polling, automatic **App detected** badges (`requires`), color-slot overrides preserved across updates, and default-off per-template consent for script hooks.
 
 ---
 

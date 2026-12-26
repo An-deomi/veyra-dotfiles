@@ -1,0 +1,54 @@
+{
+  "id": "kitty",
+  "name": "Kitty Terminal",
+  "version": "1.0.0",
+  "author": "veyra",
+  "category": "terminal",
+  "icon": "pixel-sliders",
+  "description": "Generate Kitty terminal theme with harmonized 16-color ANSI palette and live reload.",
+  "enabledByDefault": true,
+  "settingKey": "dynamicThemeKittyEnabled",
+  "requires": {
+    "paths": [
+      "$XDG_CONFIG_HOME/kitty"
+    ],
+    "binaries": [
+      "kitty"
+    ],
+    "match": "any"
+  },
+  "mappings": {
+    "bg": "bg",
+    "fg": "fg",
+    "accent": "accent",
+    "accentComplementary": "accentComplementary",
+    "overlayBase": "overlayBase",
+    "bgSecondary": "bgSecondary",
+    "muted": "muted",
+    "border": "border",
+    "terminal_color0": "terminal_color0",
+    "terminal_color1": "terminal_color1",
+    "terminal_color2": "terminal_color2",
+    "terminal_color3": "terminal_color3",
+    "terminal_color4": "terminal_color4",
+    "terminal_color5": "terminal_color5",
+    "terminal_color6": "terminal_color6",
+    "terminal_color7": "terminal_color7",
+    "terminal_color8": "terminal_color8",
+    "terminal_color9": "terminal_color9",
+    "terminal_color10": "terminal_color10",
+    "terminal_color11": "terminal_color11",
+    "terminal_color12": "terminal_color12",
+    "terminal_color13": "terminal_color13",
+    "terminal_color14": "terminal_color14",
+    "terminal_color15": "terminal_color15"
+  },
+  "outputs": [
+    {
+      "source": "theme.conf",
+      "target": "$XDG_CONFIG_HOME/kitty/theme.conf",
+      "mode": "replace"
+    }
+  ],
+  "applyScript": "builtin:kitty"
+}

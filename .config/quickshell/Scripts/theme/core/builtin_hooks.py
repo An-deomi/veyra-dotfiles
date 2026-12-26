@@ -434,9 +434,117 @@ def hook_steam(ctx: HookContext, enabled: bool) -> None:
             pass
 
 
+# --- Kitty & Live Terminal OSC Broadcast ---
+
+_LIVE_OSC_TERMINALS = {"foot", "footclient", "alacritty", "wezterm-gui", "ghostty", "konsole"}
+
+
+def _is_terminal_pty(pts_path: str, uid: int) -> bool:
+    try:
+        st = os.stat(pts_path)
+    except OSError:
+        return False
+    if st.st_uid != uid:
+        return False
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            if os.readlink(f"/proc/{entry}/fd/0") != pts_path:
+                continue
+            with open(f"/proc/{entry}/status", "r", encoding="utf-8", errors="ignore") as f:
+                ppid = ""
+                for line in f:
+                    if line.startswith("PPid:"):
+                        ppid = line.split(":", 1)[1].strip()
+                        break
+            if ppid:
+                with open(f"/proc/{ppid}/comm", "r", encoding="utf-8", errors="ignore") as f:
+                    if f.read().strip() in _LIVE_OSC_TERMINALS:
+                        return True
+        except OSError:
+            continue
+    return False
+
+
+def _broadcast_osc_palette(
+    fg: str,
+    bg: str,
+    cursor: str,
+    palette: list[str],
+    extra: dict[int, str] | None = None,
+) -> None:
+    if not os.path.isdir("/dev/pts"):
+        return
+    uid = os.getuid()
+    seq = f"\033]10;{fg}\033\\\033]11;{bg}\033\\\033]12;{cursor}\033\\"
+    for idx, color in enumerate(palette):
+        seq += f"\033]4;{idx};{color}\033\\"
+    if extra:
+        for idx, color in extra.items():
+            seq += f"\033]4;{idx};{color}\033\\"
+    payload = seq.encode("ascii", errors="ignore")
+    for name in os.listdir("/dev/pts"):
+        if not name.isdigit():
+            continue
+        pts_path = f"/dev/pts/{name}"
+        if not _is_terminal_pty(pts_path, uid):
+            continue
+        fd = -1
+        try:
+            fd = os.open(pts_path, os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY)
+            os.write(fd, payload)
+        except OSError:
+            pass
+        finally:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+
+
+def hook_kitty(ctx: HookContext, enabled: bool) -> None:
+    if not enabled or not is_live_session(ctx.home):
+        return
+    import signal as _signal
+    from color_utils import sanitize_color, terminal_palette
+    from .post_actions import run_signal_process
+
+    try:
+        run_signal_process("kitty", _signal.SIGUSR1)
+    except Exception:
+        pass
+
+    colors = ctx.colors or {}
+    if not colors:
+        return
+    fg = sanitize_color(colors.get("fg", "#ffffff"))
+    bg = sanitize_color(colors.get("bg", "#000000"))
+    accent = sanitize_color(colors.get("accent", "#a77ef5"))
+    complementary = sanitize_color(colors.get("accentComplementary", accent))
+    muted = sanitize_color(colors.get("muted", "#808080"))
+    term = colors if "terminal_color1" in colors else terminal_palette(colors)
+    ansi = [sanitize_color(term.get(f"terminal_color{i}", fg)) for i in range(16)]
+    _broadcast_osc_palette(
+        fg=fg,
+        bg=bg,
+        cursor=fg,
+        palette=ansi,
+        extra={
+            16: accent,
+            17: complementary,
+            74: accent,
+            179: complementary,
+            244: muted,
+        },
+    )
+
+
 BUILTIN_HOOKS: dict[str, Callable[[HookContext, bool], None]] = {
     "builtin:zen-browser": hook_zen_browser,
     "builtin:papirus-icons": hook_papirus_icons,
     "builtin:vscodium": hook_vscodium,
     "builtin:steam": hook_steam,
+    "builtin:kitty": hook_kitty,
 }

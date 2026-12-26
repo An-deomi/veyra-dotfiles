@@ -41,6 +41,8 @@ ALLOWED_TEMPLATE_CATEGORIES: tuple[str, ...] = (
 DECLARATIVE_HOOK_TYPES: set[str] = {
     "json_merge",
     "json_restore",
+    "yaml_merge",
+    "yaml_restore",
     "signal_process",
     "osc_pty_push",
     "copy_files",
@@ -339,6 +341,20 @@ def _normalize_hook_item(item: Any, phase: str, *, strip_scripts: bool) -> dict[
         if not target:
             return None
         return {"type": "json_restore", "target": target}
+    if kind == "yaml_merge":
+        source = str(item.get("source") or "").strip()
+        target = str(item.get("target") or "").strip()
+        section = str(item.get("section") or "").strip()
+        raw_keys = item.get("keys")
+        keys = [k.strip() for k in raw_keys if isinstance(k, str) and k.strip()] if isinstance(raw_keys, list) else []
+        if not (source and target and section and keys):
+            return None
+        return {"type": "yaml_merge", "source": source, "target": target, "section": section, "keys": keys}
+    if kind == "yaml_restore":
+        target = str(item.get("target") or "").strip()
+        if not target:
+            return None
+        return {"type": "yaml_restore", "target": target}
     if kind == "signal_process":
         proc = str(item.get("process") or "").strip()
         if not proc:
