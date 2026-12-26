@@ -255,7 +255,10 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 listed = {item["id"]: item for item in template_engine.list_templates(home=home)}
                 self.assertIn("legacy-widget", listed)
                 self.assertEqual(listed["legacy-widget"]["format"], "legacy")
+                self.assertEqual(listed["legacy-widget"]["originKind"], "imported")
                 self.assertFalse(listed["legacy-widget"]["builtin"])
+                self.assertEqual(listed["zen-browser"]["originKind"], "builtin")
+                self.assertEqual(listed["heroiclauncher"]["originKind"], "community")
 
                 # Community manifest wins over built-in ID collision and strips applyScript.
                 heroic_tpl = template_engine.get_template("heroiclauncher", home=home)
@@ -1008,6 +1011,9 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 template_engine.import_source(str(src_dir), home=home)
                 tpl = template_engine.get_template("untrusted-tpl", home=home)
                 self.assertTrue(tpl["untrustedImport"])
+                listed = {item["id"]: item for item in template_engine.list_templates(home=home)}
+                self.assertEqual(listed["untrusted-tpl"]["originKind"], "imported")
+                self.assertTrue(listed["untrusted-tpl"]["untrustedImport"])
                 self.assertFalse(tpl["hasScriptHooks"])
                 self.assertEqual(tpl["hooks"]["postApply"], [])
                 self.assertEqual(tpl["hooks"]["postInstall"], [])

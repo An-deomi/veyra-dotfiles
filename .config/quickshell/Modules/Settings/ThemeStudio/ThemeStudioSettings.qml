@@ -41,6 +41,20 @@ AppContainer {
         "outline", "outline_variant", "error", "error_container"
     ]
     property string appTemplateStatus: ""
+    property string appTemplatesSubTab: "installed"
+    property string appTemplateSourceFilter: "all"
+    property string selectedConfigTemplateId: ""
+
+    property string importTemplateSource: ""
+    property string importTemplateName: ""
+    property string importTemplateOutput: ""
+    property string importTemplateStatus: "Import a Noctalia community-template folder or local template file. Imports start disabled."
+    property string importTemplateActionMode: ""
+    property string importTemplatePreviewText: ""
+    property string _impStdoutText: ""
+    property string _impStderrText: ""
+    readonly property bool importTemplateActionRunning: importTemplateActionProcess.running
+
     property var templateCatalogItems: []
     property bool templateCatalogLoaded: false
     property bool templateCatalogLoading: false
@@ -80,6 +94,41 @@ AppContainer {
                 out.push(appTemplates[i]);
         }
         return out;
+    }
+    readonly property var importedAppTemplates: {
+        const out = [];
+        for (let i = 0; i < appTemplates.length; i++) {
+            const item = appTemplates[i];
+            if (item && String(item.originKind || "") === "imported")
+                out.push(item);
+        }
+        return out;
+    }
+    readonly property var filteredInstalledTemplates: {
+        const filter = String(appTemplateSourceFilter || "all");
+        const out = [];
+        for (let i = 0; i < appTemplates.length; i++) {
+            const item = appTemplates[i];
+            if (!item)
+                continue;
+            if (filter === "builtin" && !item.builtin)
+                continue;
+            if (filter === "community" && item.builtin)
+                continue;
+            out.push(item);
+        }
+        return out;
+    }
+    readonly property var selectedConfigTemplate: {
+        const sid = String(selectedConfigTemplateId || "");
+        if (sid === "")
+            return null;
+        for (let i = 0; i < appTemplates.length; i++) {
+            const item = appTemplates[i];
+            if (item && String(item.id || "") === sid)
+                return item;
+        }
+        return null;
     }
     readonly property int enabledAppTemplateCount: {
         let count = 0;
@@ -356,6 +405,78 @@ AppContainer {
             next.push(copy);
         }
         root.templateCatalogItems = next;
+    }
+
+    function openImportTemplateFileDialog() {
+        importTemplateFileDialog.open();
+    }
+
+    function openImportTemplateFolderDialog() {
+        importTemplateFolderDialog.open();
+    }
+
+    function runImportTemplateAction(argsList, mode, pendingText) {
+        if (importTemplateActionProcess.running) {
+            root.importTemplateStatus = "A template operation is already running. Please wait.";
+            return;
+        }
+        root.importTemplateActionMode = mode;
+        root._impStdoutText = "";
+        root._impStderrText = "";
+        root.importTemplateStatus = pendingText || "Updating imported template…";
+        importTemplateActionProcess.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/theme/template_engine.py"
+        ].concat(argsList);
+        importTemplateActionProcess.running = true;
+    }
+
+    function importManualTemplate() {
+        const src = String(root.importTemplateSource || "").trim();
+        if (src === "") {
+            root.importTemplateStatus = "Enter a GitHub URL or choose a local file/folder first.";
+            return;
+        }
+        const argsList = ["import", "--source", src];
+        const name = String(root.importTemplateName || "").trim();
+        const outPath = String(root.importTemplateOutput || "").trim();
+        if (name !== "")
+            argsList.push("--name", name);
+        if (outPath !== "")
+            argsList.push("--output-path", outPath);
+        const pending = src.startsWith("http")
+            ? "Downloading template from GitHub…"
+            : "Importing template from your device…";
+        runImportTemplateAction(argsList, "import", pending);
+    }
+
+    function previewImportedTemplate(templateId) {
+        if (!templateId)
+            return;
+        runImportTemplateAction(["preview", String(templateId)], "preview", "Preparing preview…");
+    }
+
+    function restoreImportedTemplate(templateId) {
+        if (!templateId)
+            return;
+        runImportTemplateAction(["restore", String(templateId)], "restore", "Restoring backups…");
+    }
+
+    function removeImportedTemplate(templateId) {
+        if (!templateId)
+            return;
+        if (root.selectedConfigTemplateId === String(templateId))
+            root.selectedConfigTemplateId = "";
+        runImportTemplateAction(["remove", String(templateId)], "remove", "Removing template…");
+    }
+
+    function toggleImportedTemplate(templateId, checked) {
+        if (!templateId)
+            return;
+        if (checked)
+            runImportTemplateAction(["set-enabled", String(templateId), "true"], "set-enabled", "Enabling template…");
+        else
+            runImportTemplateAction(["restore", String(templateId)], "restore", "Disabling template…");
     }
 
     function fetchTemplateCatalog() {
@@ -1048,6 +1169,94 @@ AppContainer {
         onRunningChanged: {
             if (!running && root.templateCatalogBusyId !== "" && !root._tcatActExited)
                 templateCatalogActionGraceTimer.restart();
+        }
+    }
+
+    Process {
+        id: importTemplateActionProcess
+
+        command: []
+        stdout: StdioCollector {
+            id: importTemplateActionOut
+
+            onStreamFinished: root._impStdoutText = text
+        }
+        stderr: StdioCollector {
+            id: importTemplateActionErr
+
+            onStreamFinished: root._impStderrText = text
+        }
+        onExited: function(exitCode) {
+            const mode = root.importTemplateActionMode;
+            const outText = String(root._impStdoutText || importTemplateActionOut.text || "").trim();
+            const errText = String(root._impStderrText || importTemplateActionErr.text || "").trim();
+            if (exitCode === 0 && mode === "preview") {
+                root.importTemplatePreviewText = outText || "The engine returned an empty preview.";
+                root.importTemplateStatus = "Preview ready. No app files have been written.";
+                importTemplatePreviewDialog.open();
+            } else if (exitCode === 0) {
+                root.importTemplateStatus = outText || "Template operation completed.";
+                if (mode === "import") {
+                    root.importTemplateSource = "";
+                    root.importTemplateName = "";
+                    root.importTemplateOutput = "";
+                }
+            } else {
+                root.importTemplateStatus = errText || outText || "Template operation failed.";
+            }
+            root.reloadAppTemplates();
+        }
+    }
+
+    FileDialog {
+        id: importTemplateFileDialog
+
+        title: "Select a custom theme template file"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["Template files (*.toml *.css *.conf *.ini *.json *.yaml *.yml *.txt)", "All files (*)"]
+        onAccepted: root.importTemplateSource = selectedFile.toString()
+    }
+
+    FolderDialog {
+        id: importTemplateFolderDialog
+
+        title: "Select a Noctalia template folder"
+        onAccepted: root.importTemplateSource = selectedFolder.toString()
+    }
+
+    Dialog {
+        id: importTemplatePreviewDialog
+
+        title: "Generated template preview"
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(720, Math.max(320, root.width - 48))
+        height: Math.min(560, Math.max(300, root.height - 48))
+        standardButtons: Dialog.Close
+
+        background: Rectangle {
+            color: Tokens.surface0
+            radius: Tokens.radiusLg
+            border.width: Tokens.outlineWidth
+            border.color: Tokens.outlineSubtle
+        }
+
+        contentItem: ScrollView {
+            id: importTemplatePreviewScroll
+
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+            Text {
+                width: importTemplatePreviewScroll.availableWidth
+                text: root.importTemplatePreviewText
+                color: Tokens.textPrimary
+                wrapMode: Text.WrapAnywhere
+                textFormat: Text.PlainText
+                font.family: "monospace"
+                font.pixelSize: 11
+            }
         }
     }
 

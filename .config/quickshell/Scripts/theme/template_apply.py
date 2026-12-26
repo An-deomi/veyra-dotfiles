@@ -416,6 +416,11 @@ def list_templates(home: str | Path | None = None, only_source: str | None = Non
         effective = effective_mappings_for(tpl, overrides)
         req_status = evaluate_requires(tpl.get("requires"), home=home)
         summary = f"{len(tpl.get('outputs', []))} output(s) · {len(out_targets)} target(s)" if out_targets else "Dynamic extension target"
+        origin_kind = (
+            "builtin"
+            if tpl["builtin"]
+            else ("imported" if (tpl["format"] == "legacy" or tpl.get("untrustedImport")) else "community")
+        )
         result.append({
             "id": tpl["id"],
             "name": tpl["name"],
@@ -427,6 +432,8 @@ def list_templates(home: str | Path | None = None, only_source: str | None = Non
             "category": tpl["category"],
             "description": tpl["description"],
             "source": tpl["source"],
+            "originKind": origin_kind,
+            "untrustedImport": bool(tpl.get("untrustedImport", False)),
             "builtin": tpl["builtin"],
             "format": tpl["format"],
             "enabled": bool(state.get("enabled", False)),
