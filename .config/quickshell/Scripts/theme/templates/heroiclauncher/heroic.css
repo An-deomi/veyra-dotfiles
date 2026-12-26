@@ -23,7 +23,14 @@ body.matugen {
   
   --input-background: var(--navbar-background);
   --modal-background: var(--body-background);
-  --modal-border: var(--body-background);
+  --modal-border: {{colors.outline.default.hex}};
+
+  --veyra-outline: {{colors.outline.default.hex}};
+  --veyra-outline-subtle: {{colors.outline_variant.default.hex}};
+  --veyra-on-primary: {{colors.on_primary.default.hex}};
+  --veyra-surface-lowest: {{colors.surface_container_lowest.default.hex}};
+  --veyra-surface-highest: {{colors.surface_container_highest.default.hex}};
+  --veyra-shadow: rgba({{colors.shadow.default.rgb_csv}}, <* if mode == "dark" *>0.68<* else *>0.24<* endif *>);
 
   --success: {{colors.tertiary.default.hex}};
   --success-hover: {{colors.tertiary_container.default.hex}};
@@ -36,7 +43,6 @@ body.matugen {
   --text-tertiary: {{colors.outline.default.hex}};
   --text-hover: {{colors.primary.default.hex}};
 
-  --text-title: {{colors.on_surface.default.hex}};
   --action-icon: {{colors.on_surface.default.hex}};
   --action-icon-hover: {{colors.primary.default.hex}};
   --action-icon-active: {{colors.primary_container.default.hex}};
@@ -48,5 +54,112 @@ body.matugen {
   --anticheat-running: var(--primary);
   --anticheat-supported: var(--success);
   --anticheat-planned: {{colors.secondary.default.hex}};
+}
+
+/* --- Veyra Pixel / Neo-Cartoon Polish --- */
+body.matugen .Sidebar,
+body.matugen aside.Sidebar {
+  background-color: var(--veyra-surface-lowest);
+  border-right: 2px solid var(--veyra-outline-subtle);
+}
+
+body.matugen .Sidebar a.active,
+body.matugen aside.Sidebar a.active,
+body.matugen .Sidebar [aria-current="page"],
+body.matugen aside.Sidebar [aria-current="page"] {
+  background-color: var(--navbar-active-background);
+  color: var(--primary);
+  border: 2px solid var(--primary);
+  border-radius: 6px;
+  box-shadow: 0 2px 0 var(--veyra-shadow);
+}
+
+body.matugen .gameCard,
+body.matugen .GameCard,
+body.matugen .gameListItem {
+  border: 2px solid var(--veyra-outline-subtle);
+  border-radius: 6px;
+  box-shadow: 0 2px 0 var(--veyra-shadow);
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+body.matugen .gameCard:hover,
+body.matugen .GameCard:hover,
+body.matugen .gameListItem:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 0 var(--veyra-shadow);
+  transform: translateY(-2px);
+}
+
+body.matugen button.button,
+body.matugen .MuiButton-root {
+  border: 2px solid var(--veyra-outline);
+  border-radius: 6px;
+  box-shadow: 0 2px 0 var(--veyra-shadow);
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 100ms ease, transform 100ms ease;
+}
+
+body.matugen button.button:active,
+body.matugen .MuiButton-root:active {
+  box-shadow: 0 1px 0 var(--veyra-shadow);
+  transform: translateY(1px);
+}
+
+body.matugen button.button.is-primary,
+body.matugen .MuiButton-containedPrimary {
+  background-color: var(--primary);
+  color: var(--veyra-on-primary);
+  border-color: var(--veyra-outline);
+}
+
+body.matugen button.button.is-primary:hover,
+body.matugen .MuiButton-containedPrimary:hover {
+  background-color: var(--primary-hover);
+}
+
+body.matugen .Dialog__modal,
+body.matugen .MuiDialog-paper,
+body.matugen .MuiMenu-paper,
+body.matugen .MuiPopover-paper,
+body.matugen [role="dialog"] {
+  background-color: var(--modal-background);
+  border: 2px solid var(--veyra-outline);
+  border-radius: 8px;
+  box-shadow: 0 4px 0 var(--veyra-shadow);
+}
+
+body.matugen input,
+body.matugen select,
+body.matugen .MuiInputBase-root {
+  background-color: var(--input-background);
+  border: 2px solid var(--veyra-outline-subtle);
+  border-radius: 6px;
+  color: var(--text-default);
+}
+
+body.matugen input:focus,
+body.matugen select:focus,
+body.matugen .MuiInputBase-root.Mui-focused {
+  border-color: var(--primary);
+  outline: none;
+}
+
+body.matugen ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body.matugen ::-webkit-scrollbar-track {
+  background-color: var(--veyra-surface-lowest);
+}
+
+body.matugen ::-webkit-scrollbar-thumb {
+  background-color: var(--veyra-surface-highest);
+  border: 1px solid var(--veyra-outline-subtle);
+  border-radius: 0;
+}
+
+body.matugen ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--primary);
 }
 

@@ -11,9 +11,11 @@
     --subtle:           {{colors.on_surface_variant.dark.hex}};
     --text:             {{colors.on_surface.dark.hex}};
     --primary:          {{colors.primary.dark.hex}};
+    --on-primary:       {{colors.on_primary.dark.hex}};
     --secondary:        {{colors.secondary.dark.hex}};
     --tertiary:         {{colors.tertiary.dark.hex}};
     --error:            {{colors.error.dark.hex}};
+    --shadow:           rgba({{colors.shadow.dark.rgb_csv}}, 0.65);
   }
 }
 @media (prefers-color-scheme: light) {
@@ -29,9 +31,11 @@
     --subtle:           {{colors.on_surface_variant.light.hex}};
     --text:             {{colors.on_surface.light.hex}};
     --primary:          {{colors.primary.light.hex}};
+    --on-primary:       {{colors.on_primary.light.hex}};
     --secondary:        {{colors.secondary.light.hex}};
     --tertiary:         {{colors.tertiary.light.hex}};
     --error:            {{colors.error.light.hex}};
+    --shadow:           rgba({{colors.shadow.light.rgb_csv}}, 0.22);
   }
 }
 
@@ -237,8 +241,9 @@ toolbarbutton#tabs-newtab-button {
   --panel-border-color: transparent !important;
   background-color: var(--overlay) !important;
   color: var(--text) !important;
-  border: none !important;
-  border-radius: 14px !important;
+  border: 2px solid var(--outline) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 0 var(--shadow) !important;
   overflow: hidden !important;
 }
 
@@ -528,34 +533,57 @@ panel[type="autocomplete-richlistbox"],
   }
 }
 
-/* --- Veyra Glass & Focus Polish --- */
-#urlbar-background,
-#urlbar[focused="true"] > #urlbar-background {
-  border-radius: 12px !important;
-  border: 1px solid color-mix(in srgb, var(--outline) 65%, transparent) !important;
-  transition: border-color 160ms ease, box-shadow 160ms ease !important;
+/* --- Veyra Neo-Cartoon Polish --- */
+#urlbar-background {
+  border-radius: 6px !important;
+  border: 2px solid var(--outline) !important;
+  box-shadow: 0 2px 0 var(--shadow) !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease !important;
 }
 
 #urlbar[focused="true"] > #urlbar-background {
   border-color: var(--primary) !important;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 32%, transparent) !important;
+  box-shadow: 0 3px 0 var(--shadow) !important;
+}
+
+#urlbar[open="true"] > #urlbar-background {
+  border-radius: 8px !important;
+  border: 2px solid var(--primary) !important;
+  box-shadow: 0 4px 0 var(--shadow) !important;
 }
 
 .tabbrowser-tab {
-  transition: background-color 160ms ease, opacity 160ms ease !important;
+  transition: background-color 140ms ease, opacity 140ms ease !important;
 }
 
 .tabbrowser-tab .tab-background {
-  border-radius: 10px !important;
-  transition: background-color 160ms ease, box-shadow 160ms ease !important;
+  border-radius: 6px !important;
+  border: 2px solid transparent !important;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
 }
 
-.tabbrowser-tab[selected="true"] .tab-background {
-  box-shadow: inset 2px 0 0 var(--primary) !important;
+.tabbrowser-tab[selected="true"] .tab-background,
+.tab-background[selected=""] {
+  border-color: var(--primary) !important;
+  box-shadow: 0 2px 0 var(--shadow) !important;
 }
 
-#zen-sidebar-top-buttons .toolbarbutton-1,
-#zen-workspaces-button {
-  border-radius: 10px !important;
-  transition: background-color 160ms ease !important;
+menupopup:not(#ContentSelectDropdown > menupopup),
+panel[type="arrow"]::part(content),
+#PopupAutoComplete::part(content) {
+  border-radius: 8px !important;
+  border: 2px solid var(--outline) !important;
+  box-shadow: 0 4px 0 var(--shadow) !important;
+}
+
+#zen-workspaces-button,
+#zen-toast-container .zen-toast {
+  border-radius: 6px !important;
+  border: 2px solid var(--outline) !important;
+  box-shadow: 0 2px 0 var(--shadow) !important;
+}
+
+#zen-sidebar-top-buttons .toolbarbutton-1 {
+  border-radius: 6px !important;
+  transition: background-color 140ms ease !important;
 }
