@@ -336,13 +336,17 @@ def apply_template(
 
     ag_theme_resolved = (paths["home"] / ".gemini/config/theme.json").resolve(strict=False)
     ag_config_resolved = (paths["home"] / ".gemini/config/config.json").resolve(strict=False)
-    builtin_action_outputs = outputs_for_actions
+    foot_theme_resolved = (paths["config"] / "foot/themes/noctalia").resolve(strict=False)
+    skip_builtin_paths: set[Path] = set()
     if ag_config_resolved in handled_targets:
-        builtin_action_outputs = [
-            (target, content)
-            for target, content in outputs_for_actions
-            if target.resolve(strict=False) != ag_theme_resolved
-        ]
+        skip_builtin_paths.add(ag_theme_resolved)
+    if foot_theme_resolved in handled_targets:
+        skip_builtin_paths.add(foot_theme_resolved)
+    builtin_action_outputs = [
+        (target, content)
+        for target, content in outputs_for_actions
+        if target.resolve(strict=False) not in skip_builtin_paths
+    ]
 
     run_builtin_actions_for_outputs(
         paths["home"],

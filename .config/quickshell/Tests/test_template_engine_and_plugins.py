@@ -1045,7 +1045,18 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                     by_id = {t["id"]: t for t in listed["templates"]}
                     self.assertEqual(
                         set(by_id.keys()),
-                        {"antigravity", "btop", "lazygit", "neovim", "spicetify", "starship", "veyra-pixel-steam"},
+                        {
+                            "antigravity",
+                            "btop",
+                            "discord",
+                            "fastfetch",
+                            "foot",
+                            "lazygit",
+                            "neovim",
+                            "spicetify",
+                            "starship",
+                            "veyra-pixel-steam",
+                        },
                     )
                     self.assertFalse(by_id["spicetify"]["overridesBuiltin"])
                     self.assertTrue(by_id["spicetify"]["hasScriptHooks"])

@@ -573,6 +573,7 @@ def run_declarative_hooks(
                     continue
                 payload = _build_foot_osc_payload(src_bytes)
                 refreshed, failures = run_osc_pty_push(procs, payload)
+                handled_targets.add(src_resolved)
                 ran += 1
                 if refreshed:
                     emit(f"Veyra: live-updated palette in {len(refreshed)} running terminal(s).", False)
