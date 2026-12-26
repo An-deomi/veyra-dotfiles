@@ -262,3 +262,260 @@ def run_builtin_actions_for_outputs(
                         emit(f"Veyra: signalled {count} '{proc_name}' process(es) ({sig_name}).", False)
                 except Exception as exc:
                     emit(f"Veyra: declarative signal action failed for {proc_name}: {exc}", True)
+
+
+def _safe_relative_template_path(template_folder: Path, rel_value: str, *, allow_dir: bool = False) -> Path:
+    if not rel_value or "\x00" in rel_value or "\\" in rel_value or rel_value.startswith("/"):
+        raise ValueError(f"Unsafe relative path in template hook: {rel_value!r}")
+    parts = rel_value.split("/")
+    if ":" in parts[0]:
+        raise ValueError(f"Unsafe path prefix in template hook: {rel_value!r}")
+    for part in parts:
+        if part in ("", ".", ".."):
+            raise ValueError(f"Unsafe path segment in template hook: {rel_value!r}")
+    root_resolved = template_folder.resolve(strict=True)
+    cur = root_resolved
+    for part in parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError(f"Symlink rejected in template hook path: {rel_value!r}")
+    candidate = cur.resolve(strict=False)
+    if not candidate.is_relative_to(root_resolved) or candidate == root_resolved:
+        raise ValueError(f"Template hook path escapes template directory: {rel_value!r}")
+    if allow_dir:
+        if not candidate.exists():
+            raise ValueError(f"Template hook source does not exist: {rel_value!r}")
+    elif not candidate.is_file():
+        raise ValueError(f"Template hook file not found: {rel_value!r}")
+    return candidate
+
+
+def run_json_restore(target_path: Path) -> bool:
+    """Restore *target_path* from its one-time .veyra-backup file if present and safe."""
+    if target_path.is_symlink():
+        raise ValueError(f"Refusing to restore symlink target: {target_path}")
+    backup_path = target_path.with_name(target_path.name + ".veyra-backup")
+    if backup_path.is_symlink() or not backup_path.is_file():
+        return False
+    shutil.copy2(backup_path, target_path)
+    backup_path.unlink(missing_ok=True)
+    return True
+
+
+def run_copy_files(
+    template_folder: Path,
+    rel_src: str,
+    target_path: Path,
+    *,
+    overwrite: bool = False,
+) -> int:
+    """Copy a regular file or directory tree from *template_folder*/*rel_src* to *target_path*."""
+    src_path = _safe_relative_template_path(template_folder, rel_src, allow_dir=True)
+    copied = 0
+    if src_path.is_file():
+        if target_path.is_symlink():
+            raise ValueError(f"Refusing to overwrite symlink: {target_path}")
+        if target_path.is_dir():
+            dest_file = target_path / src_path.name
+        else:
+            dest_file = target_path
+        if dest_file.is_symlink():
+            raise ValueError(f"Refusing to overwrite symlink: {dest_file}")
+        if overwrite or not dest_file.exists():
+            dest_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_path, dest_file)
+            copied += 1
+        return copied
+
+    for dirpath, dirnames, filenames in os.walk(src_path, followlinks=False):
+        base = Path(dirpath)
+        dirnames[:] = [d for d in dirnames if not (base / d).is_symlink()]
+        rel_dir = base.relative_to(src_path)
+        for fname in filenames:
+            src_file = base / fname
+            if src_file.is_symlink() or not src_file.is_file():
+                continue
+            dest_file = target_path / rel_dir / fname
+            if dest_file.is_symlink():
+                raise ValueError(f"Refusing to overwrite symlink: {dest_file}")
+            if overwrite or not dest_file.exists():
+                dest_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_file, dest_file)
+                copied += 1
+    return copied
+
+
+def run_script_hook(
+    template_folder: Path,
+    rel_script: str,
+    *,
+    timeout: int = 30,
+    env_extra: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    """Execute a validated template-local hook script directly (no shell=True)."""
+    script_path = _safe_relative_template_path(template_folder, rel_script, allow_dir=False)
+    if not os.access(script_path, os.X_OK):
+        raise ValueError(f"Template hook script is not executable: {rel_script!r}")
+    env = os.environ.copy()
+    if env_extra:
+        env.update(env_extra)
+    bounded_timeout = max(1, min(120, int(timeout)))
+    proc = subprocess.run(
+        [str(script_path)],
+        cwd=str(template_folder),
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=bounded_timeout,
+        check=False,
+    )
+    if proc.returncode != 0:
+        err_text = (proc.stderr or proc.stdout or "").strip()
+        detail = err_text if err_text else f"exit code {proc.returncode}"
+        return False, detail
+    out_text = (proc.stdout or "").strip()
+    return True, out_text or "ok"
+
+
+def run_declarative_hooks(
+    phase: str,
+    hooks: list[dict[str, Any]],
+    tpl: dict[str, Any],
+    home: Path,
+    config_root: Path,
+    outputs_by_resolved: dict[Path, bytes],
+    changed_paths: set[Path],
+    live_session: bool,
+    allow_script_hooks: bool,
+    expand_path_fn: Callable[..., Path],
+    emit: EmitFn,
+    mode: str = "dark",
+) -> dict[str, Any]:
+    """Execute declarative hooks (and consent-gated script hooks) for a lifecycle phase."""
+    del config_root
+    ran = 0
+    skipped = 0
+    failed = 0
+    handled_targets: set[Path] = set()
+    tid = str(tpl.get("id") or "")
+    tname = str(tpl.get("name") or tid)
+    folder = Path(tpl["folder"])
+
+    for action in hooks or []:
+        if not isinstance(action, dict):
+            continue
+        kind = str(action.get("type") or "").strip()
+        try:
+            if kind == "json_merge":
+                src_path = expand_path_fn(str(action["source"]), home=home)
+                src_resolved = src_path.resolve(strict=False)
+                if src_resolved in outputs_by_resolved:
+                    src_bytes = outputs_by_resolved[src_resolved]
+                elif src_path.is_file():
+                    src_bytes = src_path.read_bytes()
+                else:
+                    skipped += 1
+                    continue
+                target_path = expand_path_fn(str(action["target"]), home=home)
+                section = str(action.get("section") or "").strip()
+                keys = tuple(str(k) for k in (action.get("keys") or []) if isinstance(k, str) and k.strip())
+                updated, initialized = run_json_merge(src_bytes, target_path, section_key=section, merge_keys=keys)
+                handled_targets.add(target_path.resolve(strict=False))
+                ran += 1
+                if initialized:
+                    emit(f"Veyra: initialized {target_path} from {tname}.", False)
+                elif updated:
+                    emit(f"Veyra: merged {tname} settings into {target_path}.", False)
+            elif kind == "json_restore":
+                target_path = expand_path_fn(str(action["target"]), home=home)
+                restored = run_json_restore(target_path)
+                handled_targets.add(target_path.resolve(strict=False))
+                if restored:
+                    ran += 1
+                    emit(f"Veyra: restored backup for {target_path}.", False)
+                else:
+                    skipped += 1
+            elif kind == "signal_process":
+                when_changed = bool(action.get("whenChanged", True))
+                if not live_session or (when_changed and not changed_paths):
+                    skipped += 1
+                    continue
+                proc_name = str(action.get("process") or "").strip()
+                sig_name = str(action.get("signal") or "SIGUSR1").strip().upper()
+                sig_num = {"SIGUSR1": signal.SIGUSR1, "SIGUSR2": signal.SIGUSR2, "SIGHUP": signal.SIGHUP}.get(sig_name)
+                if proc_name and sig_num is not None:
+                    count = run_signal_process(proc_name, sig_num)
+                    ran += 1
+                    if count:
+                        emit(f"Veyra: signalled {count} '{proc_name}' process(es) ({sig_name}).", False)
+                else:
+                    skipped += 1
+            elif kind == "osc_pty_push":
+                when_changed = bool(action.get("whenChanged", True))
+                if not live_session or (when_changed and not changed_paths):
+                    skipped += 1
+                    continue
+                src_path = expand_path_fn(str(action["source"]), home=home)
+                src_resolved = src_path.resolve(strict=False)
+                if src_resolved in outputs_by_resolved:
+                    src_bytes = outputs_by_resolved[src_resolved]
+                elif src_path.is_file():
+                    src_bytes = src_path.read_bytes()
+                else:
+                    skipped += 1
+                    continue
+                procs = tuple(str(p).strip() for p in (action.get("processes") or []) if isinstance(p, str) and p.strip())
+                if not procs:
+                    skipped += 1
+                    continue
+                payload = _build_foot_osc_payload(src_bytes)
+                refreshed, failures = run_osc_pty_push(procs, payload)
+                ran += 1
+                if refreshed:
+                    emit(f"Veyra: live-updated palette in {len(refreshed)} running terminal(s).", False)
+                elif failures:
+                    emit("Veyra: live terminal color push failed: " + "; ".join(failures[:3]), True)
+            elif kind == "copy_files":
+                rel_src = str(action.get("from") or "").strip()
+                target_path = expand_path_fn(str(action["to"]), home=home, allow_directory=True)
+                copied = run_copy_files(folder, rel_src, target_path, overwrite=bool(action.get("overwrite", False)))
+                ran += 1
+                if copied:
+                    emit(f"Veyra: copied {copied} file(s) for {tname}.", False)
+            elif kind == "script":
+                if tpl.get("untrustedImport"):
+                    emit(f"Veyra: blocked script hook for untrusted imported template '{tname}'.", True)
+                    skipped += 1
+                    continue
+                if not allow_script_hooks:
+                    emit(f"Veyra: skipped script hook for '{tname}' (enable script hook consent to allow).", False)
+                    skipped += 1
+                    continue
+                if phase == "postApply" and bool(action.get("whenChanged", True)) and not changed_paths:
+                    skipped += 1
+                    continue
+                rel_script = str(action.get("path") or "").strip()
+                timeout = int(action.get("timeout", 30))
+                env_extra = {
+                    "VEYRA_TEMPLATE_ID": tid,
+                    "VEYRA_TEMPLATE_DIR": str(folder),
+                    "VEYRA_HOME": str(home),
+                    "VEYRA_HOOK_PHASE": phase,
+                    "VEYRA_MODE": mode,
+                    "VEYRA_LIVE_SESSION": "1" if live_session else "0",
+                    "VEYRA_CHANGED_FILES": "\n".join(sorted(str(p) for p in changed_paths)),
+                }
+                ok, detail = run_script_hook(folder, rel_script, timeout=timeout, env_extra=env_extra)
+                if ok:
+                    ran += 1
+                else:
+                    failed += 1
+                    emit(f"Veyra: hook script '{rel_script}' for '{tname}' failed: {detail}", True)
+            else:
+                skipped += 1
+        except Exception as exc:
+            failed += 1
+            emit(f"Veyra: hook '{kind}' ({phase}) for '{tname}' failed: {exc}", True)
+
+    return {"ran": ran, "skipped": skipped, "failed": failed, "handled_targets": handled_targets}

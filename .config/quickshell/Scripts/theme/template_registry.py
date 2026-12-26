@@ -24,6 +24,28 @@ BUNDLED_CUSTOM_ROOT = SCRIPT_DIR.parents[1] / "custom_templates"
 SAFE_TEMPLATE_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,80}")
 SAFE_SLOT_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,63}")
 
+HOOK_PHASES: tuple[str, ...] = ("postInstall", "postApply", "undo")
+ALLOWED_TEMPLATE_CATEGORIES: tuple[str, ...] = (
+    "ai",
+    "audio",
+    "browser",
+    "chat",
+    "compositor",
+    "editor",
+    "gaming",
+    "launcher",
+    "system",
+    "terminal",
+    "misc",
+)
+DECLARATIVE_HOOK_TYPES: set[str] = {
+    "json_merge",
+    "json_restore",
+    "signal_process",
+    "osc_pty_push",
+    "copy_files",
+}
+
 COLOR_FORMATS = {
     "hex", "hex_stripped", "rgb", "rgb_csv", "rgba",
     "red", "green", "blue", "alpha", "hue", "saturation",
@@ -286,6 +308,184 @@ def _migrate_legacy_user_templates(paths: dict[str, Path]) -> None:
             continue
 
 
+def _normalize_requires(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {"paths": [], "binaries": [], "match": "any"}
+    raw_paths = raw.get("paths")
+    paths = [p.strip() for p in raw_paths if isinstance(p, str) and p.strip()] if isinstance(raw_paths, list) else []
+    raw_bins = raw.get("binaries")
+    binaries = [b.strip() for b in raw_bins if isinstance(b, str) and b.strip()] if isinstance(raw_bins, list) else []
+    match = str(raw.get("match") or "any").strip().lower()
+    if match not in {"any", "all"}:
+        match = "any"
+    return {"paths": paths, "binaries": binaries, "match": match}
+
+
+def _normalize_hook_item(item: Any, phase: str, *, strip_scripts: bool) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    kind = str(item.get("type") or "").strip()
+    if kind == "json_merge":
+        source = str(item.get("source") or "").strip()
+        target = str(item.get("target") or "").strip()
+        section = str(item.get("section") or "").strip()
+        raw_keys = item.get("keys")
+        keys = [k.strip() for k in raw_keys if isinstance(k, str) and k.strip()] if isinstance(raw_keys, list) else []
+        if not (source and target and section and keys):
+            return None
+        return {"type": "json_merge", "source": source, "target": target, "section": section, "keys": keys}
+    if kind == "json_restore":
+        target = str(item.get("target") or "").strip()
+        if not target:
+            return None
+        return {"type": "json_restore", "target": target}
+    if kind == "signal_process":
+        proc = str(item.get("process") or "").strip()
+        if not proc:
+            return None
+        sig = str(item.get("signal") or "SIGUSR1").strip().upper()
+        if sig not in {"SIGUSR1", "SIGUSR2", "SIGHUP"}:
+            sig = "SIGUSR1"
+        return {
+            "type": "signal_process",
+            "process": proc,
+            "signal": sig,
+            "whenChanged": bool(item.get("whenChanged", True)),
+        }
+    if kind == "osc_pty_push":
+        raw_procs = item.get("processes")
+        procs = [p.strip() for p in raw_procs if isinstance(p, str) and p.strip()] if isinstance(raw_procs, list) else []
+        source = str(item.get("source") or "").strip()
+        if not (procs and source):
+            return None
+        return {
+            "type": "osc_pty_push",
+            "processes": procs,
+            "source": source,
+            "whenChanged": bool(item.get("whenChanged", True)),
+        }
+    if kind == "copy_files":
+        src = str(item.get("from") or "").strip()
+        dst = str(item.get("to") or "").strip()
+        if not (src and dst):
+            return None
+        return {
+            "type": "copy_files",
+            "from": src,
+            "to": dst,
+            "overwrite": bool(item.get("overwrite", False)),
+        }
+    if kind == "script":
+        if strip_scripts:
+            return None
+        rel_path = str(item.get("path") or "").strip()
+        if not rel_path:
+            return None
+        raw_timeout = item.get("timeout", 30)
+        try:
+            timeout = int(raw_timeout)
+        except (TypeError, ValueError):
+            timeout = 30
+        timeout = max(1, min(120, timeout))
+        default_when_changed = phase == "postApply"
+        return {
+            "type": "script",
+            "path": rel_path,
+            "timeout": timeout,
+            "whenChanged": bool(item.get("whenChanged", default_when_changed)),
+        }
+    return None
+
+
+def _normalize_hooks(
+    raw_hooks: Any,
+    legacy_post_actions: Any = None,
+    *,
+    strip_scripts: bool = False,
+) -> dict[str, list[dict[str, Any]]]:
+    normalized: dict[str, list[dict[str, Any]]] = {phase: [] for phase in HOOK_PHASES}
+    if isinstance(raw_hooks, dict):
+        for phase in HOOK_PHASES:
+            entries = raw_hooks.get(phase)
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                norm = _normalize_hook_item(entry, phase, strip_scripts=strip_scripts)
+                if norm is not None:
+                    normalized[phase].append(norm)
+    if isinstance(legacy_post_actions, list):
+        for entry in legacy_post_actions:
+            norm = _normalize_hook_item(entry, "postApply", strip_scripts=True)
+            if norm is not None and norm not in normalized["postApply"]:
+                normalized["postApply"].append(norm)
+    return normalized
+
+
+def _expand_check_path(raw: str, home: str | Path | None = None) -> Path | None:
+    text = raw.strip()
+    if not text:
+        return None
+    paths = _paths_for_home(home)
+    xdg = {
+        "$XDG_CONFIG_HOME": str(paths["config"]),
+        "${XDG_CONFIG_HOME}": str(paths["config"]),
+        "$XDG_DATA_HOME": str(paths["data"]),
+        "${XDG_DATA_HOME}": str(paths["data"]),
+        "$XDG_STATE_HOME": str(paths["state"]),
+        "${XDG_STATE_HOME}": str(paths["state"]),
+        "$XDG_CACHE_HOME": str(paths["cache"]),
+        "${XDG_CACHE_HOME}": str(paths["cache"]),
+    }
+    for token, actual in xdg.items():
+        if text == token or text.startswith(token + "/"):
+            text = actual + text[len(token):]
+            break
+    if text == "~" or text.startswith("~/"):
+        text = str(paths["home"]) + text[1:]
+    text = os.path.expandvars(text)
+    p = Path(text)
+    if not p.is_absolute():
+        p = paths["home"] / p
+    return p
+
+
+def evaluate_requires(requires: dict[str, Any] | None, home: str | Path | None = None) -> dict[str, Any]:
+    norm = _normalize_requires(requires)
+    req_paths: list[str] = norm["paths"]
+    req_bins: list[str] = norm["binaries"]
+    match_mode: str = norm["match"]
+    if not req_paths and not req_bins:
+        return {"installed": True, "matchedPaths": [], "matchedBinaries": []}
+
+    matched_paths: list[str] = []
+    for raw_p in req_paths:
+        expanded = _expand_check_path(raw_p, home=home)
+        if expanded is not None and expanded.exists():
+            matched_paths.append(raw_p)
+
+    matched_bins: list[str] = []
+    for raw_b in req_bins:
+        if "/" in raw_b or raw_b.startswith(("~", "$")):
+            expanded = _expand_check_path(raw_b, home=home)
+            if expanded is not None and expanded.is_file() and os.access(expanded, os.X_OK):
+                matched_bins.append(raw_b)
+        else:
+            if shutil.which(raw_b) is not None:
+                matched_bins.append(raw_b)
+
+    group_results: list[bool] = []
+    if req_paths:
+        group_results.append(bool(matched_paths))
+    if req_bins:
+        group_results.append(bool(matched_bins))
+    installed = all(group_results) if match_mode == "all" else any(group_results)
+    return {
+        "installed": installed,
+        "matchedPaths": matched_paths,
+        "matchedBinaries": matched_bins,
+    }
+
+
 def _normalize_manifest(folder: Path, source_kind: str) -> dict[str, Any] | None:
     manifest_file = folder / "manifest.json"
     legacy_file = folder / "template.json"
@@ -322,18 +522,32 @@ def _normalize_manifest(folder: Path, source_kind: str) -> dict[str, Any] | None
         apply_script = raw.get("applyScript")
         if source_kind != "builtin" or not isinstance(apply_script, str) or apply_script not in BUILTIN_HOOKS:
             apply_script = None
+        legacy_post_actions = raw.get("postActions") if isinstance(raw.get("postActions"), list) else raw.get("post_actions")
+        untrusted_import = bool(raw.get("untrustedImport", False)) and source_kind != "builtin"
+        hooks = _normalize_hooks(raw.get("hooks"), legacy_post_actions, strip_scripts=untrusted_import)
+        has_script_hooks = any(h["type"] == "script" for p in HOOK_PHASES for h in hooks[p])
         return {
             "id": tid,
             "name": str(raw.get("name") or tid),
+            "version": str(raw.get("version") or "1.0.0").strip() or "1.0.0",
+            "author": str(raw.get("author") or ("veyra" if source_kind == "builtin" else "")).strip(),
+            "icon": str(raw.get("icon") or "").strip(),
+            "license": str(raw.get("license") or "").strip(),
+            "upstream": str(raw.get("upstream") or "").strip(),
             "category": str(raw.get("category") or "misc"),
             "description": str(raw.get("description") or ""),
             "enabledByDefault": bool(raw.get("enabledByDefault", False)),
             "settingKey": str(raw.get("settingKey") or "") if source_kind == "builtin" else "",
+            "untrustedImport": untrusted_import,
+            "requires": _normalize_requires(raw.get("requires")),
             "mappings": mappings,
             "outputs": outputs,
             "templateFile": str(raw.get("templateFile") or ""),
             "applyScript": apply_script,
-            "postActions": raw.get("postActions") if isinstance(raw.get("postActions"), list) else raw.get("post_actions"),
+            "postActions": legacy_post_actions,
+            "hooks": hooks,
+            "hasScriptHooks": has_script_hooks,
+            "overridesBuiltin": False,
             "source": source_kind,
             "builtin": source_kind == "builtin",
             "format": "manifest",
@@ -372,18 +586,29 @@ def _normalize_manifest(folder: Path, source_kind: str) -> dict[str, Any] | None
                     "requiresPath": req,
                     "requiresParent": "",
                 })
+        legacy_post_actions = raw.get("post_actions") if isinstance(raw.get("post_actions"), list) else None
         return {
             "id": tid,
             "name": str(raw.get("name") or tid),
+            "version": "1.0.0",
+            "author": "",
+            "icon": "",
+            "license": "",
+            "upstream": str(raw.get("origin") or "").strip(),
             "category": str(raw.get("category") or "custom"),
             "description": str(raw.get("description") or raw.get("origin") or "Community template"),
             "enabledByDefault": bool(raw.get("enabledByDefault", raw.get("default_enabled", False))),
             "settingKey": "",
+            "untrustedImport": True,
+            "requires": {"paths": [], "binaries": [], "match": "any"},
             "mappings": mappings,
             "outputs": outputs,
             "templateFile": "",
             "applyScript": None,
-            "postActions": raw.get("post_actions") if isinstance(raw.get("post_actions"), list) else None,
+            "postActions": legacy_post_actions,
+            "hooks": _normalize_hooks(None, legacy_post_actions, strip_scripts=True),
+            "hasScriptHooks": False,
+            "overridesBuiltin": False,
             "source": "community",
             "builtin": False,
             "format": "legacy",
@@ -398,12 +623,22 @@ def discover_templates(home: str | Path | None = None, only_source: str | None =
     paths = _paths_for_home(home)
     _migrate_legacy_user_templates(paths)
 
+    builtin_ids: set[str] = set()
+    builtin_root = paths["builtin_templates"]
+    if builtin_root.is_dir():
+        for folder in sorted(builtin_root.iterdir()):
+            if not folder.is_dir() or folder.name.startswith("."):
+                continue
+            btpl = _normalize_manifest(folder, "builtin")
+            if btpl is not None:
+                builtin_ids.add(btpl["id"])
+
     roots: list[tuple[Path, str]] = []
     if only_source in (None, "community"):
         for r in _community_roots(paths):
             roots.append((r, "community"))
     if only_source in (None, "builtin"):
-        roots.append((paths["builtin_templates"], "builtin"))
+        roots.append((builtin_root, "builtin"))
 
     discovered: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
@@ -416,6 +651,7 @@ def discover_templates(home: str | Path | None = None, only_source: str | None =
             tpl = _normalize_manifest(folder, source_kind)
             if tpl is None or tpl["id"] in seen_ids:
                 continue
+            tpl["overridesBuiltin"] = (not tpl["builtin"]) and (tpl["id"] in builtin_ids)
             seen_ids.add(tpl["id"])
             discovered.append(tpl)
 
@@ -567,12 +803,17 @@ def read_template_state(tpl: dict[str, Any], home: str | Path | None = None) -> 
         backups = raw.get("backups") if isinstance(raw.get("backups"), dict) else {}
         last_hashes = raw.get("last_hashes") if isinstance(raw.get("last_hashes"), dict) else {}
         blocks = raw.get("blocks") if isinstance(raw.get("blocks"), dict) else {}
+        allow_script_hooks = bool(raw.get("allow_script_hooks", False))
     else:
         legacy_meta = tpl.get("_raw_legacy") if isinstance(tpl.get("_raw_legacy"), dict) else {}
         enabled = bool(legacy_meta.get("enabled", tpl.get("enabledByDefault", False)))
         backups = legacy_meta.get("backups") if isinstance(legacy_meta.get("backups"), dict) else {}
         last_hashes = legacy_meta.get("last_hashes") if isinstance(legacy_meta.get("last_hashes"), dict) else {}
         blocks = {}
+        allow_script_hooks = False
+
+    if tpl.get("untrustedImport"):
+        allow_script_hooks = False
 
     if tpl.get("settingKey"):
         prefs = read_json_dict(paths["prefs"])
@@ -584,6 +825,7 @@ def read_template_state(tpl: dict[str, Any], home: str | Path | None = None) -> 
         "backups": dict(backups),
         "last_hashes": dict(last_hashes),
         "blocks": dict(blocks),
+        "allow_script_hooks": allow_script_hooks,
     }
 
 

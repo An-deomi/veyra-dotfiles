@@ -209,97 +209,6 @@ def hook_zen_browser(ctx: HookContext, enabled: bool) -> None:
             target.unlink(missing_ok=True)
 
 
-# --- Spotify / Spicetify ---
-
-def _spicetify_bin(home: Path) -> str | None:
-    found = shutil.which("spicetify")
-    if found:
-        return found
-    local_bin = Path(home).expanduser() / ".spicetify/spicetify"
-    return str(local_bin) if local_bin.is_file() else None
-
-
-def _run_spicetify(home: Path) -> None:
-    spicetify = _spicetify_bin(home)
-    if not spicetify:
-        print("Veyra app themes: Spicetify command not found; generated color.ini files are ready but weren't applied.")
-        return
-    try:
-        result = subprocess.run(
-            [spicetify, "-q", "apply", "--no-restart"],
-            check=False, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-        )
-        if result.returncode != 0:
-            print("Veyra app themes: Spicetify apply returned non-zero; check `spicetify` output if Spotify did not update.")
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"Veyra app themes: could not run Spicetify apply: {exc}")
-
-
-def _refresh_spicetify(home: Path) -> bool:
-    spicetify = _spicetify_bin(home)
-    if not spicetify:
-        print("Veyra: Spicetify not found; skipped Spotify refresh.")
-        return False
-    try:
-        result = subprocess.run(
-            [spicetify, "-q", "refresh", "--no-restart"],
-            check=False, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-        )
-        if result.returncode != 0:
-            print("Veyra: Spicetify refresh failed: " + (result.stderr.strip() or f"exit code {result.returncode}"))
-            return False
-        return True
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f"Veyra: Spotify theme refresh failed: {exc}")
-        return False
-
-
-def _reload_spotify_ui(home: Path) -> None:
-    if not is_live_session(home) or not shutil.which("hyprctl"):
-        return
-    try:
-        clients = subprocess.run(["hyprctl", "-j", "clients"], check=False, timeout=5, capture_output=True, text=True)
-        active = subprocess.run(["hyprctl", "-j", "activeworkspace"], check=False, timeout=5, capture_output=True, text=True)
-        if clients.returncode != 0 or active.returncode != 0:
-            return
-        client_list = json.loads(clients.stdout)
-        active_workspace = json.loads(active.stdout)
-        active_id = str(active_workspace.get("id", ""))
-        visible = any(
-            str(client.get("class", "")).lower() == "spotify"
-            and client.get("mapped", True)
-            and not client.get("hidden", False)
-            and str((client.get("workspace") or {}).get("id", "")) == active_id
-            for client in client_list
-        )
-        if not visible:
-            return
-        subprocess.run(
-            ["hyprctl", "dispatch", "hl.dsp.send_shortcut({ mods = 'CTRL + SHIFT', key = 'R', window = 'class:Spotify' })"],
-            check=False, timeout=5, capture_output=True, text=True,
-        )
-    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
-        pass
-
-
-def hook_spicetify(ctx: HookContext, enabled: bool) -> None:
-    if enabled:
-        files_changed = len(ctx.changed_paths) > 0
-        if ctx.was_active:
-            if files_changed:
-                if not _refresh_spicetify(ctx.home):
-                    return
-            else:
-                print("Veyra app themes: Spicetify files unchanged; skipped refresh.")
-        else:
-            _run_spicetify(ctx.home)
-        if files_changed or not ctx.was_active:
-            _reload_spotify_ui(ctx.home)
-    elif ctx.was_active:
-        _run_spicetify(ctx.home)
-        _reload_spotify_ui(ctx.home)
-
-
 # --- Papirus Icons ---
 
 _PAPIRUS_APPLY_WRAPPER = r"""#!/usr/bin/env bash
@@ -527,7 +436,6 @@ def hook_steam(ctx: HookContext, enabled: bool) -> None:
 
 BUILTIN_HOOKS: dict[str, Callable[[HookContext, bool], None]] = {
     "builtin:zen-browser": hook_zen_browser,
-    "builtin:spicetify": hook_spicetify,
     "builtin:papirus-icons": hook_papirus_icons,
     "builtin:vscodium": hook_vscodium,
     "builtin:steam": hook_steam,

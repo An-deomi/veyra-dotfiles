@@ -112,7 +112,6 @@ Item {
     property alias matugenSchemeType: themeConfig.matugenSchemeType
     property alias matugenContrast: themeConfig.matugenContrast
     property alias appThemeZenBrowserEnabled: themeConfig.appThemeZenBrowserEnabled
-    property alias appThemeSpicetifyEnabled: themeConfig.appThemeSpicetifyEnabled
     property alias appThemeHeroicEnabled: themeConfig.appThemeHeroicEnabled
     property alias appThemePapirusEnabled: themeConfig.appThemePapirusEnabled
     property alias appThemeTelegramEnabled: themeConfig.appThemeTelegramEnabled

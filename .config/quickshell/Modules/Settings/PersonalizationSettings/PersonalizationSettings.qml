@@ -105,7 +105,6 @@ AppContainer {
         + (SettingsService.dynamicThemeBtopEnabled ? 1 : 0)
         + (SettingsService.dynamicThemeLazygitEnabled ? 1 : 0)
     readonly property int enabledAppThemeCount: (SettingsService.appThemeZenBrowserEnabled ? 1 : 0)
-        + (SettingsService.appThemeSpicetifyEnabled ? 1 : 0)
         + (SettingsService.appThemeHeroicEnabled ? 1 : 0)
         + (SettingsService.appThemePapirusEnabled ? 1 : 0)
         + (SettingsService.appThemeTelegramEnabled ? 1 : 0)
@@ -742,8 +741,8 @@ AppContainer {
             Layout.columnSpan: appsGrid.columns
             title: "App Themes"
             icon: "pixel-apps"
-            badge: appearanceRoot.enabledAppThemeCount + " / 7"
-            summary: appearanceRoot.enabledAppThemeCount + " / 7 active"
+            badge: appearanceRoot.enabledAppThemeCount + " / 6"
+            summary: appearanceRoot.enabledAppThemeCount + " / 6 active"
             columns: appsGrid.columns
             collapsible: false
             showDividers: false
@@ -755,18 +754,6 @@ AppContainer {
                 onCheckedChanged: {
                     if (checked !== SettingsService.appThemeZenBrowserEnabled) {
                         SettingsService.appThemeZenBrowserEnabled = checked;
-                        appearanceRoot.refreshAppThemes();
-                    }
-                }
-            }
-
-            SettingToggle {
-                label: "Spotify / Spicetify"
-                description: "Generate Comfy and Colorful palettes and apply Spicetify"
-                checked: SettingsService.appThemeSpicetifyEnabled
-                onCheckedChanged: {
-                    if (checked !== SettingsService.appThemeSpicetifyEnabled) {
-                        SettingsService.appThemeSpicetifyEnabled = checked;
                         appearanceRoot.refreshAppThemes();
                     }
                 }

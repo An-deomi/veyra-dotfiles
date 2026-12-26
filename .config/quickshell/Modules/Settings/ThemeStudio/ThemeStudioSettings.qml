@@ -41,6 +41,46 @@ AppContainer {
         "outline", "outline_variant", "error", "error_container"
     ]
     property string appTemplateStatus: ""
+    property var templateCatalogItems: []
+    property bool templateCatalogLoaded: false
+    property bool templateCatalogLoading: false
+    property bool templateCatalogCached: false
+    property string templateCatalogError: ""
+    property string templateCatalogBusyId: ""
+    property string templateCatalogBusyAction: ""
+    property string templateCatalogNote: ""
+    property string templateCatalogCategory: "all"
+
+    property bool _tcatFetchExited: false
+    property int _tcatFetchExitCode: -1
+    property bool _tcatFetchStdoutDone: false
+    property string _tcatFetchStdoutText: ""
+    property string _tcatFetchStderrText: ""
+    property bool _tcatFetchDone: false
+
+    property bool _tcatActExited: false
+    property int _tcatActExitCode: -1
+    property bool _tcatActStdoutDone: false
+    property string _tcatActStdoutText: ""
+    property string _tcatActStderrText: ""
+    property bool _tcatActDone: false
+
+    readonly property var builtinAppTemplates: {
+        const out = [];
+        for (let i = 0; i < appTemplates.length; i++) {
+            if (appTemplates[i] && appTemplates[i].builtin)
+                out.push(appTemplates[i]);
+        }
+        return out;
+    }
+    readonly property var communityAppTemplates: {
+        const out = [];
+        for (let i = 0; i < appTemplates.length; i++) {
+            if (appTemplates[i] && !appTemplates[i].builtin)
+                out.push(appTemplates[i]);
+        }
+        return out;
+    }
     readonly property int enabledAppTemplateCount: {
         let count = 0;
         for (let i = 0; i < appTemplates.length; i++) {
@@ -293,6 +333,204 @@ AppContainer {
         if (!tpl || !tpl.id)
             return;
         runAppTemplateAction(["reset-overrides", tpl.id], "Resetting " + tpl.name + " mappings…");
+    }
+
+    function setAppTemplateScriptHooks(tpl, allowed) {
+        if (!tpl || !tpl.id)
+            return;
+        const tid = String(tpl.id);
+        const flag = Boolean(allowed);
+        runAppTemplateAction(
+            ["set-script-hooks", tid, flag ? "true" : "false"],
+            (flag ? "Allowing" : "Disabling") + " hook scripts for " + (tpl.name || tid) + "…"
+        );
+        const next = [];
+        for (let i = 0; i < root.templateCatalogItems.length; i++) {
+            const item = root.templateCatalogItems[i];
+            if (!item || item.id !== tid) {
+                next.push(item);
+                continue;
+            }
+            const copy = Object.assign({}, item);
+            copy.scriptHooksAllowed = flag;
+            next.push(copy);
+        }
+        root.templateCatalogItems = next;
+    }
+
+    function fetchTemplateCatalog() {
+        if (root.templateCatalogLoading || root.templateCatalogBusyId !== "" || templateCatalogFetchProc.running || templateCatalogActionProc.running)
+            return;
+        root._tcatFetchExited = false;
+        root._tcatFetchExitCode = -1;
+        root._tcatFetchStdoutDone = false;
+        root._tcatFetchStdoutText = "";
+        root._tcatFetchStderrText = "";
+        root._tcatFetchDone = false;
+        root.templateCatalogLoading = true;
+        root.templateCatalogError = "";
+        root.templateCatalogNote = "";
+        templateCatalogFetchGraceTimer.stop();
+        templateCatalogFetchTimeoutTimer.restart();
+        templateCatalogFetchProc.running = true;
+    }
+
+    function _tryFinishTemplateCatalogFetch() {
+        if (root._tcatFetchExited && root._tcatFetchStdoutDone) {
+            root._finishTemplateCatalogFetch();
+            return true;
+        }
+        return false;
+    }
+
+    function _finishTemplateCatalogFetch() {
+        if (root._tcatFetchDone)
+            return;
+        root._tcatFetchDone = true;
+        templateCatalogFetchGraceTimer.stop();
+        templateCatalogFetchTimeoutTimer.stop();
+        const outText = String(root._tcatFetchStdoutText || templateCatalogFetchOut.text || "").trim();
+        const errText = String(root._tcatFetchStderrText || templateCatalogFetchErr.text || "").trim();
+        try {
+            if (outText === "")
+                throw new Error(errText || ("Empty response from template_catalog.py (exit " + root._tcatFetchExitCode + ")"));
+            const parsed = JSON.parse(outText);
+            if (root._tcatFetchExitCode === 0 && parsed && parsed.ok === true && Array.isArray(parsed.templates)) {
+                root.templateCatalogItems = parsed.templates;
+                root.templateCatalogLoaded = true;
+                root.templateCatalogCached = Boolean(parsed.cached);
+                root.templateCatalogNote = parsed.warning ? String(parsed.warning) : "";
+                root.templateCatalogError = "";
+            } else {
+                const msg = (parsed && parsed.error ? String(parsed.error).trim() : "")
+                    || errText
+                    || ("template_catalog.py exited with " + root._tcatFetchExitCode);
+                root.templateCatalogError = msg;
+                console.warn("Veyra template catalog fetch failed:", msg);
+            }
+        } catch (err) {
+            const msg = errText || ("Could not parse catalog response: " + err);
+            root.templateCatalogError = msg;
+            console.warn("Veyra template catalog fetch error:", msg);
+        }
+        root.templateCatalogLoading = false;
+    }
+
+    function runTemplateCatalogAction(action, templateId) {
+        if (root.templateCatalogLoading || root.templateCatalogBusyId !== "" || templateCatalogActionProc.running || templateCatalogFetchProc.running)
+            return;
+        const tid = String(templateId || "");
+        if (tid === "")
+            return;
+        const subcmd = action === "uninstall" ? "uninstall" : (action === "update" ? "update" : "install");
+        root._tcatActExited = false;
+        root._tcatActExitCode = -1;
+        root._tcatActStdoutDone = false;
+        root._tcatActStdoutText = "";
+        root._tcatActStderrText = "";
+        root._tcatActDone = false;
+        root.templateCatalogBusyId = tid;
+        root.templateCatalogBusyAction = subcmd;
+        root.templateCatalogError = "";
+        root.templateCatalogNote = "";
+        templateCatalogActionGraceTimer.stop();
+        templateCatalogActionTimeoutTimer.restart();
+        if (subcmd === "uninstall") {
+            templateCatalogActionProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Scripts/theme/template_catalog.py",
+                "--data-dir",
+                XdgPaths.dataDir,
+                "uninstall",
+                tid
+            ];
+        } else {
+            templateCatalogActionProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Scripts/theme/template_catalog.py",
+                "--data-dir",
+                XdgPaths.dataDir,
+                "--timeout",
+                "10",
+                subcmd,
+                tid
+            ];
+        }
+        templateCatalogActionProc.running = true;
+    }
+
+    function _tryFinishTemplateCatalogAction() {
+        if (root._tcatActExited && root._tcatActStdoutDone) {
+            root._finishTemplateCatalogAction();
+            return true;
+        }
+        return false;
+    }
+
+    function _finishTemplateCatalogAction() {
+        if (root._tcatActDone)
+            return;
+        root._tcatActDone = true;
+        templateCatalogActionGraceTimer.stop();
+        templateCatalogActionTimeoutTimer.stop();
+        const tid = root.templateCatalogBusyId;
+        const act = root.templateCatalogBusyAction;
+        const outText = String(root._tcatActStdoutText || templateCatalogActionOut.text || "").trim();
+        const errText = String(root._tcatActStderrText || templateCatalogActionErr.text || "").trim();
+        try {
+            if (outText === "")
+                throw new Error(errText || ("Empty response from template_catalog.py (exit " + root._tcatActExitCode + ")"));
+            const parsed = JSON.parse(outText);
+            if (root._tcatActExitCode === 0 && parsed && parsed.ok === true) {
+                root.applyLocalTemplateCatalogStatus(tid, act);
+                root.reloadAppTemplates();
+                if (act === "uninstall")
+                    root.templateCatalogNote = "Uninstalled " + tid + ".";
+                else if (act === "update")
+                    root.templateCatalogNote = "Updated " + tid + ".";
+                else
+                    root.templateCatalogNote = "Installed " + tid + ".";
+                root.templateCatalogError = "";
+            } else {
+                const msg = (parsed && parsed.error ? String(parsed.error).trim() : "")
+                    || errText
+                    || ("template_catalog.py exited with " + root._tcatActExitCode);
+                root.templateCatalogError = msg;
+                console.warn("Veyra template catalog action failed:", act, tid, msg);
+            }
+        } catch (err) {
+            const msg = errText || ("Could not parse catalog action output: " + err);
+            root.templateCatalogError = msg;
+            console.warn("Veyra template catalog action error:", act, tid, msg);
+        }
+        root.templateCatalogBusyId = "";
+        root.templateCatalogBusyAction = "";
+    }
+
+    function applyLocalTemplateCatalogStatus(templateId, action) {
+        const next = [];
+        for (let i = 0; i < root.templateCatalogItems.length; i++) {
+            const item = root.templateCatalogItems[i];
+            if (!item || item.id !== templateId) {
+                next.push(item);
+                continue;
+            }
+            const copy = Object.assign({}, item);
+            if (action === "uninstall") {
+                copy.installed = false;
+                copy.updateAvailable = false;
+                copy.status = "available";
+                copy.installedVersion = "";
+                copy.scriptHooksAllowed = false;
+            } else {
+                copy.installed = true;
+                copy.updateAvailable = false;
+                copy.status = "installed";
+                copy.installedVersion = String(item.version || "");
+            }
+            next.push(copy);
+        }
+        root.templateCatalogItems = next;
     }
 
     function previewColorForToken(tokenKey) {
@@ -686,6 +924,131 @@ AppContainer {
             "veyra-open-templates",
             XdgPaths.dataDir + "/templates"
         ]
+    }
+
+    Timer {
+        id: templateCatalogFetchGraceTimer
+
+        interval: 80
+        repeat: false
+        onTriggered: root._finishTemplateCatalogFetch()
+    }
+
+    Timer {
+        id: templateCatalogFetchTimeoutTimer
+
+        interval: 15000
+        repeat: false
+        running: root.templateCatalogLoading
+        onTriggered: {
+            if (root._tcatFetchDone)
+                return;
+            root._tcatFetchDone = true;
+            templateCatalogFetchGraceTimer.stop();
+            templateCatalogFetchProc.running = false;
+            root.templateCatalogLoading = false;
+            root.templateCatalogError = "Catalog request timed out — check your connection and click Refresh.";
+            console.warn("Veyra template catalog fetch timed out");
+        }
+    }
+
+    Timer {
+        id: templateCatalogActionGraceTimer
+
+        interval: 80
+        repeat: false
+        onTriggered: root._finishTemplateCatalogAction()
+    }
+
+    Timer {
+        id: templateCatalogActionTimeoutTimer
+
+        interval: 30000
+        repeat: false
+        running: root.templateCatalogBusyId !== ""
+        onTriggered: {
+            if (root._tcatActDone)
+                return;
+            root._tcatActDone = true;
+            templateCatalogActionGraceTimer.stop();
+            templateCatalogActionProc.running = false;
+            root.templateCatalogBusyId = "";
+            root.templateCatalogBusyAction = "";
+            root.templateCatalogError = "Catalog operation timed out — check your connection and try again.";
+            console.warn("Veyra template catalog action timed out");
+        }
+    }
+
+    Process {
+        id: templateCatalogFetchProc
+
+        command: [
+            "python3",
+            Quickshell.shellDir + "/Scripts/theme/template_catalog.py",
+            "--data-dir",
+            XdgPaths.dataDir,
+            "--timeout",
+            "8",
+            "list"
+        ]
+        stdout: StdioCollector {
+            id: templateCatalogFetchOut
+
+            onStreamFinished: {
+                root._tcatFetchStdoutText = text;
+                root._tcatFetchStdoutDone = true;
+                root._tryFinishTemplateCatalogFetch();
+            }
+        }
+        stderr: StdioCollector {
+            id: templateCatalogFetchErr
+
+            onStreamFinished: {
+                root._tcatFetchStderrText = text;
+            }
+        }
+        onExited: function(exitCode) {
+            root._tcatFetchExited = true;
+            root._tcatFetchExitCode = exitCode;
+            if (!root._tryFinishTemplateCatalogFetch())
+                templateCatalogFetchGraceTimer.restart();
+        }
+        onRunningChanged: {
+            if (!running && root.templateCatalogLoading && !root._tcatFetchExited)
+                templateCatalogFetchGraceTimer.restart();
+        }
+    }
+
+    Process {
+        id: templateCatalogActionProc
+
+        command: []
+        stdout: StdioCollector {
+            id: templateCatalogActionOut
+
+            onStreamFinished: {
+                root._tcatActStdoutText = text;
+                root._tcatActStdoutDone = true;
+                root._tryFinishTemplateCatalogAction();
+            }
+        }
+        stderr: StdioCollector {
+            id: templateCatalogActionErr
+
+            onStreamFinished: {
+                root._tcatActStderrText = text;
+            }
+        }
+        onExited: function(exitCode) {
+            root._tcatActExited = true;
+            root._tcatActExitCode = exitCode;
+            if (!root._tryFinishTemplateCatalogAction())
+                templateCatalogActionGraceTimer.restart();
+        }
+        onRunningChanged: {
+            if (!running && root.templateCatalogBusyId !== "" && !root._tcatActExited)
+                templateCatalogActionGraceTimer.restart();
+        }
     }
 
     ColorDialog { id: bgDialog; title: "Background color"; selectedColor: root.draftBg; onAccepted: root.draftBg = selectedColor }

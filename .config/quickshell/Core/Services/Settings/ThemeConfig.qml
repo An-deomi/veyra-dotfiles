@@ -23,7 +23,6 @@ Item {
     property bool pixelModeEnabled: false
 
     property bool appThemeZenBrowserEnabled: false
-    property bool appThemeSpicetifyEnabled: false
     property bool appThemeHeroicEnabled: false
     property bool appThemePapirusEnabled: false
     property bool appThemeTelegramEnabled: false
@@ -96,7 +95,6 @@ Item {
         data.cursorTheme = cfg.cursorTheme;
         data.cursorSize = cfg.cursorSize;
         data.appThemeZenBrowserEnabled = cfg.appThemeZenBrowserEnabled;
-        data.appThemeSpicetifyEnabled = cfg.appThemeSpicetifyEnabled;
         data.appThemeHeroicEnabled = cfg.appThemeHeroicEnabled;
         data.appThemePapirusEnabled = cfg.appThemePapirusEnabled;
         data.appThemeTelegramEnabled = cfg.appThemeTelegramEnabled;
@@ -138,8 +136,6 @@ Item {
 
         if (prefs.appThemeZenBrowserEnabled !== undefined)
             cfg.appThemeZenBrowserEnabled = prefs.appThemeZenBrowserEnabled;
-        if (prefs.appThemeSpicetifyEnabled !== undefined)
-            cfg.appThemeSpicetifyEnabled = prefs.appThemeSpicetifyEnabled;
         if (prefs.appThemeHeroicEnabled !== undefined)
             cfg.appThemeHeroicEnabled = prefs.appThemeHeroicEnabled;
         if (prefs.appThemePapirusEnabled !== undefined)
@@ -209,7 +205,6 @@ Item {
         }
     }
     onAppThemeZenBrowserEnabledChanged: { if (loaded) dirty(); }
-    onAppThemeSpicetifyEnabledChanged: { if (loaded) dirty(); }
     onAppThemeHeroicEnabledChanged: { if (loaded) dirty(); }
     onAppThemePapirusEnabledChanged: { if (loaded) dirty(); }
     onAppThemeTelegramEnabledChanged: { if (loaded) dirty(); }

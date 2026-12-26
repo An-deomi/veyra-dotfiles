@@ -29,12 +29,16 @@ from template_apply import (
     preview,
     remove_template,
     restore_template,
+    run_hook,
     set_enabled,
+    set_script_hooks_allowed,
 )
 from template_registry import (
+    ALLOWED_TEMPLATE_CATEGORIES,
     BUNDLED_CUSTOM_ROOT,
     BUILTIN_TEMPLATE_ROOT,
     COLOR_FORMATS,
+    HOOK_PHASES,
     PALETTE_TOKENS,
     PALETTE_TOKEN_SET,
     SCRIPT_DIR,
@@ -43,6 +47,7 @@ from template_registry import (
     discover_templates,
     effective_mappings_for,
     emit,
+    evaluate_requires,
     expand_path,
     get_template,
     load_overrides,
@@ -70,6 +75,8 @@ __all__ = [
     "SCRIPT_DIR",
     "BUILTIN_TEMPLATE_ROOT",
     "BUNDLED_CUSTOM_ROOT",
+    "ALLOWED_TEMPLATE_CATEGORIES",
+    "HOOK_PHASES",
     "COLOR_FORMATS",
     "PALETTE_TOKENS",
     "PALETTE_TOKEN_SET",
@@ -80,6 +87,7 @@ __all__ = [
     "_bind_home",
     "discover_templates",
     "get_template",
+    "evaluate_requires",
     "load_overrides",
     "save_overrides",
     "effective_mappings_for",
@@ -102,6 +110,8 @@ __all__ = [
     "apply_all",
     "list_templates",
     "set_enabled",
+    "set_script_hooks_allowed",
+    "run_hook",
     "preview",
     "restore_template",
     "remove_template",
@@ -127,6 +137,14 @@ def main(argv: list[str] | None = None) -> int:
     en_cmd = sub.add_parser("set-enabled", help="enable or disable a template")
     en_cmd.add_argument("template_id")
     en_cmd.add_argument("enabled", choices=("true", "false"))
+
+    sh_cmd = sub.add_parser("set-script-hooks", help="allow or disallow script hooks for a template")
+    sh_cmd.add_argument("template_id")
+    sh_cmd.add_argument("allowed", choices=("true", "false"))
+
+    rh_cmd = sub.add_parser("run-hook", help="run hooks for a lifecycle phase")
+    rh_cmd.add_argument("template_id")
+    rh_cmd.add_argument("phase", choices=HOOK_PHASES)
 
     ov_cmd = sub.add_parser("set-override", help="override a template color mapping slot")
     ov_cmd.add_argument("template_id")
@@ -167,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"results": {k: {"status": v[0], "detail": v[1]} for k, v in res.items()}}, ensure_ascii=False), flush=True)
         elif args.command == "set-enabled":
             emit(set_enabled(args.template_id, args.enabled == "true", home=home))
+        elif args.command == "set-script-hooks":
+            emit(set_script_hooks_allowed(args.template_id, args.allowed == "true", home=home))
+        elif args.command == "run-hook":
+            emit(run_hook(args.template_id, args.phase, home=home))
         elif args.command == "set-override":
             emit(set_override(args.template_id, args.slot, args.palette_key, home=home))
         elif args.command == "reset-overrides":

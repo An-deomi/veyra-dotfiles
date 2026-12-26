@@ -12,7 +12,6 @@ import template_engine
 
 SETTING_KEYS: dict[str, str] = {
     "zen-browser": "appThemeZenBrowserEnabled",
-    "spicetify": "appThemeSpicetifyEnabled",
     "heroiclauncher": "appThemeHeroicEnabled",
     "papirus-icons": "appThemePapirusEnabled",
     "telegram": "appThemeTelegramEnabled",

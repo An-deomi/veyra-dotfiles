@@ -16,6 +16,7 @@ import app_theme_manager
 import custom_template_manager
 import plugin_catalog
 import scan_plugins
+import template_catalog
 import template_engine
 
 PALETTE = {
@@ -75,7 +76,7 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
         ids = {t["id"] for t in builtins}
         self.assertEqual(
             ids,
-            {"zen-browser", "spicetify", "heroiclauncher", "papirus-icons", "telegram", "vscodium", "steam"},
+            {"zen-browser", "heroiclauncher", "papirus-icons", "telegram", "vscodium", "steam"},
         )
         for tpl in builtins:
             self.assertTrue(tpl["builtin"])
@@ -703,3 +704,603 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
 
                 with self.assertRaises(ValueError):
                     plugin_catalog.cmd_install("exec-widget", data_dir=data_dir, fetcher=bad_fetcher)
+
+    def test_requires_detection_and_list_metadata(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            cfg_dir = home / ".config/real-app"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            real_target = home / "linked-target"
+            real_target.mkdir(parents=True, exist_ok=True)
+            link_path = home / ".config/symlinked-app"
+            link_path.symlink_to(real_target)
+
+            bin_dir = home / "bin"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            fake_bin = bin_dir / "fake-app"
+            fake_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            os.chmod(fake_bin, 0o755)
+
+            tpl_root = home / ".local/share/veyra/templates"
+
+            # 1. Symlinked path with match="any" -> detected
+            t1 = tpl_root / "sym-app"
+            t1.mkdir(parents=True)
+            (t1 / "a.conf").write_text("x={{primary}}\n", encoding="utf-8")
+            (t1 / "manifest.json").write_text(
+                json.dumps({
+                    "id": "sym-app",
+                    "name": "Sym App",
+                    "version": "1.2.3",
+                    "author": "tester",
+                    "icon": "pixel-sparkles",
+                    "category": "ai",
+                    "requires": {
+                        "paths": ["$XDG_CONFIG_HOME/symlinked-app"],
+                        "binaries": ["definitely-missing-bin"],
+                        "match": "any",
+                    },
+                    "outputs": [{"source": "a.conf", "target": "$XDG_CONFIG_HOME/real-app/a.conf"}],
+                }),
+                encoding="utf-8",
+            )
+
+            # 2. match="all" with existing path + missing binary -> NOT detected
+            t2 = tpl_root / "strict-missing"
+            t2.mkdir(parents=True)
+            (t2 / "a.conf").write_text("x={{primary}}\n", encoding="utf-8")
+            (t2 / "manifest.json").write_text(
+                json.dumps({
+                    "id": "strict-missing",
+                    "name": "Strict Missing",
+                    "requires": {
+                        "paths": ["$XDG_CONFIG_HOME/real-app"],
+                        "binaries": ["nonexistent-xyz-binary"],
+                        "match": "all",
+                    },
+                    "outputs": [{"source": "a.conf", "target": "$XDG_CONFIG_HOME/real-app/b.conf"}],
+                }),
+                encoding="utf-8",
+            )
+
+            # 3. match="all" with existing path + existing explicit binary -> detected
+            t3 = tpl_root / "strict-ok"
+            t3.mkdir(parents=True)
+            (t3 / "a.conf").write_text("x={{primary}}\n", encoding="utf-8")
+            (t3 / "manifest.json").write_text(
+                json.dumps({
+                    "id": "strict-ok",
+                    "name": "Strict OK",
+                    "requires": {
+                        "paths": ["$XDG_CONFIG_HOME/real-app"],
+                        "binaries": [str(fake_bin)],
+                        "match": "all",
+                    },
+                    "outputs": [{"source": "a.conf", "target": "$XDG_CONFIG_HOME/real-app/c.conf"}],
+                }),
+                encoding="utf-8",
+            )
+
+            # 4. Empty requires -> defaults to detected; shadows built-in telegram
+            t4 = tpl_root / "telegram"
+            t4.mkdir(parents=True)
+            (t4 / "a.tdesktop-theme").write_text("k={{primary}}\n", encoding="utf-8")
+            (t4 / "manifest.json").write_text(
+                json.dumps({
+                    "id": "telegram",
+                    "name": "Telegram Override",
+                    "version": "2.0.0",
+                    "category": "chat",
+                    "outputs": [{"source": "a.tdesktop-theme", "target": "$XDG_CONFIG_HOME/telegram/a.tdesktop-theme"}],
+                }),
+                encoding="utf-8",
+            )
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            with patch.dict("os.environ", env, clear=False):
+                listed = {item["id"]: item for item in template_engine.list_templates(home=home)}
+                self.assertTrue(listed["sym-app"]["appDetected"])
+                self.assertEqual(listed["sym-app"]["version"], "1.2.3")
+                self.assertEqual(listed["sym-app"]["author"], "tester")
+                self.assertEqual(listed["sym-app"]["icon"], "pixel-sparkles")
+                self.assertFalse(listed["sym-app"]["overridesBuiltin"])
+                self.assertFalse(listed["strict-missing"]["appDetected"])
+                self.assertTrue(listed["strict-ok"]["appDetected"])
+                self.assertTrue(listed["telegram"]["appDetected"])
+                self.assertTrue(listed["telegram"]["overridesBuiltin"])
+                self.assertEqual(listed["telegram"]["version"], "2.0.0")
+
+    def test_declarative_json_merge_restore_and_copy_files_hooks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            cfg_dir = home / ".config/demojson"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            cfg_file = cfg_dir / "config.json"
+            original_cfg = {"userSettings": {"themeMode": "DARK", "customThemeSeedsDark": {"primary": "#000000"}}, "keep": 42}
+            cfg_file.write_text(json.dumps(original_cfg, indent=2) + "\n", encoding="utf-8")
+
+            tpl_dir = home / ".local/share/veyra/templates/demojson"
+            (tpl_dir / "assets").mkdir(parents=True, exist_ok=True)
+            (tpl_dir / "assets/seed.txt").write_text("hello-asset\n", encoding="utf-8")
+            (tpl_dir / "theme.json").write_text(
+                json.dumps(
+                    {
+                        "userSettings": {
+                            "customThemeSeedsDark": {"primary": "{{primary}}"},
+                            "customThemeSeedsLight": {"primary": "{{secondary}}"},
+                        }
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (tpl_dir / "manifest.json").write_text(
+                json.dumps({
+                    "id": "demojson",
+                    "name": "Demo JSON",
+                    "enabledByDefault": True,
+                    "mappings": {"primary": "primary", "secondary": "secondary"},
+                    "outputs": [{"source": "theme.json", "target": "$XDG_CONFIG_HOME/demojson/theme.json"}],
+                    "hooks": {
+                        "postInstall": [
+                            {"type": "copy_files", "from": "assets", "to": "$XDG_CONFIG_HOME/demojson/assets", "overwrite": False}
+                        ],
+                        "postApply": [
+                            {
+                                "type": "json_merge",
+                                "source": "$XDG_CONFIG_HOME/demojson/theme.json",
+                                "target": "$XDG_CONFIG_HOME/demojson/config.json",
+                                "section": "userSettings",
+                                "keys": ["customThemeSeedsDark", "customThemeSeedsLight"],
+                            }
+                        ],
+                        "undo": [
+                            {"type": "json_restore", "target": "$XDG_CONFIG_HOME/demojson/config.json"}
+                        ],
+                    },
+                }),
+                encoding="utf-8",
+            )
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            with patch.dict("os.environ", env, clear=False):
+                # postInstall copy_files
+                msg = template_engine.run_hook("demojson", "postInstall", home=home)
+                self.assertIn("ran 1", msg)
+                self.assertEqual((cfg_dir / "assets/seed.txt").read_text(encoding="utf-8"), "hello-asset\n")
+
+                # postApply json_merge creates backup and preserves unrelated keys
+                template_engine.apply_all(home, PALETTE, template_id="demojson")
+                merged = json.loads(cfg_file.read_text(encoding="utf-8"))
+                self.assertEqual(merged["keep"], 42)
+                self.assertEqual(merged["userSettings"]["themeMode"], "DARK")
+                self.assertEqual(merged["userSettings"]["customThemeSeedsDark"]["primary"], "#7aa2f7")
+                self.assertEqual(merged["userSettings"]["customThemeSeedsLight"]["primary"], "#f7768e")
+                self.assertTrue((cfg_dir / "config.json.veyra-backup").is_file())
+
+                # restore_template triggers undo json_restore
+                template_engine.restore_template("demojson", home=home)
+                restored = json.loads(cfg_file.read_text(encoding="utf-8"))
+                self.assertEqual(restored, original_cfg)
+                self.assertFalse((cfg_dir / "config.json.veyra-backup").exists())
+
+    def test_script_hook_consent_when_changed_and_safety(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            marker = home / "hook.log"
+            tpl_dir = home / ".local/share/veyra/templates/script-demo"
+            (tpl_dir / "hooks").mkdir(parents=True, exist_ok=True)
+            hook_script = tpl_dir / "hooks/post.sh"
+            hook_script.write_text(
+                "#!/bin/sh\n"
+                f"printf '%s|%s|%s|%s\\n' \"$VEYRA_TEMPLATE_ID\" \"$VEYRA_HOOK_PHASE\" \"$VEYRA_MODE\" \"$VEYRA_CHANGED_FILES\" >> '{marker}'\n",
+                encoding="utf-8",
+            )
+            os.chmod(hook_script, 0o755)
+            (tpl_dir / "out.conf").write_text("p={{primary}}\n", encoding="utf-8")
+            (tpl_dir / "manifest.json").write_text(
+                json.dumps({
+                    "id": "script-demo",
+                    "name": "Script Demo",
+                    "enabledByDefault": True,
+                    "mappings": {"primary": "primary"},
+                    "outputs": [{"source": "out.conf", "target": "$XDG_CONFIG_HOME/script-demo/out.conf"}],
+                    "hooks": {
+                        "postApply": [{"type": "script", "path": "hooks/post.sh", "timeout": 10, "whenChanged": True}],
+                        "undo": [{"type": "script", "path": "hooks/post.sh", "timeout": 10}],
+                    },
+                }),
+                encoding="utf-8",
+            )
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            with patch.dict("os.environ", env, clear=False):
+                # Default off: script does NOT run
+                template_engine.apply_all(home, PALETTE, template_id="script-demo")
+                self.assertFalse(marker.exists())
+
+                # Opt in -> force re-apply with changed file runs script
+                template_engine.set_script_hooks_allowed("script-demo", True, home=home)
+                # Second apply without changes skips because whenChanged=True
+                template_engine.apply_all(home, PALETTE, template_id="script-demo")
+                self.assertFalse(marker.exists())
+
+                # Change palette -> output changes -> script runs with VEYRA_* env vars
+                alt_palette = dict(PALETTE, m3_primary="#ff0000", primary="#ff0000", accent="#ff0000")
+                template_engine.apply_all(home, alt_palette, template_id="script-demo")
+                self.assertTrue(marker.is_file())
+                lines = marker.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(lines), 1)
+                self.assertTrue(lines[0].startswith("script-demo|postApply|dark|"))
+                self.assertIn("script-demo/out.conf", lines[0])
+
+                # Reject path traversal and symlinks in run_script_hook
+                from core.post_actions import run_script_hook
+
+                outside = home / "evil.sh"
+                outside.write_text("#!/bin/sh\necho bad\n", encoding="utf-8")
+                os.chmod(outside, 0o755)
+                (tpl_dir / "hooks/link.sh").symlink_to(outside)
+                with self.assertRaises(ValueError):
+                    run_script_hook(tpl_dir, "../../evil.sh")
+                with self.assertRaises(ValueError):
+                    run_script_hook(tpl_dir, "hooks/link.sh")
+
+    def test_untrusted_import_hard_blocks_script_hooks(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            src_dir = home / "incoming"
+            (src_dir / "hooks").mkdir(parents=True, exist_ok=True)
+            marker = home / "pwned"
+            script = src_dir / "hooks/run.sh"
+            script.write_text(f"#!/bin/sh\ntouch '{marker}'\n", encoding="utf-8")
+            os.chmod(script, 0o755)
+            (src_dir / "a.conf").write_text("p={{primary}}\n", encoding="utf-8")
+            (src_dir / "manifest.json").write_text(
+                json.dumps({
+                    "id": "untrusted-tpl",
+                    "name": "Untrusted",
+                    "enabledByDefault": True,
+                    "mappings": {"primary": "primary"},
+                    "outputs": [{"source": "a.conf", "target": "$XDG_CONFIG_HOME/untrusted/a.conf"}],
+                    "hooks": {
+                        "postInstall": [{"type": "script", "path": "hooks/run.sh"}],
+                        "postApply": [{"type": "script", "path": "hooks/run.sh"}],
+                        "undo": [{"type": "script", "path": "hooks/run.sh"}],
+                    },
+                }),
+                encoding="utf-8",
+            )
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            with patch.dict("os.environ", env, clear=False):
+                template_engine.import_source(str(src_dir), home=home)
+                tpl = template_engine.get_template("untrusted-tpl", home=home)
+                self.assertTrue(tpl["untrustedImport"])
+                self.assertFalse(tpl["hasScriptHooks"])
+                self.assertEqual(tpl["hooks"]["postApply"], [])
+                self.assertEqual(tpl["hooks"]["postInstall"], [])
+                self.assertEqual(tpl["hooks"]["undo"], [])
+                with self.assertRaises(template_engine.TemplateError):
+                    template_engine.set_script_hooks_allowed("untrusted-tpl", True, home=home)
+                template_engine.apply_all(home, PALETTE, template_id="untrusted-tpl", force=True)
+                self.assertFalse(marker.exists())
+
+    def test_template_catalog_list_preinstall_detection_and_offline_cache(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            with patch.dict("os.environ", env, clear=False):
+                local_repo = Path("/home/andeomi/veyra-templates")
+                if local_repo.is_dir():
+                    listed = template_catalog.cmd_list(home=home, local_repo=local_repo)
+                    self.assertTrue(listed["ok"])
+                    self.assertFalse(listed["cached"])
+                    self.assertFalse(listed["offline"])
+                    by_id = {t["id"]: t for t in listed["templates"]}
+                    self.assertEqual(set(by_id.keys()), {"antigravity", "spicetify", "veyra-pixel-steam"})
+                    self.assertFalse(by_id["spicetify"]["overridesBuiltin"])
+                    self.assertTrue(by_id["spicetify"]["hasScriptHooks"])
+                    self.assertFalse(by_id["spicetify"]["scriptHooksAllowed"])
+                    self.assertFalse(by_id["veyra-pixel-steam"]["overridesBuiltin"])
+                    self.assertFalse(by_id["veyra-pixel-steam"]["appDetected"])
+                    self.assertFalse(by_id["spicetify"]["appDetected"])
+                    self.assertFalse(by_id["antigravity"]["installed"])
+
+                # Remote fetch caches registry.json; offline failure falls back gracefully
+                fake_reg = {
+                    "schemaVersion": 1,
+                    "repo": "An-deomi/veyra-templates",
+                    "templates": [
+                        {
+                            "id": "demo-cat",
+                            "name": "Demo Catalog",
+                            "version": "1.2.0",
+                            "author": "veyra",
+                            "category": "misc",
+                            "description": "Demo",
+                            "icon": "pixel-palette",
+                            "requires": {
+                                "paths": ["$XDG_CONFIG_HOME/demo-cat"],
+                                "binaries": [],
+                                "match": "any",
+                            },
+                            "hasScriptHooks": False,
+                            "path": "templates/demo-cat",
+                            "files": ["manifest.json", "demo.conf"],
+                        }
+                    ],
+                }
+                (home / ".config/demo-cat").mkdir(parents=True, exist_ok=True)
+                res_online = template_catalog.cmd_list(
+                    home=home,
+                    fetcher=lambda _u, _t, _m: json.dumps(fake_reg).encode("utf-8"),
+                )
+                self.assertTrue(res_online["ok"])
+                self.assertFalse(res_online["cached"])
+                self.assertTrue(res_online["templates"][0]["appDetected"])
+                self.assertEqual(res_online["templates"][0]["status"], "available")
+                self.assertTrue(template_catalog.catalog_cache_path(home).is_file())
+
+                def fail_fetcher(_u, _t, _m):
+                    raise OSError("network unreachable")
+
+                res_offline = template_catalog.cmd_list(home=home, fetcher=fail_fetcher)
+                self.assertTrue(res_offline["ok"])
+                self.assertTrue(res_offline["cached"])
+                self.assertTrue(res_offline["offline"])
+                self.assertEqual(res_offline["templates"][0]["id"], "demo-cat")
+
+    def test_template_catalog_install_update_executables_and_preserves_overrides(self):
+        import os
+        import stat
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            with patch.dict("os.environ", env, clear=False):
+                local_repo = Path("/home/andeomi/veyra-templates")
+                if local_repo.is_dir():
+                    res_sp = template_catalog.cmd_install("spicetify", home=home, local_repo=local_repo)
+                    self.assertTrue(res_sp["ok"])
+                    sp_dir = Path(res_sp["dir"])
+                    for rel in ("hooks/refresh.sh", "hooks/undo.sh"):
+                        mode = stat.S_IMODE((sp_dir / rel).stat().st_mode)
+                        self.assertEqual(mode, 0o755, f"{rel} expected 0755, got {oct(mode)}")
+                        self.assertTrue(os.access(sp_dir / rel, os.X_OK))
+                    for rel in ("manifest.json", "spicetify.ini", "spicetify_veyra_pixel.ini"):
+                        mode = stat.S_IMODE((sp_dir / rel).stat().st_mode)
+                        self.assertEqual(mode, 0o644, f"{rel} expected 0644, got {oct(mode)}")
+
+                # Build synthetic versioned catalog to test update + postInstall + state preservation
+                ver = {"v": "1.0.0"}
+
+                def fake_fetcher(url, _t, _m):
+                    if url.endswith("registry.json"):
+                        return json.dumps({
+                            "schemaVersion": 1,
+                            "repo": "An-deomi/veyra-templates",
+                            "templates": [
+                                {
+                                    "id": "up-tpl",
+                                    "name": "Updatable Template",
+                                    "version": ver["v"],
+                                    "author": "veyra",
+                                    "category": "audio",
+                                    "description": "Test",
+                                    "hasScriptHooks": True,
+                                    "path": "templates/up-tpl",
+                                    "files": ["manifest.json", "theme.ini", "assets/extra.txt", "hooks/refresh.sh"],
+                                    "executables": ["hooks/refresh.sh"],
+                                }
+                            ],
+                        }).encode("utf-8")
+                    if url.endswith("manifest.json"):
+                        return json.dumps({
+                            "schemaVersion": 1,
+                            "id": "up-tpl",
+                            "name": "Updatable Template",
+                            "version": ver["v"],
+                            "author": "veyra",
+                            "category": "audio",
+                            "description": "Test",
+                            "mappings": {"primary": "primary"},
+                            "outputs": [{"source": "theme.ini", "target": "$XDG_CONFIG_HOME/up-tpl/theme.ini"}],
+                            "hooks": {
+                                "postInstall": [{"type": "copy_files", "from": "assets", "to": "$XDG_CONFIG_HOME/up-tpl/assets"}],
+                                "postApply": [{"type": "script", "path": "hooks/refresh.sh", "timeout": 10}],
+                            },
+                        }).encode("utf-8")
+                    if url.endswith("theme.ini"):
+                        return f"version={ver['v']}\np={{{{primary}}}}\n".encode("utf-8")
+                    if url.endswith("assets/extra.txt"):
+                        return f"asset-{ver['v']}\n".encode("utf-8")
+                    if url.endswith("hooks/refresh.sh"):
+                        return b"#!/bin/sh\nexit 0\n"
+                    raise AssertionError(f"Unexpected URL: {url}")
+
+                inst = template_catalog.cmd_install("up-tpl", home=home, fetcher=fake_fetcher)
+                self.assertTrue(inst["ok"])
+                self.assertEqual((home / ".config/up-tpl/assets/extra.txt").read_text(encoding="utf-8"), "asset-1.0.0\n")
+                self.assertEqual(stat.S_IMODE((Path(inst["dir"]) / "hooks/refresh.sh").stat().st_mode), 0o755)
+
+                # Save user mapping override + script hook consent
+                template_engine.set_override("up-tpl", "primary", "tertiary", home=home)
+                template_engine.set_script_hooks_allowed("up-tpl", True, home=home)
+
+                # Remote bumps to 1.1.0 -> list reports updateAvailable, update preserves overrides & consent
+                ver["v"] = "1.1.0"
+                listed = template_catalog.cmd_list(home=home, fetcher=fake_fetcher)
+                item = listed["templates"][0]
+                self.assertTrue(item["updateAvailable"])
+                self.assertEqual(item["installedVersion"], "1.0.0")
+                self.assertTrue(item["scriptHooksAllowed"])
+
+                upd = template_catalog.cmd_update("up-tpl", home=home, fetcher=fake_fetcher)
+                self.assertTrue(upd["ok"])
+                self.assertEqual(upd["version"], "1.1.0")
+                self.assertIn("version=1.1.0", (Path(upd["dir"]) / "theme.ini").read_text(encoding="utf-8"))
+                self.assertEqual(template_engine.load_overrides(home)["up-tpl"]["primary"], "tertiary")
+                tpl_after = template_engine.get_template("up-tpl", home=home)
+                self.assertTrue(template_engine.read_template_state(tpl_after, home=home)["allow_script_hooks"])
+
+    def test_template_catalog_uninstall_restores_backups_and_runs_undo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            cfg_dir = home / ".gemini/config"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            cfg_file = cfg_dir / "config.json"
+            original_cfg = {"userSettings": {"themeMode": "DARK", "customThemeSeedsDark": {"primary": "#111111"}}, "keep": True}
+            cfg_file.write_text(json.dumps(original_cfg, indent=2) + "\n", encoding="utf-8")
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            local_repo = Path("/home/andeomi/veyra-templates")
+            if not local_repo.is_dir():
+                self.skipTest("local /home/andeomi/veyra-templates not present")
+            with patch.dict("os.environ", env, clear=False):
+                inst = template_catalog.cmd_install("antigravity", home=home, local_repo=local_repo)
+                self.assertTrue(inst["ok"])
+                tpl_dir = Path(inst["dir"])
+                self.assertTrue(tpl_dir.is_dir())
+
+                template_engine.set_enabled("antigravity", True, home=home)
+                template_engine.apply_all(home, PALETTE, template_id="antigravity")
+                merged = json.loads(cfg_file.read_text(encoding="utf-8"))
+                self.assertEqual(merged["userSettings"]["customThemeSeedsDark"]["primary"], "#7aa2f7")
+                self.assertTrue((cfg_dir / "config.json.veyra-backup").is_file())
+
+                removed = template_catalog.cmd_uninstall("antigravity", home=home)
+                self.assertTrue(removed["ok"])
+                self.assertTrue(removed["removed"])
+                self.assertTrue(removed["restored"])
+                self.assertFalse(tpl_dir.exists())
+                self.assertEqual(json.loads(cfg_file.read_text(encoding="utf-8")), original_cfg)
+                self.assertFalse((cfg_dir / "config.json.veyra-backup").exists())
+
+    def test_template_catalog_path_traversal_symlink_and_forbidden_key_rejection(self):
+        for bad_id in ("../evil", "Bad_ID", "", "a/b", ".hidden"):
+            with self.assertRaises(ValueError):
+                template_catalog.validate_template_id(bad_id)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
+                "XDG_DATA_HOME": str(home / ".local/share"),
+                "XDG_STATE_HOME": str(home / ".local/state"),
+                "XDG_CACHE_HOME": str(home / ".cache"),
+            }
+            bad_reg = {
+                "schemaVersion": 1,
+                "templates": [
+                    {
+                        "id": "bad-file",
+                        "version": "1.0.0",
+                        "path": "templates/bad-file",
+                        "files": ["manifest.json", "../escape.css"],
+                    },
+                    {
+                        "id": "bad-path",
+                        "version": "1.0.0",
+                        "path": "../outside",
+                        "files": ["manifest.json", "a.css"],
+                    },
+                    {
+                        "id": "bad-exec",
+                        "version": "1.0.0",
+                        "path": "templates/bad-exec",
+                        "files": ["manifest.json", "a.css"],
+                        "executables": ["missing.sh"],
+                    },
+                    {
+                        "id": "forbidden-key",
+                        "version": "1.0.0",
+                        "path": "templates/forbidden-key",
+                        "files": ["manifest.json", "a.css"],
+                    },
+                    {
+                        "id": "sym-dest",
+                        "version": "1.0.0",
+                        "path": "templates/sym-dest",
+                        "files": ["manifest.json", "a.css"],
+                    },
+                ],
+            }
+
+            def fake_fetcher(url, _t, _m):
+                if url.endswith("registry.json"):
+                    return json.dumps(bad_reg).encode("utf-8")
+                if "forbidden-key/manifest.json" in url:
+                    return json.dumps({
+                        "id": "forbidden-key",
+                        "name": "Bad",
+                        "applyScript": "builtin:steam",
+                        "outputs": [{"source": "a.css", "target": "$XDG_CONFIG_HOME/x.css"}],
+                    }).encode("utf-8")
+                return b"body { color: #fff; }\n"
+
+            with patch.dict("os.environ", env, clear=False):
+                for tid in ("bad-file", "bad-path", "bad-exec", "forbidden-key"):
+                    with self.assertRaises(ValueError):
+                        template_catalog.cmd_install(tid, home=home, fetcher=fake_fetcher)
+
+                tpl_root = home / ".local/share/veyra/templates"
+                tpl_root.mkdir(parents=True, exist_ok=True)
+                real_target = home / "real-target"
+                real_target.mkdir()
+                (tpl_root / "sym-dest").symlink_to(real_target)
+                with self.assertRaises(ValueError):
+                    template_catalog.cmd_install("sym-dest", home=home, fetcher=fake_fetcher)
+                self.assertEqual(list(real_target.iterdir()), [])

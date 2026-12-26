@@ -409,6 +409,17 @@ def stage_import_source(
             # Strip executable hook keys from untrusted community imports.
             raw_manifest.pop("applyScript", None)
             raw_manifest.pop("reloadCommand", None)
+            raw_manifest["untrustedImport"] = True
+            if isinstance(raw_manifest.get("hooks"), dict):
+                cleaned_hooks: dict[str, Any] = {}
+                for phase_key, phase_items in raw_manifest["hooks"].items():
+                    if isinstance(phase_items, list):
+                        cleaned_hooks[phase_key] = [
+                            item
+                            for item in phase_items
+                            if not (isinstance(item, dict) and str(item.get("type", "")).strip() == "script")
+                        ]
+                raw_manifest["hooks"] = cleaned_hooks
             target = user_root / template_id
             target.mkdir(parents=True, exist_ok=False)
             try:

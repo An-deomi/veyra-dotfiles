@@ -65,7 +65,6 @@ cat <<'JSON' | tr -d '\n' > "$XDG_CACHE_HOME/quickshell/settings_prefs.json"
   "desktopCavaEnabled": false,
   "musicPlayer": "all",
   "appThemeZenBrowserEnabled": false,
-  "appThemeSpicetifyEnabled": false,
   "appThemeHeroicEnabled": false,
   "appThemePapirusEnabled": false,
   "appThemeTelegramEnabled": false,

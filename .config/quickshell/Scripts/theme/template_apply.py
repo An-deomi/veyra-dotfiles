@@ -11,11 +11,12 @@ from typing import Any
 
 from core.builtin_hooks import BUILTIN_HOOKS, HookContext
 from core.io_utils import atomic_write_bytes, atomic_write_text, read_json_dict
-from core.post_actions import run_builtin_actions_for_outputs
+from core.post_actions import run_builtin_actions_for_outputs, run_declarative_hooks
 from core.template_importer import TemplateError, stage_import_source
 from xdg_paths import is_live_session
 
 from template_registry import (
+    HOOK_PHASES,
     _community_roots,
     _community_state_path,
     _is_builtin_active,
@@ -25,6 +26,7 @@ from template_registry import (
     discover_templates,
     effective_mappings_for,
     emit,
+    evaluate_requires,
     expand_path,
     get_template,
     load_overrides,
@@ -176,6 +178,9 @@ def apply_template(
     state = read_template_state(tpl, home=home)
     was_active = _is_builtin_active(paths, tid) if tpl.get("builtin") else bool(state.get("enabled", False))
     is_enabled = True if force else bool(state.get("enabled", False))
+    allow_scripts = bool(state.get("allow_script_hooks", False)) and not bool(tpl.get("untrustedImport", False))
+    mode_str = "dark" if (bool(colors["is_dark"]) if "is_dark" in colors else bool(colors.get("wallpaperIsDark", True))) else "light"
+    hooks_map = tpl.get("hooks") if isinstance(tpl.get("hooks"), dict) else {}
     effective_map = effective_mappings_for(tpl, overrides if overrides is not None else load_overrides(home))
 
     if not is_enabled:
@@ -199,6 +204,22 @@ def apply_template(
                     emit=emit,
                 )
                 BUILTIN_HOOKS[tpl["applyScript"]](ctx, False)
+            undo_hooks = hooks_map.get("undo") or []
+            if undo_hooks:
+                run_declarative_hooks(
+                    "undo",
+                    undo_hooks,
+                    tpl,
+                    paths["home"],
+                    paths["config"],
+                    {},
+                    set(),
+                    is_live_session(paths["home"]),
+                    allow_scripts,
+                    expand_path,
+                    emit,
+                    mode=mode_str,
+                )
             state["enabled"] = False
             _save_state_for_template(tpl, state, home=home)
         if report is not None:
@@ -293,14 +314,44 @@ def apply_template(
         )
         BUILTIN_HOOKS[tpl["applyScript"]](ctx, True)
 
+    post_apply_hooks = hooks_map.get("postApply") or []
+    outputs_by_resolved = {target.resolve(strict=False): content for target, content in outputs_for_actions}
+    handled_targets: set[Path] = set()
+    if post_apply_hooks:
+        hook_result = run_declarative_hooks(
+            "postApply",
+            post_apply_hooks,
+            tpl,
+            paths["home"],
+            paths["config"],
+            outputs_by_resolved,
+            changed_paths,
+            is_live_session(paths["home"]),
+            allow_scripts,
+            expand_path,
+            emit,
+            mode=mode_str,
+        )
+        handled_targets = hook_result.get("handled_targets") or set()
+
+    ag_theme_resolved = (paths["home"] / ".gemini/config/theme.json").resolve(strict=False)
+    ag_config_resolved = (paths["home"] / ".gemini/config/config.json").resolve(strict=False)
+    builtin_action_outputs = outputs_for_actions
+    if ag_config_resolved in handled_targets:
+        builtin_action_outputs = [
+            (target, content)
+            for target, content in outputs_for_actions
+            if target.resolve(strict=False) != ag_theme_resolved
+        ]
+
     run_builtin_actions_for_outputs(
         paths["home"],
         paths["config"],
-        outputs_for_actions,
+        builtin_action_outputs,
         changed_paths,
         is_live_session(paths["home"]),
         emit,
-        declarative_actions=tpl.get("postActions"),
+        declarative_actions=None,
     )
 
     _save_state_for_template(tpl, state, home=home)
@@ -363,10 +414,16 @@ def list_templates(home: str | Path | None = None, only_source: str | None = Non
         out_targets = list(dict.fromkeys(out["target"] for out in tpl.get("outputs", [])))
         user_overrides = overrides.get(tpl["id"], {})
         effective = effective_mappings_for(tpl, overrides)
+        req_status = evaluate_requires(tpl.get("requires"), home=home)
         summary = f"{len(tpl.get('outputs', []))} output(s) · {len(out_targets)} target(s)" if out_targets else "Dynamic extension target"
         result.append({
             "id": tpl["id"],
             "name": tpl["name"],
+            "version": tpl.get("version", "1.0.0"),
+            "author": tpl.get("author", ""),
+            "icon": tpl.get("icon", ""),
+            "license": tpl.get("license", ""),
+            "upstream": tpl.get("upstream", ""),
             "category": tpl["category"],
             "description": tpl["description"],
             "source": tpl["source"],
@@ -374,6 +431,11 @@ def list_templates(home: str | Path | None = None, only_source: str | None = Non
             "format": tpl["format"],
             "enabled": bool(state.get("enabled", False)),
             "settingKey": tpl.get("settingKey", ""),
+            "requires": dict(tpl.get("requires") or {"paths": [], "binaries": [], "match": "any"}),
+            "appDetected": bool(req_status["installed"]),
+            "hasScriptHooks": bool(tpl.get("hasScriptHooks", False)),
+            "scriptHooksAllowed": bool(state.get("allow_script_hooks", False)),
+            "overridesBuiltin": bool(tpl.get("overridesBuiltin", False)),
             "defaultMappings": dict(tpl.get("mappings") or {}),
             "overrides": dict(user_overrides),
             "effectiveMappings": effective,
@@ -381,6 +443,47 @@ def list_templates(home: str | Path | None = None, only_source: str | None = Non
             "summary": summary,
         })
     return result
+
+
+def set_script_hooks_allowed(template_id: str, allowed: bool, home: str | Path | None = None) -> str:
+    tpl = get_template(template_id, home=home)
+    if allowed and tpl.get("untrustedImport"):
+        raise TemplateError("Script hooks are blocked for untrusted imported templates.")
+    state = read_template_state(tpl, home=home)
+    state["allow_script_hooks"] = bool(allowed)
+    _save_state_for_template(tpl, state, home=home)
+    return f"{tpl['name']}: script hooks {'allowed' if allowed else 'disabled'}."
+
+
+def run_hook(template_id: str, phase: str, home: str | Path | None = None) -> str:
+    if phase not in HOOK_PHASES:
+        raise TemplateError(f"Unsupported hook phase: {phase!r}. Expected one of {', '.join(HOOK_PHASES)}.")
+    tpl = get_template(template_id, home=home)
+    paths = _paths_for_home(home)
+    state = read_template_state(tpl, home=home)
+    hooks_map = tpl.get("hooks") if isinstance(tpl.get("hooks"), dict) else {}
+    phase_hooks = hooks_map.get(phase) or []
+    allow_scripts = bool(state.get("allow_script_hooks", False)) and not bool(tpl.get("untrustedImport", False))
+    try:
+        colors = current_palette(home=home)
+        mode_str = "dark" if (bool(colors["is_dark"]) if "is_dark" in colors else bool(colors.get("wallpaperIsDark", True))) else "light"
+    except Exception:
+        mode_str = "dark"
+    res = run_declarative_hooks(
+        phase,
+        phase_hooks,
+        tpl,
+        paths["home"],
+        paths["config"],
+        {},
+        set(),
+        is_live_session(paths["home"]),
+        allow_scripts,
+        expand_path,
+        emit,
+        mode=mode_str,
+    )
+    return f"{tpl['name']} ({phase}): ran {res['ran']}, skipped {res['skipped']}, failed {res['failed']}."
 
 
 def set_enabled(template_id: str, enabled: bool, home: str | Path | None = None) -> str:
@@ -448,6 +551,25 @@ def restore_template(template_id: str, home: str | Path | None = None) -> str:
             emit=emit,
         )
         BUILTIN_HOOKS[tpl["applyScript"]](ctx, False)
+    hooks_map = tpl.get("hooks") if isinstance(tpl.get("hooks"), dict) else {}
+    undo_hooks = hooks_map.get("undo") or []
+    if undo_hooks:
+        allow_scripts = bool(state.get("allow_script_hooks", False)) and not bool(tpl.get("untrustedImport", False))
+        undo_res = run_declarative_hooks(
+            "undo",
+            undo_hooks,
+            tpl,
+            paths["home"],
+            paths["config"],
+            {},
+            set(),
+            is_live_session(paths["home"]),
+            allow_scripts,
+            expand_path,
+            emit,
+        )
+        if undo_res["ran"]:
+            notes.append(f"Ran {undo_res['ran']} undo hook(s).")
     _save_state_for_template(tpl, state, home=home)
     if tpl.get("settingKey"):
         prefs = read_json_dict(paths["prefs"])
