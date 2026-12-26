@@ -1,15 +1,39 @@
-# Veyra v2 Dotfiles
+<div align="center">
 
-Daily-driver **CachyOS + Hyprland + Quickshell** rice with an **Indie Game / Neo-Cartoon + Pixel Art** aesthetic and live wallpaper theming via `matugen` + `awww` — forked from [**t4lentles5/minflair**](https://github.com/t4lentles5/minflair).
+# Veyra
+
+Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-Cartoon aesthetic and live Matugen + awww theming — forked from [t4lentles5/minflair](https://github.com/t4lentles5/minflair).
+
+![Hyprland >= 0.57 Lua](https://img.shields.io/badge/Hyprland-%3E%3D%200.57%20Lua-58a6ff?style=flat-square&labelColor=181c28)
+![Shell Quickshell](https://img.shields.io/badge/Shell-Quickshell-4ee2c0?style=flat-square&labelColor=181c28)
+![Templates 7 Built-in · 10 Catalog](https://img.shields.io/badge/Templates-7%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-4ee2c0?style=flat-square&labelColor=181c28)](LICENSE)
+
+[Quick Start](#quick-start) · [Highlights](#highlights) · [App Theming](#app-theming) · [Reference](#reference) · [Ecosystem](#veyra-ecosystem)
+
+</div>
+
+<p align="center">
+  <img src="assets/screenshots/veyra-showcase.gif" alt="Veyra Animated Shell Showcase" width="100%" />
+</p>
 
 > [!IMPORTANT]
 > **Requires Hyprland >= 0.57 (native Lua config).** Older `.conf`-based Hyprland releases are not supported.
 
-<p align="center">
-  <img src="assets/screenshots/veyra-showcase.gif" alt="Veyra v2 Animated Shell Showcase" width="100%" />
-</p>
+## Quick Start
 
-## Previews
+```bash
+git clone https://github.com/An-deomi/veyra-dotfiles.git ~/dotfiles
+cd ~/dotfiles
+
+./install.sh --dry-run   # preview changes without modifying anything
+./install.sh --deps      # install Arch/CachyOS packages + deploy configs
+# or: ./install.sh --no-deps  (deploy configs only, skips pacman/AUR & sudo)
+./doctor.sh              # verify dependencies, wiring & live daemons
+```
+
+<details>
+<summary><strong>Full Gallery (19 previews)</strong></summary>
 
 <p align="center">
   <img src="assets/screenshots/island-desktop.png" alt="Veyra Island Mode Desktop" width="100%" />
@@ -51,54 +75,24 @@ Daily-driver **CachyOS + Hyprland + Quickshell** rice with an **Indie Game / Neo
 | :---: | :---: |
 | <img src="assets/screenshots/lock-screen.png" alt="Veyra Lock Screen" width="100%" /> | <img src="assets/screenshots/sddm-pixel.png" alt="Veyra Pixel Art SDDM Login Theme" width="100%" /> |
 
----
+</details>
 
 ## Highlights
 
-- **Neo-Cartoon & Pixel Art UI**: Opaque Matugen-tinted surfaces, `2px` contrast outlines, hard-offset shadows, `100+` wallpaper-recolored pixel SVGs, an interactive **Pixel Shiero** mascot, Launcher clerk NPC, and a Gaming Mode Boss Arena banner.
-- **Dynamic Island, Convex & Gaming Bars**: Switch between floating/flush Island capsules (with outward-pushing side pills), a connected Convex bezel frame, or auto-hidden Gaming mode (`SUPER + G`), plus a Smart Right Pill and an interactive **`SUPER + Tab` Overview** (live previews, drag-and-drop & keyboard workspace moves, quick close/float/pin controls, active/media badges, and right-click action bar).
-- **Bento Control Center & Popups**: 2-column quick toggles, Smart Ethernet/VPN hero + Mic pill, lazy-loaded sub-pages, App Launcher (`SUPER + Space`), Wallpaper Carousel with the **Shiero Platformer Track** (`SUPER + SHIFT + W`), Clipboard Memory Deck (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), and labeled Photo Mode capture/record (`Print`), plus optional [**rishot**](https://github.com/An-deomi/rishot) annotation capture (`SHIFT + Print`).
-- **Settings Studio (`SUPER + Z`)**: Dual-pane rail navigation with 2-column Bento cards, sticky sub-tabs, `Ctrl+K` instant search, and a persisted **Simple | Advanced** mode toggle.
-- **Hardened Lock Screen & Pixel SDDM (`veyra-glass`)**: `WlSessionLock` lock screen with reload/restart protection plus a matching Qt6 SDDM login theme synced to your wallpaper, avatar, and palette (with dot-matrix backdrop, perched pixel cat, and 3-heart HP bar).
-- **Live Wallpaper-Driven Theming**: Zero-restart theming across GTK 3/4, Qt/KDE, Hyprland, Foot, Fastfetch (custom pixel-art cat logo), live-reloaded Cava, themed `cbonsai`, **7 built-in app templates** (`heroiclauncher`, `kitty`, `papirus-icons`, `steam`, `telegram`, `vscodium`, `zen-browser`), plus on-demand **Community Templates** from [**veyra-templates**](https://github.com/An-deomi/veyra-templates) (with app detection and per-template script-hook consent), 5 GLSL shaders, and 1-click Rice Profiles.
-- **Laptop-Friendly & Extensible**: Zero-polling Quickshell architecture, Eco Visuals tiers, AC/battery rules, and drop-in [**Community Extensions**](docs/COMMUNITY_EXTENSIONS.md) (Island wings, desktop widgets via [**veyra-plugins**](https://github.com/An-deomi/veyra-plugins), app templates via [**veyra-templates**](https://github.com/An-deomi/veyra-templates), themes, and icon packs).
+- **Hyprland `>= 0.57` (Lua) + Quickshell**: Zero-polling architecture with lean idle footprint (`~1–2%` CPU), Eco Visuals tiers, and AC/battery rules.
+- **Indie-Pixel & Neo-Cartoon UI**: Matte Matugen surfaces, `2px` outlines, hard-offset shadows, `100+` recolored pixel SVGs, **Pixel Shiero** mascot, and **Pixel Ren** companion overlay/widget.
+- **Dynamic Bars & Overview**: Floating/flush Island, Convex bezel frame, auto-hidden Gaming bar (`SUPER + G`), and live **`SUPER + Tab` Overview**.
+- **Bento Popups & Video Wallpapers**: Control Center (`SUPER + X`), App Launcher (`SUPER + Space`), Wallpaper Carousel with native `.mp4`/`.webm` wallpapers (`SUPER + SHIFT + W`), Clipboard (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), Photo Mode (`Print`), and [rishot](https://github.com/An-deomi/rishot) (`SHIFT + Print`).
+- **Settings Studio (`SUPER + Z`)**: Dual-pane rail, `Ctrl+K` search, **Simple | Advanced** mode, OKLab **Dark Surface Tint** (`Off | Subtle | Rich`), **Antigravity Zero-G** preset, 5 GLSL shaders, and 1-click Rice Profiles.
+- **Appearance & Core Desktop Sync**: 5 Core Desktop sync toggles (GTK, KDE, Qt, Hyprland & SVGs), live Cava/Fastfetch, hardened `WlSessionLock` Lock Screen, and matching Qt6 Pixel SDDM (`veyra-glass`).
+- **Extensible**: Drop-in [Community Extensions](docs/COMMUNITY_EXTENSIONS.md), desktop widgets ([veyra-plugins](https://github.com/An-deomi/veyra-plugins)), and app templates ([veyra-templates](https://github.com/An-deomi/veyra-templates)).
 
----
+## App Theming
 
-## App Theming (Built-in vs. Community)
+Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** via a compact 3-tab layout (**Installed**, **Catalog**, **Import**).
 
-Manage all app templates in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates**:
-
-- **Built-in Templates (7):** `heroiclauncher`, `kitty` (with live `SIGUSR1` + multi-terminal OSC broadcast), `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, and `zen-browser` — bundled directly with Veyra.
-- **Community Templates (on-demand):** Install, update, and uninstall templates such as `antigravity`, `btop`, `lazygit`, `neovim`, `spicetify`, `starship`, and `veyra-pixel-steam` directly from [**An-deomi/veyra-templates**](https://github.com/An-deomi/veyra-templates) with zero background polling, automatic **App detected** badges (`requires`), color-slot overrides preserved across updates, and default-off per-template consent for script hooks.
-
----
-
-## Veyra Ecosystem
-
-| Repository | Purpose |
-| :--- | :--- |
-| [**veyra-plugins**](https://github.com/An-deomi/veyra-plugins) | On-demand community desktop widget plugins |
-| [**veyra-templates**](https://github.com/An-deomi/veyra-templates) | On-demand community app-theming templates |
-| [**veyra-pixel-steam**](https://github.com/An-deomi/veyra-pixel-steam) | Standalone indie-pixel Steam theme for Millennium |
-| [**veyra-pixel-cursors**](https://github.com/An-deomi/veyra-pixel-cursors) | Matching pixel-art Xcursor & Hyprcursor theme |
-| [**rishot**](https://github.com/An-deomi/rishot) | Veyra-themed screenshot annotation tool (`SHIFT + Print`) |
-
----
-
-## Quick Start
-
-```bash
-git clone https://github.com/An-deomi/veyra-dotfiles.git ~/dotfiles
-cd ~/dotfiles
-
-./install.sh --dry-run   # preview changes without modifying anything
-./install.sh --deps      # install Arch/CachyOS packages + deploy configs
-# or: ./install.sh --no-deps  (deploy configs only, skips pacman/AUR & sudo)
-./doctor.sh              # verify dependencies, wiring & live daemons
-```
-
----
+- **7 Built-in Templates**: `heroiclauncher`, `kitty` (live `SIGUSR1` + OSC broadcast), `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, `zen-browser`.
+- **10 Community Templates**: On-demand install/update/uninstall from [veyra-templates](https://github.com/An-deomi/veyra-templates) with **App detected** badges (`requires`), preserved color-slot overrides, and default-off per-template script-hook consent.
 
 ## Reference
 
@@ -241,13 +235,22 @@ dotfiles/
 
 </details>
 
----
+## Veyra Ecosystem
+
+| Repository | Description |
+| :--- | :--- |
+| **[veyra-dotfiles](https://github.com/An-deomi/veyra-dotfiles)** | **Hyprland (Lua) + Quickshell desktop shell & live-themed dotfiles** |
+| [veyra-plugins](https://github.com/An-deomi/veyra-plugins) | On-demand community desktop widget plugins (9 plugins) |
+| [veyra-templates](https://github.com/An-deomi/veyra-templates) | On-demand community app-theming templates (10 templates) |
+| [veyra-pixel-steam](https://github.com/An-deomi/veyra-pixel-steam) | Standalone indie-pixel Steam theme for Millennium |
+| [veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors) | Animated pixel-art Hyprcursor & XCursor theme (17 shapes, Light & Dark) |
+| [rishot](https://github.com/An-deomi/rishot) | Veyra-themed screenshot annotation tool (`SHIFT + Print`) |
 
 ## Credits
 
-- Based on [**MinFlair**](https://github.com/t4lentles5/minflair) by [**@t4lentles5**](https://github.com/t4lentles5) — appreciate the original modular Hyprland + Quickshell base.
-- Secondary annotation screenshot tool [**rishot**](https://github.com/An-deomi/rishot) is a Veyra-themed fork of [**Gakuseei/rishot**](https://github.com/Gakuseei/rishot) by [**@Gakuseei**](https://github.com/Gakuseei).
-- Customized, extended, and maintained as **Veyra** by [**@An-deomi**](https://github.com/An-deomi).
+- Based on [MinFlair](https://github.com/t4lentles5/minflair) by [@t4lentles5](https://github.com/t4lentles5) — appreciate the original modular Hyprland + Quickshell base.
+- Secondary annotation screenshot tool [rishot](https://github.com/An-deomi/rishot) is a Veyra-themed fork of [Gakuseei/rishot](https://github.com/Gakuseei/rishot) by [@Gakuseei](https://github.com/Gakuseei).
+- Customized, extended, and maintained as **Veyra** by [@An-deomi](https://github.com/An-deomi).
 
 ## License
 
