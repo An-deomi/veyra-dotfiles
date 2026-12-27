@@ -25,6 +25,10 @@ jobs:
             shellcheck \
             lua5.4 \
             libgtk-4-dev \
+            libsystemd-dev \
+            dbus \
+            python3-gi \
+            gir1.2-glib-2.0 \
             pkg-config \
             gcc
 

@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -216,9 +217,17 @@ finally:
 
 class SniWatcherTests(unittest.TestCase):
     def test_sni_watcher_protocol_and_host_grace_window(self):
+        if shutil.which("dbus-run-session") is None:
+            self.skipTest("dbus-run-session unavailable")
         with tempfile.TemporaryDirectory() as tmp:
-            bin_path = sni_build.ensure_built(Path(tmp))
-            self.assertIsNotNone(bin_path)
+            try:
+                bin_path = sni_build.ensure_built(Path(tmp))
+            except RuntimeError as exc:
+                if "pkg-config" in str(exc):
+                    self.skipTest(f"libsystemd build deps unavailable: {exc}")
+                raise
+            if bin_path is None:
+                self.skipTest("SNI watcher build skipped (compiler or source unavailable)")
             self.assertTrue(bin_path.is_file())
             self.assertTrue(os.access(bin_path, os.X_OK))
 
