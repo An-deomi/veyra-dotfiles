@@ -52,8 +52,17 @@ Item {
         { "city": "London", "latitude": 51.51, "longitude": -0.13 }
     ]
 
+    readonly property var scenePickerEntries: {
+        const list = [{ "isAuto": true, "kind": "auto" }];
+        const order = Engine.SCENE_ORDER || [];
+        for (let i = 0; i < order.length; i++)
+            list.push({ "isAuto": false, "kind": order[i] });
+        return list;
+    }
+
     // Persisted widget settings (defaults to Damascus, Syria)
     property string sceneKind: "coast"
+    property bool autoScene: false
     property string cityName: "Damascus"
     property bool autoLocation: false
     property bool hasValidCoords: true
@@ -79,6 +88,7 @@ Item {
     property real liveCurrentTemp: 14
     property int liveCurrentCode: 0
     property int liveCurrentIsDay: 1
+    property real liveCurrentWind: 8
     property bool isPinnedPreview: false
     property bool hoverScrubbing: false
     readonly property bool isPreviewing: root.isPinnedPreview || root.hoverScrubbing
@@ -89,6 +99,7 @@ Item {
     property bool isOffline: false
     property bool isFetching: false
     property bool cityPickerOpen: false
+    property bool scenePickerOpen: false
     property real animClock: 0
     property int forecastVersion: 0
     property var activeXhr: null
@@ -102,13 +113,16 @@ Item {
     readonly property int activeHour: Math.max(0, Math.min(23, Math.round(root.shownHour)))
     readonly property var activeEntry: (root.forecastHours && root.forecastHours.length === 24)
         ? root.forecastHours[root.activeHour]
-        : ({ "temp": 14, "code": 0 })
+        : ({ "temp": 14, "code": 0, "wind": 8 })
     readonly property real activeTemp: (!root.isPreviewing && root.hasLiveCurrent)
         ? root.liveCurrentTemp
         : (root.activeEntry ? Number(root.activeEntry.temp) : 14)
     readonly property int activeCode: (!root.isPreviewing && root.hasLiveCurrent)
         ? root.liveCurrentCode
         : (root.activeEntry ? Number(root.activeEntry.code) : 0)
+    readonly property real activeWind: (!root.isPreviewing && root.hasLiveCurrent)
+        ? root.liveCurrentWind
+        : (root.activeEntry && Number.isFinite(Number(root.activeEntry.wind)) ? Number(root.activeEntry.wind) : 8)
     readonly property string currentTempDigits: root.formatTemp(root.activeTemp)
     readonly property string activeDesc: Engine.describeWeather(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour, root.use24Hour)
     readonly property string activeIconKind: Engine.weatherIconKind(root.activeCode, root.activeHour, root.sunriseHour, root.sunsetHour)
@@ -277,8 +291,10 @@ Item {
         let coordsChanged = false;
         let sceneChanged = false;
 
+        if (typeof wd.autoScene === "boolean")
+            root.autoScene = wd.autoScene;
         if (typeof wd.scene === "string") {
-            const norm = wd.scene.toLowerCase() === "castle" ? "castle" : "coast";
+            const norm = Engine.normalizeScene(wd.scene);
             if (norm !== root.sceneKind) {
                 root.sceneKind = norm;
                 sceneChanged = true;
@@ -332,6 +348,14 @@ Item {
                     coordsChanged = true;
                 }
                 root.hasValidCoords = true;
+            }
+        }
+
+        if (root.autoScene) {
+            const matched = Engine.sceneForCity(root.cityName);
+            if (matched !== root.sceneKind) {
+                root.sceneKind = matched;
+                sceneChanged = true;
             }
         }
 
@@ -426,6 +450,7 @@ Item {
                                 "latitude": roundedLat,
                                 "longitude": roundedLon
                             });
+                            root.applyAutoSceneIfEnabled();
                             console.log("pixel-weather: auto-location resolved", rawName, roundedLat, roundedLon);
                             root.fetchForecast();
                             return;
@@ -498,7 +523,7 @@ Item {
         const url = "https://api.open-meteo.com/v1/forecast?latitude="
             + encodeURIComponent(reqLat.toFixed(4))
             + "&longitude=" + encodeURIComponent(reqLon.toFixed(4))
-            + "&hourly=temperature_2m,weather_code&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1";
+            + "&hourly=temperature_2m,weather_code,wind_speed_10m&current=temperature_2m,weather_code,wind_speed_10m,is_day&daily=sunrise,sunset&timezone=auto&forecast_days=1";
 
         root.isFetching = true;
         const xhr = new XMLHttpRequest();
@@ -519,6 +544,7 @@ Item {
                         throw new Error("Missing forecast sections");
                     const temps = data.hourly.temperature_2m;
                     const codes = data.hourly.weather_code;
+                    const winds = Array.isArray(data.hourly.wind_speed_10m) ? data.hourly.wind_speed_10m : null;
                     const rises = data.daily.sunrise;
                     const sets = data.daily.sunset;
                     if (!Array.isArray(temps) || !Array.isArray(codes) || temps.length < 24 || codes.length < 24)
@@ -528,9 +554,11 @@ Item {
                     for (let i = 0; i < 24; i++) {
                         const tVal = Number(temps[i]);
                         const cVal = Number(codes[i]);
+                        const wVal = winds ? Number(winds[i]) : 8;
                         nextHours.push({
                             "temp": Number.isFinite(tVal) ? tVal : 12,
-                            "code": Number.isFinite(cVal) ? Math.round(cVal) : 0
+                            "code": Number.isFinite(cVal) ? Math.round(cVal) : 0,
+                            "wind": Number.isFinite(wVal) ? wVal : 8
                         });
                     }
                     const sr = (Array.isArray(rises) && rises.length > 0) ? root.parseIsoHour(rises[0], 6.5) : 6.5;
@@ -556,10 +584,12 @@ Item {
                         root.liveCurrentTemp = Number(cur.temperature_2m);
                         root.liveCurrentCode = Math.round(Number(cur.weather_code));
                         root.liveCurrentIsDay = Number(cur.is_day) === 0 ? 0 : 1;
+                        root.liveCurrentWind = Number.isFinite(Number(cur.wind_speed_10m)) ? Number(cur.wind_speed_10m) : 8;
                         root.hasLiveCurrent = true;
                         nextHours[root.liveHour] = {
                             "temp": root.liveCurrentTemp,
-                            "code": root.liveCurrentCode
+                            "code": root.liveCurrentCode,
+                            "wind": root.liveCurrentWind
                         };
                     } else {
                         root.hasLiveCurrent = false;
@@ -621,14 +651,49 @@ Item {
         }
     }
 
-    function toggleScene() {
+    function applyAutoSceneIfEnabled() {
+        if (!root.autoScene)
+            return;
+        const matched = Engine.sceneForCity(root.cityName);
+        if (matched !== root.sceneKind) {
+            root.sceneKind = matched;
+            if (root.engineState)
+                Engine.setScene(root.engineState, matched);
+            root.persistData({ "scene": matched });
+            sceneCanvas.requestPaint();
+        }
+    }
+
+    function selectScene(kind) {
         root.playTick();
-        const next = root.sceneKind === "castle" ? "coast" : "castle";
+        const next = Engine.normalizeScene(kind);
+        root.autoScene = false;
         root.sceneKind = next;
+        root.scenePickerOpen = false;
         if (root.engineState)
             Engine.setScene(root.engineState, next);
-        root.persistData({ "scene": next });
+        root.persistData({ "scene": next, "autoScene": false });
         sceneCanvas.requestPaint();
+    }
+
+    function toggleAutoScene() {
+        root.playTick();
+        const nextAuto = !root.autoScene;
+        root.autoScene = nextAuto;
+        if (nextAuto) {
+            const matched = Engine.sceneForCity(root.cityName);
+            root.sceneKind = matched;
+            if (root.engineState)
+                Engine.setScene(root.engineState, matched);
+            root.persistData({ "autoScene": true, "scene": matched });
+            sceneCanvas.requestPaint();
+        } else {
+            root.persistData({ "autoScene": false });
+        }
+    }
+
+    function toggleScene(step) {
+        root.selectScene(Engine.nextScene(root.sceneKind, step));
     }
 
     function toggleUnits() {
@@ -672,6 +737,7 @@ Item {
             "latitude": root.latitude,
             "longitude": root.longitude
         });
+        root.applyAutoSceneIfEnabled();
         root.fetchForecast();
     }
 
@@ -724,8 +790,10 @@ Item {
         }
     }
     onEditModeChanged: {
-        if (root.editMode)
+        if (root.editMode) {
             root.cityPickerOpen = false;
+            root.scenePickerOpen = false;
+        }
     }
 
     Connections {
@@ -769,7 +837,7 @@ Item {
 
         interval: root.isWetWeather ? 125 : 180
         repeat: true
-        running: root.visible && !root.ecoMax && !root.desktopCovered && !root.cityPickerOpen
+        running: root.visible && !root.ecoMax && !root.desktopCovered && !root.cityPickerOpen && !root.scenePickerOpen
         onTriggered: {
             root.animClock += interval / 1000.0;
             sceneCanvas.requestPaint();
@@ -899,7 +967,8 @@ Item {
                         root.shownHour,
                         root.sunriseHour,
                         root.sunsetHour,
-                        root.animClock
+                        root.animClock,
+                        root.activeWind
                     );
                     const stats = Engine.paintCanvasRLE(root.engineState, ctx);
                     if (!sceneCanvas.loggedFirstPaint) {
@@ -925,7 +994,7 @@ Item {
             width: 158
             spacing: 2
             z: 5
-            visible: !root.cityPickerOpen
+            visible: !root.cityPickerOpen && !root.scenePickerOpen
 
             Item {
                 width: parent.width
@@ -1040,7 +1109,7 @@ Item {
             y: 4
             z: 5
             spacing: 0
-            visible: !root.cityPickerOpen
+            visible: !root.cityPickerOpen && !root.scenePickerOpen
 
             TextMetrics {
                 id: tempOutMetrics
@@ -1170,7 +1239,7 @@ Item {
                 id: hoverPills
 
                 spacing: 4
-                opacity: ((cardHover.hovered || root.cityPickerOpen) && !root.editMode) ? 1.0 : 0.0
+                opacity: ((cardHover.hovered || root.cityPickerOpen || root.scenePickerOpen) && !root.editMode) ? 1.0 : 0.0
                 visible: opacity > 0.01
 
                 Behavior on opacity {
@@ -1178,24 +1247,28 @@ Item {
                     NumberAnimation { duration: 120 }
                 }
 
-                // Scene toggle pill
+                // Scene picker pill (left-click opens picker popover, right-click quick-cycles)
                 Rectangle {
-                    implicitWidth: scenePillLbl.implicitWidth + 10
+                    implicitWidth: Math.min(88, scenePillLbl.implicitWidth + 10)
                     implicitHeight: 19
                     radius: 0
-                    color: scenePillMouse.containsMouse ? root.colSurfaceAccent : root.colSurface0
+                    color: root.scenePickerOpen
+                        ? root.colAccent
+                        : (scenePillMouse.containsMouse ? root.colSurfaceAccent : root.colSurface0)
                     border.width: 1
-                    border.color: scenePillMouse.containsMouse ? root.colAccent : root.colOutline
+                    border.color: root.scenePickerOpen || scenePillMouse.containsMouse ? root.colAccent : root.colOutline
 
                     Text {
                         id: scenePillLbl
 
                         anchors.centerIn: parent
-                        text: root.sceneKind === "castle" ? "CASTLE" : "COAST"
+                        width: Math.min(implicitWidth, parent.width - 8)
+                        text: (root.autoScene ? "◎ " : "") + Engine.sceneLabel(root.sceneKind) + " ▾"
                         font.family: root.fontDisplay
                         font.pixelSize: 8
                         font.bold: true
-                        color: root.colAccent
+                        color: root.scenePickerOpen ? root.colSurface0 : root.colAccent
+                        elide: Text.ElideRight
                     }
 
                     MouseArea {
@@ -1204,8 +1277,17 @@ Item {
                         anchors.fill: parent
                         enabled: !root.editMode && hoverPills.opacity > 0.1
                         hoverEnabled: enabled
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.toggleScene()
+                        onClicked: (mouse) => {
+                            if (mouse.button === Qt.RightButton) {
+                                root.toggleScene(1);
+                            } else {
+                                root.playTick();
+                                root.cityPickerOpen = false;
+                                root.scenePickerOpen = !root.scenePickerOpen;
+                            }
+                        }
                     }
                 }
 
@@ -1242,6 +1324,7 @@ Item {
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
                             root.playTick();
+                            root.scenePickerOpen = false;
                             root.cityPickerOpen = !root.cityPickerOpen;
                         }
                     }
@@ -1314,7 +1397,7 @@ Item {
 
             // Return-to-live-hour chip whenever user clicked/pinned a preview hour
             Rectangle {
-                visible: root.isPinnedPreview && !root.editMode && !root.cityPickerOpen
+                visible: root.isPinnedPreview && !root.editMode && !root.cityPickerOpen && !root.scenePickerOpen
                 implicitWidth: resetNowLbl.implicitWidth + 10
                 implicitHeight: 19
                 radius: 0
@@ -1337,7 +1420,7 @@ Item {
                     id: resetNowMouse
 
                     anchors.fill: parent
-                    enabled: !root.editMode && root.isPinnedPreview && !root.cityPickerOpen
+                    enabled: !root.editMode && root.isPinnedPreview && !root.cityPickerOpen && !root.scenePickerOpen
                     hoverEnabled: enabled
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: {
@@ -1532,7 +1615,7 @@ Item {
             // Full-strip hover, click & drag scrubber (disabled during editMode)
             MouseArea {
                 anchors.fill: parent
-                enabled: !root.editMode && !root.cityPickerOpen
+                enabled: !root.editMode && !root.cityPickerOpen && !root.scenePickerOpen
                 hoverEnabled: enabled
                 cursorShape: enabled ? Qt.SizeHorCursor : Qt.ArrowCursor
                 onPressed: (mouse) => {
@@ -1710,6 +1793,131 @@ Item {
                                         root.selectAutoLocation();
                                     else
                                         root.selectCity(cityChoice.modelData);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Mouse-only in-card Scene Picker Overlay
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 2
+            visible: root.scenePickerOpen && !root.editMode
+            color: root.colSurface1
+            z: 20
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        text: "SELECT SCENE"
+                        font.family: root.fontDisplay
+                        font.pixelSize: 10
+                        font.bold: true
+                        color: root.colAccent
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        implicitWidth: 20
+                        implicitHeight: 20
+                        radius: 0
+                        color: sceneCloseMouse.containsMouse ? root.colDanger : root.colSurface2
+                        border.width: 1
+                        border.color: sceneCloseMouse.containsMouse ? root.colOutlineContrast : root.colOutline
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            font.family: root.fontDisplay
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: sceneCloseMouse.containsMouse ? root.colSurface0 : root.colText
+                        }
+
+                        MouseArea {
+                            id: sceneCloseMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.playTick();
+                                root.scenePickerOpen = false;
+                            }
+                        }
+                    }
+                }
+
+                // Balanced 2x4 Scene grid (Auto Match City + 7 procedural scenes)
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columns: 2
+                    columnSpacing: 6
+                    rowSpacing: 6
+
+                    Repeater {
+                        model: root.scenePickerEntries
+
+                        delegate: Rectangle {
+                            id: sceneChoice
+
+                            required property var modelData
+                            readonly property bool isAutoEntry: Boolean(modelData.isAuto)
+                            readonly property bool selected: sceneChoice.isAutoEntry
+                                ? root.autoScene
+                                : (root.sceneKind === String(modelData.kind))
+                            readonly property bool selectedSolid: sceneChoice.isAutoEntry
+                                ? root.autoScene
+                                : (sceneChoice.selected && !root.autoScene)
+
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 0
+                            color: sceneChoice.selectedSolid
+                                ? root.colAccent
+                                : (sceneChoice.selected || sceneChoiceMouse.containsMouse ? root.colSurfaceAccent : root.colSurface2)
+                            border.width: 2
+                            border.color: sceneChoice.selectedSolid
+                                ? root.colOutlineContrast
+                                : (sceneChoice.selected || sceneChoiceMouse.containsMouse ? root.colAccent : root.colOutline)
+
+                            Text {
+                                anchors.centerIn: parent
+                                width: parent.width - 8
+                                horizontalAlignment: Text.AlignHCenter
+                                text: sceneChoice.isAutoEntry
+                                    ? "◎ AUTO (CITY)"
+                                    : Engine.sceneLabel(String(sceneChoice.modelData.kind))
+                                font.family: root.fontDisplay
+                                font.pixelSize: 8
+                                font.bold: true
+                                color: sceneChoice.selectedSolid ? root.colSurface0 : root.colText
+                                elide: Text.ElideRight
+                            }
+
+                            MouseArea {
+                                id: sceneChoiceMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (sceneChoice.isAutoEntry)
+                                        root.toggleAutoScene();
+                                    else
+                                        root.selectScene(String(sceneChoice.modelData.kind));
                                 }
                             }
                         }

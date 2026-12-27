@@ -1,12 +1,12 @@
 {
   "id": "pixel-weather",
   "name": "Pixel Weather",
-  "version": "1.1.0",
+  "version": "1.5.0",
   "author": "ravenZ3 (Veyra v2 QML port)",
   "license": "MIT",
   "upstream": "https://github.com/ravenZ3/pixel-weather",
   "icon": "pixel-partly-cloudy",
-  "description": "Procedural pixel-art weather scenes (coast & castle) synced to live Open-Meteo hourly forecasts with interactive day scrubber. Ported from ravenZ3/pixel-weather (MIT).",
+  "description": "Procedural pixel-art weather scenes (coast, castle, forest, Old Damascus, Damascene house, Kyoto & Observatory) with scene picker, auto city matching, aurora borealis, and wind-driven micro-animations. Ported from ravenZ3/pixel-weather (MIT).",
   "entryPoints": {
     "desktopWidget": "DesktopWidget.qml"
   },
@@ -14,6 +14,7 @@
   "defaultHeight": 298,
   "defaultData": {
     "scene": "coast",
+    "autoScene": false,
     "city": "Damascus",
     "autoLocation": false,
     "latitude": 33.5138,

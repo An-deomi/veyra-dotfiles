@@ -36,6 +36,51 @@ var FOG = 9;
 var SNOW = 10;
 var SCENES = 11;
 
+// Selectable weather backdrop scenes.
+var SCENE_ORDER = ["coast", "castle", "forest", "damascus", "house", "kyoto", "observatory"];
+var SCENE_LABELS = {
+    coast: "COAST",
+    castle: "CASTLE",
+    forest: "FOREST",
+    damascus: "DAMASCUS",
+    house: "OLD HOUSE",
+    kyoto: "KYOTO",
+    observatory: "OBSERVATORY"
+};
+
+function normalizeScene(kind) {
+    var k = String(kind || "").toLowerCase().trim();
+    return SCENE_ORDER.indexOf(k) !== -1 ? k : "coast";
+}
+
+function nextScene(kind, step) {
+    var cur = SCENE_ORDER.indexOf(normalizeScene(kind));
+    var delta = step === undefined ? 1 : (step | 0);
+    var n = SCENE_ORDER.length;
+    return SCENE_ORDER[((cur + delta) % n + n) % n];
+}
+
+function sceneLabel(kind) {
+    return SCENE_LABELS[normalizeScene(kind)] || "COAST";
+}
+
+function sceneForCity(cityName) {
+    var c = String(cityName || "").toLowerCase().trim();
+    if (/(^|\b)(tromso|fairbanks|yellowknife|anchorage|rovaniemi|abisko|lapland|flagstaff|greenwich|atacama)(\b|$)/.test(c))
+        return "observatory";
+    if (/tokyo|kyoto|osaka|nara|sapporo|fukuoka|yokohama|hiroshima|nagoya|sendai|japan/.test(c))
+        return "kyoto";
+    if (/damascus|dimashq|sham|syria/.test(c))
+        return "damascus";
+    if (/aleppo|homs|hama|amman|beirut|cairo|fez|marrakech|tunis|jerusalem|baghdad|isfahan|petra|palmyra/.test(c))
+        return "house";
+    if (/seattle|portland|vancouver|zurich|geneva|innsbruck|salzburg|oslo|stockholm|helsinki|denver|aspen|munich|bern|banff/.test(c))
+        return "forest";
+    if (/(^|\b)(edinburgh|london|prague|vienna|heidelberg|budapest|krakow|dublin|paris|rome|florence|oxford)(\b|$)|^york$/.test(c))
+        return "castle";
+    return "coast";
+}
+
 // Materials.
 var AIR = 0;
 var STONE = 1;
@@ -384,7 +429,16 @@ function createState() {
     var state = {
         sceneKind: "",
         isCastle: false,
+        waterMode: "sea",
         horizonPx: SEA_PX,
+        shoreY: SEA,
+        mistCenterY: 134,
+        dawnMistY: 126,
+        sunArcHigh: false,
+        lanterns: [],
+        chimneys: [],
+        fountains: [],
+        fruits: [],
         mat: new Uint8Array(PIXELS),
         tone: new Float32Array(PIXELS),
         surf: new Uint8Array(PIXELS),
@@ -1284,15 +1338,1431 @@ function buildCoast(state) {
     driftwood(state, 52, 172, 11, 1.5, -0.55, FRONT);
 }
 
+function buildForest(state) {
+    var x, y, i, row;
+    var horizon = 138;
+    state.lanterns = [];
+    state.chimneys = [];
+
+    // Distant misty mountain ridges with a soft valley gap for sky HUD & sun/moon.
+    for (x = 0; x < LW; x += 0.5) {
+        var leftPeak = 92 + Math.abs(x - 42) * 0.42;
+        var midDip = 109 + Math.sin((x - 110) * 0.06) * 5;
+        var rightPeak = 89 + Math.abs(x - 196) * 0.36;
+        var ridge1 = Math.min(leftPeak, midDip, rightPeak) + (noise(x / 6, 71) - 0.5) * 7 + (noise(x / 1.8, 72) - 0.5) * 2;
+        var ridge2 = Math.min(104 + Math.abs(x - 26) * 0.25, 114 + Math.sin(x * 0.05) * 6, 102 + Math.abs(x - 210) * 0.25) + (noise(x / 4, 73) - 0.5) * 5;
+        for (y = half(Math.max(ridge1, 74)); y < horizon; y += 0.5) {
+            var slope = (x < 96 ? 0.82 : (x > 162 ? 0.44 : 0.62)) + (fbm(x / 7, y / 6) - 0.5) * 0.45 + (y - 108) * 0.008;
+            put(state, x, y, FAR, slope);
+            if (y > ridge2)
+                put(state, x, y, FAR, 0.22 + (y - ridge2) * 0.01 + (noise(x / 2.2, y / 2.2) - 0.5) * 0.14);
+        }
+        // Midground forested valley hills
+        var hillTop = 117 + 12 * Math.exp(-Math.pow((x - 114) / 50, 2)) + (noise(x / 8, 74) - 0.5) * 5;
+        for (y = half(hillTop); y < 148; y += 0.5)
+            put(state, x, y, HILL, 0.2 + (y - hillTop) * 0.012);
+    }
+
+    // Staggered distant conifer forest rows
+    for (row = 0; row < 3; row++) {
+        for (x = row * 1.4; x < LW; x += 4.2 - row * 0.3) {
+            if (x > 106 && x < 126 && row === 2)
+                continue;
+            var hBase = 123 + 12 * Math.exp(-Math.pow((x - 114) / 48, 2)) + row * 5;
+            var fH = 12 + hash(Math.floor(x * 2), 80 + row) * 14 + row * 2;
+            fir(state, half(x + (hash(Math.floor(x), 85 + row) - 0.5) * 2), hBase + 4, fH, HILL, 0.68 - row * 0.18 + hash(Math.floor(x), 89 + row) * 0.14);
+        }
+    }
+
+    // Mossy forest clearing & bank elevation
+    for (x = 0; x < LW; x += 0.5) {
+        var groundTop = 140 - 7 * smooth((x - 134) / 30) - 4 * smooth((68 - x) / 36) + (noise(x / 6, 91) - 0.5) * 2.5;
+        for (y = half(groundTop); y < LH; y += 0.5) {
+            var bankTone = 0.72 - (y - groundTop) * 0.012 + (noise(x / 4, y / 2.5) - 0.5) * 0.35 + speck(x, y) * 0.18;
+            put(state, x, y, GRASS, bankTone);
+        }
+    }
+
+    // Winding woodland stream widening into a reflective foreground pool
+    for (y = 138; y < 174; y += 0.5) {
+        var u = (y - 138) / 36;
+        var streamCenter = 120 - u * 26 + Math.sin(u * 3.1) * 8;
+        var streamHalf = 6 + u * 44 + u * u * 16 + (noise(y / 3.5, 92) - 0.5) * 4;
+        var sx0 = half(Math.max(24, streamCenter - streamHalf));
+        var sx1 = half(Math.min(182, streamCenter + streamHalf));
+        for (x = sx0; x < sx1; x += 0.5) {
+            if (x - sx0 < 2.2 || sx1 - x < 2.2) {
+                put(state, x, y, ROCK, 0.25 + speck(x, y) * 0.22);
+            } else {
+                put(state, x, y, LAKE, 0);
+            }
+        }
+    }
+
+    // Mossy riverside boulders
+    var boulders = [
+        [98, 146, 3.5, 2.2], [132, 149, 4.2, 2.4], [74, 156, 5.2, 3.0],
+        [146, 157, 4.5, 2.8], [58, 163, 4.0, 2.4], [156, 163, 5.5, 2.8],
+        [44, 166, 3.8, 2.4]
+    ];
+    for (i = 0; i < boulders.length; i++) {
+        var bx = boulders[i][0], by = boulders[i][1], brx = boulders[i][2], bry = boulders[i][3];
+        for (y = by - bry; y <= by + bry; y += 0.5) {
+            for (x = bx - brx; x <= bx + brx; x += 0.5) {
+                var bd = Math.pow((x - bx) / brx, 2) + Math.pow((y - by) / bry, 2);
+                if (bd < 1) {
+                    var bt = 0.78 - (y - by) / bry * 0.35 - (x - bx) / brx * 0.2 + speck(x, y) * 0.16;
+                    put(state, x, y, (y < by - bry * 0.35 && hash(Math.floor(x * 2), Math.floor(y * 2)) > 0.35) ? GRASS : ROCK, bt);
+                }
+            }
+        }
+    }
+
+    // Stepping-stone path from cabin porch to bridge
+    var stones = [[152, 144.5, 3], [146, 145, 2.6], [140, 144.5, 2.8], [134.5, 144, 2.5], [96, 146, 2.8], [89, 148.5, 2.6]];
+    for (i = 0; i < stones.length; i++) {
+        box(state, stones[i][0] - stones[i][2], stones[i][0] + stones[i][2], stones[i][1] - 1, stones[i][1] + 1, SAND, 0.72 + speck(i, 9) * 0.15);
+    }
+
+    // Arched wooden footbridge across the upper stream bend
+    for (x = 99; x <= 135; x += 0.5) {
+        var bu = (x - 117) / 18;
+        var archY = 141.5 + bu * bu * 3.8;
+        for (y = half(archY); y < archY + 3.2; y += 0.5) {
+            if (y < archY + 1.2)
+                put(state, x, y, WOOD, 0.78 - Math.abs(bu) * 0.18 + (fmodPos(x, 2) < 0.5 ? -0.18 : 0.06));
+            else if (y < archY + 2.4)
+                put(state, x, y, WOOD, 0.42 - Math.abs(bu) * 0.1);
+            else
+                put(state, x, y, WOOD, 0.12);
+        }
+        // Curved handrail bar
+        put(state, x, half(archY - 4.2), WOOD, 0.75);
+        put(state, x, half(archY - 3.7), WOOD, 0.25);
+        // Railing posts
+        if (Math.abs(fmodPos(x - 99, 9)) < 0.5) {
+            for (y = half(archY - 5); y < archY + 0.5; y += 0.5) {
+                put(state, x, y, WOOD, 0.85);
+                put(state, x + 0.5, y, WOOD, 0.25);
+            }
+        }
+    }
+    // Bridge post lantern
+    box(state, 129, 131, 134, 136, WOOD, 0.2);
+    box(state, 129, 131, 136, 138, WINDOW, 0.05);
+    state.lanterns.push({ lx: 130, ly: 137, radius: 13, phase: 1.7 });
+
+    // Cozy timber cabin on right mossy knoll
+    // Stone foundation
+    box(state, 150, 196, 141, 146, ROCK, 0.45);
+    for (x = 150; x < 196; x += 0.5) {
+        for (y = 141; y < 146; y += 0.5)
+            put(state, x, y, ROCK, 0.46 + masonry(x, y) - (y >= 145 ? 0.25 : 0));
+    }
+    // Chimney (behind roof slope, emits smoke puffs)
+    for (x = 183; x < 189; x += 0.5) {
+        for (y = 104; y < 126; y += 0.5)
+            put(state, x, y, ROCK, (x < 184.5 ? 0.9 : (x < 187.5 ? 0.58 : 0.22)) + masonry(x, y) * 0.7);
+    }
+    box(state, 182, 190, 103.5, 105, ROCK, 0.82);
+    box(state, 182, 190, 105, 105.5, ROCK, 0.14);
+    state.chimneys.push({ lx: 186, ly: 103 });
+
+    // Horizontal log cabin walls
+    for (y = 126; y < 141.5; y += 0.5) {
+        var logPhase = fmodPos(y, 2.5);
+        var logShade = logPhase < 0.5 ? 0.16 : (logPhase < 1.2 ? 0.82 : 0.56);
+        for (x = 155; x < 194; x += 0.5) {
+            var sideLight = x < 168 ? 0.92 : (x < 186 ? 0.72 : 0.34);
+            put(state, x, y, STONE, clamp(logShade * sideLight + speck(x, y) * 0.08, 0.08, 0.98));
+        }
+        // Interlocking corner log ends
+        box(state, 154, 155.5, y, y + 0.5, WOOD, logPhase < 0.5 ? 0.15 : 0.78);
+        box(state, 193.5, 195, y, y + 0.5, WOOD, logPhase < 0.5 ? 0.1 : 0.42);
+    }
+
+    // Steep shingled gable roof + left porch overhang
+    for (y = 109; y < 127; y += 0.5) {
+        var rw = 1.5 + (y - 109) * 1.38;
+        var rx0 = half(Math.max(145, 174 - rw));
+        var rx1 = half(Math.min(199, 174 + rw));
+        for (x = rx0; x <= rx1; x += 0.5) {
+            if (y < 110.2)
+                put(state, x, y, ROOF, x < 174 ? 0.96 : 0.32);
+            else if (x < rx0 + 1.5)
+                put(state, x, y, ROOF, 0.95);
+            else if (x > rx1 - 1.5)
+                put(state, x, y, ROOF, 0.18);
+            else
+                shingles(state, x, y, 109, (x < 174 ? 0.86 : 0.46) - (y - 109) * 0.015);
+        }
+    }
+    // Gable timber triangle face inside roof
+    for (y = 113; y < 126; y += 0.5) {
+        var gw = (y - 113) * 1.25;
+        for (x = half(174 - gw); x <= half(174 + gw); x += 0.5) {
+            if (x > 158 && x < 190) {
+                var glp = fmodPos(y, 2.5);
+                put(state, x, y, STONE, (glp < 0.5 ? 0.14 : 0.66) + speck(x, y) * 0.08);
+            }
+        }
+    }
+    // Eaves trim shadow
+    box(state, 146, 198, 126.5, 127.5, ROOF, 0.08);
+
+    // Cabin door & porch posts
+    box(state, 158.5, 163, 132, 141.5, WOOD, 0.25);
+    box(state, 159.5, 162, 133, 140.5, WOOD, 0.12);
+    put(state, 161.5, 137, STONE, 0.98);
+    // Porch roof deck + timber post + warm porch lantern
+    box(state, 147, 156, 129, 130.5, ROOF, 0.52);
+    box(state, 147, 156, 130.5, 131, ROOF, 0.1);
+    box(state, 148, 149.5, 131, 142, WOOD, 0.55);
+    box(state, 151, 152.5, 131, 133.5, WINDOW, 0.04);
+    state.lanterns.push({ lx: 151.75, ly: 132.2, radius: 15, phase: 0.4 });
+
+    // Glowing cabin windows with cross mullions
+    box(state, 166.5, 173, 131, 137, ROOF, 0.12);
+    box(state, 167.5, 172, 132, 136, WINDOW, 0.08);
+    box(state, 169.5, 170, 132, 136, ROOF, 0.15);
+    box(state, 167.5, 172, 133.8, 134.3, ROOF, 0.15);
+
+    box(state, 178.5, 186, 131, 137, ROOF, 0.1);
+    box(state, 179.5, 185, 132, 136, WINDOW, 0.12);
+    box(state, 182, 182.5, 132, 136, ROOF, 0.12);
+    box(state, 179.5, 185, 133.8, 134.3, ROOF, 0.12);
+
+    // Attic gable window
+    box(state, 171, 177, 118, 123, ROOF, 0.12);
+    box(state, 172, 176, 119, 122, WINDOW, 0.15);
+    box(state, 173.8, 174.3, 119, 122, ROOF, 0.12);
+
+    // Hero tall pine trees left bank & behind/right of cabin
+    var heroTrees = [
+        [20, 146, 54, 0.72],
+        [36, 143, 62, 0.84],
+        [54, 144, 48, 0.65],
+        [72, 143, 38, 0.56],
+        [86, 142, 28, 0.62],
+        [199, 142, 52, 0.52],
+        [211, 144, 60, 0.42],
+        [223, 145, 44, 0.36]
+    ];
+    for (i = 0; i < heroTrees.length; i++) {
+        var tx = heroTrees[i][0], tb = heroTrees[i][1], th = heroTrees[i][2], tt = heroTrees[i][3];
+        box(state, tx - 1, tx + 1, tb - th * 0.25, tb + 2, WOOD, tt * 0.55);
+        fir(state, tx, tb - 2, th, GRASS, tt);
+    }
+
+    // Mossy fallen log on the left mossy shore
+    driftwood(state, 54, 152, 26, 3.2, 0.08, WOOD);
+    box(state, 58, 72, 150.5, 151.5, GRASS, 0.76);
+
+    // Foreground silhouette bank, ferns, and framing firs
+    for (x = 0; x < LW; x += 0.5) {
+        var edge = LH - 14 * (1 - smooth(x / 66)) - 16 * smooth((x - 166) / 64) - 2 + noise(x / 2.2, 95);
+        for (y = half(edge); y < LH; y += 0.5)
+            put(state, x, y, FRONT, 0);
+        if (x < 62 || x > 168) {
+            for (var gn = 0; gn < 2; gn++) {
+                if (speck(x, 25 + gn) > -0.05) {
+                    var lean = (x < 115 ? 0.5 : -0.5) + speck(x, 45 + gn) * 0.6;
+                    var glen = 3 + hash(Math.floor(x * 2), 35 + gn) * 9;
+                    for (i = 0; i < glen; i += 0.5)
+                        put(state, x + lean * i * i / glen, edge - i, FRONT, 0);
+                }
+            }
+        }
+    }
+    fir(state, 6, 174, 52, FRONT, 0);
+    fir(state, 18, 175, 34, FRONT, 0);
+    fir(state, 28, 176, 18, FRONT, 0);
+    fir(state, 214, 175, 30, FRONT, 0);
+    fir(state, 224, 174, 48, FRONT, 0);
+}
+
+// Helper for Damascene perspective road edges (1-point perspective toward sabat arch).
+function damascusRoadLeft(y) {
+    return 97 - ((y - 124) / 57) * 65;
+}
+
+function damascusRoadRight(y) {
+    return 133 + ((y - 124) / 57) * 65;
+}
+
+function drawAblaqWall(state, x0, x1, y0, y1, light, courseH, startY) {
+    for (var y = half(y0); y < y1; y += 0.5) {
+        var band = Math.floor((y - startY) / courseH);
+        var isDark = (band & 1) === 1;
+        var mortarY = Math.abs(fmodPos(y - startY, courseH)) < 0.5;
+        for (var x = half(x0); x < x1; x += 0.5) {
+            var blockX = x + ((band & 1) ? 3.5 : 0);
+            var mortarX = Math.abs(fmodPos(blockX, 7)) < 0.5;
+            var jitter = (hash(Math.floor(blockX / 7), band + 19) - 0.5) * 0.14;
+            if (isDark)
+                put(state, x, y, ROCK, clamp(light * 0.72 + (mortarY || mortarX ? -0.2 : 0.08) + jitter, 0.06, 0.88));
+            else
+                put(state, x, y, STONE, clamp(light + (mortarY || mortarX ? -0.22 : 0.06) + jitter, 0.1, 0.98));
+        }
+    }
+}
+
+function drawMashrabiya(state, x0, x1, y0, y1, litBase, faceSide) {
+    var w = x1 - x0;
+    // Timber corbel brackets beneath bay window
+    var step = Math.max(4, w / 4);
+    for (var bx = x0 + 1.5; bx < x1 - 1; bx += step) {
+        for (var cy = 0; cy < 4.5; cy += 0.5) {
+            var ext = (4.5 - cy) * 0.45;
+            box(state, bx - 0.6, bx + 0.6, y1 + cy, y1 + cy + 0.5, WOOD, faceSide < 0 ? 0.55 : 0.22);
+            if (cy < 2 && ext > 0)
+                put(state, bx + (faceSide < 0 ? ext : -ext), y1 + cy, WOOD, 0.14);
+        }
+    }
+    // Carved dark cedar frame
+    box(state, x0 - 1, x1 + 1, y0 - 1.5, y0, ROOF, faceSide < 0 ? 0.86 : 0.38);
+    box(state, x0 - 1, x1 + 1, y0, y0 + 0.5, ROOF, 0.08);
+    box(state, x0, x1, y0 + 0.5, y1, ROOF, faceSide < 0 ? 0.68 : 0.32);
+    box(state, x0, x1, y1 - 1.5, y1, ROOF, faceSide < 0 ? 0.46 : 0.16);
+    // Warm glowing latticed panes
+    var panes = w >= 22 ? 3 : 2;
+    var gap = 2.0;
+    var pw = (w - 3 - (panes - 1) * gap) / panes;
+    for (var pi = 0; pi < panes; pi++) {
+        var px0 = half(x0 + 1.5 + pi * (pw + gap));
+        var px1 = half(px0 + pw);
+        var py0 = half(y0 + 2);
+        var py1 = half(y1 - 3.2);
+        var wTone = litBase + hash(Math.floor(px0), Math.floor(py0)) * 0.18;
+        for (var py = py0; py < py1; py += 0.5) {
+            for (var px = px0; px < px1; px += 0.5)
+                put(state, px, py, WINDOW, wTone);
+        }
+        // Crisp grid-safe lattice mullions drawn explicitly so every pane stays symmetric at 144x112
+        var paneMidX = (px0 + px1) * 0.5;
+        var paneMidY = (py0 + py1) * 0.5;
+        box(state, paneMidX - 0.6, paneMidX + 0.6, py0, py1, ROOF, 0.16);
+        box(state, px0, px1, paneMidY - 0.6, paneMidY + 0.6, ROOF, 0.16);
+        box(state, px0, px1, py0 + 3.2, py0 + 4.1, ROOF, 0.22);
+    }
+    // Decorative lower carved wood panel line
+    box(state, x0 + 1, x1 - 1, y1 - 2.5, y1 - 2, ROOF, faceSide < 0 ? 0.78 : 0.38);
+}
+
+function drawArchedDoor(state, cx, baseY, halfW, height, light) {
+    var springY = baseY - height * 0.62;
+    var archR = halfW;
+    // Alternating ablaq arch voussoirs around the doorway
+    var vy, vx;
+    for (vy = half(springY - archR - 3); vy < baseY; vy += 0.5) {
+        for (vx = half(cx - halfW - 3.5); vx <= half(cx + halfW + 3.5); vx += 0.5) {
+            var dx = vx - cx;
+            var insideDoor = false;
+            var insideFrame = false;
+            if (vy >= springY) {
+                insideDoor = Math.abs(dx) < halfW;
+                insideFrame = Math.abs(dx) < halfW + 3.2;
+            } else {
+                var r = Math.hypot(dx, (vy - springY) * 0.92);
+                insideDoor = r < archR;
+                insideFrame = r < archR + 3.2;
+            }
+            if (insideDoor) {
+                // Carved cedar double door planks
+                var plank = fmodPos(vx, 2.5) < 0.5 ? -0.1 : 0.04;
+                var centerSeam = Math.abs(dx) < 0.5 ? -0.16 : 0;
+                put(state, vx, vy, ROOF, clamp(0.28 + light * 0.16 + plank + centerSeam, 0.05, 0.62));
+            } else if (insideFrame) {
+                var isDark;
+                if (vy < springY) {
+                    var ang = Math.atan2(springY - vy, dx);
+                    isDark = (Math.floor((ang + Math.PI) / 0.38) & 1) === 1;
+                } else {
+                    isDark = (Math.floor((vy - springY) / 3.2) & 1) === 1;
+                }
+                put(state, vx, vy, isDark ? ROCK : STONE, isDark ? light * 0.72 : clamp(light + 0.08, 0.2, 0.98));
+            }
+        }
+    }
+    // Tiny brass knocker glint
+    put(state, cx - 2, baseY - height * 0.38, STONE, 0.98);
+    put(state, cx + 2, baseY - height * 0.38, STONE, 0.98);
+    // Worn stone doorstep plinths
+    box(state, cx - halfW - 2, cx + halfW + 2, baseY - 1.5, baseY + 1, STONE, clamp(light * 0.9, 0.25, 0.92));
+    box(state, cx - halfW - 2, cx + halfW + 2, baseY + 1, baseY + 2, ROCK, 0.22);
+}
+
+function drawJasmineCluster(state, x0, x1, y0, dropLen, seed) {
+    var mid = (x0 + x1) * 0.5;
+    var halfSpan = Math.max(1, (x1 - x0) * 0.5);
+    for (var x = x0; x <= x1; x += 0.5) {
+        var edgeFade = 1 - Math.pow((x - mid) / halfSpan, 2);
+        if (edgeFade <= 0.05)
+            continue;
+        var archLift = Math.sin(((x - x0) / Math.max(1, x1 - x0)) * Math.PI * 2.3 + seed) * 2.5;
+        var topY = y0 + archLift * 0.5 - edgeFade * 3.0;
+        var strand = dropLen * edgeFade * (0.3 + 0.75 * hash(Math.floor(x * 1.5), seed));
+        if (hash(Math.floor(x * 1.5), seed + 3) < 0.22)
+            continue;
+        for (var d = 0; d < strand; d += 0.5) {
+            var sway = Math.sin(d * 0.32 + x * 0.38) * 1.4;
+            var vx = half(x + sway);
+            var vy = half(topY + d);
+            // Soft dark foliage shadow directly underneath tip
+            if (d > strand - 2.0 && hash(Math.floor(vx * 2), Math.floor(vy * 2)) > 0.35) {
+                put(state, vx, vy, GRASS, 0.18);
+                continue;
+            }
+            var flower = hash(Math.floor(vx * 2), Math.floor(vy * 2) + seed) > 0.89;
+            if (flower)
+                put(state, vx, vy, STONE, 0.99);
+            else
+                put(state, vx, vy, GRASS, clamp(0.32 + (1 - d / strand) * 0.52 + speck(vx, vy) * 0.22, 0.18, 0.95));
+        }
+    }
+}
+
+function buildDamascus(state) {
+    var x, y, i;
+    state.lanterns = [];
+    state.chimneys = [];
+
+    // Distant Mount Qasioun ridge visible in the center sky opening
+    for (x = 58; x < 172; x += 0.5) {
+        var qTop = 96 + 4 * Math.sin((x - 108) * 0.05) + (noise(x / 10, 121) - 0.5) * 6;
+        for (y = half(qTop); y < 126; y += 0.5)
+            put(state, x, y, FAR, 0.56 - (y - qTop) * 0.008 + (noise(x / 3.5, y / 3.5) - 0.5) * 0.24);
+    }
+
+    // Old Damascus rooftops behind the sabat arch
+    box(state, 82, 108, 98, 120, STONE, 0.66);
+    box(state, 122, 150, 96, 120, STONE, 0.5);
+
+    // Classic rounded mosque dome rising unmistakably beside the minaret above the sabat roof
+    for (y = 81; y < 95.5; y += 0.5) {
+        var dy = (95.5 - y) / 14.5;
+        var dr = Math.sqrt(Math.max(0, 1 - dy * dy)) * 10.5;
+        for (x = half(133 - dr); x <= half(133 + dr); x += 0.5) {
+            var du = (x - (133 - dr)) / Math.max(1, 2 * dr);
+            put(state, x, y, STONE, clamp(0.96 - du * 0.68 + speck(x, y) * 0.08, 0.18, 0.98));
+        }
+    }
+    box(state, 132.5, 133.5, 76.5, 81.5, STONE, 0.96);
+    put(state, 132, 78, STONE, 0.96);
+    // Dome window drum
+    box(state, 122.5, 143.5, 95, 99, STONE, 0.62);
+    for (x = 124.5; x <= 140.5; x += 3.5)
+        drawWindow(state, x, 96.2, 1.2, 2.0);
+
+    // Umayyad-style square stone minaret rising cleanly in center sky gap
+    var mx0 = 107, mx1 = 119;
+    for (y = 76; y < 102; y += 0.5) {
+        var mBand = Math.floor((y - 76) / 4);
+        var mDark = (mBand & 1) === 1;
+        for (x = mx0; x <= mx1; x += 0.5) {
+            var mu = (x - mx0) / (mx1 - mx0);
+            var mt = clamp(0.95 - mu * 0.64 + masonry(x, y) * 0.5, 0.15, 0.98);
+            put(state, x, y, mDark ? ROCK : STONE, mDark ? mt * 0.72 : mt);
+        }
+    }
+    // Minaret arched gallery windows
+    drawWindow(state, 110.5, 82, 1.8, 4.2);
+    drawWindow(state, 114.5, 82, 1.8, 4.2);
+    drawWindow(state, 112.5, 91, 1.8, 3.6);
+    // Projecting corbeled shurfa balcony
+    box(state, 104, 122, 73, 76, STONE, 0.8);
+    box(state, 104, 122, 76, 77, ROCK, 0.25);
+    box(state, 105, 121, 72.5, 73, STONE, 0.96);
+    // Upper lantern drum
+    for (y = 64; y < 73; y += 0.5) {
+        for (x = 109; x <= 117; x += 0.5) {
+            var lu = (x - 109) / 8;
+            put(state, x, y, STONE, 0.94 - lu * 0.58);
+        }
+    }
+    drawWindow(state, 112, 66.5, 2, 3.5);
+    // Slender cupola & crescent finial
+    for (y = 58.5; y < 64; y += 0.5) {
+        var cy = (64 - y) / 5.5;
+        var cr = Math.sqrt(Math.max(0, 1 - cy * cy)) * 4.5;
+        for (x = half(113 - cr); x <= half(113 + cr); x += 0.5)
+            put(state, x, y, ROOF, x < 113 ? 0.85 : 0.28);
+    }
+    box(state, 112.5, 113.5, 54, 59, STONE, 0.98);
+    put(state, 112, 55.5, STONE, 0.96);
+
+    // Perspective cobblestone alleyway road
+    for (y = 124; y < LH; y += 0.5) {
+        var rL = damascusRoadLeft(y);
+        var rR = damascusRoadRight(y);
+        var perspRow = Math.floor(1450 / Math.max(16, y - 101));
+        var rowFrac = fmodPos(1450 / Math.max(16, y - 101), 1);
+        var isSeamY = rowFrac < 0.16;
+        var rowW = rR - rL;
+        var tiles = 8;
+        for (x = half(rL); x <= half(rR); x += 0.5) {
+            var u = (x - rL) / Math.max(1, rowW);
+            // Side curbs / shadowed stone drainage gutters
+            if (x - rL < 3.2 || rR - x < 3.2) {
+                put(state, x, y, ROCK, 0.28 + (x < 115 ? 0.18 : 0.0) + speck(x, y) * 0.1);
+                continue;
+            }
+            var staggered = u * tiles + ((perspRow & 1) ? 0.5 : 0);
+            var colIdx = Math.floor(staggered);
+            var isSeamX = fmodPos(staggered, 1) < 0.12;
+            var crown = 1 - Math.abs(u - 0.52) * 0.9;
+            var cobbleJitter = (hash(colIdx, perspRow + 300) - 0.5) * 0.22;
+            var baseTone = 0.42 + crown * 0.26 + cobbleJitter + speck(x, y) * 0.08;
+            if (isSeamY || isSeamX)
+                baseTone *= 0.48;
+            if (y < 131)
+                baseTone *= 0.72 + (y - 124) * 0.04;
+            put(state, x, y, SAND, clamp(baseTone, 0.12, 0.92));
+        }
+    }
+
+    // Overhanging stone Sabat / Qantara archway spanning the alley
+    drawAblaqWall(state, 82, 148, 98, 126, 0.72, 3.5, 98);
+    // Cut vaulted archway opening looking through to sunlit far lane
+    for (y = 112; y < 127; y += 0.5) {
+        var archHalf = y < 121 ? Math.sqrt(Math.max(0, 1 - Math.pow((121 - y) / 9.5, 2))) * 15 : 15;
+        for (x = half(115 - archHalf); x <= half(115 + archHalf); x += 0.5) {
+            if (y < 124)
+                put(state, x, y, FAR, 0.34 - (124 - y) * 0.012);
+            else
+                put(state, x, y, SAND, 0.65);
+        }
+        put(state, half(115 - archHalf - 0.5), y, ROCK, 0.2);
+        put(state, half(115 - archHalf - 1.0), y, ROCK, 0.32);
+        put(state, half(115 + archHalf + 0.5), y, ROCK, 0.15);
+        put(state, half(115 + archHalf + 1.0), y, ROCK, 0.24);
+    }
+    // Sabat parapet cornice & small arched upper windows
+    box(state, 80, 150, 96.5, 98, STONE, 0.92);
+    box(state, 80, 150, 98, 98.8, ROCK, 0.25);
+    box(state, 98, 106, 101.5, 108.5, ROOF, 0.15);
+    box(state, 99, 105, 102.5, 107.5, WINDOW, 0.08);
+    box(state, 124, 132, 101.5, 108.5, ROOF, 0.12);
+    box(state, 125, 131, 102.5, 107.5, WINDOW, 0.12);
+
+    // Center hanging fanoos lantern suspended under the sabat arch
+    box(state, 114.5, 115.5, 112, 116.5, ROCK, 0.1);
+    box(state, 113.5, 116.5, 116.5, 119.5, WINDOW, 0.03);
+    box(state, 113, 117, 116, 116.5, ROCK, 0.15);
+    box(state, 113, 117, 119.5, 120, ROCK, 0.15);
+    state.lanterns.push({ lx: 115, ly: 118, radius: 18, phase: 0.2 });
+
+    // Flanking Old Damascus Ablaq houses with terraced stepped Bayt Arabi rooflines
+    // Left wall (sunlit warm face)
+    for (x = 0; x < 97; x += 0.5) {
+        var leftRoof = x < 24 ? 54 : (x < 48 ? 64 : (x < 70 ? 78 : (x < 84 ? 89 : 95)));
+        var leftBase = x < 32 ? LH : Math.min(LH, 124 + ((97 - x) / 65) * 57);
+        var lLight = x < 48 ? 0.9 : (x < 70 ? 0.8 : 0.7);
+        // Subtle vertical wall seam between terraced house blocks
+        var lSeam = (Math.abs(x - 24) < 0.6 || Math.abs(x - 48) < 0.6 || Math.abs(x - 70) < 0.6 || Math.abs(x - 84) < 0.6);
+        for (y = half(leftRoof); y < Math.min(leftBase, 118); y += 0.5) {
+            put(state, x, y, STONE, clamp(lLight + (lSeam ? -0.18 : 0) - (y - leftRoof) * 0.002 + (noise(x / 5, y / 5) - 0.5) * 0.14, 0.22, 0.98));
+        }
+        for (y = 118; y < leftBase; y += 0.5) {
+            var lb = Math.floor((y - 118) / 3.8);
+            var lDark = (lb & 1) === 1;
+            var lMortar = Math.abs(fmodPos(y - 118, 3.8)) < 0.5 || Math.abs(fmodPos(x + (lb & 1 ? 3.5 : 0), 7)) < 0.5;
+            if (lDark)
+                put(state, x, y, ROCK, clamp(lLight * 0.68 + (lMortar ? -0.18 : 0.05) + speck(x, y) * 0.06, 0.1, 0.78));
+            else
+                put(state, x, y, STONE, clamp(lLight * 0.96 + (lMortar ? -0.2 : 0.05) + speck(x, y) * 0.06, 0.2, 0.98));
+        }
+        box(state, x, x + 0.5, half(leftRoof) - 1, half(leftRoof) + 0.5, STONE, 0.96);
+        box(state, x, x + 0.5, half(leftRoof) + 0.5, half(leftRoof) + 1.5, ROCK, 0.34);
+    }
+
+    // Right wall (cool shaded terraced face)
+    for (x = 133; x < LW; x += 0.5) {
+        var rightRoof = x > 206 ? 52 : (x > 180 ? 63 : (x > 158 ? 77 : (x > 146 ? 88 : 95)));
+        var rightBase = x > 198 ? LH : Math.min(LH, 124 + ((x - 133) / 65) * 57);
+        var rLight = x > 180 ? 0.52 : (x > 158 ? 0.45 : 0.39);
+        var rSeam = (Math.abs(x - 206) < 0.6 || Math.abs(x - 180) < 0.6 || Math.abs(x - 158) < 0.6 || Math.abs(x - 146) < 0.6);
+        for (y = half(rightRoof); y < Math.min(rightBase, 118); y += 0.5) {
+            put(state, x, y, STONE, clamp(rLight + (rSeam ? -0.12 : 0) - (y - rightRoof) * 0.002 + (noise(x / 5, y / 5 + 11) - 0.5) * 0.14, 0.14, 0.72));
+        }
+        for (y = 118; y < rightBase; y += 0.5) {
+            var rb = Math.floor((y - 118) / 3.8);
+            var rDark = (rb & 1) === 1;
+            var rMortar = Math.abs(fmodPos(y - 118, 3.8)) < 0.5 || Math.abs(fmodPos(x + (rb & 1 ? 3.5 : 0), 7)) < 0.5;
+            if (rDark)
+                put(state, x, y, ROCK, clamp(rLight * 0.62 + (rMortar ? -0.14 : 0.05) + speck(x, y) * 0.06, 0.06, 0.55));
+            else
+                put(state, x, y, STONE, clamp(rLight * 1.02 + (rMortar ? -0.16 : 0.06) + speck(x, y) * 0.06, 0.15, 0.76));
+        }
+        box(state, x, x + 0.5, half(rightRoof) - 1, half(rightRoof) + 0.5, STONE, 0.72);
+        box(state, x, x + 0.5, half(rightRoof) + 0.5, half(rightRoof) + 1.5, ROCK, 0.18);
+    }
+
+    // Small high parapet windows on the upper house blocks for lively Damascene detail
+    drawWindow(state, 9, 68, 3, 5.5);
+    drawWindow(state, 16, 68, 3, 5.5);
+    drawWindow(state, 212, 65, 3, 5.5);
+    drawWindow(state, 219, 65, 3, 5.5);
+
+    // Carved wooden Mashrabiya bay windows projecting over the alley
+    drawMashrabiya(state, 14, 44, 83, 112, 0.1, -1);
+    drawMashrabiya(state, 54, 76, 94, 114, 0.16, -1);
+    drawMashrabiya(state, 184, 216, 82, 111, 0.06, 1);
+    drawMashrabiya(state, 152, 174, 93, 113, 0.14, 1);
+
+    // Arched wooden doorways with alternating ablaq voussoirs anchored right on road curb
+    drawArchedDoor(state, 22, 176, 10, 32, 0.86);
+    drawArchedDoor(state, 64, 151, 6.2, 21, 0.74);
+    drawArchedDoor(state, 200, 174, 9.5, 29, 0.48);
+    drawArchedDoor(state, 162, 149, 6.2, 20, 0.42);
+
+    // Organic cascading Damascene jasmine vines (Yasmin Al-Sham) with crisp white blossoms
+    drawJasmineCluster(state, 148, 186, 114, 24, 511);
+    drawJasmineCluster(state, 42, 60, 116, 16, 523);
+
+    // Terracotta-potted olive/citrus tree beside left foreground doorway
+    box(state, 37, 45, 166, 172, ROOF, 0.72);
+    box(state, 36, 46, 165, 166.5, ROOF, 0.88);
+    box(state, 40.5, 41.5, 158, 165, WOOD, 0.48);
+    for (y = 150; y < 159.5; y += 0.5) {
+        for (x = 34.5; x < 47.5; x += 0.5) {
+            var pd = Math.hypot((x - 41) / 5.8, (y - 155) / 4.4);
+            if (pd < 1)
+                put(state, x, y, GRASS, clamp(0.86 - (y - 150) * 0.08 + speck(x, y) * 0.25, 0.3, 0.96));
+        }
+    }
+
+    // Wall-mounted wrought-iron hanging fanoos lanterns along both alley sides
+    var wallLanterns = [
+        { lx: 46, ly: 132, armX: 39, radius: 18, phase: 0.9 },
+        { lx: 82, ly: 122, armX: 77, radius: 14, phase: 2.1 },
+        { lx: 148, ly: 122, armX: 153, radius: 14, phase: 3.4 },
+        { lx: 182, ly: 131, armX: 189, radius: 18, phase: 4.6 }
+    ];
+    for (i = 0; i < wallLanterns.length; i++) {
+        var wl = wallLanterns[i];
+        var ax0 = Math.min(wl.armX, wl.lx);
+        var ax1 = Math.max(wl.armX, wl.lx);
+        box(state, ax0, ax1, wl.ly - 3.2, wl.ly - 2.6, ROCK, 0.12);
+        box(state, wl.lx - 1.5, wl.lx + 1.5, wl.ly - 2.5, wl.ly - 2.0, ROCK, 0.12);
+        box(state, wl.lx - 1.2, wl.lx + 1.2, wl.ly - 2.0, wl.ly + 1.2, WINDOW, 0.04);
+        box(state, wl.lx - 1.5, wl.lx + 1.5, wl.ly + 1.2, wl.ly + 1.8, ROCK, 0.12);
+        state.lanterns.push({ lx: wl.lx, ly: wl.ly - 0.2, radius: wl.radius, phase: wl.phase });
+    }
+
+    // Low foreground dark stone sill tapering gently into bottom corners (full-bleed walls above!)
+    for (x = 0; x < LW; x += 0.5) {
+        var fEdge = LH - 1.8 - 8 * Math.pow(Math.max(0, 1 - x / 22), 1.7) - 8 * Math.pow(Math.max(0, 1 - (LW - x) / 22), 1.7);
+        for (y = half(fEdge); y < LH; y += 0.5)
+            put(state, x, y, FRONT, 0);
+    }
+}
+
+function drawNaranjTree(state, cx, baseY, canopyCY, seed) {
+    var x, y;
+    // Low carved square marble planter
+    box(state, cx - 10, cx + 10, baseY - 2, baseY + 4, STONE, 0.82);
+    box(state, cx - 11, cx + 11, baseY - 3, baseY - 1.5, STONE, 0.96);
+    box(state, cx - 10, cx + 10, baseY + 3.5, baseY + 5, ROCK, 0.24);
+    box(state, cx - 8.5, cx + 8.5, baseY - 2.5, baseY - 1.5, ROCK, 0.22);
+    // Gnarled woody trunk & twin upper branches
+    box(state, cx - 1.8, cx + 1.8, canopyCY + 8, baseY - 1.5, WOOD, 0.52);
+    box(state, cx + 0.5, cx + 1.8, canopyCY + 8, baseY - 1.5, WOOD, 0.22);
+    box(state, cx - 3.5, cx - 1.5, canopyCY + 5, canopyCY + 10, WOOD, 0.44);
+    box(state, cx + 1.5, cx + 3.5, canopyCY + 4, canopyCY + 10, WOOD, 0.24);
+    // Dense layered citrus canopy with top-left sunlit depth
+    var lobes = [
+        [cx, canopyCY, 16, 12.5],
+        [cx - 9, canopyCY + 3, 10.5, 9.5],
+        [cx + 9, canopyCY + 3, 10.5, 9.5],
+        [cx - 4, canopyCY - 5, 11, 9],
+        [cx + 5, canopyCY - 4, 10, 8.5]
+    ];
+    for (var li = 0; li < lobes.length; li++) {
+        var lx = lobes[li][0], ly = lobes[li][1], rx = lobes[li][2], ry = lobes[li][3];
+        for (y = half(ly - ry); y <= half(ly + ry); y += 0.5) {
+            for (x = half(lx - rx); x <= half(lx + rx); x += 0.5) {
+                var d = Math.hypot((x - lx) / rx, (y - ly) / ry);
+                if (d < 1.0 - (speck(x, y) + 0.5) * 0.12) {
+                    var light = 0.78 - (y - (canopyCY - 12)) * 0.022 - (x - (cx - 12)) * 0.01 + speck(x, y) * 0.24;
+                    put(state, x, y, GRASS, clamp(light, 0.18, 0.96));
+                }
+            }
+        }
+    }
+    // Register deterministic bright bitter-orange (naranj) fruits over the canopy
+    var offsets = [
+        [-11, 2], [-7, -5], [-4, 4], [1, -8], [5, -1], [10, 3],
+        [12, -3], [-2, 1], [6, 7], [-9, 8], [1, 6], [8, -6]
+    ];
+    for (var fi = 0; fi < offsets.length; fi++) {
+        if (hash(fi, seed) > 0.15) {
+            state.fruits.push({
+                lx: cx + offsets[fi][0] + (hash(fi, seed + 5) - 0.5) * 2.0,
+                ly: canopyCY + offsets[fi][1] + (hash(fi, seed + 9) - 0.5) * 1.5
+            });
+        }
+    }
+}
+
+function drawCypress(state, cx, baseY, height, light) {
+    for (var y = baseY - height; y < baseY; y += 0.5) {
+        var u = (y - (baseY - height)) / height;
+        var w = Math.sin(Math.pow(u, 0.65) * Math.PI * 0.92) * 5.2 + 0.5;
+        for (var x = half(cx - w); x <= half(cx + w); x += 0.5) {
+            var side = (x - (cx - w)) / Math.max(1, 2 * w);
+            put(state, x, y, GRASS, clamp(light * (0.95 - side * 0.55) + speck(x, y) * 0.2, 0.12, 0.85));
+        }
+    }
+}
+
+function buildDamascusHouse(state) {
+    var x, y, i;
+    state.lanterns = [];
+    state.chimneys = [];
+    state.fountains = [];
+    state.fruits = [];
+
+    // Soft distant Mount Qasioun ridge visible behind courtyard roofs
+    for (x = 50; x < 180; x += 0.5) {
+        var qTop = 68 + 6 * Math.cos((x - 115) * 0.032) + (noise(x / 12, 141) - 0.5) * 5;
+        for (y = half(qTop); y < 100; y += 0.5)
+            put(state, x, y, FAR, 0.58 - (y - qTop) * 0.008 + (noise(x / 4, y / 4) - 0.5) * 0.2);
+    }
+
+    // Slender Mediterranean cypress tips rising gracefully behind the courtyard walls
+    drawCypress(state, 70, 96, 38, 0.54);
+    drawCypress(state, 160, 94, 42, 0.44);
+
+    // Checkered Ablaq marble courtyard floor (perspective-foreshortened limestone & basalt tiles)
+    for (y = 136; y < LH; y += 0.5) {
+        var depth = 1350 / Math.max(14, y - 102);
+        var tileRow = Math.floor(depth);
+        var rowW = 72 + ((y - 136) / 45) * 140;
+        for (x = 0; x < LW; x += 0.5) {
+            var u = (x - 115) / Math.max(1, rowW);
+            var tileCol = Math.floor(u * 10);
+            var isDark = ((tileRow + tileCol) & 1) === 1;
+            var seamY = fmodPos(depth, 1) < 0.1;
+            var seamX = fmodPos(u * 10, 1) < 0.08;
+            var shade = 0.72 + (y - 136) * 0.004 - Math.abs(x - 115) * 0.002 + speck(x, y) * 0.06;
+            if (isDark)
+                put(state, x, y, ROCK, clamp(shade * 0.42 + (seamX || seamY ? -0.1 : 0), 0.1, 0.55));
+            else
+                put(state, x, y, SAND, clamp(shade * 0.94 + (seamX || seamY ? -0.18 : 0), 0.22, 0.96));
+        }
+    }
+
+    // Grand Central Iwan (tall pointed-arch open reception hall)
+    drawAblaqWall(state, 72, 158, 72, 138, 0.84, 3.8, 72);
+    // Stepped stone cornice parapet above Iwan
+    box(state, 70, 160, 70, 72, STONE, 0.96);
+    box(state, 70, 160, 72, 73, ROCK, 0.28);
+
+    // Tall pointed Damascene arch opening (center x=115, width 52, spring y=107, crown y=82)
+    var iCX = 115, iHalfW = 26, iSpringY = 107, iCrownY = 82;
+    for (y = iCrownY - 4; y < 137; y += 0.5) {
+        for (x = iCX - iHalfW - 4.5; x <= iCX + iHalfW + 4.5; x += 0.5) {
+            var dx = Math.abs(x - iCX);
+            var inArch = false;
+            var inVoussoir = false;
+            if (y >= iSpringY) {
+                inArch = dx < iHalfW;
+                inVoussoir = dx < iHalfW + 4.2;
+            } else {
+                var uA = Math.max(0, (iSpringY - y) / (iSpringY - iCrownY));
+                var archW = iHalfW * Math.pow(Math.max(0, 1 - Math.pow(uA, 1.55)), 0.72);
+                inArch = dx < archW;
+                inVoussoir = dx < archW + 4.2 && y >= iCrownY - 3.5;
+            }
+            if (inArch) {
+                // Deeply shaded vaulted interior (warm dark limestone back wall)
+                var depthFade = (y < iSpringY) ? 0.16 + (y - iCrownY) * 0.005 : 0.26;
+                var backDark = dx > iHalfW - 4.5 ? 0.68 : 1.0;
+                put(state, x, y, ROCK, clamp(depthFade * backDark + masonry(x, y) * 0.25, 0.08, 0.42));
+            } else if (inVoussoir) {
+                var isBandDark;
+                if (y < iSpringY) {
+                    var ang = Math.atan2(iSpringY - y, x - iCX);
+                    isBandDark = (Math.floor((ang + Math.PI) / 0.22) & 1) === 1;
+                } else {
+                    isBandDark = (Math.floor((y - iSpringY) / 3.8) & 1) === 1;
+                }
+                put(state, x, y, isBandDark ? ROCK : STONE, isBandDark ? 0.28 : 0.94);
+            }
+        }
+    }
+
+    // 3 tall arched Qamariya stained-glass windows inside the shaded Iwan back wall
+    var qamX = [99, 115, 131];
+    for (i = 0; i < qamX.length; i++) {
+        var qx = qamX[i];
+        box(state, qx - 4.5, qx + 4.5, 108, 122, ROOF, 0.18);
+        box(state, qx - 3.5, qx + 3.5, 109, 121, WINDOW, 0.07 + i * 0.04);
+        // Decorative arched crown above qamariya
+        for (y = 104; y < 109; y += 0.5) {
+            var qw = Math.sqrt(Math.max(0, 1 - Math.pow((109 - y) / 5.2, 2))) * 3.8;
+            box(state, qx - qw, qx + qw, y, y + 0.5, WINDOW, 0.1 + i * 0.03);
+        }
+        // Subtle window lattice cross
+        box(state, qx - 0.3, qx + 0.3, 106, 121, ROOF, 0.16);
+        box(state, qx - 3.5, qx + 3.5, 115, 115.6, ROOF, 0.16);
+    }
+
+    // Low cushioned crimson-cedar Diwan sofa along the Iwan back wall
+    box(state, 92, 138, 127, 132.5, ROOF, 0.72);
+    box(state, 92, 138, 127, 128, ROOF, 0.9);
+    box(state, 92, 138, 132.5, 136, WOOD, 0.28);
+    // Bolster cushions at ends
+    box(state, 93, 98, 124.5, 127.5, ROOF, 0.85);
+    box(state, 132, 137, 124.5, 127.5, ROOF, 0.62);
+
+    // Grand hanging brass fanoos chandelier inside the Iwan arch
+    box(state, 114.5, 115.5, 83, 95.5, ROCK, 0.12);
+    box(state, 112.5, 117.5, 95.5, 96.5, ROCK, 0.18);
+    box(state, 113, 117, 96.5, 101, WINDOW, 0.03);
+    box(state, 112, 118, 101, 102, ROCK, 0.18);
+    state.lanterns.push({ lx: 115, ly: 98.8, radius: 22, phase: 0.3 });
+
+    // Two broad marble steps descending from the Iwan to the courtyard
+    box(state, 84, 146, 136, 138, STONE, 0.94);
+    box(state, 84, 146, 138, 138.8, ROCK, 0.26);
+    box(state, 80, 150, 138.8, 140.8, STONE, 0.86);
+    box(state, 80, 150, 140.8, 141.6, ROCK, 0.22);
+
+    // Flanking 2-story courtyard wings (sunlit LEFT wing, cool shaded RIGHT wing)
+    // Left wing
+    drawAblaqWall(state, 0, 74, 106, 146, 0.88, 3.8, 106);
+    for (x = 0; x < 74; x += 0.5) {
+        var lTop = x < 34 ? 62 : 70;
+        for (y = half(lTop); y < 106; y += 0.5)
+            put(state, x, y, STONE, clamp(0.92 - (y - lTop) * 0.003 + (noise(x / 5, y / 5) - 0.5) * 0.12, 0.35, 0.98));
+        box(state, x, x + 0.5, lTop - 1.5, lTop, STONE, 0.98);
+        box(state, x, x + 0.5, lTop, lTop + 1, ROCK, 0.32);
+    }
+    // Right wing
+    drawAblaqWall(state, 156, LW, 106, 146, 0.52, 3.8, 106);
+    for (x = 156; x < LW; x += 0.5) {
+        var rTop = x > 196 ? 61 : 69;
+        for (y = half(rTop); y < 106; y += 0.5)
+            put(state, x, y, STONE, clamp(0.56 - (y - rTop) * 0.002 + (noise(x / 5, y / 5 + 9) - 0.5) * 0.12, 0.2, 0.78));
+        box(state, x, x + 0.5, rTop - 1.5, rTop, STONE, 0.76);
+        box(state, x, x + 0.5, rTop, rTop + 1, ROCK, 0.18);
+    }
+
+    // Upper carved wooden Mashrabiya galleries on both wings
+    drawMashrabiya(state, 10, 58, 76, 102, 0.1, -1);
+    drawMashrabiya(state, 172, 220, 75, 101, 0.06, 1);
+
+    // Lower courtyard arched cedar doors & warm windows
+    drawArchedDoor(state, 22, 146, 8, 28, 0.88);
+    drawArchedDoor(state, 208, 146, 8, 28, 0.48);
+    box(state, 50, 62, 118, 130, ROOF, 0.16);
+    box(state, 51, 61, 119, 129, WINDOW, 0.12);
+    box(state, 168, 180, 118, 130, ROOF, 0.12);
+    box(state, 169, 179, 119, 129, WINDOW, 0.14);
+
+    // Cascading Damascene jasmine vines climbing beside the Iwan arch
+    drawJasmineCluster(state, 66, 86, 98, 26, 701);
+    drawJasmineCluster(state, 144, 164, 98, 28, 709);
+
+    // Courtyard wall lanterns flanking the Iwan
+    var wingLanterns = [
+        { lx: 69, ly: 114, radius: 14, phase: 1.5 },
+        { lx: 161, ly: 114, radius: 14, phase: 2.8 },
+        { lx: 8, ly: 120, radius: 13, phase: 4.1 },
+        { lx: 222, ly: 120, radius: 13, phase: 5.2 }
+    ];
+    for (i = 0; i < wingLanterns.length; i++) {
+        var fl = wingLanterns[i];
+        box(state, fl.lx - 1.5, fl.lx + 1.5, fl.ly - 2.4, fl.ly - 1.8, ROCK, 0.12);
+        box(state, fl.lx - 1.2, fl.lx + 1.2, fl.ly - 1.8, fl.ly + 1.2, WINDOW, 0.04);
+        box(state, fl.lx - 1.5, fl.lx + 1.5, fl.ly + 1.2, fl.ly + 1.8, ROCK, 0.12);
+        state.lanterns.push(fl);
+    }
+
+    // Centerpiece Octagonal Marble Fountain (Bahra) with shimmering water basin
+    var fCX = 115, fCY = 158, fRX = 34, fRY = 13;
+    for (y = half(fCY - fRY - 3); y <= half(fCY + fRY + 4); y += 0.5) {
+        for (x = half(fCX - fRX - 3); x <= half(fCX + fRX + 3); x += 0.5) {
+            var ndx = Math.abs(x - fCX) / fRX;
+            var ndy = Math.abs(y - fCY) / fRY;
+            // Octagonal distance norm
+            var octOut = Math.max(ndx, ndy, (ndx + ndy) * 0.72);
+            var octIn = Math.max(Math.abs(x - fCX) / (fRX - 4.5), Math.abs(y - fCY) / (fRY - 3.0), (Math.abs(x - fCX) / (fRX - 4.5) + Math.abs(y - fCY) / (fRY - 3.0)) * 0.72);
+            if (octIn < 1.0) {
+                put(state, x, y, LAKE, 0);
+            } else if (octOut <= 1.08) {
+                // Carved ablaq marble octagonal rim with bright top lip & shadow edge
+                var isRimDark = ((Math.floor((x + 12) / 6) + Math.floor((y + 4) / 4)) & 1) === 1;
+                if (y > fCY + fRY - 2.0 && octOut > 0.94)
+                    put(state, x, y, isRimDark ? ROCK : STONE, isRimDark ? 0.22 : 0.62);
+                else if (y < fCY - fRY + 2.0)
+                    put(state, x, y, STONE, 0.96);
+                else
+                    put(state, x, y, isRimDark ? ROCK : STONE, isRimDark ? 0.34 : 0.9);
+            } else if (octOut <= 1.18 && y >= fCY - 1) {
+                // Ground drop shadow under front octagonal rim
+                put(state, x, y, ROCK, 0.14);
+            }
+        }
+    }
+    // Carved central marble water spout pedestal
+    box(state, 112.5, 117.5, 152, 159.5, STONE, 0.88);
+    box(state, 115.5, 117.5, 152, 159.5, STONE, 0.45);
+    box(state, 111.5, 118.5, 151, 152.5, STONE, 0.98);
+    box(state, 113.5, 116.5, 149.5, 151, STONE, 0.92);
+    state.fountains.push({ lx: 115, ly: 149.2 });
+
+    // Flanking bitter-orange (Naranj) courtyard trees in marble planters
+    drawNaranjTree(state, 42, 160, 128, 811);
+    drawNaranjTree(state, 188, 160, 128, 823);
+
+    // Subtle low foreground corner sill tapering smoothly into the bottom forecast strip
+    for (x = 0; x < LW; x += 0.5) {
+        var fEdge = LH - 1.8 - 7 * Math.pow(Math.max(0, 1 - x / 20), 1.6) - 7 * Math.pow(Math.max(0, 1 - (LW - x) / 20), 1.6);
+        for (y = half(fEdge); y < LH; y += 0.5)
+            put(state, x, y, FRONT, 0);
+    }
+}
+
+function drawSakuraCanopy(state, lobes, seed) {
+    for (var li = 0; li < lobes.length; li++) {
+        var lx = lobes[li][0], ly = lobes[li][1], rx = lobes[li][2], ry = lobes[li][3];
+        for (var y = half(ly - ry); y <= half(ly + ry); y += 0.5) {
+            for (var x = half(lx - rx); x <= half(lx + rx); x += 0.5) {
+                var d = Math.hypot((x - lx) / rx, (y - ly) / ry);
+                if (d < 1.0 - (speck(x, y) + 0.45) * 0.14) {
+                    var light = 0.84 - (y - (ly - ry)) / Math.max(1, 2 * ry) * 0.56 - (x - (lx - rx)) / Math.max(1, 2 * rx) * 0.14 + speck(x, y) * 0.22;
+                    put(state, x, y, GRASS, clamp(light, 0.18, 0.98));
+                }
+            }
+        }
+    }
+    // Crisp dark cherry twigs peeking lightly under lower blossoms
+    for (var bi = 0; bi < lobes.length; bi++) {
+        var bx = lobes[bi][0], by = lobes[bi][1] + lobes[bi][3] * 0.65;
+        if (hash(bi, seed) > 0.45)
+            box(state, bx - 0.5, bx + 0.5, by - 1.5, by + 2.5, ROCK, 0.24);
+    }
+}
+
+function drawToroLantern(state, cx, baseY) {
+    // Base pedestal & post
+    box(state, cx - 3.5, cx + 3.5, baseY - 2, baseY, STONE, 0.68);
+    box(state, cx - 2.0, cx + 2.0, baseY - 9, baseY - 2, STONE, 0.62);
+    box(state, cx + 0.3, cx + 2.0, baseY - 9, baseY - 2, STONE, 0.28);
+    // Platform & glowing firebox
+    box(state, cx - 3.8, cx + 3.8, baseY - 10.5, baseY - 9, STONE, 0.88);
+    box(state, cx - 2.4, cx + 2.4, baseY - 14.5, baseY - 10.5, WINDOW, 0.04);
+    box(state, cx - 2.8, cx - 2.0, baseY - 14.5, baseY - 10.5, ROCK, 0.24);
+    box(state, cx + 2.0, cx + 2.8, baseY - 14.5, baseY - 10.5, ROCK, 0.16);
+    // Curved flared pagoda stone roof cap
+    box(state, cx - 5.2, cx + 5.2, baseY - 16, baseY - 14.5, STONE, 0.86);
+    box(state, cx - 5.2, cx + 5.2, baseY - 14.8, baseY - 14.3, ROCK, 0.22);
+    box(state, cx - 3.5, cx + 3.5, baseY - 17.5, baseY - 16, STONE, 0.72);
+    box(state, cx - 1.2, cx + 1.2, baseY - 19, baseY - 17.5, STONE, 0.94);
+    state.lanterns.push({ lx: cx, ly: baseY - 12.5, radius: 14, phase: cx * 0.13 });
+}
+
+function buildKyoto(state) {
+    var x, y, i, row;
+    state.lanterns = [];
+    state.chimneys = [];
+    state.fountains = [];
+    state.fruits = [];
+
+    // Distant misty Higashiyama mountains
+    for (x = 0; x < LW; x += 0.5) {
+        var hPeak = 92 + 12 * Math.sin((x - 140) * 0.025) - 6 * Math.exp(-Math.pow((x - 168) / 40, 2)) + (noise(x / 10, 171) - 0.5) * 6;
+        for (y = half(hPeak); y < 138; y += 0.5)
+            put(state, x, y, FAR, 0.62 - (y - hPeak) * 0.009 + (noise(x / 4, y / 4) - 0.5) * 0.22);
+        var midRidge = 112 + 8 * Math.sin((x - 60) * 0.03) + (noise(x / 7, 173) - 0.5) * 5;
+        for (y = half(midRidge); y < 146; y += 0.5)
+            put(state, x, y, FAR, clamp(0.14 + (y - midRidge) * 0.008, 0.06, 0.36));
+    }
+    // Soft cedar silhouettes along distant ridge (use FAR so HILL doesn't tint vermilion!)
+    for (row = 0; row < 2; row++) {
+        for (x = 120; x < LW; x += 5.5) {
+            var cBase = 118 + row * 6 + hash(Math.floor(x), 177 + row) * 4;
+            fir(state, x, cBase + 4, 11 + hash(Math.floor(x), 179 + row) * 10, FAR, 0.32 - row * 0.12);
+        }
+    }
+
+    // Ground terrace under shrine, path, and pond
+    for (x = 0; x < LW; x += 0.5) {
+        var gTop = 135 - 3 * smooth((x - 140) / 36) + (noise(x / 8, 181) - 0.5) * 1.8;
+        for (y = half(gTop); y < LH; y += 0.5)
+            put(state, x, y, ROCK, clamp(0.28 + (noise(x / 4, y / 3) - 0.5) * 0.16, 0.12, 0.48));
+    }
+
+    // Yasaka-style 4-tier wooden Pagoda on right hillside (x = 152..196, ly = 54..134)
+    var pCX = 174;
+    // Golden spire finial (sorin)
+    box(state, pCX - 0.7, pCX + 0.7, 54, 67, STONE, 0.96);
+    for (y = 56; y < 65; y += 2.2)
+        box(state, pCX - 1.5, pCX + 1.5, y, y + 0.6, STONE, 0.88);
+    // 4 stacked tiers stepping wider downward
+    var tiers = [
+        { top: 67, roofH: 6, wallH: 7, halfRoof: 14, halfWall: 8.5 },
+        { top: 80, roofH: 6.5, wallH: 7.5, halfRoof: 17.5, halfWall: 10.5 },
+        { top: 94, roofH: 7, wallH: 8, halfRoof: 21, halfWall: 12.5 },
+        { top: 109, roofH: 7.5, wallH: 13, halfRoof: 25, halfWall: 15 }
+    ];
+    for (i = 0; i < tiers.length; i++) {
+        var tr = tiers[i];
+        // Curved upturned kawara tile roof eaves
+        for (y = tr.top; y < tr.top + tr.roofH; y += 0.5) {
+            var ru = (y - tr.top) / tr.roofH;
+            var rHalf = tr.halfWall * 0.6 + Math.pow(ru, 0.78) * (tr.halfRoof - tr.halfWall * 0.6);
+            for (x = half(pCX - rHalf); x <= half(pCX + rHalf); x += 0.5) {
+                var rLight = x < pCX ? 0.86 : 0.42;
+                var ridgeLine = Math.abs(fmodPos(x - pCX, 3.0)) < 0.5 ? -0.14 : 0.04;
+                put(state, x, y, ROOF, clamp(rLight - ru * 0.25 + ridgeLine, 0.12, 0.96));
+            }
+        }
+        // Subtle upturned roof corner tips
+        box(state, pCX - tr.halfRoof - 1.5, pCX - tr.halfRoof + 1, tr.top + tr.roofH - 2.2, tr.top + tr.roofH - 0.8, ROOF, 0.78);
+        box(state, pCX + tr.halfRoof - 1, pCX + tr.halfRoof + 1.5, tr.top + tr.roofH - 2.2, tr.top + tr.roofH - 0.8, ROOF, 0.34);
+        // Dark eaves shadow underside
+        box(state, pCX - tr.halfRoof, pCX + tr.halfRoof, tr.top + tr.roofH, tr.top + tr.roofH + 0.8, ROCK, 0.12);
+        // Recessed cream plaster story with dark timber columns & warm windows
+        var wTop = tr.top + tr.roofH + 0.8;
+        var wBot = wTop + tr.wallH;
+        for (y = wTop; y < wBot; y += 0.5) {
+            for (x = half(pCX - tr.halfWall); x <= half(pCX + tr.halfWall); x += 0.5) {
+                var colSeam = Math.abs(x - (pCX - tr.halfWall)) < 1.2 || Math.abs(x - (pCX + tr.halfWall)) < 1.2 || Math.abs(x - pCX) < 0.8;
+                if (colSeam)
+                    put(state, x, y, ROCK, x < pCX ? 0.34 : 0.16);
+                else
+                    put(state, x, y, STONE, x < pCX ? 0.76 : 0.44);
+            }
+        }
+        // Vermilion balcony railing band on tiers
+        if (i >= 1)
+            box(state, pCX - tr.halfWall - 1.8, pCX + tr.halfWall + 1.8, wBot - 2.2, wBot - 0.8, WOOD, 0.62);
+        // Warm glowing shrine windows
+        var wOff = tr.halfWall * 0.46;
+        box(state, pCX - wOff - 1.5, pCX - wOff + 1.5, wTop + 1.8, wTop + 4.4, WINDOW, 0.08 + i * 0.05);
+        box(state, pCX + wOff - 1.5, pCX + wOff + 1.5, wTop + 1.8, wTop + 4.4, WINDOW, 0.12 + i * 0.04);
+    }
+
+    // Tranquil right-foreground shrine reflection pond (LAKE)
+    for (y = 148; y < 176; y += 0.5) {
+        var pu = (y - 148) / 28;
+        var pW = 28 + Math.sin(pu * Math.PI * 0.88) * 20;
+        var pMid = 176 - pu * 4;
+        var px0 = half(Math.max(126, pMid - pW));
+        var px1 = half(Math.min(226, pMid + pW));
+        for (x = px0; x < px1; x += 0.5) {
+            if (x - px0 < 3.0 || px1 - x < 3.0 || y < 150 || y > 173.5)
+                put(state, x, y, ROCK, 0.34 + speck(x, y) * 0.22);
+            else
+                put(state, x, y, LAKE, 0);
+        }
+    }
+    // Pond-edge rounded stepping stones
+    box(state, 132, 138, 150, 153, STONE, 0.78);
+    box(state, 206, 214, 152, 155, STONE, 0.54);
+    box(state, 198, 206, 166, 169, STONE, 0.62);
+
+    // Perspective granite shrine flagstone path leading through the Torii gate
+    for (y = 128; y < LH; y += 0.5) {
+        var tP = (y - 128) / 53;
+        var pathL = 74 - tP * 26;
+        var pathR = 104 + tP * 28;
+        var pRow = Math.floor(1250 / Math.max(18, y - 102));
+        var seamY = fmodPos(1250 / Math.max(18, y - 102), 1) < 0.14;
+        for (x = half(pathL); x <= half(pathR); x += 0.5) {
+            var uP = (x - pathL) / Math.max(1, pathR - pathL);
+            if (x - pathL < 2.2 || pathR - x < 2.2) {
+                put(state, x, y, ROCK, 0.24);
+                continue;
+            }
+            var stP = uP * 5 + ((pRow & 1) ? 0.5 : 0);
+            var seamX = fmodPos(stP, 1) < 0.12;
+            var jit = (hash(Math.floor(stP), pRow + 410) - 0.5) * 0.2;
+            var toneP = 0.54 + (1 - Math.abs(uP - 0.5) * 0.9) * 0.22 + jit;
+            if (seamY || seamX)
+                toneP *= 0.48;
+            put(state, x, y, SAND, clamp(toneP, 0.16, 0.94));
+        }
+    }
+
+    // Left foreground Machiya wooden teahouse with shoji windows & chochin lanterns
+    for (y = 92; y < 164; y += 0.5) {
+        for (x = 0; x < 38; x += 0.5) {
+            if (y < 106) {
+                // Dark tiled eaves slope
+                var eu = (y - 92) / 14;
+                if (x <= 24 + eu * 18) {
+                    var tile = Math.abs(fmodPos(x, 3.0)) < 0.5 ? -0.14 : 0.04;
+                    put(state, x, y, ROOF, clamp(0.68 - eu * 0.34 + tile, 0.1, 0.92));
+                }
+            } else {
+                // Charred cedar koshi vertical slatted wall
+                var slat = Math.abs(fmodPos(x, 2.5)) < 0.6 ? -0.12 : 0.04;
+                put(state, x, y, ROCK, clamp(0.32 + slat - (x > 30 ? 0.08 : 0), 0.08, 0.52));
+            }
+        }
+    }
+    box(state, 0, 42, 105.5, 107, ROCK, 0.12);
+    // Warm glowing shoji paper lattice windows
+    box(state, 6, 26, 118, 138, ROCK, 0.16);
+    box(state, 7.5, 24.5, 119.5, 136.5, WINDOW, 0.07);
+    box(state, 15.5, 16.5, 119.5, 136.5, ROCK, 0.18);
+    box(state, 7.5, 24.5, 125, 126, ROCK, 0.18);
+    box(state, 7.5, 24.5, 131, 132, ROCK, 0.18);
+    // Two glowing hanging chochin paper lanterns spaced cleanly under machiya eaves
+    box(state, 34, 35, 106.5, 111, ROCK, 0.12);
+    box(state, 32, 37, 111, 117.5, WINDOW, 0.02);
+    box(state, 32, 37, 111, 111.8, WOOD, 0.45);
+    box(state, 32, 37, 116.7, 117.5, WOOD, 0.45);
+    state.lanterns.push({ lx: 34.5, ly: 114.2, radius: 16, phase: 0.5 });
+
+    box(state, 13, 14, 106.5, 110.5, ROCK, 0.12);
+    box(state, 11, 16, 110.5, 116.5, WINDOW, 0.03);
+    box(state, 11, 16, 110.5, 111.3, WOOD, 0.45);
+    box(state, 11, 16, 115.7, 116.5, WOOD, 0.45);
+    state.lanterns.push({ lx: 13.5, ly: 113.5, radius: 14, phase: 2.2 });
+
+    // Hero Vermilion Torii Gate (center x=88, material WOOD tuned to vermilion red!)
+    var tCX = 88;
+    // Two tall slightly inward-leaning vermilion pillars
+    for (y = 89; y < 154; y += 0.5) {
+        var lean = ((y - 89) / 65) * 2.2;
+        var lPX = tCX - 20 - lean;
+        var rPX = tCX + 20 + lean;
+        for (x = half(lPX - 3.0); x <= half(lPX + 3.0); x += 0.5) {
+            var puL = (x - (lPX - 3.0)) / 6.0;
+            put(state, x, y, y > 147 ? ROCK : WOOD, y > 147 ? 0.22 + (1 - puL) * 0.2 : 0.92 - puL * 0.58);
+        }
+        for (x = half(rPX - 3.0); x <= half(rPX + 3.0); x += 0.5) {
+            var puR = (x - (rPX - 3.0)) / 6.0;
+            put(state, x, y, y > 147 ? ROCK : WOOD, y > 147 ? 0.18 + (1 - puR) * 0.16 : 0.86 - puR * 0.62);
+        }
+    }
+    // Lower vermilion nuki tie-beam
+    box(state, tCX - 31, tCX + 31, 96, 100.5, WOOD, 0.8);
+    box(state, tCX - 31, tCX + 31, 99.5, 100.8, WOOD, 0.28);
+    // Upper curved kasagi lintel beam + dark kawara cap with upturned outer tips
+    for (x = tCX - 38; x <= tCX + 38; x += 0.5) {
+        var ku = Math.abs(x - tCX) / 38;
+        var curve = ku * ku * 4.0;
+        var beamTop = 86 - curve;
+        for (y = half(beamTop); y < beamTop + 5.2; y += 0.5)
+            put(state, x, y, WOOD, y < beamTop + 1.5 ? 0.94 : (y > beamTop + 4.0 ? 0.26 : 0.72));
+        for (y = half(beamTop - 2.6); y < beamTop; y += 0.5)
+            put(state, x, y, ROOF, y < beamTop - 1.5 ? 0.62 : 0.16);
+    }
+    // Central dark lacquered tablet plaque (gakuzuka) with gold character dot
+    box(state, tCX - 3.2, tCX + 3.2, 89.5, 96.5, ROCK, 0.14);
+    box(state, tCX - 2.4, tCX + 2.4, 90.2, 95.8, ROCK, 0.08);
+    put(state, tCX, 91.5, STONE, 0.96);
+    put(state, tCX, 93.2, STONE, 0.92);
+    put(state, tCX, 94.5, STONE, 0.96);
+
+    // Traditional carved granite Toro stone lanterns flanking the shrine path
+    drawToroLantern(state, 54, 152);
+    drawToroLantern(state, 122, 150);
+
+    // Gnarled cherry trunks + overhanging pink Sakura blossom canopies
+    // Upper-left branch arching gently in from edge (leaves sky HUD completely clear!)
+    box(state, 0, 14, 72, 76, ROCK, 0.22);
+    box(state, 10, 24, 68, 73, ROCK, 0.28);
+    box(state, 20, 32, 65, 69, ROCK, 0.24);
+    drawSakuraCanopy(state, [
+        [10, 68, 16, 10], [26, 65, 14, 8.5], [40, 70, 11, 7], [6, 80, 11, 7]
+    ], 901);
+
+    // Right-center sakura tree beside pagoda & pond
+    box(state, 136, 140, 118, 148, ROCK, 0.24);
+    box(state, 131, 137, 112, 120, ROCK, 0.22);
+    box(state, 139, 145, 110, 119, ROCK, 0.18);
+    drawSakuraCanopy(state, [
+        [136, 108, 18, 11], [122, 114, 12, 8.5], [148, 115, 11, 8]
+    ], 913);
+
+    // Far-right sakura edge crown framing the pagoda
+    drawSakuraCanopy(state, [
+        [214, 114, 19, 14], [202, 122, 13, 10], [224, 102, 14, 11]
+    ], 925);
+
+    // Low foreground dark sill tapering into corners for seamless bottom panel continuation
+    for (x = 0; x < LW; x += 0.5) {
+        var fEdge = LH - 1.8 - 7 * Math.pow(Math.max(0, 1 - x / 20), 1.6) - 7 * Math.pow(Math.max(0, 1 - (LW - x) / 20), 1.6);
+        for (y = half(fEdge); y < LH; y += 0.5)
+            put(state, x, y, FRONT, 0);
+    }
+}
+
+function buildObservatory(state) {
+    var x, y, i;
+    state.lanterns = [];
+    state.chimneys = [];
+    state.fountains = [];
+    state.fruits = [];
+
+    // Distant jagged alpine mountain range with subtle valley dips
+    for (x = 0; x < LW; x += 0.5) {
+        var pL = 94 + Math.abs(x - 28) * 0.48;
+        var pM = 108 + Math.sin((x - 95) * 0.045) * 6;
+        var pR = 90 + Math.abs(x - 202) * 0.42;
+        var mTop = Math.min(pL, pM, pR) + (noise(x / 6, 201) - 0.5) * 8 + (noise(x / 1.8, 202) - 0.5) * 2.5;
+        var mBack = 110 + (noise(x / 9, 203) - 0.5) * 7;
+        for (y = half(Math.max(mTop, 80)); y < 146; y += 0.5) {
+            var spine = (x < 90 ? 28 : 202) + (y - 96) * 0.3;
+            var mt = (x < spine ? 0.84 : 0.44) + (fbm(x / 7, y / 6) - 0.5) * 0.42 + (y - 110) * 0.008;
+            put(state, x, y, FAR, clamp(mt, 0.14, 0.96));
+            if (y > mBack)
+                put(state, x, y, FAR, clamp(0.2 + (y - mBack) * 0.01, 0.1, 0.45));
+        }
+    }
+
+    // Rocky alpine summit hill & meadow crest plateau (x=46..168, ly=124..132)
+    for (x = 0; x < LW; x += 0.5) {
+        var plateau = 128 + 18 * Math.pow(Math.max(0, Math.abs(x - 108) - 56) / 68, 1.45) + (noise(x / 6, 207) - 0.5) * 2.8;
+        for (y = half(plateau); y < LH; y += 0.5) {
+            var isCap = y < plateau + 5.0 + noise(x / 3, 209) * 3.0;
+            if (isCap)
+                put(state, x, y, GRASS, clamp(0.76 - (y - plateau) * 0.08 + speck(x, y) * 0.24, 0.22, 0.92));
+            else
+                put(state, x, y, ROCK, clamp(0.46 - (y - plateau) * 0.006 + (noise(x / 3.5, y / 2.2) - 0.5) * 0.32 + speck(x, y) * 0.14, 0.1, 0.72));
+        }
+    }
+
+    // Alpine mirror tarn (LAKE) in right foreground reflecting stars, aurora & observatory windows
+    for (y = 148; y < 175; y += 0.5) {
+        var tu = (y - 148) / 27;
+        var tHalf = 26 + Math.sin(tu * Math.PI * 0.9) * 22;
+        var tMid = 172 - tu * 4;
+        var tx0 = half(Math.max(122, tMid - tHalf));
+        var tx1 = half(Math.min(222, tMid + tHalf));
+        for (x = tx0; x < tx1; x += 0.5) {
+            if (x - tx0 < 2.8 || tx1 - x < 2.8 || y < 150 || y > 172.5)
+                put(state, x, y, ROCK, 0.34 + speck(x, y) * 0.22);
+            else
+                put(state, x, y, LAKE, 0);
+        }
+    }
+    // Tarn edge mossy boulders
+    box(state, 130, 138, 149, 152, ROCK, 0.58);
+    box(state, 206, 215, 153, 156, ROCK, 0.42);
+    box(state, 198, 204, 168, 171, ROCK, 0.48);
+
+    // Attached Astronomer's Study Cottage (left of copper dome, x=50..96, ly=95..131)
+    // Stone chimney (emits gentle wind-drifting woodsmoke!)
+    for (x = 56; x < 62; x += 0.5) {
+        for (y = 89; y < 107; y += 0.5)
+            put(state, x, y, STONE, (x < 57.5 ? 0.92 : (x < 60.5 ? 0.62 : 0.28)) + masonry(x, y) * 0.5);
+    }
+    box(state, 55, 63, 88.5, 90, STONE, 0.88);
+    box(state, 55, 63, 90, 90.6, ROCK, 0.16);
+    state.chimneys.push({ lx: 59, ly: 88 });
+
+    // Granite study walls
+    for (y = 107; y < 132; y += 0.5) {
+        for (x = 50; x < 97; x += 0.5)
+            put(state, x, y, STONE, clamp(0.84 - (x - 50) * 0.008 + masonry(x, y) * 0.65, 0.22, 0.96));
+    }
+    // Pitched slate study roof (dark ROCK shingles so verdigris dome pops!)
+    for (y = 95; y < 108; y += 0.5) {
+        var rInset = (107 - y) * 0.8;
+        for (x = half(48 + rInset * 0.6); x < 98; x += 0.5) {
+            var sl = (y < 96 ? 0.82 : 0.46) - (y - 95) * 0.015 + (Math.abs(fmodPos(x + y * 0.5, 3)) < 0.5 ? -0.14 : 0.05);
+            put(state, x, y, ROCK, clamp(sl, 0.12, 0.86));
+        }
+    }
+    box(state, 47.5, 98, 107, 108.2, ROCK, 0.12);
+    // Warm glowing arched astronomer's study bay window & porch door
+    box(state, 62, 74, 113, 123, ROCK, 0.18);
+    box(state, 63, 73, 114, 122, WINDOW, 0.06);
+    box(state, 67.6, 68.4, 114, 122, ROCK, 0.18);
+    box(state, 63, 73, 117.6, 118.4, ROCK, 0.18);
+    // Porch door right beside stair landing
+    box(state, 81, 89, 118, 131.5, ROCK, 0.16);
+    box(state, 82, 88, 119, 131, WOOD, 0.36);
+    put(state, 86.5, 125.5, STONE, 0.96);
+
+    // Hero Hilltop Copper-Dome Observatory (center x=124, baseY=132)
+    var dCX = 124, dBase = 96, dRX = 28, dRY = 26;
+    // Cylindrical granite masonry drum (x=96..152, ly=96..132)
+    for (y = 96; y < 132; y += 0.5) {
+        for (x = dCX - dRX; x <= dCX + dRX; x += 0.5) {
+            var du = (x - (dCX - dRX)) / (2 * dRX);
+            var cyl = 0.96 - Math.pow(du, 1.35) * 0.72 + masonry(x, y) * 0.55;
+            put(state, x, y, STONE, clamp(cyl, 0.16, 0.98));
+        }
+    }
+    // Parapet cornice ring & base plinth
+    for (x = dCX - dRX - 1.5; x <= dCX + dRX + 1.5; x += 0.5) {
+        var rLight = 0.96 - ((x - (dCX - dRX)) / (2 * dRX)) * 0.65;
+        put(state, x, 95.5, STONE, clamp(rLight, 0.28, 0.98));
+        put(state, x, 96.5, STONE, clamp(rLight * 0.88, 0.22, 0.95));
+        put(state, x, 97.5, ROCK, 0.18);
+        put(state, x, 102, STONE, clamp(rLight * 0.9, 0.2, 0.92));
+        put(state, x, 130.5, ROCK, 0.22);
+        put(state, x, 131.5, ROCK, 0.16);
+    }
+    // Brass observatory observation railing band
+    box(state, dCX - dRX, dCX + dRX, 94.2, 95.0, WOOD, 0.62);
+
+    // 4 arched glowing observatory drum windows
+    var obsWins = [104, 117, 131, 144];
+    for (i = 0; i < obsWins.length; i++) {
+        var wx = obsWins[i];
+        box(state, wx - 2.6, wx + 2.6, 108, 121, ROCK, 0.18);
+        box(state, wx - 1.8, wx + 1.8, 109, 120, WINDOW, 0.08 + i * 0.03);
+        box(state, wx - 1.2, wx + 1.2, 107.2, 109.5, WINDOW, 0.1 + i * 0.02);
+    }
+
+    // Ribbed verdigris-copper hemispherical dome (material ROOF)
+    for (y = half(dBase - dRY); y < dBase - 0.5; y += 0.5) {
+        var ny = (dBase - y) / dRY;
+        var rowR = Math.sqrt(Math.max(0, 1 - ny * ny)) * dRX;
+        for (x = half(dCX - rowR); x <= half(dCX + rowR); x += 0.5) {
+            var uR = (x - (dCX - rowR)) / Math.max(1, 2 * rowR);
+            var domeLight = 0.96 - Math.pow(uR, 1.25) * 0.72 + (ny * 0.14);
+            // Vertical standing-seam copper ribs
+            var rib = Math.abs(fmodPos(uR * 8, 1)) < 0.09 ? -0.18 : 0.03;
+            // Curved open observation slit slightly right of center
+            var slitMid = dCX + 4.5 + (1 - ny) * 2.5;
+            var slitW = 3.2 + (1 - ny) * 1.6;
+            if (y > 71.5 && Math.abs(x - slitMid) < slitW) {
+                put(state, x, y, ROCK, 0.08);
+            } else if (y > 71.0 && Math.abs(x - slitMid) < slitW + 1.1) {
+                put(state, x, y, WOOD, x < slitMid ? 0.86 : 0.34);
+            } else {
+                put(state, x, y, ROOF, clamp(domeLight + rib, 0.14, 0.98));
+            }
+        }
+    }
+    // Warm inner glow tucked inside dome slit
+    state.lanterns.push({ lx: 132, ly: 83, radius: 11, phase: 0.4 });
+
+    // Antique brass telescope barrel emerging upward-right from dome slit
+    for (var ts = 0; ts <= 21; ts += 0.5) {
+        var bxT = 130.5 + ts * 0.68;
+        var byT = 84.0 - ts * 0.78;
+        var brT = 2.1 - (ts / 21) * 0.45;
+        for (var dyT = -brT; dyT <= brT; dyT += 0.5) {
+            put(state, half(bxT + dyT * 0.6), half(byT + dyT * 0.6), WOOD, dyT < -0.5 ? 0.96 : (dyT > 0.7 ? 0.28 : 0.68));
+        }
+    }
+    // Brass lens hood cap at tip of telescope
+    box(state, 143.5, 146.8, 66.5, 69.2, WOOD, 0.94);
+
+    // Winding lantern-lit stone stairway descending from study/observatory entrance toward foreground-left
+    for (y = 132; y < LH; y += 0.5) {
+        var su = (y - 132) / 49;
+        var sCenter = 92 - su * 44 - Math.sin(su * Math.PI * 0.8) * 14;
+        var sHalf = 8 + su * 10;
+        var stepBand = Math.floor(y / 3.2);
+        var isRiser = fmodPos(y, 3.2) < 0.8;
+        for (x = half(sCenter - sHalf); x <= half(sCenter + sHalf); x += 0.5) {
+            if (x - (sCenter - sHalf) < 2.2 || (sCenter + sHalf) - x < 2.2) {
+                put(state, x, y, ROCK, 0.3 + speck(x, y) * 0.12);
+                continue;
+            }
+            var stTone = (isRiser ? 0.34 : 0.76) - Math.abs(x - sCenter) / sHalf * 0.18 + speck(x, y) * 0.1;
+            if ((stepBand & 1) === 1 && !isRiser)
+                stTone -= 0.06;
+            put(state, x, y, SAND, clamp(stTone, 0.16, 0.94));
+        }
+    }
+
+    // 4 antique brass footpath lamp posts winding up the stairway
+    var lamps = [
+        { lx: 34, baseY: 168, h: 11, r: 15, phase: 0.7 },
+        { lx: 56, baseY: 155, h: 10, r: 13, phase: 1.9 },
+        { lx: 78, baseY: 144, h: 9.5, r: 12, phase: 3.1 },
+        { lx: 99, baseY: 133, h: 8.5, r: 12, phase: 4.5 }
+    ];
+    for (i = 0; i < lamps.length; i++) {
+        var lp = lamps[i];
+        box(state, lp.lx - 0.6, lp.lx + 0.6, lp.baseY - lp.h, lp.baseY, WOOD, 0.42);
+        box(state, lp.lx - 1.5, lp.lx + 1.5, lp.baseY - lp.h - 2.6, lp.baseY - lp.h, WINDOW, 0.03);
+        box(state, lp.lx - 1.8, lp.lx + 1.8, lp.baseY - lp.h - 3.3, lp.baseY - lp.h - 2.6, WOOD, 0.68);
+        state.lanterns.push({ lx: lp.lx, ly: lp.baseY - lp.h - 1.3, radius: lp.r, phase: lp.phase });
+    }
+
+    // Crisp alpine fir trees along left & right mountain slopes
+    var pines = [
+        [12, 158, 34, 0.66], [24, 150, 28, 0.56], [37, 142, 22, 0.48],
+        [182, 144, 30, 0.46], [198, 146, 36, 0.38], [214, 150, 42, 0.32]
+    ];
+    for (i = 0; i < pines.length; i++)
+        fir(state, pines[i][0], pines[i][1], pines[i][2], GRASS, pines[i][3]);
+
+    // Low foreground dark ridge sill tapering cleanly into bottom corners
+    for (x = 0; x < LW; x += 0.5) {
+        var fEdge = LH - 2.0 - 9 * Math.pow(Math.max(0, 1 - x / 24), 1.6) - 9 * Math.pow(Math.max(0, 1 - (LW - x) / 24), 1.6);
+        for (y = half(fEdge); y < LH; y += 0.5)
+            put(state, x, y, FRONT, 0);
+    }
+}
+
 function setScene(state, kind) {
-    var wantCastle = String(kind || "").toLowerCase() === "castle";
-    var normKind = wantCastle ? "castle" : "coast";
+    var normKind = normalizeScene(kind);
     if (state.sceneKind === normKind)
         return;
 
     state.sceneKind = normKind;
-    state.isCastle = wantCastle;
-    state.horizonPx = wantCastle ? Math.floor(143 * SY) : SEA_PX;
+    state.isCastle = normKind === "castle";
+    if (normKind === "coast") {
+        state.waterMode = "sea";
+        state.horizonPx = SEA_PX;
+        state.shoreY = SEA;
+        state.mistCenterY = 134;
+        state.dawnMistY = 126;
+        state.sunArcHigh = false;
+    } else if (normKind === "castle") {
+        state.waterMode = "lake";
+        state.horizonPx = Math.floor(143 * SY);
+        state.shoreY = SHORE;
+        state.mistCenterY = 146;
+        state.dawnMistY = 151;
+        state.sunArcHigh = true;
+    } else if (normKind === "forest") {
+        state.waterMode = "lake";
+        state.horizonPx = Math.floor(138 * SY);
+        state.shoreY = 144;
+        state.mistCenterY = 140;
+        state.dawnMistY = 142;
+        state.sunArcHigh = true;
+    } else if (normKind === "damascus") {
+        state.waterMode = "none";
+        state.horizonPx = Math.floor(126 * SY);
+        state.shoreY = 145;
+        state.mistCenterY = 138;
+        state.dawnMistY = 136;
+        state.sunArcHigh = true;
+    } else if (normKind === "house") {
+        state.waterMode = "lake";
+        state.horizonPx = Math.floor(146 * SY);
+        state.shoreY = 148;
+        state.mistCenterY = 140;
+        state.dawnMistY = 142;
+        state.sunArcHigh = true;
+    } else if (normKind === "kyoto") {
+        state.waterMode = "lake";
+        state.horizonPx = Math.floor(146 * SY);
+        state.shoreY = 148;
+        state.mistCenterY = 138;
+        state.dawnMistY = 138;
+        state.sunArcHigh = true;
+    } else {
+        state.waterMode = "lake";
+        state.horizonPx = Math.floor(146 * SY);
+        state.shoreY = 148;
+        state.mistCenterY = 138;
+        state.dawnMistY = 140;
+        state.sunArcHigh = true;
+    }
+    state.lanterns = [];
+    state.chimneys = [];
+    state.fountains = [];
+    state.fruits = [];
     state.colors = cloneColors(COLORS_BASE);
     state.paints = clonePaints(PAINTS_BASE);
     state.mat.fill(AIR);
@@ -1304,7 +2774,7 @@ function setScene(state, kind) {
     for (var i = 0; i < SCENES; i++)
         state.art[i] = null;
 
-    if (!wantCastle) {
+    if (normKind === "coast") {
         for (var s = 0; s < SCENES; s++) {
             var p = state.paints[s];
             for (var k = 0; k < 3; k++) {
@@ -1325,8 +2795,88 @@ function setScene(state, kind) {
             state.colors[s].ink[0] = greyColor(state.colors[s].ink[0], 0.2);
         }
         buildCoast(state);
-    } else {
+    } else if (normKind === "castle") {
         buildCastle(state);
+    } else if (normKind === "forest") {
+        for (var fs = 0; fs < SCENES; fs++) {
+            var fp = state.paints[fs];
+            for (var fk = 0; fk < 3; fk++) {
+                // Slightly richer mossy pine greens & warmer timber log tones
+                fp.grass[fk] = blend(fp.grass[fk], fs === NIGHT ? 0x0e2a26 : (fs === SNOW ? 0xdfebf4 : 0x2c603c), fs === SNOW ? 0.15 : 0.32);
+                fp.wood[fk] = blend(fp.wood[fk], fs === NIGHT ? 0x162426 : 0x5c3c28, 0.38);
+                fp.stone[fk] = blend(fp.stone[fk], fs === NIGHT ? 0x2a2420 : 0x8f623c, 0.34);
+                fp.roof[fk] = blend(fp.roof[fk], fs === NIGHT ? 0x141d29 : 0x4c2b22, 0.28);
+                fp.far[fk] = blend(fp.far[fk], fp.grass[fk], 0.18);
+            }
+        }
+        buildForest(state);
+    } else if (normKind === "damascus") {
+        for (var ds = 0; ds < SCENES; ds++) {
+            var dp = state.paints[ds];
+            var isCold = ds === NIGHT || ds === STORM || ds === SNOW;
+            for (var dk = 0; dk < 3; dk++) {
+                // Authentic Old Damascus warm cream limestone vs dark basalt ablaq striping
+                dp.stone[dk] = blend(dp.stone[dk], isCold ? 0x4d4a58 : 0xe9cfa0, isCold ? 0.12 : 0.36);
+                dp.rock[dk] = blend(greyColor(dp.rock[dk], 0.65), isCold ? 0x0e1424 : 0x3b3532, 0.42);
+                dp.roof[dk] = blend(dp.roof[dk], isCold ? 0x251a1c : 0x6f3e24, 0.44);
+                dp.wood[dk] = blend(dp.wood[dk], isCold ? 0x22191c : 0x5c3824, 0.72);
+                dp.grass[dk] = blend(dp.grass[dk], isCold ? 0x183024 : 0x487c3a, 0.34);
+                dp.far[dk] = blend(dp.far[dk], isCold ? 0x26324d : 0xd4b690, isCold ? 0.14 : 0.24);
+            }
+        }
+        buildDamascus(state);
+    } else if (normKind === "house") {
+        for (var hs = 0; hs < SCENES; hs++) {
+            var hp = state.paints[hs];
+            var hCold = hs === NIGHT || hs === STORM || hs === SNOW;
+            for (var hk = 0; hk < 3; hk++) {
+                hp.stone[hk] = blend(hp.stone[hk], hCold ? 0x524e5e : 0xedd6ae, hCold ? 0.14 : 0.36);
+                hp.rock[hk] = blend(greyColor(hp.rock[hk], 0.68), hCold ? 0x0d1322 : 0x373230, 0.44);
+                hp.roof[hk] = blend(hp.roof[hk], hCold ? 0x381e22 : 0x8a3a2c, 0.46);
+                hp.wood[hk] = blend(hp.wood[hk], hCold ? 0x22181a : 0x5a3622, 0.74);
+                hp.grass[hk] = blend(hp.grass[hk], hCold ? 0x163022 : 0x3f7836, 0.38);
+                hp.far[hk] = blend(hp.far[hk], hCold ? 0x26324d : 0xd8bc98, hCold ? 0.14 : 0.24);
+            }
+        }
+        buildDamascusHouse(state);
+    } else if (normKind === "kyoto") {
+        for (var ks = 0; ks < SCENES; ks++) {
+            var kp = state.paints[ks];
+            var kNight = ks === NIGHT;
+            var kStorm = ks === STORM || ks === RAIN;
+            var kSnow = ks === SNOW;
+            var kWarm = ks === DAWN || ks === GOLDEN || ks === DUSK;
+            var vermBase = kNight ? 0x521822 : (kStorm ? 0x6f2828 : (kSnow ? 0xc23c36 : (kWarm ? 0xbe3424 : 0xd83b2c)));
+            var sakuraBase = kNight ? 0x7a4e74 : (kStorm ? 0xa8768c : (kSnow ? 0xf8e2ea : (kWarm ? 0xf4a0a2 : 0xf7aac2)));
+            var sakuraLight = kNight ? 0xa67aa0 : (kStorm ? 0xc9a0b0 : (kSnow ? 0xffffff : 0xffdce8));
+            var sakuraDark = kNight ? 0x3e2640 : (kStorm ? 0x6d485c : (kSnow ? 0xd4b6c4 : 0xc66482));
+            kp.wood = [blend(vermBase, 0x18080a, 0.52), vermBase, blend(vermBase, 0xffa07a, 0.38)];
+            kp.grass = [sakuraDark, sakuraBase, sakuraLight];
+            for (var kk = 0; kk < 3; kk++) {
+                kp.roof[kk] = blend(kp.roof[kk], kNight ? 0x111828 : (kSnow ? 0xd8e4ef : 0x263242), kSnow ? 0.52 : 0.62);
+                kp.rock[kk] = blend(greyColor(kp.rock[kk], 0.72), kNight ? 0x101420 : 0x2d2826, 0.54);
+                kp.stone[kk] = blend(kp.stone[kk], kNight ? 0x454a5c : 0xdfd3be, kNight ? 0.25 : 0.32);
+                kp.far[kk] = blend(kp.far[kk], kNight ? 0x16283c : 0x2e5858, 0.26);
+            }
+        }
+        buildKyoto(state);
+    } else {
+        for (var os = 0; os < SCENES; os++) {
+            var op = state.paints[os];
+            var oNight = os === NIGHT;
+            var oSnow = os === SNOW;
+            var oWarm = os === DAWN || os === GOLDEN || os === DUSK;
+            var copper = oNight ? 0x24565e : (oSnow ? 0xb8d4d8 : (oWarm ? 0x4c7c72 : 0x3e8c82));
+            var brass = oNight ? 0x70582c : (oWarm ? 0xc8903c : 0xd4a448);
+            op.roof = [blend(copper, 0x0c1820, 0.48), copper, blend(copper, oSnow ? 0xffffff : 0x9ce0cf, 0.42)];
+            op.wood = [blend(brass, 0x1c140a, 0.48), brass, blend(brass, 0xfff0b8, 0.44)];
+            for (var ok = 0; ok < 3; ok++) {
+                op.stone[ok] = blend(op.stone[ok], oNight ? 0x46526b : 0xd4d6dc, 0.32);
+                op.rock[ok] = blend(greyColor(op.rock[ok], 0.7), oNight ? 0x101624 : 0x2b313a, 0.44);
+                op.grass[ok] = blend(op.grass[ok], oNight ? 0x122a2a : (oSnow ? 0xdfebf4 : 0x2f5e42), oSnow ? 0.28 : 0.36);
+            }
+        }
+        buildObservatory(state);
     }
 
     // Precompute beach profile, skyline height map, and lake row bounds.
@@ -1368,7 +2918,10 @@ function ensurePainted(state, s) {
     var above = new Int32Array(PW);
     var mat = state.mat;
     var tone = state.tone;
-    var isCastle = state.isCastle;
+    var isSea = state.waterMode === "sea";
+    var shoreY = state.shoreY;
+    var shorePx = Math.floor(shoreY * SY);
+    var dawnMistY = state.dawnMistY;
     var sky7 = state.colors[s].sky[7];
     var ink0 = state.colors[s].ink[0];
 
@@ -1391,7 +2944,7 @@ function ensurePainted(state, s) {
                     ? blend(0xffb43c, 0xffe79a, hash(i, j) * 0.5 + (t * 7 - Math.floor(t * 7)) * 0.5)
                     : (t >= 1 ? blend(p.wood[0], p.lake[0], 0.5) : blend(p.stone[0], 0x05080f, 0.35));
             } else if (m === LAKE) {
-                if (!isCastle) {
+                if (isSea) {
                     var d = ly - SEA;
                     var n = noise(lx / (4 + d * 0.7), ly / (0.7 + d * 0.03)) * 0.6 + noise(lx / 3, ly / 0.6 + 9) * 0.4;
                     c = blend(p.lake[0], p.lake[1], Math.floor(clamp(0.78 - d / 58 + (n - 0.5) * 0.8, 0, 0.99) * 6 + grain * 0.8) / 6);
@@ -1402,7 +2955,7 @@ function ensurePainted(state, s) {
                     continue;
                 }
                 var from = Math.max(
-                    Math.floor(SHORE_PX * 2 - 1 - j - (ly - SHORE) * 3.2 * SY),
+                    Math.floor(shorePx * 2 - 1 - j - (ly - shoreY) * 3.2 * SY),
                     Math.floor(60 * SY)
                 );
                 if (from >= j)
@@ -1410,7 +2963,7 @@ function ensurePainted(state, s) {
                 var ln = noise(lx / 14, ly / 1.1) * 0.62 + noise(lx / 4.5, ly / 0.8 + 9) * 0.38;
                 var base = (ln > 0.6 ? 0.75 : (ln > 0.54 ? 0.55 : (ln > 0.46 ? 0.34 : 0.08))) + 0.12 * (1 - (ly - 143) / 38);
                 c = blend(p.lake[0], p.lake[1], Math.floor(clamp(base, 0, 0.99) * 6 + grain * 0.8) / 6);
-                if (ly >= SHORE && from >= 0 && from < j && mat[from * PW + i] !== AIR && ln < 0.6)
+                if (ly >= shoreY && from >= 0 && from < j && mat[from * PW + i] !== AIR && ln < 0.6)
                     c = blend(c, art[from * PW + i], 0.32);
             } else {
                 var openAbove = j > 0 && mat[(j - 1) * PW + i] !== m && mat[(j - 1) * PW + i] !== WINDOW;
@@ -1431,7 +2984,7 @@ function ensurePainted(state, s) {
                 above[i] = j;
 
             if (s === DAWN && m !== FRONT && m !== AIR) {
-                var low = Math.exp(-Math.pow((ly - (isCastle ? 151 : 126)) / 7, 2)) * (0.55 + fbm(lx / 24, ly / 4) * 0.8);
+                var low = Math.exp(-Math.pow((ly - dawnMistY) / 7, 2)) * (0.55 + fbm(lx / 24, ly / 4) * 0.8);
                 if (low > 0.08)
                     c = blend(c, sky7, Math.min(0.8, Math.floor(low * 8 + grain * 0.8) / 10));
             }
@@ -1536,7 +3089,7 @@ function sampleGrid(grid, x, y) {
 
 function buildMist(state, clock) {
     var mist = state.mist;
-    var center = state.isCastle ? 146 : 134;
+    var center = state.mistCenterY;
     for (var y = 0; y < LID_H; y++) {
         var uy = (y * LID) / SY;
         var low = Math.exp(-Math.pow((uy - center) / 34, 2));
@@ -1874,7 +3427,7 @@ function renderLake(state, env, clock) {
         if (x0 >= x1)
             continue;
         var uy = y / SY;
-        var depth = uy - SHORE;
+        var depth = uy - state.shoreY;
         var amp = Math.max(3 + depth * 0.24 + m.storm * 4, 1) * SX;
         var narrow = 1 / (7 + depth * 0.7);
         var g0 = PW;
@@ -1992,11 +3545,13 @@ function buildEnv(hours, shownHour, sunrise, sunset) {
     };
 }
 
-function renderFrame(state, hours, shownHour, sunrise, sunset, clock) {
+function renderFrame(state, hours, shownHour, sunrise, sunset, clock, windKmh) {
     var sr = (sunrise > 0 && sunrise < 24) ? sunrise : 6.5;
     var ss = (sunset > sr && sunset < 24) ? sunset : 18.2;
+    var windVal = Number.isFinite(Number(windKmh)) ? Number(windKmh) : 10;
+    var windFactor = clamp(windVal / 20.0, 0.25, 2.5);
     var env = buildEnv(hours, shownHour, sr, ss);
-    if (state.isCastle)
+    if (state.sunArcHigh)
         env.sy = 101 - 66 * Math.sin(clamp((env.hour - sr) / Math.max(ss - sr, 1), -0.15, 1.15) * Math.PI);
 
     for (var py = 0; py < 4; py++) {
@@ -2018,10 +3573,10 @@ function renderFrame(state, hours, shownHour, sunrise, sunset, clock) {
     state.frameBuf.set(state.stillBuf);
 
     // Animated water
-    if (state.isCastle)
-        renderLake(state, env, clock);
-    else
+    if (state.waterMode === "sea")
         renderSea(state, env, clock);
+    else if (state.waterMode === "lake")
+        renderLake(state, env, clock);
 
     // Twinkling stars on clear/partly-cloudy nights
     if (env.s0 === NIGHT || env.s1 === NIGHT) {
@@ -2039,6 +3594,54 @@ function renderFrame(state, hours, shownHour, sunrise, sunset, clock) {
             } else {
                 var twinkle = st.size * (0.6 + 0.4 * Math.floor(3 * Math.sin(clock * 1.2 + st.beat)) / 3);
                 fleck(state, st.x, st.y, 0xfbeec4, twinkle);
+            }
+        }
+    }
+
+    // Subtle rippling Aurora Borealis curtains across clear starry nights (Observatory scene)
+    if (state.sceneKind === "observatory" && (env.s0 === NIGHT || env.s1 === NIGHT) && m.cover < 0.5 && m.rain <= 0 && m.snow <= 0 && m.fog < 0.2) {
+        var aurW = PW;
+        for (var rib = 0; rib < 2; rib++) {
+            for (var axA = 0; axA < aurW; axA++) {
+                var uA = axA / aurW;
+                var baseWave = (rib === 0 ? 31 : 22) + Math.sin(uA * 5.2 + clock * 0.28 + rib * 2.1) * 7 + Math.sin(uA * 11.4 - clock * 0.16) * 2.5;
+                var bandFade = Math.sin(uA * Math.PI);
+                var shimmer = 0.65 + 0.35 * Math.sin(uA * 18.0 + clock * 0.7 + rib * 1.4);
+                var ribbonH = 14 + Math.round(6 * Math.sin(uA * 8.0 + clock * 0.32 + rib));
+                for (var ayO = 0; ayO < ribbonH; ayO++) {
+                    var ayA = Math.round(baseWave - ayO);
+                    if (!openSky(state, axA, ayA))
+                        continue;
+                    var vU = ayO / Math.max(1, ribbonH);
+                    var aInt = (1 - Math.abs(vU - 0.22) * 1.15) * bandFade * shimmer * (rib === 0 ? 0.44 : 0.28);
+                    if (aInt > 0.04 && aInt > bayer(axA, ayA) * 0.42) {
+                        var aurCol = vU < 0.38
+                            ? blend(0x38e8a8, 0x45c8d8, vU / 0.38)
+                            : blend(0x45c8d8, 0x9c68f0, (vU - 0.38) / 0.62);
+                        fleck(state, axA, ayA, aurCol, clamp(aInt, 0.12, 0.46));
+                    }
+                }
+            }
+        }
+    }
+
+    // Occasional shooting stars on clear starry nights
+    if ((env.s0 === NIGHT || env.s1 === NIGHT) && m.cover < 0.45 && m.rain <= 0 && m.snow <= 0 && m.fog < 0.2) {
+        var mc = clock * 0.135;
+        var mIdx = Math.floor(mc);
+        var mp = mc - mIdx;
+        if (mp < 0.12) {
+            var uM = mp / 0.12;
+            var mStartX = 18 + hash(mIdx, 901) * 70;
+            var mStartY = 6 + hash(mIdx, 902) * 20;
+            var mCurX = mStartX + uM * 26;
+            var mCurY = mStartY + uM * 11;
+            var mFade = Math.sin(uM * Math.PI);
+            for (var mt = 0; mt <= 5; mt++) {
+                var txM = mCurX - mt * 1.9;
+                var tyM = mCurY - mt * 0.8;
+                if (openSky(state, txM, tyM))
+                    fleck(state, txM, tyM, mt === 0 ? 0xffffff : 0xfbeec4, (mt === 0 ? 0.96 : (0.78 - mt * 0.13)) * mFade);
             }
         }
     }
@@ -2062,7 +3665,7 @@ function renderFrame(state, hours, shownHour, sunrise, sunset, clock) {
     }
 
     // Rotating lighthouse beam (coast scene)
-    var lampOn = state.isCastle ? 0 : ((env.s0 === NIGHT || env.dim0) ? 1 : Math.max(m.fog, m.storm) * 0.7);
+    var lampOn = state.sceneKind !== "coast" ? 0 : ((env.s0 === NIGHT || env.dim0) ? 1 : Math.max(m.fog, m.storm) * 0.7);
     if (lampOn > 0) {
         var lcx = Math.round(196.5 * SX);
         var lcy = Math.round(86.5 * SY);
@@ -2124,9 +3727,179 @@ function renderFrame(state, hours, shownHour, sunrise, sunset, clock) {
         }
     }
 
+    // Bitter-orange (Naranj) fruits on courtyard citrus trees (scene-lit, not glowing lamps)
+    if (state.fruits && state.fruits.length > 0) {
+        var fCol = 0xe87b22;
+        if (env.s0 === NIGHT || env.dim0)
+            fCol = 0x5e3418;
+        else if (env.s0 === DUSK)
+            fCol = 0xc45620;
+        else if (env.s0 === STORM || env.s0 === RAIN)
+            fCol = 0x8f5126;
+        else if (env.s0 === SNOW)
+            fCol = 0xc97b42;
+        else if (env.s0 === FOG)
+            fCol = 0xb8845a;
+        for (var fru = 0; fru < state.fruits.length; fru++) {
+            var fr = state.fruits[fru];
+            var fxP = Math.round(fr.lx * SX);
+            var fyP = Math.round(fr.ly * SY);
+            fleck(state, fxP, fyP, fCol, 0.95);
+            if (env.s0 !== NIGHT && !env.dim0)
+                fleck(state, fxP, fyP - 1, blend(fCol, 0xffd08a, 0.35), 0.35);
+        }
+    }
+
+    // Animated courtyard marble fountain (Bahra) water jet & arcing streams
+    if (state.fountains && state.fountains.length > 0) {
+        var isSnowF = env.s0 === SNOW || env.s1 === SNOW;
+        var jetCol = (env.s0 === NIGHT || env.dim0) ? 0x9fc2dc : (isSnowF ? 0xdcebf5 : 0xeffaff);
+        for (var fti = 0; fti < state.fountains.length; fti++) {
+            var ft = state.fountains[fti];
+            var ftx = Math.round(ft.lx * SX);
+            var fty = Math.round(ft.ly * SY);
+            var plumeH = isSnowF ? 4 : (6 + Math.round(Math.sin(clock * 6.0) * 0.8));
+            // Vertical central plume
+            for (var pyJ = 0; pyJ < plumeH; pyJ++) {
+                var aJ = (0.85 - pyJ / (plumeH + 2)) * (0.78 + 0.22 * Math.sin(clock * 11 - pyJ * 1.4));
+                fleck(state, ftx, fty - pyJ, jetCol, aJ);
+            }
+            // Sparkling crown droplet
+            fleck(state, ftx, fty - plumeH, 0xffffff, 0.72 + 0.2 * Math.sin(clock * 9));
+            if (!isSnowF) {
+                // Two symmetric arching water streams falling back into the octagonal basin
+                for (var sideF = -1; sideF <= 1; sideF += 2) {
+                    for (var stF = 1; stF <= 6; stF++) {
+                        var tF = stF / 6.0;
+                        var axF = ftx + sideF * Math.round(tF * 5.2);
+                        var ayF = fty - plumeH + 1 + Math.round(tF * tF * (plumeH + 6.5));
+                        var pulse = 0.55 + 0.35 * Math.sin(clock * 12 - stF * 1.5);
+                        fleck(state, axF, ayF, jetCol, pulse);
+                    }
+                    // Tiny splash sparkle where stream hits basin
+                    if (Math.sin(clock * 10 + sideF) > 0.1)
+                        fleck(state, ftx + sideF * 5, fty + 7, 0xffffff, 0.65);
+                }
+            }
+        }
+    }
+
+    // Warm flickering Bayer-dithered lantern glow halos (forest & Old Damascus)
+    if (state.lanterns && state.lanterns.length > 0) {
+        var glowOn = (env.s0 === NIGHT || env.s1 === NIGHT || env.s0 === DUSK || env.s1 === DUSK || env.dim0 || m.fog > 0.25 || m.storm > 0.25 || m.rain > 0.25) ? 1.0 : 0.0;
+        if (env.s0 === GOLDEN || env.s1 === GOLDEN)
+            glowOn = Math.max(glowOn, 0.42);
+        if (glowOn > 0) {
+            var haloColor = 0xffcf6a;
+            var coreColor = 0xfff0b8;
+            for (var li = 0; li < state.lanterns.length; li++) {
+                var lan = state.lanterns[li];
+                var lpx = Math.round(lan.lx * SX);
+                var lpy = Math.round(lan.ly * SY);
+                var flick = 0.88 + 0.12 * Math.sin(clock * 6.5 + lan.phase);
+                var lrad = Math.round(lan.radius * SX * flick);
+                var lri = Math.ceil(lrad);
+                for (var lgy = -lri; lgy <= lri; lgy++) {
+                    for (var lgx = -lri; lgx <= lri; lgx++) {
+                        var pxL = lpx + lgx;
+                        var pyL = lpy + lgy;
+                        if (pxL < 0 || pxL >= PW || pyL < 0 || pyL >= PH)
+                            continue;
+                        if (state.mat[pyL * PW + pxL] === FRONT)
+                            continue;
+                        var dist = Math.hypot(lgx, lgy) / Math.max(1, lrad);
+                        if (dist >= 1)
+                            continue;
+                        var fall = (1 - dist) * (1 - dist) * glowOn;
+                        if (fall > bayer(pxL, pyL) * 0.65)
+                            fleck(state, pxL, pyL, dist < 0.3 ? coreColor : haloColor, dist < 0.3 ? 0.58 * glowOn : 0.28 * fall);
+                    }
+                }
+                // Wet cobblestone golden reflections under lanterns during rain in Damascus
+                if (state.sceneKind === "damascus" && m.rain > 0) {
+                    var refLen = Math.floor((14 + m.rain * 16) * SY);
+                    for (var ry = 3; ry < refLen; ry++) {
+                        var refY = lpy + ry;
+                        if (refY >= PH)
+                            break;
+                        var shimmer = Math.sin(clock * 7 + ry * 1.4 + lan.phase);
+                        for (var rx = -1; rx <= 1; rx++) {
+                            var refX = lpx + rx + (shimmer > 0.35 ? 1 : (shimmer < -0.35 ? -1 : 0));
+                            if (refX >= 0 && refX < PW && state.mat[refY * PW + refX] === SAND)
+                                fleck(state, refX, refY, rx === 0 ? coreColor : haloColor, (1 - ry / refLen) * 0.56 * m.rain);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Rising chimney smoke puffs (forest cabin)
+    if (state.chimneys && state.chimneys.length > 0) {
+        var smokeCol = (env.s0 === NIGHT || env.dim0) ? 0x6b7c94 : 0xe4e8ea;
+        for (var chi = 0; chi < state.chimneys.length; chi++) {
+            var ch = state.chimneys[chi];
+            for (var pf = 0; pf < 7; pf++) {
+                var age = fmodPos(clock * 0.24 + pf / 7.0, 1.0);
+                var sxP = (ch.lx + age * (8 + 14 * windFactor) + Math.sin(clock * 1.8 + pf) * (1.2 + age * 2)) * SX;
+                var syP = (ch.ly - age * 24) * SY;
+                var pr = 0.8 + age * 2.2;
+                var pri = Math.ceil(pr);
+                var pa = (1 - age) * 0.48;
+                for (var pyP = -pri; pyP <= pri; pyP++) {
+                    for (var pxP = -pri; pxP <= pri; pxP++) {
+                        var dP = Math.hypot(pxP, pyP);
+                        if (dP <= pr && pa * (1 - dP / (pr + 0.5)) > bayer(Math.floor(sxP + pxP), Math.floor(syP + pyP)) * 0.55)
+                            fleck(state, sxP + pxP, syP + pyP, smokeCol, pa);
+                    }
+                }
+            }
+        }
+    }
+
+    // Drifting golden fireflies over the forest clearing & stream at dusk/night
+    if (state.sceneKind === "forest" && (env.s0 === NIGHT || env.s0 === DUSK || env.dim0) && m.rain <= 0 && m.snow <= 0 && m.storm <= 0) {
+        for (var ff = 0; ff < 12; ff++) {
+            var fx = (34 + hash(ff, 601) * 124 + Math.sin(clock * (0.45 + hash(ff, 602) * 0.35) + ff * 1.7) * 9) * SX;
+            var fy = (126 + hash(ff, 603) * 34 + Math.cos(clock * (0.6 + hash(ff, 604) * 0.3) + ff * 2.3) * 5) * SY;
+            var blink = Math.max(0, Math.sin(clock * (1.8 + hash(ff, 605) * 1.6) + ff * 3.1));
+            if (blink > 0.2)
+                fleck(state, fx, fy, blink > 0.72 ? 0xfff5b8 : 0xe8c456, 0.35 + blink * 0.6);
+        }
+    }
+
+    // Drifting seasonal petals & leaves scaled by live wind speed
+    if (m.snow <= 0 && m.storm < 0.5) {
+        var petalCount = 0;
+        var petalA = 0xffffff;
+        var petalB = 0xffffff;
+        if (state.sceneKind === "kyoto") {
+            petalCount = 14;
+            petalA = (env.s0 === NIGHT || env.dim0) ? 0xb484a6 : 0xffc8dc;
+            petalB = (env.s0 === NIGHT || env.dim0) ? 0x865c7a : 0xf29cb8;
+        } else if (state.sceneKind === "damascus" || state.sceneKind === "house") {
+            petalCount = 6;
+            petalA = (env.s0 === NIGHT || env.dim0) ? 0xc2bea8 : 0xfff8e8;
+            petalB = (env.s0 === NIGHT || env.dim0) ? 0x9b9682 : 0xe5dec9;
+        } else if (state.sceneKind === "forest" && m.night < 0.4) {
+            petalCount = 7;
+            petalA = 0xd49a4a;
+            petalB = 0x7ca658;
+        }
+        for (var pt = 0; pt < petalCount; pt++) {
+            var pSpeed = 0.045 + hash(pt, 951) * 0.03;
+            var pAge = fmodPos(hash(pt, 952) + clock * pSpeed, 1.0);
+            var driftX = clock * (4.5 + 9.0 * windFactor) + Math.sin(clock * 1.4 + pt * 2.1) * 6;
+            var pX = fmodPos(hash(pt, 953) * PW + driftX, PW);
+            var pY = fmodPos(30 + hash(pt, 954) * 60 + pAge * (PH - 24) + Math.cos(clock * 1.8 + pt) * 2.2, PH - 4);
+            var pAlpha = (env.s0 === NIGHT || env.dim0) ? 0.62 : 0.9;
+            fleck(state, pX, pY, (pt & 1) ? petalB : petalA, pAlpha);
+        }
+    }
+
     // Rain streaks, splashes, and water ripples
     if (m.rain > 0) {
-        var wind = 0.22 + m.rain * 0.12 + m.storm * 0.3;
+        var wind = 0.22 + m.rain * 0.12 + m.storm * 0.3 + clamp((windFactor - 0.5) * 0.18, 0, 0.32);
         var dimmer = env.dim0 ? 0.6 : 1;
         var rainCount = Math.floor(18 + m.rain * 95);
         for (var ri2 = 0; ri2 < rainCount; ri2++) {
@@ -2155,13 +3928,15 @@ function renderFrame(state, hours, shownHour, sunrise, sunset, clock) {
             fleck(state, sx2 - sr2, sy2 - 1, 0xe6eef0, 0.6 * dimmer);
             fleck(state, sx2 + sr2, sy2 - 1, 0xe6eef0, 0.6 * dimmer);
         }
-        var ringCount = Math.floor(3 + m.rain * 14);
+        var ringCount = state.waterMode === "none" ? 0 : Math.floor(3 + m.rain * 14);
         for (var rc = 0; rc < ringCount; rc++) {
             var rcp = hash(rc, 6) + clock * 0.9;
             var rcq = rcp - Math.floor(rcp);
             var rad2 = 1 + rcq * 4.5;
             var rcx = hash(rc, Math.floor(rcp) + 50) * PW;
-            var rcy = (state.isCastle ? 161 : 131) * SY + hash(rc, Math.floor(rcp) + 80) * (state.isCastle ? 17 : 31) * SY;
+            var rcyBase = state.sceneKind === "castle" ? 161 : (state.sceneKind === "forest" ? 144 : ((state.sceneKind === "house" || state.sceneKind === "observatory") ? 149 : (state.sceneKind === "kyoto" ? 148 : 131)));
+            var rcySpan = state.sceneKind === "castle" ? 17 : (state.sceneKind === "forest" ? 22 : (state.sceneKind === "house" ? 16 : (state.sceneKind === "observatory" ? 18 : (state.sceneKind === "kyoto" ? 20 : 31))));
+            var rcy = rcyBase * SY + hash(rc, Math.floor(rcp) + 80) * rcySpan * SY;
             for (var ang = 0; ang < 16; ang++) {
                 var a2 = ang * 0.3927;
                 var wx = Math.floor(rcx + rad2 * Math.cos(a2));
