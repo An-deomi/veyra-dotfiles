@@ -17,7 +17,7 @@ _SYSTEM_DIR = str(Path(__file__).resolve().parents[1] / "system")
 if _SYSTEM_DIR not in sys.path:
     sys.path.insert(0, _SYSTEM_DIR)
 
-from video_wallpaper import is_video_path, resolve_image_path
+from video_wallpaper import card_thumb_path_for, is_video_path, resolve_image_path
 
 WALLPAPER_CACHE_VERSION = 2
 MAX_WALLPAPER_CACHE_ENTRIES = 128
@@ -105,7 +105,15 @@ def main():
         generated_dark = dict(cached["dark"])
         generated_light = dict(cached["light"])
     else:
-        _, magick_path = prepare_image(image_path)
+        magick_path = None
+        try:
+            card_thumb = card_thumb_path_for(raw_input)
+            if card_thumb.is_file() and card_thumb.stat().st_size > 0:
+                magick_path = str(card_thumb)
+        except OSError:
+            magick_path = None
+        if magick_path is None:
+            _, magick_path = prepare_image(image_path)
         brightness = get_brightness(magick_path)
         is_dark = brightness <= 0.4
 

@@ -14,7 +14,9 @@ QtObject {
     property string currentImagePath: ""
     property var cachedWallpapers: []
     property string cachedWallpapersDir: ""
+    property bool currentIsAnimated: false
     readonly property bool isCurrentVideo: isVideoFile(currentWallpaperPath || currentWallpaper)
+    readonly property bool isCurrentAnimated: isCurrentVideo || currentIsAnimated
     readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
         && SettingsService.autoBatteryEcoLevel === "max"
     readonly property bool onGamingWorkspace: Hyprland.focusedWorkspace !== null
@@ -45,6 +47,9 @@ QtObject {
     property Process videoThumbProc
     property Process videoPlayProc
     property Process videoStopProc
+    property Process animatedProbeProc
+    property string _probeTargetPath: ""
+    property bool _probeInstant: false
     property Timer videoStartDelayTimer
     property Timer shuffleTimer
 
@@ -133,7 +138,7 @@ QtObject {
         videoStopProc.running = true;
     }
 
-    function applyWallpaperWithSync(wallpaperName, rawPath, previewPath) {
+    function applyWallpaperWithSync(wallpaperName, rawPath, previewPath, isAnimated) {
         currentWallpaper = wallpaperName;
         currentWallpaperPath = rawPath;
         const saveTarget = (rawPath && rawPath !== (wallpaperDirectory() + "/" + wallpaperName))
@@ -141,9 +146,14 @@ QtObject {
             : wallpaperName;
         saveCurrentWallpaper(saveTarget);
 
-        if (isVideoFile(rawPath)) {
+        const useMpv = isVideoFile(rawPath) || Boolean(isAnimated) || /\.gif$/i.test(String(rawPath || "").trim());
+        currentIsAnimated = useMpv;
+
+        if (useMpv) {
             const candidatePreview = String(previewPath || "").trim();
-            if (candidatePreview !== "" && !isVideoFile(candidatePreview)) {
+            if (candidatePreview !== ""
+                    && !isVideoFile(candidatePreview)
+                    && candidatePreview.indexOf("/video-thumbs/") !== -1) {
                 _pendingVideoPath = "";
                 videoThumbProc.running = false;
                 _applyVideoWithThumb(rawPath, candidatePreview, false);
@@ -159,13 +169,30 @@ QtObject {
         }
     }
 
+    function _probeWebpAnimated(fullPath, instant) {
+        _probeTargetPath = fullPath;
+        _probeInstant = Boolean(instant);
+        animatedProbeProc.running = false;
+        animatedProbeProc.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/video_wallpaper.py",
+            "probe",
+            fullPath
+        ];
+        animatedProbeProc.running = true;
+    }
+
     function reapplyCurrentWallpaper() {
         let p = resolveWallpaperPath(currentWallpaperPath || currentWallpaper);
         if (!p)
             return;
-        if (isVideoFile(p)) {
+        if (isVideoFile(p) || /\.gif$/i.test(p)) {
+            currentIsAnimated = true;
             _requestVideoThumb(p, true);
+        } else if (/\.webp$/i.test(p)) {
+            _probeWebpAnimated(p, true);
         } else {
+            currentIsAnimated = false;
             stopVideoPlayback();
             currentImagePath = p;
             applyWallpaperInstant(p);
@@ -173,7 +200,7 @@ QtObject {
     }
 
     onVideoPlaybackSuspendedChanged: {
-        if (!isCurrentVideo || !currentWallpaperPath)
+        if (!isCurrentAnimated || !currentWallpaperPath)
             return;
         if (videoPlaybackSuspended)
             stopVideoPlayback();
@@ -282,7 +309,7 @@ QtObject {
             try {
                 const item = JSON.parse((randomWallOutput.text || "").trim());
                 if (item && item.rawPath)
-                    root.applyWallpaperWithSync(String(item.name || ""), String(item.rawPath), String(item.previewPath || ""));
+                    root.applyWallpaperWithSync(String(item.name || ""), String(item.rawPath), String(item.previewPath || ""), Boolean(item.isAnimated));
             } catch (e) {
             }
         }
@@ -319,7 +346,7 @@ QtObject {
 
     videoPlayProc: Process {
         onExited: function(exitCode) {
-            if (exitCode === 0 || root._videoPlayCancelled || !root.isCurrentVideo || root.videoPlaybackSuspended)
+            if (exitCode === 0 || root._videoPlayCancelled || !root.isCurrentAnimated || root.videoPlaybackSuspended)
                 return;
             let msg = "";
             try {
@@ -345,13 +372,44 @@ QtObject {
     videoStopProc: Process {
     }
 
+    animatedProbeProc: Process {
+        onExited: function(exitCode) {
+            const target = root._probeTargetPath;
+            const instant = root._probeInstant;
+            root._probeTargetPath = "";
+            if (!target || root.currentWallpaperPath !== target)
+                return;
+            let animated = false;
+            if (exitCode === 0) {
+                try {
+                    const parsed = JSON.parse((animatedProbeOutput.text || "").trim());
+                    animated = Boolean(parsed && parsed.isAnimated);
+                } catch (e) {
+                }
+            }
+            root.currentIsAnimated = animated;
+            if (animated) {
+                root._requestVideoThumb(target, instant);
+            } else {
+                root.stopVideoPlayback();
+                root.currentImagePath = target;
+                if (instant)
+                    root.applyWallpaperInstant(target);
+            }
+        }
+
+        stdout: StdioCollector {
+            id: animatedProbeOutput
+        }
+    }
+
     videoStartDelayTimer: Timer {
         interval: 450
         repeat: false
         onTriggered: {
             const target = root._delayedPlayVideoPath;
             root._delayedPlayVideoPath = "";
-            if (target && root.currentWallpaperPath === target && root.isCurrentVideo && !root.videoPlaybackSuspended)
+            if (target && root.currentWallpaperPath === target && root.isCurrentAnimated && !root.videoPlaybackSuspended)
                 root.startVideoPlayback(target);
         }
     }
@@ -365,9 +423,13 @@ QtObject {
                     const fullPath = root.resolveWallpaperPath(name);
                     root.currentWallpaper = name;
                     root.currentWallpaperPath = fullPath;
-                    if (root.isVideoFile(fullPath)) {
+                    if (root.isVideoFile(fullPath) || /\.gif$/i.test(fullPath)) {
+                        root.currentIsAnimated = true;
                         root._requestVideoThumb(fullPath, true);
+                    } else if (/\.webp$/i.test(fullPath)) {
+                        root._probeWebpAnimated(fullPath, false);
                     } else {
+                        root.currentIsAnimated = false;
                         root.currentImagePath = fullPath;
                     }
                 }

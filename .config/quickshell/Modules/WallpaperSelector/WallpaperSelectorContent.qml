@@ -41,6 +41,13 @@ Item {
     property bool vibesMode: false
     property var vibesList: AppState.vibeList || []
     property bool saveVibeDialogOpen: false
+    property bool viewportSettled: false
+    property string _warmAttemptedSignature: ""
+    property string _warmRunningDir: ""
+    property string _warmStdoutText: ""
+    property bool _warmStdoutDone: false
+    property bool _warmExited: false
+    property int _warmExitCode: -1
     property string _scanStdoutText: ""
     property bool _scanStdoutDone: false
     property bool _scanExited: false
@@ -117,7 +124,7 @@ Item {
         root.selectIndex(randIdx);
         const wall = filteredModel.get(randIdx);
         if (wall && wall.rawPath)
-            WallpaperManager.applyWallpaperWithSync(wall.name, wall.rawPath, wall.previewPath || "");
+            WallpaperManager.applyWallpaperWithSync(wall.name, wall.rawPath, wall.previewPath || "", Boolean(wall.isAnimated));
     }
 
     function centeredContentX(index) {
@@ -199,7 +206,7 @@ Item {
             const idx = wallView.currentIndex >= 0 ? wallView.currentIndex : 0;
             if (filteredModel.count > idx) {
                 const wall = filteredModel.get(idx);
-                setWallpaper(wall.rawPath, wall.previewPath || "");
+                setWallpaper(wall.rawPath, wall.previewPath || "", Boolean(wall.isAnimated));
                 event.accepted = true;
             }
         }
@@ -207,6 +214,7 @@ Item {
 
     function filterWallpapers(query) {
         scrollAnim.stop();
+        root.viewportSettled = false;
         filteredModel.clear();
         const q = (query || "").toLowerCase().trim();
         const source = root.allWallpapers || [];
@@ -242,6 +250,8 @@ Item {
                 "rawPath": String(item.rawPath || ""),
                 "previewPath": String(item.previewPath || ""),
                 "filePath": String(item.filePath || ""),
+                "cardThumbPath": String(item.cardThumbPath || ""),
+                "thumbFilePath": String(item.thumbFilePath || ""),
                 "isVideo": Boolean(item.isVideo),
                 "videoExt": String(item.videoExt || ""),
                 "isAnimated": Boolean(item.isAnimated),
@@ -264,6 +274,7 @@ Item {
         Qt.callLater(() => {
             if (scrollAnim && !scrollAnim.running)
                 root.snapToCurrent();
+            root.viewportSettled = true;
         });
     }
 
@@ -301,6 +312,8 @@ Item {
                         "rawPath": String(item.rawPath || ""),
                         "previewPath": String(item.previewPath || ""),
                         "filePath": String(item.filePath || ""),
+                        "cardThumbPath": String(item.cardThumbPath || ""),
+                        "thumbFilePath": String(item.thumbFilePath || ""),
                         "isVideo": Boolean(item.isVideo),
                         "videoExt": String(item.videoExt || ""),
                         "isAnimated": Boolean(item.isAnimated),
@@ -315,12 +328,19 @@ Item {
         WallpaperManager.cachedWallpapersDir = SettingsService.wallpaperDirectory;
         WallpaperManager.cachedWallpapers = entries;
 
+        const missingPaths = [];
+        for (let m = 0; m < entries.length; m++) {
+            if (entries[m].cardThumbPath === "")
+                missingPaths.push(entries[m].rawPath);
+        }
+
         const prev = root.allWallpapers || [];
         let changed = (entries.length !== prev.length);
         if (!changed) {
             for (let k = 0; k < entries.length; k++) {
                 if (entries[k].rawPath !== prev[k].rawPath
                         || entries[k].filePath !== prev[k].filePath
+                        || entries[k].thumbFilePath !== prev[k].thumbFilePath
                         || entries[k].isAnimated !== prev[k].isAnimated) {
                     changed = true;
                     break;
@@ -331,16 +351,63 @@ Item {
             root.allWallpapers = entries;
             root.filterWallpapers(searchField.text);
         }
+
+        if (missingPaths.length === 0) {
+            root._warmAttemptedSignature = "";
+        } else {
+            const missingSignature = SettingsService.wallpaperDirectory + "\n" + missingPaths.join("\n");
+            if (!warmThumbsProc.running && root._warmAttemptedSignature !== missingSignature)
+                root._startWarmThumbs(SettingsService.wallpaperDirectory, missingSignature);
+        }
         return true;
     }
 
-    function setWallpaper(targetPath, previewPath) {
+    function _startWarmThumbs(dir, signature) {
+        warmGraceTimer.stop();
+        root._warmAttemptedSignature = signature;
+        root._warmRunningDir = dir;
+        root._warmStdoutText = "";
+        root._warmStdoutDone = false;
+        root._warmExited = false;
+        root._warmExitCode = -1;
+        warmThumbsProc.running = false;
+        warmThumbsProc.command = [
+            "python3",
+            Quickshell.shellDir + "/Scripts/system/video_wallpaper.py",
+            "warm-thumbs",
+            dir
+        ];
+        warmThumbsProc.running = true;
+    }
+
+    function _tryFinishWarmThumbs() {
+        if (!root._warmExited || !root._warmStdoutDone)
+            return false;
+        warmGraceTimer.stop();
+        const exitCode = root._warmExitCode;
+        const rawText = root._warmStdoutText;
+        const finishedDir = root._warmRunningDir;
+        root._warmExited = false;
+        root._warmStdoutDone = false;
+        root._warmRunningDir = "";
+        if (exitCode !== 0 || finishedDir !== SettingsService.wallpaperDirectory)
+            return true;
+        try {
+            const summary = JSON.parse((rawText || "").trim());
+            if (summary && Number(summary.generated || 0) > 0)
+                root._startWallpaperScan();
+        } catch (e) {
+        }
+        return true;
+    }
+
+    function setWallpaper(targetPath, previewPath, isAnimated) {
         if (!targetPath)
             return;
 
         const parts = targetPath.split('/');
         const wallName = parts[parts.length - 1];
-        WallpaperManager.applyWallpaperWithSync(wallName, targetPath, previewPath || "");
+        WallpaperManager.applyWallpaperWithSync(wallName, targetPath, previewPath || "", Boolean(isAnimated));
         if (root.widget && root.widget.close !== undefined)
             root.widget.close();
         else if (root.widget && root.widget.isOpen !== undefined)
@@ -349,15 +416,41 @@ Item {
             AppState.closeWidget("wallpaper");
     }
 
+    function _focusCurrentWallpaperInModel() {
+        let targetIdx = filteredModel.count > 0 ? 0 : -1;
+        if (WallpaperManager.currentWallpaper) {
+            for (let j = 0; j < filteredModel.count; j++) {
+                if (filteredModel.get(j).name === WallpaperManager.currentWallpaper) {
+                    targetIdx = j;
+                    break;
+                }
+            }
+        }
+        wallView.currentIndex = targetIdx;
+        root.snapToCurrent();
+        root.viewportSettled = true;
+    }
+
     function resetWallpaperSelector() {
         scrollAnim.stop();
         searchDebounceTimer.stop();
         root.vibesMode = false;
-        searchField.text = "";
+        const hadQuery = searchField.text !== "";
         const dir = SettingsService.wallpaperDirectory;
-        if (WallpaperManager.cachedWallpapersDir === dir
-                && WallpaperManager.cachedWallpapers
-                && WallpaperManager.cachedWallpapers.length > 0) {
+        const hasCachedDir = WallpaperManager.cachedWallpapersDir === dir
+            && WallpaperManager.cachedWallpapers
+            && WallpaperManager.cachedWallpapers.length > 0;
+        if (hadQuery) {
+            if (hasCachedDir)
+                root.allWallpapers = WallpaperManager.cachedWallpapers;
+            searchField.text = "";
+        } else if (!root.favoritesOnly
+                && !root.animatedOnly
+                && hasCachedDir
+                && root.allWallpapers === WallpaperManager.cachedWallpapers
+                && filteredModel.count === root.allWallpapers.length) {
+            root._focusCurrentWallpaperInModel();
+        } else if (hasCachedDir) {
             root.allWallpapers = WallpaperManager.cachedWallpapers;
             root.filterWallpapers("");
         } else if (root.allWallpapers.length > 0) {
@@ -380,7 +473,8 @@ Item {
         return root.handleKey(event);
     }
     Component.onCompleted: {
-        resetWallpaperSelector();
+        if (!root.widget)
+            resetWallpaperSelector();
     }
 
     FileView {
@@ -514,6 +608,14 @@ Item {
         target: SettingsService
 
         function onWallpaperDirectoryChanged() {
+            warmGraceTimer.stop();
+            root._warmAttemptedSignature = "";
+            root._warmRunningDir = "";
+            root._warmStdoutText = "";
+            root._warmStdoutDone = false;
+            root._warmExited = false;
+            root._warmExitCode = -1;
+            warmThumbsProc.running = false;
             root._startWallpaperScan();
         }
     }
@@ -551,6 +653,41 @@ Item {
 
     ListModel {
         id: filteredModel
+    }
+
+    Timer {
+        id: warmGraceTimer
+
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (root._warmExited && !root._warmStdoutDone) {
+                root._warmStdoutText = warmThumbsOut.text || "";
+                root._warmStdoutDone = true;
+                root._tryFinishWarmThumbs();
+            }
+        }
+    }
+
+    Process {
+        id: warmThumbsProc
+
+        onExited: function(exitCode) {
+            root._warmExited = true;
+            root._warmExitCode = exitCode;
+            if (!root._tryFinishWarmThumbs())
+                warmGraceTimer.restart();
+        }
+
+        stdout: StdioCollector {
+            id: warmThumbsOut
+
+            onStreamFinished: {
+                root._warmStdoutText = text;
+                root._warmStdoutDone = true;
+                root._tryFinishWarmThumbs();
+            }
+        }
     }
 
     Process {
@@ -614,6 +751,7 @@ Item {
                 spacing: root.cardSpacing
                 clip: true
                 model: filteredModel
+                cacheBuffer: root.cardItemWidth * 3
                 currentIndex: -1
                 highlightFollowsCurrentItem: false
                 boundsBehavior: Flickable.StopAtBounds

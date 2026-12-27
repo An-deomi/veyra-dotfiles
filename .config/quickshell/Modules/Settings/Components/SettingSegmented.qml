@@ -14,6 +14,7 @@ SettingRowTemplate {
     property var defaultValue: undefined
 
     signal activated(var value)
+    onCurrentValueChanged: controlContainer.syncIndicator()
 
     function resetToDefault() {
         if (root.defaultValue !== undefined && root.currentValue !== root.defaultValue)
@@ -25,10 +26,45 @@ SettingRowTemplate {
 
         property real indicatorX: 0
         property real indicatorWidth: 0
+        property bool animateIndicator: false
+        property bool hasPositioned: false
+        property var lastValue: root.currentValue
+
+        function syncIndicator() {
+            for (let i = 0; i < segRepeater.count; i++) {
+                const item = segRepeater.itemAt(i);
+                if (item && item.isActive) {
+                    if (item.width <= 0)
+                        return;
+                    const valueChanged = controlContainer.hasPositioned && controlContainer.lastValue !== root.currentValue;
+                    controlContainer.animateIndicator = valueChanged;
+                    controlContainer.indicatorX = item.x;
+                    controlContainer.indicatorWidth = item.width;
+                    controlContainer.lastValue = root.currentValue;
+                    if (!controlContainer.hasPositioned) {
+                        Qt.callLater(() => {
+                            if (controlContainer.indicatorWidth > 0)
+                                controlContainer.hasPositioned = true;
+                        });
+                    } else if (valueChanged) {
+                        animResetTimer.restart();
+                    }
+                    return;
+                }
+            }
+            controlContainer.indicatorWidth = 0;
+        }
+
+        Timer {
+            id: animResetTimer
+
+            interval: Constants.animNormal + 50
+            onTriggered: controlContainer.animateIndicator = false
+        }
 
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         implicitHeight: 38
-        implicitWidth: row.implicitWidth + 8
+        implicitWidth: Math.ceil(row.implicitWidth) + 8
         radius: Tokens.radiusMd
         color: Tokens.surface0
         border.width: Tokens.outlineWidth
@@ -75,6 +111,7 @@ SettingRowTemplate {
             visible: width > 0
 
             Behavior on x {
+                enabled: controlContainer.animateIndicator
                 NumberAnimation {
                     duration: Constants.animNormal
                     easing.type: Easing.OutCubic
@@ -82,6 +119,7 @@ SettingRowTemplate {
             }
 
             Behavior on width {
+                enabled: controlContainer.animateIndicator
                 NumberAnimation {
                     duration: Constants.animNormal
                     easing.type: Easing.OutCubic
@@ -104,6 +142,7 @@ SettingRowTemplate {
             visible: width > 0
 
             Behavior on x {
+                enabled: controlContainer.animateIndicator
                 NumberAnimation {
                     duration: Constants.animNormal
                     easing.type: Easing.OutCubic
@@ -111,6 +150,7 @@ SettingRowTemplate {
             }
 
             Behavior on width {
+                enabled: controlContainer.animateIndicator
                 NumberAnimation {
                     duration: Constants.animNormal
                     easing.type: Easing.OutCubic
@@ -126,6 +166,7 @@ SettingRowTemplate {
             x: 4
 
             Repeater {
+                id: segRepeater
                 model: root.model
 
                 delegate: Item {
@@ -134,29 +175,13 @@ SettingRowTemplate {
                     required property var modelData
                     readonly property bool isActive: root.currentValue === modelData.value
 
-                    width: Math.max(50, textItem.implicitWidth + 18)
+                    width: Math.max(50, Math.ceil(textItem.implicitWidth) + 20)
                     height: controlContainer.height - 10
 
-                    onIsActiveChanged: {
-                        if (isActive) {
-                            controlContainer.indicatorX = x;
-                            controlContainer.indicatorWidth = width;
-                        }
-                    }
-                    Component.onCompleted: {
-                        if (isActive) {
-                            controlContainer.indicatorX = x;
-                            controlContainer.indicatorWidth = width;
-                        }
-                    }
-                    onXChanged: {
-                        if (isActive)
-                            controlContainer.indicatorX = x;
-                    }
-                    onWidthChanged: {
-                        if (isActive)
-                            controlContainer.indicatorWidth = width;
-                    }
+                    onIsActiveChanged: controlContainer.syncIndicator()
+                    Component.onCompleted: controlContainer.syncIndicator()
+                    onXChanged: controlContainer.syncIndicator()
+                    onWidthChanged: controlContainer.syncIndicator()
 
                     Rectangle {
                         anchors.fill: parent

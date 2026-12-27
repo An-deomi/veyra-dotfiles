@@ -12,6 +12,7 @@ Item {
     required property int index
     required property string name
     required property string filePath
+    required property string thumbFilePath
     required property string rawPath
     required property string previewPath
     required property bool isVideo
@@ -87,17 +88,19 @@ Item {
                     id: thumbImg
 
                     anchors.fill: parent
-                    source: delegateRoot.filePath
+                    source: (delegateRoot.selectorRoot && !delegateRoot.selectorRoot.viewportSettled)
+                        ? ""
+                        : (delegateRoot.thumbFilePath !== "" ? delegateRoot.thumbFilePath : delegateRoot.filePath)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
-                    sourceSize: Qt.size(390, 246)
+                    sourceSize: Qt.size(420, 264)
                     mipmap: true
                     opacity: status === Image.Ready ? 1 : 0
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: Constants.animNormal
+                            duration: Constants.animFast
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -127,14 +130,14 @@ Item {
                     if (!delegateRoot.selectorRoot)
                         return;
                     if (delegateRoot.isCurrent) {
-                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath, delegateRoot.previewPath);
+                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath, delegateRoot.previewPath, delegateRoot.isAnimated);
                     } else {
                         delegateRoot.selectorRoot.selectIndex(delegateRoot.index);
                     }
                 }
                 onDoubleClicked: {
                     if (delegateRoot.selectorRoot)
-                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath, delegateRoot.previewPath);
+                        delegateRoot.selectorRoot.setWallpaper(delegateRoot.rawPath, delegateRoot.previewPath, delegateRoot.isAnimated);
                 }
             }
 
