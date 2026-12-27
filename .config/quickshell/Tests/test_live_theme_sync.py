@@ -292,20 +292,37 @@ print(f"{initial}|{after}")
 
         with tempfile.TemporaryDirectory() as tmp:
             fake_palette = {"m3_primary": "#123456", "m3_surface": "#0a0b0c"}
+            expected_tinted = matugen_palette.tint_dark_surfaces(
+                fake_palette,
+                "scheme-vibrant",
+                0.0,
+                matugen_palette.DEFAULT_SURFACE_TINT,
+            )
             with patch.object(matugen_palette, "_invoke_matugen", return_value=fake_palette) as mocked:
                 matugen_palette._MEM_CACHE.clear()
                 matugen_palette._DISK_LOADED_PATH = None
-                first = matugen_palette.generate("#65bfcc", True, scheme_type="vibrant", home=tmp)
-                second = matugen_palette.generate("#65bfcc", True, scheme_type="scheme-vibrant", home=tmp)
+                first = matugen_palette.generate(
+                    "#65bfcc", True, scheme_type="vibrant", home=tmp, surface_tint=0.0
+                )
+                second = matugen_palette.generate(
+                    "#65bfcc", True, scheme_type="scheme-vibrant", home=tmp, surface_tint=0.0
+                )
                 self.assertEqual(first, fake_palette)
                 self.assertEqual(second, fake_palette)
                 self.assertEqual(mocked.call_count, 1)
 
-                # Clear memory cache to verify disk cache persistence.
+                # Clear memory cache to verify disk cache persistence and OKLab surface tinting.
                 matugen_palette._MEM_CACHE.clear()
                 matugen_palette._DISK_LOADED_PATH = None
-                third = matugen_palette.generate("#65bfcc", True, scheme_type="vibrant", home=tmp)
+                third = matugen_palette.generate(
+                    "#65bfcc", True, scheme_type="vibrant", home=tmp, surface_tint=0.0
+                )
+                tinted = matugen_palette.generate(
+                    "#65bfcc", True, scheme_type="vibrant", home=tmp
+                )
                 self.assertEqual(third, fake_palette)
+                self.assertEqual(tinted, expected_tinted)
+                self.assertNotEqual(tinted["m3_surface"], fake_palette["m3_surface"])
                 self.assertEqual(mocked.call_count, 1)
 
     def test_custom_template_blocks_and_dark_light_polarity(self):
