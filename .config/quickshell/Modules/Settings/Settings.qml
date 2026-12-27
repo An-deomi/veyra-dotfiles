@@ -341,11 +341,11 @@ AppWindow {
         allGroupsCollapsed = defaultExpandedTabs.indexOf(normalized) === -1;
     }
 
-    // Open as a utility window instead of filling the entire monitor.
-    implicitWidth: 1240
-    implicitHeight: 780
-    minimumSize: Qt.size(960, 620)
-    maximumSize: Qt.size(1520, 960)
+    // Open as a compact utility window instead of filling the entire monitor.
+    implicitWidth: 1060
+    implicitHeight: 720
+    minimumSize: Qt.size(820, 540)
+    maximumSize: Qt.size(1440, 920)
 
     widgetId: "veyra_settings"
     windowTitle: "Veyra Settings"

@@ -200,6 +200,8 @@ Card {
 
                     anchors.fill: parent
                     source: root.wallPath ? ("file://" + root.wallPath) : ""
+                    sourceSize: Qt.size(960, 540)
+                    cache: false
                     asynchronous: true
                     smooth: true
                     mipmap: true

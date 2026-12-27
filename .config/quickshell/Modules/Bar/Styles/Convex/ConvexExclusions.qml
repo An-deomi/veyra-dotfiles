@@ -13,58 +13,63 @@ Item {
     property bool isExiting: false
     readonly property bool isExclusionActive: !DisplayProfileService.gameModeActive && SettingsService.barConvexMode && !root.hasFullscreen && !root.isExiting
 
-    PanelWindow {
-        id: bottomExclusion
+    LazyLoader {
+        active: root.isExclusionActive && root.bezelSize > 0
 
-        anchors.bottom: true
-        anchors.left: true
-        anchors.right: true
-        WlrLayershell.layer: WlrLayer.Bottom
-        color: "transparent"
-        focusable: false
-        WlrLayershell.exclusiveZone: root.isExclusionActive ? root.bezelSize : 0
-        implicitHeight: root.isExclusionActive ? root.bezelSize : 0
-        visible: root.isExclusionActive
+        component: Component {
+            Scope {
+                PanelWindow {
+                    id: bottomExclusion
 
-        mask: Region {
+                    anchors.bottom: true
+                    anchors.left: true
+                    anchors.right: true
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    color: "transparent"
+                    focusable: false
+                    WlrLayershell.exclusiveZone: root.bezelSize
+                    implicitHeight: root.bezelSize
+                    visible: true
+
+                    mask: Region {
+                    }
+                }
+
+                PanelWindow {
+                    id: leftExclusion
+
+                    anchors.top: true
+                    anchors.bottom: true
+                    anchors.left: true
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    color: "transparent"
+                    focusable: false
+                    WlrLayershell.exclusiveZone: root.bezelSize
+                    implicitWidth: root.bezelSize
+                    visible: true
+
+                    mask: Region {
+                    }
+                }
+
+                PanelWindow {
+                    id: rightExclusion
+
+                    anchors.top: true
+                    anchors.bottom: true
+                    anchors.right: true
+                    WlrLayershell.layer: WlrLayer.Bottom
+                    color: "transparent"
+                    focusable: false
+                    WlrLayershell.exclusiveZone: root.bezelSize
+                    implicitWidth: root.bezelSize
+                    visible: true
+
+                    mask: Region {
+                    }
+                }
+            }
         }
-
-    }
-
-    PanelWindow {
-        id: leftExclusion
-
-        anchors.top: true
-        anchors.bottom: true
-        anchors.left: true
-        WlrLayershell.layer: WlrLayer.Bottom
-        color: "transparent"
-        focusable: false
-        WlrLayershell.exclusiveZone: root.isExclusionActive ? root.bezelSize : 0
-        implicitWidth: root.isExclusionActive ? root.bezelSize : 0
-        visible: root.isExclusionActive
-
-        mask: Region {
-        }
-
-    }
-
-    PanelWindow {
-        id: rightExclusion
-
-        anchors.top: true
-        anchors.bottom: true
-        anchors.right: true
-        WlrLayershell.layer: WlrLayer.Bottom
-        color: "transparent"
-        focusable: false
-        WlrLayershell.exclusiveZone: root.isExclusionActive ? root.bezelSize : 0
-        implicitWidth: root.isExclusionActive ? root.bezelSize : 0
-        visible: root.isExclusionActive
-
-        mask: Region {
-        }
-
     }
 
 }

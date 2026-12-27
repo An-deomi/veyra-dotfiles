@@ -47,25 +47,22 @@ Scope {
     }
 
     function focusInput() {
-        if (!agent.isActive)
+        const dlg = dialogLoader.item
+        if (!agent.isActive || !dlg)
             return
-        if (typeof dialog.requestActivate === "function")
-            dialog.requestActivate()
-        modalFocus.forceActiveFocus()
-        if (root.responseReady && !root.submitting)
-            password.forceActiveFocus()
+        dlg.focusDialogInput()
     }
 
     function submitResponse() {
-        if (!flow || !flow.isResponseRequired || submitting)
+        const dlg = dialogLoader.item
+        if (!flow || !flow.isResponseRequired || submitting || !dlg)
             return
-        const value = password.text
+        const value = dlg.passwordText
         if (value.length === 0) {
             focusInput()
             return
         }
-        password.text = ""
-        password.revealPassword = false
+        dlg.resetDialogInput()
         revealPw = false
         authFailed = false
         submitting = true
@@ -78,8 +75,8 @@ Scope {
         SettingsService.playUiSound("ui-tick")
         if (flow)
             flow.cancelAuthenticationRequest()
-        password.text = ""
-        password.revealPassword = false
+        if (dialogLoader.item)
+            dialogLoader.item.resetDialogInput()
         revealPw = false
         authFailed = false
         submitting = false
@@ -101,12 +98,13 @@ Scope {
             root.authFailed = false
             root.submitting = false
             root.revealPw = false
-            password.revealPassword = false
-            password.text = ""
+            if (dialogLoader.item)
+                dialogLoader.item.resetDialogInput()
             Qt.callLater(root.focusInput)
         }
 
         onIsActiveChanged: {
+            const dlg = dialogLoader.item
             if (isActive) {
                 if (!AppState.polkitAuthActive) {
                     root._ownedPolkitLock = true
@@ -115,26 +113,21 @@ Scope {
                 root.revealPw = false
                 root.authFailed = false
                 root.submitting = false
-                password.revealPassword = false
-                password.text = ""
-                if (HyprlandService.enableAnimations) {
-                    entryAnim.restart()
-                } else {
-                    entryAnim.stop()
-                    cardWrapper.opacity = 1
-                    cardWrapper.scale = 1
+                if (dlg) {
+                    dlg.resetDialogInput()
+                    dlg.playEntryAnim()
                 }
                 Qt.callLater(root.focusInput)
                 focusTimer.restart()
             } else {
                 focusTimer.stop()
-                entryAnim.stop()
-                shakeAnim.stop()
+                if (dlg) {
+                    dlg.stopAnims()
+                    dlg.resetDialogInput()
+                }
                 root.revealPw = false
                 root.authFailed = false
                 root.submitting = false
-                password.revealPassword = false
-                password.text = ""
                 if (root._ownedPolkitLock) {
                     root._ownedPolkitLock = false
                     AppState.polkitAuthActive = false
@@ -155,20 +148,68 @@ Scope {
         id: focusRecoverTimer
 
         interval: 250
-        running: agent.isActive && root.responseReady && !root.submitting && !password.activeFocus
+        running: agent.isActive && root.responseReady && !root.submitting && (!dialogLoader.item || !dialogLoader.item.hasPasswordFocus)
         repeat: true
         onTriggered: root.focusInput()
     }
 
-    PanelWindow {
-        id: dialog
+    LazyLoader {
+        id: dialogLoader
 
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
-        }
+        active: agent.isActive
+
+        component: Component {
+            PanelWindow {
+                id: dialog
+
+                property alias passwordText: password.text
+                readonly property bool hasPasswordFocus: password.activeFocus
+
+                function focusDialogInput() {
+                    if (typeof dialog.requestActivate === "function")
+                        dialog.requestActivate()
+                    modalFocus.forceActiveFocus()
+                    if (root.responseReady && !root.submitting)
+                        password.forceActiveFocus()
+                }
+
+                function resetDialogInput() {
+                    password.text = ""
+                    password.revealPassword = false
+                }
+
+                function playEntryAnim() {
+                    if (HyprlandService.enableAnimations) {
+                        entryAnim.restart()
+                    } else {
+                        entryAnim.stop()
+                        cardWrapper.opacity = 1
+                        cardWrapper.scale = 1
+                    }
+                }
+
+                function stopAnims() {
+                    entryAnim.stop()
+                    shakeAnim.stop()
+                }
+
+                function playShakeAnim() {
+                    if (HyprlandService.enableAnimations)
+                        shakeAnim.restart()
+                }
+
+                Component.onCompleted: {
+                    dialog.resetDialogInput()
+                    dialog.playEntryAnim()
+                    Qt.callLater(root.focusInput)
+                }
+
+                anchors {
+                    top: true
+                    bottom: true
+                    left: true
+                    right: true
+                }
         surfaceFormat.opaque: false
         visible: agent.isActive
         focusable: agent.isActive
@@ -336,6 +377,8 @@ Scope {
 
                             anchors.fill: parent
                             source: "file://" + Quickshell.env("HOME") + "/.face"
+                            sourceSize: Qt.size(144, 144)
+                            cache: false
                             fillMode: Image.PreserveAspectCrop
                             mipmap: true
                             visible: status === Image.Ready
@@ -634,6 +677,8 @@ Scope {
                 }
             }
         }
+            }
+        }
     }
 
     Connections {
@@ -641,8 +686,8 @@ Scope {
         ignoreUnknownSignals: true
 
         function onIsResponseRequiredChanged() {
-            password.text = ""
-            password.revealPassword = false
+            if (dialogLoader.item)
+                dialogLoader.item.resetDialogInput()
             root.revealPw = false
             root.submitting = false
             if (root.flow && root.flow.isResponseRequired) {
@@ -655,11 +700,11 @@ Scope {
             root.submitting = false
             root.authFailed = true
             SettingsService.playUiSound("auth-fail")
-            password.text = ""
-            password.revealPassword = false
+            if (dialogLoader.item) {
+                dialogLoader.item.resetDialogInput()
+                dialogLoader.item.playShakeAnim()
+            }
             root.revealPw = false
-            if (HyprlandService.enableAnimations)
-                shakeAnim.restart()
             Qt.callLater(root.focusInput)
         }
 

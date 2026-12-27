@@ -277,8 +277,9 @@ Item {
                     fillMode: Image.PreserveAspectFit
                     horizontalAlignment: Image.AlignLeft
                     source: delegateRoot.isImg && delegateRoot.itemId ? ("file://" + XdgPaths.cacheDir + "/clipboard-images/" + delegateRoot.itemId + ".png") : ""
+                    sourceSize: Qt.size(320, 180)
                     asynchronous: true
-                    cache: true
+                    cache: false
                     smooth: true
                     mipmap: true
                 }

@@ -133,33 +133,27 @@ Item {
     Process {
         id: checkGameDaemonProc
 
-        command: ["python3", Quickshell.shellDir + "/Core/Services/scripts/game_mode.py", "status"]
-
-        stdout: SplitParser {
-            onRead: (data) => {
-                if (!data)
-                    return ;
-
-                try {
-                    let info = JSON.parse(data.trim());
-                    if (info.gamemode_active) {
-                        displayProfileService.gameModeDaemonDetected = true;
-                        if (!displayProfileService.gameModeActive) {
-                            displayProfileService.autoActivatedByDaemon = true;
-                            displayProfileService.gameModeActive = true;
-                        }
-                    } else {
-                        displayProfileService.gameModeDaemonDetected = false;
-                        if (displayProfileService.gameModeActive && displayProfileService.autoActivatedByDaemon) {
-                            displayProfileService.autoActivatedByDaemon = false;
-                            displayProfileService.gameModeActive = false;
-                        }
-                    }
-                } catch (e) {
+        command: ["gamemoded", "-s"]
+        stdout: StdioCollector {
+            id: gameDaemonOut
+        }
+        onExited: (exitCode) => {
+            const active = (exitCode === 0)
+                && String(gameDaemonOut.text || "").toLowerCase().indexOf("is active") !== -1;
+            if (active) {
+                displayProfileService.gameModeDaemonDetected = true;
+                if (!displayProfileService.gameModeActive) {
+                    displayProfileService.autoActivatedByDaemon = true;
+                    displayProfileService.gameModeActive = true;
+                }
+            } else {
+                displayProfileService.gameModeDaemonDetected = false;
+                if (displayProfileService.gameModeActive && displayProfileService.autoActivatedByDaemon) {
+                    displayProfileService.autoActivatedByDaemon = false;
+                    displayProfileService.gameModeActive = false;
                 }
             }
         }
-
     }
 
     Process {

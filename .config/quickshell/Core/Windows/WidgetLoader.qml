@@ -28,6 +28,7 @@ Item {
             return ;
 
         if (_isActive) {
+            gcTimer.stop();
             _isClosing = false;
             loader.active = true;
             if (loader.status === Loader.Ready && loader.item)
@@ -62,6 +63,17 @@ Item {
         enabled: root.enabled && !root.exclusive && root.shouldLoadWindow
     }
 
+    Timer {
+        id: gcTimer
+
+        interval: 1000
+        repeat: false
+        onTriggered: {
+            if (!loader.active)
+                gc();
+        }
+    }
+
     Loader {
         id: loader
 
@@ -77,8 +89,10 @@ Item {
 
         Connections {
             function onFullyClosed() {
-                if (!root.keepAlive)
+                if (!root.keepAlive) {
                     loader.active = false;
+                    gcTimer.restart();
+                }
                 root._isClosing = false;
                 if (!root.exclusive)
                     root._isInternalActive = false;

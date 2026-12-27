@@ -117,6 +117,8 @@ Item {
 
                             anchors.fill: parent
                             source: MprisService.activePlayer ? (MprisService.activePlayer.trackArtUrl || "") : ""
+                            sourceSize: Qt.size(160, 160)
+                            cache: false
                             fillMode: Image.PreserveAspectCrop
                             mipmap: true
                             asynchronous: true

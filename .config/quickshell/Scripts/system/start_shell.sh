@@ -58,7 +58,7 @@ if ! busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1; then
         done
     fi
 fi
-setsid qs -p "$CONFIG_DIR" >>"$LOG" 2>&1 &
+QSG_RENDER_LOOP=threaded MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 setsid qs -p "$CONFIG_DIR" >>"$LOG" 2>&1 &
 
 for _ in $(seq 1 "$ATTEMPTS"); do
     sleep "$INTERVAL"

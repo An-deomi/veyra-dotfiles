@@ -289,7 +289,7 @@ Item {
     }
 
     function _tryFinishWallpaperScan() {
-        if (!root._scanExited || !root._scanStdoutDone)
+        if (!root.visible || !root._scanExited || !root._scanStdoutDone)
             return false;
         scanGraceTimer.stop();
         const exitCode = root._scanExitCode;
@@ -381,7 +381,7 @@ Item {
     }
 
     function _tryFinishWarmThumbs() {
-        if (!root._warmExited || !root._warmStdoutDone)
+        if (!root.visible || !root._warmExited || !root._warmStdoutDone)
             return false;
         warmGraceTimer.stop();
         const exitCode = root._warmExitCode;
@@ -399,6 +399,19 @@ Item {
         } catch (e) {
         }
         return true;
+    }
+
+    function cancelPendingScans() {
+        scanGraceTimer.stop();
+        warmGraceTimer.stop();
+        searchDebounceTimer.stop();
+        loadWallpapersProc.running = false;
+        warmThumbsProc.running = false;
+        root._scanExited = false;
+        root._scanStdoutDone = false;
+        root._warmExited = false;
+        root._warmStdoutDone = false;
+        root._warmRunningDir = "";
     }
 
     function setWallpaper(targetPath, previewPath, isAnimated) {
@@ -472,10 +485,15 @@ Item {
     Keys.onPressed: (event) => {
         return root.handleKey(event);
     }
+    onVisibleChanged: {
+        if (!visible)
+            cancelPendingScans();
+    }
     Component.onCompleted: {
         if (!root.widget)
             resetWallpaperSelector();
     }
+    Component.onDestruction: cancelPendingScans()
 
     FileView {
         id: favFile
@@ -751,7 +769,7 @@ Item {
                 spacing: root.cardSpacing
                 clip: true
                 model: filteredModel
-                cacheBuffer: root.cardItemWidth * 3
+                cacheBuffer: root.cardItemWidth
                 currentIndex: -1
                 highlightFollowsCurrentItem: false
                 boundsBehavior: Flickable.StopAtBounds

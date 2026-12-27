@@ -14,9 +14,9 @@ Rectangle {
     signal searchClicked()
     signal paletteClicked()
 
-    Layout.preferredWidth: 66
-    Layout.minimumWidth: 66
-    Layout.maximumWidth: 66
+    Layout.preferredWidth: 58
+    Layout.minimumWidth: 58
+    Layout.maximumWidth: 58
     Layout.fillHeight: true
     color: Tokens.surface0
 

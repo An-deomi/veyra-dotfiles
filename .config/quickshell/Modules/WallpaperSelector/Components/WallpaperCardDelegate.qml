@@ -93,7 +93,7 @@ Item {
                         : (delegateRoot.thumbFilePath !== "" ? delegateRoot.thumbFilePath : delegateRoot.filePath)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    cache: true
+                    cache: false
                     sourceSize: Qt.size(420, 264)
                     mipmap: true
                     opacity: status === Image.Ready ? 1 : 0

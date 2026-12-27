@@ -21,7 +21,8 @@ Item {
         horizontalTileMode: BorderImage.Stretch
         verticalTileMode: BorderImage.Stretch
         smooth: false
-        layer.enabled: true
+        cache: true
+        layer.enabled: root.visible && width > 0 && height > 0
         layer.smooth: false
         layer.mipmap: false
         layer.effect: MultiEffect {

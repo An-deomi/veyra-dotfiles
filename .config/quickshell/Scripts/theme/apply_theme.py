@@ -305,6 +305,7 @@ def _apply_theme_locked(home):
         contrast=contrast,
         accent=accent,
         isDark=is_dark,
+        paletteKey=f"{bg.lower()}|{fg.lower()}|{accent.lower()}|{accentComplementary.lower()}|{1 if is_dark else 0}",
     )
 
     # Track the KDE and Qt palettes used by the system file chooser.

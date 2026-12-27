@@ -9,6 +9,7 @@ Item {
 
     property string widgetId: "quicknote"
     property bool isOpen: false
+    property bool _closing: false
     readonly property bool _visible: contentLoader.item ? contentLoader.item._visible : false
 
     signal widgetOpened()
@@ -16,15 +17,26 @@ Item {
     signal fullyClosed()
 
     onIsOpenChanged: {
-        if (contentLoader.item && contentLoader.item.isOpen !== root.isOpen)
-            contentLoader.item.isOpen = root.isOpen;
-
+        if (root.isOpen) {
+            root._closing = false;
+            if (contentLoader.item && contentLoader.item.isOpen !== true)
+                contentLoader.item.isOpen = true;
+        } else {
+            if (contentLoader.item) {
+                root._closing = true;
+                if (contentLoader.item.isOpen !== false)
+                    contentLoader.item.isOpen = false;
+            } else {
+                root._closing = false;
+            }
+        }
     }
 
     Loader {
         id: contentLoader
 
         anchors.fill: parent
+        active: root.isOpen || root._closing
         sourceComponent: sidebarComponent
         onStatusChanged: {
             if (status === Loader.Ready && item)
@@ -49,6 +61,7 @@ Item {
         }
 
         function onFullyClosed() {
+            root._closing = false;
             root.fullyClosed();
         }
 

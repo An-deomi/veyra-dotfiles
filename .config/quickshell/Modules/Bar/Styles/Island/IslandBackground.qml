@@ -23,6 +23,7 @@ Item {
         && SettingsService.hyprAnimBorderSpin
         && HyprlandService.enableAnimations
         && !DisplayProfileService.gameModeActive
+        && !HyprlandService.isTrueFullscreen
         && !AppState.screenLocked
         && !root.ecoVisualsMax
         && (SystemInfoService.effectivePowerProfile !== "power-saver")
@@ -57,43 +58,50 @@ Item {
     Timer {
         id: borderSpinTimer
 
-        interval: 100
+        interval: 150
         repeat: true
         running: root.spinBorderActive
         onTriggered: {
             const periodMs = Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90);
-            const step = (Math.PI * 2) * (100 / periodMs);
+            const step = (Math.PI * 2) * (150 / periodMs);
             root.borderAngle = (root.borderAngle + step) % (Math.PI * 2);
         }
     }
 
     // Solid Neo-Cartoon hard-offset crescent below the pill (zero blur shader, zero bleed-through)
-    Shape {
-        id: hardShadowShape
+    Loader {
+        id: hardShadowLoader
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         height: parent.height + root.shadowOffset
-        visible: root.showHardShadow && !Tokens.pixelMode
-        preferredRendererType: Shape.CurveRenderer
+        active: root.showHardShadow && !Tokens.pixelMode
 
-        ShapePath {
-            strokeWidth: 0
-            strokeColor: "transparent"
-            fillColor: Tokens.hardShadowColor
+        sourceComponent: Component {
+            Shape {
+                id: hardShadowShape
 
-            PathSvg {
-                path: {
-                    const w = root.width;
-                    const h = root.height;
-                    const dy = root.shadowOffset;
-                    if (w <= 0 || h <= 0 || dy <= 0)
-                        return "";
-                    const r = Math.max(0, Math.min(root.radius, w / 2, root.attachedTop ? h : h / 2));
-                    if (r <= 0.1)
-                        return `M 0 ${h} L 0 ${h + dy} L ${w} ${h + dy} L ${w} ${h} Z`;
-                    return `M 0 ${h - r} L 0 ${h - r + dy} A ${r} ${r} 0 0 0 ${r} ${h + dy} L ${w - r} ${h + dy} A ${r} ${r} 0 0 0 ${w} ${h - r + dy} L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: 0
+                    strokeColor: "transparent"
+                    fillColor: Tokens.hardShadowColor
+
+                    PathSvg {
+                        path: {
+                            const w = root.width;
+                            const h = root.height;
+                            const dy = root.shadowOffset;
+                            if (w <= 0 || h <= 0 || dy <= 0)
+                                return "";
+                            const r = Math.max(0, Math.min(root.radius, w / 2, root.attachedTop ? h : h / 2));
+                            if (r <= 0.1)
+                                return `M 0 ${h} L 0 ${h + dy} L ${w} ${h + dy} L ${w} ${h} Z`;
+                            return `M 0 ${h - r} L 0 ${h - r + dy} A ${r} ${r} 0 0 0 ${r} ${h + dy} L ${w - r} ${h + dy} A ${r} ${r} 0 0 0 ${w} ${h - r + dy} L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                        }
+                    }
                 }
             }
         }
@@ -152,167 +160,197 @@ Item {
     }
 
     // Floating gradient border outline
-    Shape {
-        id: gradientBorderShape
-
-        readonly property real bw: root.effectiveBorderWidth
-        readonly property real cx: width / 2
-        readonly property real cy: height / 2
-        readonly property real dx: visible ? Math.cos(root.borderAngle) * cx : 0
-        readonly property real dy: visible ? Math.sin(root.borderAngle) * cy : 0
+    Loader {
+        id: gradientBorderLoader
 
         anchors.fill: parent
-        visible: !Tokens.pixelMode && !root.attachedTop && root.useGradientBorder && bw > 0
-        preferredRendererType: Shape.CurveRenderer
+        active: !Tokens.pixelMode && !root.attachedTop && root.useGradientBorder && root.effectiveBorderWidth > 0
 
-        ShapePath {
-            strokeWidth: gradientBorderShape.bw
-            strokeColor: "transparent"
-            fillColor: "transparent"
-            joinStyle: ShapePath.RoundJoin
+        sourceComponent: Component {
+            Shape {
+                id: gradientBorderShape
 
-            strokeGradient: LinearGradient {
-                x1: gradientBorderShape.cx - gradientBorderShape.dx
-                y1: gradientBorderShape.cy - gradientBorderShape.dy
-                x2: gradientBorderShape.cx + gradientBorderShape.dx
-                y2: gradientBorderShape.cy + gradientBorderShape.dy
+                readonly property real bw: root.effectiveBorderWidth
+                readonly property real cx: width / 2
+                readonly property real cy: height / 2
+                readonly property real dx: visible ? Math.cos(root.borderAngle) * cx : 0
+                readonly property real dy: visible ? Math.sin(root.borderAngle) * cy : 0
 
-                GradientStop {
-                    position: 0.0
-                    color: Theme.accent
-                }
+                preferredRendererType: Shape.CurveRenderer
 
-                GradientStop {
-                    position: 1.0
-                    color: Theme.accentComplementary
-                }
-            }
+                ShapePath {
+                    strokeWidth: gradientBorderShape.bw
+                    strokeColor: "transparent"
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.RoundJoin
 
-            PathSvg {
-                path: {
-                    const w = gradientBorderShape.width;
-                    const h = gradientBorderShape.height;
-                    const bw = gradientBorderShape.bw;
-                    const inset = bw / 2;
-                    const innerW = w - bw;
-                    const innerH = h - bw;
-                    if (bw <= 0 || innerW <= 0 || innerH <= 0)
-                        return "";
-                    const x0 = inset;
-                    const y0 = inset;
-                    const x1 = inset + innerW;
-                    const y1 = inset + innerH;
-                    const r = Math.max(0, Math.min(root.radius - inset, innerW / 2, innerH / 2));
-                    if (r <= 0.1)
-                        return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${y1} L ${x0} ${y1} Z`;
-                    return `M ${x0 + r} ${y0} L ${x1 - r} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y0 + r} L ${x1} ${y1 - r} A ${r} ${r} 0 0 1 ${x1 - r} ${y1} L ${x0 + r} ${y1} A ${r} ${r} 0 0 1 ${x0} ${y1 - r} L ${x0} ${y0 + r} A ${r} ${r} 0 0 1 ${x0 + r} ${y0} Z`;
+                    strokeGradient: LinearGradient {
+                        x1: gradientBorderShape.cx - gradientBorderShape.dx
+                        y1: gradientBorderShape.cy - gradientBorderShape.dy
+                        x2: gradientBorderShape.cx + gradientBorderShape.dx
+                        y2: gradientBorderShape.cy + gradientBorderShape.dy
+
+                        GradientStop {
+                            position: 0.0
+                            color: Theme.accent
+                        }
+
+                        GradientStop {
+                            position: 1.0
+                            color: Theme.accentComplementary
+                        }
+                    }
+
+                    PathSvg {
+                        path: {
+                            const w = gradientBorderShape.width;
+                            const h = gradientBorderShape.height;
+                            const bw = gradientBorderShape.bw;
+                            const inset = bw / 2;
+                            const innerW = w - bw;
+                            const innerH = h - bw;
+                            if (bw <= 0 || innerW <= 0 || innerH <= 0)
+                                return "";
+                            const x0 = inset;
+                            const y0 = inset;
+                            const x1 = inset + innerW;
+                            const y1 = inset + innerH;
+                            const r = Math.max(0, Math.min(root.radius - inset, innerW / 2, innerH / 2));
+                            if (r <= 0.1)
+                                return `M ${x0} ${y0} L ${x1} ${y0} L ${x1} ${y1} L ${x0} ${y1} Z`;
+                            return `M ${x0 + r} ${y0} L ${x1 - r} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y0 + r} L ${x1} ${y1 - r} A ${r} ${r} 0 0 1 ${x1 - r} ${y1} L ${x0 + r} ${y1} A ${r} ${r} 0 0 1 ${x0} ${y1 - r} L ${x0} ${y0 + r} A ${r} ${r} 0 0 1 ${x0 + r} ${y0} Z`;
+                        }
+                    }
                 }
             }
         }
     }
 
     // Attached top-edge flat-top background fill
-    Shape {
-        id: attachedFillShape
+    Loader {
+        id: attachedFillLoader
 
         anchors.fill: parent
-        visible: root.attachedTop
-        opacity: root.surfaceOpacity
-        preferredRendererType: Shape.CurveRenderer
+        active: root.attachedTop
 
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Constants.animFast
-                easing.type: Easing.OutCubic
-            }
-        }
+        sourceComponent: Component {
+            Shape {
+                id: attachedFillShape
 
-        ShapePath {
-            strokeWidth: 0
-            strokeColor: "transparent"
-            fillColor: Theme.opaqueBg
+                opacity: root.surfaceOpacity
+                preferredRendererType: Shape.CurveRenderer
 
-            PathSvg {
-                path: {
-                    const w = attachedFillShape.width;
-                    const h = attachedFillShape.height;
-                    if (w <= 0 || h <= 0)
-                        return "";
-                    const r = Tokens.pixelMode ? 0 : Math.max(0, Math.min(root.radius, w / 2, h));
-                    if (r <= 0.1)
-                        return `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
-                    return `M 0 0 L ${w} 0 L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Constants.animFast
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                ShapePath {
+                    strokeWidth: 0
+                    strokeColor: "transparent"
+                    fillColor: Theme.opaqueBg
+
+                    PathSvg {
+                        path: {
+                            const w = attachedFillShape.width;
+                            const h = attachedFillShape.height;
+                            if (w <= 0 || h <= 0)
+                                return "";
+                            const r = Tokens.pixelMode ? 0 : Math.max(0, Math.min(root.radius, w / 2, h));
+                            if (r <= 0.1)
+                                return `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
+                            return `M 0 0 L ${w} 0 L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                        }
+                    }
                 }
             }
         }
     }
 
     // Attached top-edge solid U-shaped outline (left, bottom, right only)
-    Shape {
-        id: attachedSolidBorder
+    Loader {
+        id: attachedSolidBorderLoader
 
         anchors.fill: parent
-        visible: !Tokens.pixelMode && root.attachedTop && !root.useGradientBorder && root.attachedBorderPath !== ""
-        preferredRendererType: Shape.CurveRenderer
+        active: !Tokens.pixelMode && root.attachedTop && !root.useGradientBorder
 
-        ShapePath {
-            strokeWidth: root.effectiveBorderWidth
-            strokeColor: root.effectiveBorderColor
-            fillColor: "transparent"
-            joinStyle: ShapePath.RoundJoin
-            capStyle: ShapePath.FlatCap
+        sourceComponent: Component {
+            Shape {
+                id: attachedSolidBorder
 
-            Behavior on strokeColor {
-                ColorAnimation {
-                    duration: Constants.animFast
+                visible: root.attachedBorderPath !== ""
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: root.effectiveBorderWidth
+                    strokeColor: root.effectiveBorderColor
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.RoundJoin
+                    capStyle: ShapePath.FlatCap
+
+                    Behavior on strokeColor {
+                        ColorAnimation {
+                            duration: Constants.animFast
+                        }
+                    }
+
+                    PathSvg {
+                        path: root.attachedBorderPath
+                    }
                 }
-            }
-
-            PathSvg {
-                path: root.attachedBorderPath
             }
         }
     }
 
     // Attached top-edge gradient U-shaped outline
-    Shape {
-        id: attachedGradientBorder
-
-        readonly property real cx: width / 2
-        readonly property real cy: height / 2
-        readonly property real dx: visible ? Math.cos(root.borderAngle) * cx : 0
-        readonly property real dy: visible ? Math.sin(root.borderAngle) * cy : 0
+    Loader {
+        id: attachedGradientBorderLoader
 
         anchors.fill: parent
-        visible: !Tokens.pixelMode && root.attachedTop && root.useGradientBorder && root.attachedBorderPath !== ""
-        preferredRendererType: Shape.CurveRenderer
+        active: !Tokens.pixelMode && root.attachedTop && root.useGradientBorder
 
-        ShapePath {
-            strokeWidth: root.effectiveBorderWidth
-            strokeColor: "transparent"
-            fillColor: "transparent"
-            joinStyle: ShapePath.RoundJoin
-            capStyle: ShapePath.FlatCap
+        sourceComponent: Component {
+            Shape {
+                id: attachedGradientBorder
 
-            strokeGradient: LinearGradient {
-                x1: attachedGradientBorder.cx - attachedGradientBorder.dx
-                y1: attachedGradientBorder.cy - attachedGradientBorder.dy
-                x2: attachedGradientBorder.cx + attachedGradientBorder.dx
-                y2: attachedGradientBorder.cy + attachedGradientBorder.dy
+                readonly property real cx: width / 2
+                readonly property real cy: height / 2
+                readonly property real dx: visible ? Math.cos(root.borderAngle) * cx : 0
+                readonly property real dy: visible ? Math.sin(root.borderAngle) * cy : 0
 
-                GradientStop {
-                    position: 0.0
-                    color: Theme.accent
+                visible: root.attachedBorderPath !== ""
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: root.effectiveBorderWidth
+                    strokeColor: "transparent"
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.RoundJoin
+                    capStyle: ShapePath.FlatCap
+
+                    strokeGradient: LinearGradient {
+                        x1: attachedGradientBorder.cx - attachedGradientBorder.dx
+                        y1: attachedGradientBorder.cy - attachedGradientBorder.dy
+                        x2: attachedGradientBorder.cx + attachedGradientBorder.dx
+                        y2: attachedGradientBorder.cy + attachedGradientBorder.dy
+
+                        GradientStop {
+                            position: 0.0
+                            color: Theme.accent
+                        }
+
+                        GradientStop {
+                            position: 1.0
+                            color: Theme.accentComplementary
+                        }
+                    }
+
+                    PathSvg {
+                        path: root.attachedBorderPath
+                    }
                 }
-
-                GradientStop {
-                    position: 1.0
-                    color: Theme.accentComplementary
-                }
-            }
-
-            PathSvg {
-                path: root.attachedBorderPath
             }
         }
     }

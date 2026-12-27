@@ -365,6 +365,8 @@ ColumnLayout {
 
                             anchors.fill: parent
                             source: root.activePlayer ? (root.activePlayer.trackArtUrl || "") : ""
+                            sourceSize: Qt.size(128, 128)
+                            cache: false
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             mipmap: true

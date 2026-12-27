@@ -84,30 +84,34 @@ IslandBackground {
     radius: baseR + (smoothPanelR - baseR) * openProgress
 
     Timer {
-        id: launcherTrimTimer
+        id: prewarmTimer
 
-        interval: 180000
+        property int step: 0
+
+        interval: 2200
         repeat: false
-        running: launcherCacheLoader.warm && root.activePanel !== "launcher"
-        onTriggered: launcherCacheLoader.warm = false
-    }
-
-    Timer {
-        id: clipboardTrimTimer
-
-        interval: 180000
-        repeat: false
-        running: clipboardCacheLoader.warm && root.activePanel !== "clipboard"
-        onTriggered: clipboardCacheLoader.warm = false
-    }
-
-    Timer {
-        id: wallpaperTrimTimer
-
-        interval: 180000
-        repeat: false
-        running: wallpaperCacheLoader.warm && root.activePanel !== "wallpaper"
-        onTriggered: wallpaperCacheLoader.warm = false
+        running: true
+        onTriggered: {
+            if (islandBar.isOpen || islandBar.isRemoving || AppState.screenLocked || DisplayProfileService.gameModeActive) {
+                interval = 2000;
+                restart();
+                return;
+            }
+            if (step === 0) {
+                ccCacheLoader.warm = true;
+                step = 1;
+                interval = 1500;
+                restart();
+            } else if (step === 1) {
+                if (ccCacheLoader.status === Loader.Loading) {
+                    interval = 500;
+                    restart();
+                    return;
+                }
+                launcherCacheLoader.warm = true;
+                step = 2;
+            }
+        }
     }
 
     HoverHandler {
@@ -218,6 +222,7 @@ IslandBackground {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             active: warm
+            asynchronous: !visible
             visible: root.activePanel === "controlCenter"
             sourceComponent: warm ? islandComponents.getComponent("controlCenter") : null
             onLoaded: {
@@ -280,8 +285,16 @@ IslandBackground {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             active: warm
+            asynchronous: true
             visible: root.activePanel === "launcher"
             sourceComponent: warm ? islandComponents.getComponent("launcher") : null
+            opacity: status === Loader.Ready ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Math.round(90 * Constants.durationFactor)
+                    easing.type: Easing.OutCubic
+                }
+            }
             onLoaded: {
                 if (item) {
                     if (item.widget !== undefined)
@@ -311,8 +324,16 @@ IslandBackground {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             active: warm
+            asynchronous: true
             visible: root.activePanel === "clipboard"
             sourceComponent: warm ? islandComponents.getComponent("clipboard") : null
+            opacity: status === Loader.Ready ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Math.round(90 * Constants.durationFactor)
+                    easing.type: Easing.OutCubic
+                }
+            }
             onLoaded: {
                 if (item) {
                     if (item.widget !== undefined)
@@ -342,8 +363,16 @@ IslandBackground {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             active: warm
+            asynchronous: true
             visible: root.activePanel === "wallpaper"
             sourceComponent: warm ? islandComponents.getComponent("wallpaper") : null
+            opacity: status === Loader.Ready ? 1 : 0
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Math.round(90 * Constants.durationFactor)
+                    easing.type: Easing.OutCubic
+                }
+            }
             onLoaded: {
                 if (item) {
                     if (item.widget !== undefined)

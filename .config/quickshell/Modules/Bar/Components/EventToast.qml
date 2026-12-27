@@ -87,6 +87,8 @@ Item {
 
                 anchors.fill: parent
                 source: IslandEventService.eventArtUrl || ""
+                sourceSize: Qt.size(64, 64)
+                cache: false
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 mipmap: true

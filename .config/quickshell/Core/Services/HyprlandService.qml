@@ -740,7 +740,7 @@ Item {
     Timer {
         id: workspaceCoverTimer
 
-        interval: 80
+        interval: 200
         repeat: false
         onTriggered: hyprlandService.checkFullscreen()
     }
@@ -748,31 +748,44 @@ Item {
     Process {
         id: checkFullscreenProc
 
-        command: [
-            "sh", "-c",
-            "aw=$(hyprctl activewindow -j 2>/dev/null || echo '{}'); "
-            + "ws=$(hyprctl activeworkspace -j 2>/dev/null || echo '{}'); "
-            + "cl=$(hyprctl clients -j 2>/dev/null || echo '[]'); "
-            + "jq -nr --argjson aw \"$aw\" --argjson ws \"$ws\" --argjson cl \"$cl\" "
-            + "'($ws.id // -999) as $wid | "
-            + "((($aw.fullscreen // 0) >= 2) or ($cl | any((.mapped // false) and ((.hidden // false) | not) and (.workspace.id == $wid) and ((.fullscreen // 0) >= 2)))) as $fs | "
-            + "(($fs) or ($cl | any((.mapped // false) and ((.hidden // false) | not) and (.workspace.id == $wid) and (((.floating // false) | not) or ((.fullscreen // 0) == 1))))) as $occ | "
-            + "\"\\(if $fs then 1 else 0 end) \\(if $occ then 1 else 0 end)\"' 2>/dev/null"
-        ]
-
-        stdout: SplitParser {
-            onRead: (data) => {
-                if (!data)
-                    return ;
-
-                const parts = data.trim().split(/\s+/);
-                if (parts.length >= 2) {
-                    hyprlandService.isTrueFullscreen = (parts[0] === "1");
-                    hyprlandService.desktopOccluded = (parts[1] === "1");
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector {
+            id: checkFullscreenOut
+        }
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                return;
+            const wid = (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id !== undefined)
+                ? Number(Hyprland.focusedWorkspace.id)
+                : -999;
+            if (wid === -999)
+                return;
+            try {
+                const clients = JSON.parse(checkFullscreenOut.text || "[]");
+                if (!Array.isArray(clients))
+                    return;
+                let fs = false;
+                let occ = false;
+                for (let i = 0; i < clients.length; i++) {
+                    const c = clients[i];
+                    if (!c || !c.mapped || c.hidden)
+                        continue;
+                    if (!c.workspace || Number(c.workspace.id) !== wid)
+                        continue;
+                    const fsMode = Number(c.fullscreen || 0);
+                    if (fsMode >= 2) {
+                        fs = true;
+                        occ = true;
+                        break;
+                    }
+                    if (!c.floating || fsMode === 1)
+                        occ = true;
                 }
+                hyprlandService.isTrueFullscreen = fs;
+                hyprlandService.desktopOccluded = occ;
+            } catch (e) {
             }
         }
-
     }
 
     Timer {
@@ -788,6 +801,10 @@ Item {
     }
 
     Connections {
+        function onFocusedWorkspaceChanged() {
+            workspaceCoverTimer.restart();
+        }
+
         function onRawEvent(event) {
             if (event.name === "activelayout") {
                 activeLayoutProc.running = true;
@@ -795,7 +812,7 @@ Item {
                 if (event.data === "0")
                     hyprlandService.isTrueFullscreen = false;
                 workspaceCoverTimer.restart();
-            } else if (event.name === "openwindow" || event.name === "closewindow" || event.name === "movewindow" || event.name === "movewindowv2" || event.name === "changefloatingmode" || event.name === "activewindow" || event.name === "activewindowv2" || event.name === "workspace" || event.name === "workspacev2") {
+            } else if (event.name === "openwindow" || event.name === "closewindow" || event.name === "movewindow" || event.name === "movewindowv2" || event.name === "changefloatingmode" || event.name === "workspace" || event.name === "workspacev2") {
                 workspaceCoverTimer.restart();
             } else if (event.name === "configreloaded") {
                 if (DisplayProfileService.gameModeActive)

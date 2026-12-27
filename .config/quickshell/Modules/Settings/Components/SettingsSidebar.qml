@@ -136,9 +136,9 @@ Rectangle {
         }
     }
 
-    Layout.preferredWidth: 236
-    Layout.minimumWidth: 220
-    Layout.maximumWidth: 248
+    Layout.preferredWidth: 214
+    Layout.minimumWidth: 200
+    Layout.maximumWidth: 232
     Layout.fillHeight: true
     color: Tokens.surface0
 

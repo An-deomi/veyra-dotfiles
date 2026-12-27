@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -326,7 +325,6 @@ PanelWindow {
         id: unifiedShadowGroup
 
         anchors.fill: parent
-        layer.enabled: false
 
         Rectangle {
             id: backdropDim
@@ -397,15 +395,6 @@ PanelWindow {
                         root.isShellReady = true;
                 }
             }
-        }
-
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: Theme.shadow
-            blurMax: HyprlandService.hyprShadowRange * 2
-            shadowBlur: 1
-            shadowVerticalOffset: 0
-            shadowHorizontalOffset: 0
         }
 
     }

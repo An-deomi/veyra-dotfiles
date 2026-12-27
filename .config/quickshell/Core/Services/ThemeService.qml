@@ -47,8 +47,43 @@ Item {
     property bool generateFromWallpaper: false
     property bool wallpaperIsDark: true
     property var wallpaperColors: null
+    property bool _applyStatusReady: false
+    property string _applyStatusText: ""
+    property string _startupPaletteKey: ""
+    property bool _startupApplyChecked: false
 
     signal themeApplied()
+
+    function buildPaletteKey(bgVal, fgVal, accentVal, compVal, isDarkVal) {
+        return String(bgVal || "").toLowerCase()
+            + "|" + String(fgVal || "").toLowerCase()
+            + "|" + String(accentVal || "").toLowerCase()
+            + "|" + String(compVal || "").toLowerCase()
+            + "|" + (isDarkVal ? "1" : "0");
+    }
+
+    function _maybeRunStartupApply() {
+        if (!root._applyStatusReady || root._startupPaletteKey === "" || root._startupApplyChecked)
+            return;
+        root._startupApplyChecked = true;
+        if (XdgPaths.safeTestMode)
+            return;
+        try {
+            const parsed = JSON.parse(root._applyStatusText || "{}");
+            if (parsed
+                    && parsed.summary
+                    && Number(parsed.summary.failed || 0) === 0
+                    && parsed.meta
+                    && String(parsed.meta.paletteKey || "") === root._startupPaletteKey) {
+                root.themeApplied();
+                return;
+            }
+        } catch (e) {
+        }
+        applyThemeProc.running = false;
+        applyThemeProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/apply_theme.py"];
+        applyThemeProc.running = true;
+    }
 
     function reapplyExternalThemes() {
         if (!XdgPaths.safeTestMode) {
@@ -187,6 +222,24 @@ Item {
 
     // Watch external palette updates and synchronize the running theme.
     FileView {
+        id: applyStatusView
+
+        path: XdgPaths.stateDir + "/theme_apply_status.json"
+        watchChanges: false
+        printErrors: false
+        onLoaded: {
+            root._applyStatusText = text();
+            root._applyStatusReady = true;
+            root._maybeRunStartupApply();
+        }
+        onLoadFailed: {
+            root._applyStatusText = "";
+            root._applyStatusReady = true;
+            root._maybeRunStartupApply();
+        }
+    }
+
+    FileView {
         id: schemeWatcher
 
         path: XdgPaths.stateDir + "/colorscheme.json"
@@ -297,11 +350,14 @@ Item {
                     if (colors.accentComplementary)
                         root.accentComplementary = colors.accentComplementary;
 
-                    if (!XdgPaths.safeTestMode) {
-                        applyThemeProc.running = false;
-                        applyThemeProc.command = ["python3", Quickshell.shellDir + "/Scripts/theme/apply_theme.py"];
-                        applyThemeProc.running = true;
-                    }
+                    root._startupPaletteKey = root.buildPaletteKey(
+                        root._rawBg,
+                        root.fg,
+                        root.accent,
+                        root.accentComplementary,
+                        root.isDark
+                    );
+                    root._maybeRunStartupApply();
                 } catch (e) {
                     root.applyScheme(root.themes[0].dark);
                 }

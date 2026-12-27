@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prints JSON lines with CPU, temps, RAM, swap, network and NVIDIA GPU stats.
 
-The first line comes after 0.2 s, then two lines per second.
+The first line comes after 0.2 s, then one line per second.
 The NVIDIA GPU is only queried with nvidia-smi while it is already awake
 (runtime_status == active), at most once per second. If it is suspended we report
 "off" and leave it alone, so this never keeps the dGPU powered and drains the battery.
@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import time
 
-INTERVAL = 0.5
+INTERVAL = 1.0
 FIRST_INTERVAL = 0.2
 GPU_EVERY = 1.0
 PROCESS_EVERY = 2.0

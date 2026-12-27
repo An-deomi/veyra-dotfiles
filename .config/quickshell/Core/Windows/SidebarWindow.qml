@@ -123,9 +123,6 @@ Item {
 
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
-                layer.enabled: true
-                layer.smooth: true
-                layer.samples: 4
 
                 ShapePath {
                     strokeWidth: 0

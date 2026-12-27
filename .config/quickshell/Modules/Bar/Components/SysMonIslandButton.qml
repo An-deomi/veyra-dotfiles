@@ -8,6 +8,27 @@ Item {
     id: root
 
     readonly property real downloadBps: NetSpeedService.downloadBps
+    property bool _netSubscribed: false
+
+    function _syncNetSub() {
+        const want = root.visible;
+        if (want === root._netSubscribed)
+            return;
+        root._netSubscribed = want;
+        if (want)
+            NetSpeedService.addConsumer();
+        else
+            NetSpeedService.removeConsumer();
+    }
+
+    Component.onCompleted: root._syncNetSub()
+    onVisibleChanged: root._syncNetSub()
+    Component.onDestruction: {
+        if (root._netSubscribed) {
+            root._netSubscribed = false;
+            NetSpeedService.removeConsumer();
+        }
+    }
 
     // Fixed width from worst-case metrics prevents IslandLeftPill + PixelBorderFrame
     // FBO resize jitter across per-second network rate ticks.

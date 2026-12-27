@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell.Io
 import qs.Core
 import qs.Core.Components
+import qs.Core.Services
 
 ThemedSlider {
     id: root
@@ -11,6 +12,16 @@ ThemedSlider {
     property int brightness: 0
     property bool isVisible: true
     property bool hasBacklight: true
+
+    function syncBrightness() {
+        if (IslandEventService.backlightPath !== "" && IslandEventService.lastBrightness >= 0) {
+            root.hasBacklight = true;
+            if (!root.pressed)
+                root.brightness = IslandEventService.lastBrightness;
+        } else if (root.isVisible && root.hasBacklight && !brightGetProc.running) {
+            brightGetProc.running = true;
+        }
+    }
 
     function setBrightness(val) {
         if (!root.hasBacklight)
@@ -27,6 +38,11 @@ ThemedSlider {
     icon: "pixel-sun"
     crispIcon: true
     iconTooltip: "Toggle dim / full brightness"
+    Component.onCompleted: root.syncBrightness()
+    onIsVisibleChanged: {
+        if (isVisible)
+            root.syncBrightness();
+    }
     onMoved: (val) => {
         return root.setBrightness(val);
     }
@@ -37,14 +53,14 @@ ThemedSlider {
             root.setBrightness(5);
     }
 
-    Timer {
-        interval: 250
-        running: root.isVisible && root.hasBacklight
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!brightGetProc.running)
-                brightGetProc.running = true;
+    Connections {
+        target: IslandEventService
+
+        function onLastBrightnessChanged() {
+            if (!root.pressed && IslandEventService.lastBrightness >= 0) {
+                root.hasBacklight = true;
+                root.brightness = IslandEventService.lastBrightness;
+            }
         }
     }
 

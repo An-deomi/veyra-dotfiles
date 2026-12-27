@@ -268,6 +268,8 @@ FocusScope {
 
                 anchors.fill: parent
                 source: "file://" + Quickshell.env("HOME") + "/.face"
+                sourceSize: Qt.size(144, 144)
+                cache: false
                 fillMode: Image.PreserveAspectCrop
                 mipmap: true
                 visible: status === Image.Ready

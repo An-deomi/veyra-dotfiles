@@ -22,15 +22,15 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: false
-        implicitHeight: Math.max(headerRow.implicitHeight + Constants.sizeMd * 2, 74)
+        implicitHeight: Math.max(headerRow.implicitHeight + Constants.sizeSm * 2, 62)
         color: Tokens.surface1
 
         RowLayout {
             id: headerRow
 
             anchors.fill: parent
-            anchors.leftMargin: Constants.sizeXl
-            anchors.rightMargin: Constants.sizeXl
+            anchors.leftMargin: Constants.sizeLg
+            anchors.rightMargin: Constants.sizeLg
             anchors.topMargin: Constants.sizeSm + 2
             anchors.bottomMargin: Constants.sizeSm + 2
             spacing: Constants.sizeMd

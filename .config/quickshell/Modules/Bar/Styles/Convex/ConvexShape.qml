@@ -34,6 +34,7 @@ Item {
         && SettingsService.hyprAnimBorderSpin
         && HyprlandService.enableAnimations
         && !DisplayProfileService.gameModeActive
+        && !HyprlandService.isTrueFullscreen
         && !AppState.screenLocked
         && !root.ecoVisualsMax
         && (SystemInfoService.effectivePowerProfile !== "power-saver")
@@ -41,12 +42,12 @@ Item {
     Timer {
         id: borderSpinTimer
 
-        interval: 100
+        interval: 150
         repeat: true
         running: root.spinBorderActive
         onTriggered: {
             const periodMs = Math.max(1500, SettingsService.hyprAnimBorderSpeed * 90);
-            const step = (Math.PI * 2) * (100 / periodMs);
+            const step = (Math.PI * 2) * (150 / periodMs);
             root.borderAngle = (root.borderAngle + step) % (Math.PI * 2);
         }
     }
@@ -124,9 +125,8 @@ Item {
 
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: root.enableShadow && HyprlandService.hyprShadow && root.opacity > 0.001
+        layer.enabled: root.enableShadow && HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.effectivePowerProfile !== "power-saver") && root.opacity > 0.001
         layer.smooth: root.enableShadow
-        layer.samples: root.enableShadow ? 4 : 1
 
         ShapePath {
             strokeWidth: 0

@@ -7,7 +7,7 @@ import qs.Core
 GridLayout {
     id: root
 
-    property int breakpoint: 720
+    property int breakpoint: 660
     property int maxColumns: 2
     property string subTabKey: ""
 

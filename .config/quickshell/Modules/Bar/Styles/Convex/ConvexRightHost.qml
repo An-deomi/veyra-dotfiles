@@ -212,109 +212,62 @@ Item {
         // Exact original dimensions per widget
         contentWidth: {
             if (root.displayedWidgetId === "clock")
-                return clockContent.implicitWidth > 0 ? clockContent.implicitWidth : 300;
+                return (rightContentLoader.item && rightContentLoader.item.implicitWidth > 0) ? rightContentLoader.item.implicitWidth : 620;
             if (root.displayedWidgetId === "controlCenter")
-                return ccContent.implicitWidth > 0 ? ccContent.implicitWidth : 500;
+                return (rightContentLoader.item && rightContentLoader.item.implicitWidth > 0) ? rightContentLoader.item.implicitWidth : 592;
 
             if (root.displayedWidgetId === "notificationsCenter")
-                return ncContent.implicitWidth > 0 ? ncContent.implicitWidth : 400;
+                return (rightContentLoader.item && rightContentLoader.item.implicitWidth > 0) ? rightContentLoader.item.implicitWidth : 424;
 
             if (root.displayedWidgetId.startsWith("systemTray_"))
                 return 300;
 
-            return 500;
+            return 592;
         }
         contentHeight: {
             if (root.displayedWidgetId === "clock")
-                return clockContent.implicitHeight > 0 ? clockContent.implicitHeight : 600;
+                return (rightContentLoader.item && rightContentLoader.item.implicitHeight > 0) ? rightContentLoader.item.implicitHeight : 340;
             if (root.displayedWidgetId === "controlCenter")
-                return ccContent.implicitHeight > 0 ? ccContent.implicitHeight : 600;
+                return (rightContentLoader.item && rightContentLoader.item.implicitHeight > 0) ? rightContentLoader.item.implicitHeight : 450;
 
             if (root.displayedWidgetId === "notificationsCenter")
-                return ncContent.implicitHeight > 0 ? ncContent.implicitHeight : 450;
+                return (rightContentLoader.item && rightContentLoader.item.implicitHeight > 0) ? rightContentLoader.item.implicitHeight : 492;
 
             if (root.displayedWidgetId.startsWith("systemTray_"))
                 return 340;
 
-            return 600;
+            return 450;
         }
         onFullyClosed: {
             if (!root.isOpen) {
-                root.displayedWidgetId = "controlCenter";
-                if (trayContent && typeof trayContent.resetToRoot === "function")
-                    trayContent.resetToRoot();
-
+                if (rightContentLoader.item && typeof rightContentLoader.item.resetToRoot === "function")
+                    rightContentLoader.item.resetToRoot();
+                root.displayedWidgetId = "";
             }
         }
 
-        StackLayout {
-            id: rightStack
+        Loader {
+            id: rightContentLoader
 
             Layout.fillWidth: true
             Layout.fillHeight: true
             opacity: root.contentCrossFade
-            currentIndex: {
+            active: root.isOpen || sidebarWindow._visible
+            asynchronous: false
+            sourceComponent: {
                 if (root.displayedWidgetId === "controlCenter")
-                    return 0;
+                    return ccComp;
 
                 if (root.displayedWidgetId === "notificationsCenter")
-                    return 1;
+                    return ncComp;
 
                 if (root.displayedWidgetId === "clock")
-                    return 3;
+                    return clockComp;
 
                 if (root.displayedWidgetId.startsWith("systemTray_"))
-                    return 2;
+                    return trayComp;
 
-                return 0;
-            }
-
-            // Layer 0: Control Center (exact original content)
-            ControlCenterContent {
-                id: ccContent
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                widget: sidebarWindow
-                notificationService: root.notificationService
-            }
-
-            // Layer 1: Notification Center (exact original content)
-            NotificationCenter {
-                id: ncContent
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                controlCenterOpen: root.displayedWidgetId === "notificationsCenter"
-                notificationService: root.notificationService
-            }
-
-            // Layer 2: System Tray Menu (exact original content)
-            TrayMenu {
-                id: trayContent
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                menuHandle: (root.isTray && root.activeTrayItem) ? root.activeTrayItem.menu : null
-                title: root.activeTrayTitle
-                onBackRequested: {
-                    if (root.activeWidgetId !== "")
-                        AppState.closeWidget(root.activeWidgetId);
-
-                }
-                onCloseRequested: {
-                    if (root.activeWidgetId !== "")
-                        AppState.closeWidget(root.activeWidgetId);
-
-                }
-            }
-
-            // Layer 3: Existing clock, calendar, weather and planner
-            ClockModule.ClockContent {
-                id: clockContent
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                widget: sidebarWindow
+                return null;
             }
 
             Behavior on opacity {
@@ -327,6 +280,51 @@ Item {
 
         }
 
+    }
+
+    Component {
+        id: ccComp
+
+        ControlCenterContent {
+            widget: sidebarWindow
+            notificationService: root.notificationService
+        }
+    }
+
+    Component {
+        id: ncComp
+
+        NotificationCenter {
+            controlCenterOpen: root.displayedWidgetId === "notificationsCenter"
+            notificationService: root.notificationService
+        }
+    }
+
+    Component {
+        id: trayComp
+
+        TrayMenu {
+            menuHandle: (root.isTray && root.activeTrayItem) ? root.activeTrayItem.menu : null
+            title: root.activeTrayTitle
+            onBackRequested: {
+                if (root.activeWidgetId !== "")
+                    AppState.closeWidget(root.activeWidgetId);
+
+            }
+            onCloseRequested: {
+                if (root.activeWidgetId !== "")
+                    AppState.closeWidget(root.activeWidgetId);
+
+            }
+        }
+    }
+
+    Component {
+        id: clockComp
+
+        ClockModule.ClockContent {
+            widget: sidebarWindow
+        }
     }
 
 }

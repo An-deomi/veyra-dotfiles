@@ -45,7 +45,6 @@ Item {
     WidgetLoader {
         widgetId: "wallpaper"
         asynchronous: true
-        keepAlive: true
 
         sourceComponent: Component {
             WallpaperSelector {

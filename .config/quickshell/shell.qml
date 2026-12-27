@@ -133,34 +133,35 @@ ShellRoot {
 
     }
 
-    PanelWindow {
-        id: gamingBarSurface
+    LazyLoader {
+        id: gamingBarSurfaceLoader
 
-        surfaceFormat.opaque: false
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.exclusiveZone: Constants.size3Xl + 2
-        color: Theme.bg
-        focusable: false
-        implicitHeight: Constants.size3Xl + 2
-        visible: SettingsService.settingsLoaded && root.isGaming
+        active: SettingsService.settingsLoaded && root.isGaming
 
-        anchors {
-            top: true
-            left: true
-            right: true
-        }
+        component: Component {
+            PanelWindow {
+                id: gamingBarSurface
 
-        Loader {
-            anchors.fill: parent
-            active: root.isGaming
-            sourceComponent: Component {
+                surfaceFormat.opaque: false
+                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.exclusiveZone: Constants.size3Xl + 2
+                color: Theme.bg
+                focusable: false
+                implicitHeight: Constants.size3Xl + 2
+                visible: true
+
+                anchors {
+                    top: true
+                    left: true
+                    right: true
+                }
+
                 GamingBar {
                     anchors.fill: parent
                     notificationService: globalNotificationService
                 }
             }
         }
-
     }
 
     LazyLoader {

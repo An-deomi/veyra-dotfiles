@@ -80,8 +80,9 @@ Rectangle {
             return Image.AlignVCenter;
         }
         asynchronous: true
-        cache: true
-        layer.enabled: true
+        cache: false
+        layer.enabled: SettingsService.lockScreenBackgroundBlur > 0
+        layer.textureSize: Qt.size(480, 270)
 
         layer.effect: MultiEffect {
             blurEnabled: SettingsService.lockScreenBackgroundBlur > 0

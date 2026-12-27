@@ -316,7 +316,7 @@ ColumnLayout {
             color: Tokens.textMuted
         }
         ThemedText {
-            text: "Updates every 0.5 s"
+            text: "Updates every 1 s"
             customSize: 8
             color: Tokens.textMuted
         }

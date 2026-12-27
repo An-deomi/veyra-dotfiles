@@ -13,12 +13,22 @@ Item {
     property real downloadBps: 0
     property real uploadBps: 0
 
+    property int consumerCount: 0
     readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive
         && SettingsService.autoBatteryEcoLevel === "max"
-    readonly property bool active: (SettingsService.barIslandMode || SettingsService.barConvexMode)
+    readonly property bool active: root.consumerCount > 0
+        && (SettingsService.barIslandMode || SettingsService.barConvexMode)
         && !DisplayProfileService.gameModeActive
         && !AppState.screenLocked
         && !root.ecoVisualsMax
+
+    function addConsumer() {
+        root.consumerCount += 1;
+    }
+
+    function removeConsumer() {
+        root.consumerCount = Math.max(0, root.consumerCount - 1);
+    }
 
     property string routeIface: ""
     property string prevIfaceKey: ""

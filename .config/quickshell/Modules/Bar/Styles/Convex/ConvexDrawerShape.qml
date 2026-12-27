@@ -21,9 +21,8 @@ Item {
     Shape {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
-        layer.enabled: root.enableShadow && HyprlandService.hyprShadow
+        layer.enabled: root.enableShadow && HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.effectivePowerProfile !== "power-saver")
         layer.smooth: root.enableShadow
-        layer.samples: root.enableShadow ? 4 : 1
 
         ShapePath {
             strokeWidth: root.borderWidth

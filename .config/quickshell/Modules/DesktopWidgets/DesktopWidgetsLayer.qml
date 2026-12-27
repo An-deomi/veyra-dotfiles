@@ -20,8 +20,28 @@ Scope {
     property bool _cpuTempProbed: false
     property real _prevCpuTotal: 0
     property real _prevCpuIdle: 0
+    property bool _netSubscribed: false
 
     readonly property bool systemSamplingActive: root.systemConsumerCount > 0 && !sharedEcoApi.desktopCovered
+
+    function _syncNetSub() {
+        const want = root.systemSamplingActive;
+        if (want === root._netSubscribed)
+            return;
+        root._netSubscribed = want;
+        if (want)
+            NetSpeedService.addConsumer();
+        else
+            NetSpeedService.removeConsumer();
+    }
+
+    Component.onCompleted: root._syncNetSub()
+    Component.onDestruction: {
+        if (root._netSubscribed) {
+            root._netSubscribed = false;
+            NetSpeedService.removeConsumer();
+        }
+    }
 
     function setSystemSubscribed(want) {
         if (want)
@@ -99,6 +119,7 @@ Scope {
     }
 
     onSystemSamplingActiveChanged: {
+        root._syncNetSub();
         if (root.systemSamplingActive && !root._cpuTempProbed) {
             root._cpuTempProbed = true;
             cpuTempProbeProc.running = true;
@@ -411,15 +432,27 @@ Scope {
     Variants {
         model: Quickshell.screens
 
-        delegate: PanelWindow {
-            id: screenWin
+        delegate: Scope {
+            id: screenScope
 
             required property var modelData
             readonly property string screenName: modelData && modelData.name ? String(modelData.name) : "default"
             readonly property var screenWidgets: {
                 const _rev = DesktopWidgetRegistry.revision;
-                return DesktopWidgetRegistry.widgetsForScreen(screenWin.screenName).slice();
+                return DesktopWidgetRegistry.widgetsForScreen(screenScope.screenName).slice();
             }
+
+            LazyLoader {
+                id: screenWinLoader
+
+                active: !root.gamingWorkspaceHidden && (screenScope.screenWidgets.length > 0 || DesktopWidgetRegistry.editMode)
+
+                component: Component {
+                    PanelWindow {
+                        id: screenWin
+
+                        readonly property string screenName: screenScope.screenName
+                        readonly property var screenWidgets: screenScope.screenWidgets
 
             property var widgetRegionList: []
             property bool menuOpen: false
@@ -605,11 +638,11 @@ Scope {
                 menuOpen = true;
             }
 
-            screen: modelData
+            screen: screenScope.modelData
             surfaceFormat.opaque: false
             color: "transparent"
             focusable: false
-            visible: !root.gamingWorkspaceHidden && (screenWidgets.length > 0 || DesktopWidgetRegistry.editMode)
+            visible: true
 
             WlrLayershell.namespace: "veyra-desktop-widgets"
             WlrLayershell.layer: WlrLayer.Bottom
@@ -986,6 +1019,9 @@ Scope {
                                 }
                             }
                         }
+                    }
+                }
+            }
                     }
                 }
             }

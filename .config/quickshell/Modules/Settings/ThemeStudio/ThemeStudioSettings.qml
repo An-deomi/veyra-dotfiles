@@ -242,31 +242,64 @@ AppContainer {
         schemeReapplyTimer.restart();
     }
 
+    property bool _presetsLoaded: false
+    property bool _riceLoaded: false
+    property bool _templatesLoaded: false
+    property bool _tokensLoaded: false
+
+    function ensureTabDataLoaded(tabId) {
+        if (tabId === "rice") {
+            if (!root._riceLoaded) {
+                root._riceLoaded = true;
+                root.reloadRiceProfiles();
+            }
+        } else if (tabId === "templates") {
+            if (!root._templatesLoaded) {
+                root._templatesLoaded = true;
+                root.reloadAppTemplates();
+            }
+            if (!root._tokensLoaded) {
+                root._tokensLoaded = true;
+                paletteTokensProcess.running = true;
+            }
+        } else if (tabId === "editor") {
+            if (!root._presetsLoaded) {
+                root._presetsLoaded = true;
+                root.reloadPresets();
+            }
+        }
+    }
+
+    onActiveSubTabChanged: root.ensureTabDataLoaded(activeSubTab)
+
     function openColorDialog(dialogIndex) {
-        if (dialogIndex === 0) bgDialog.open();
-        else if (dialogIndex === 1) fgDialog.open();
-        else if (dialogIndex === 2) accentDialog.open();
-        else complementDialog.open();
+        colorDialogLoader.dialogIndex = dialogIndex;
+        colorDialogLoader.active = false;
+        colorDialogLoader.active = true;
     }
 
     function openImportDialog() {
-        importPaletteDialog.open();
+        importPaletteDialogLoader.active = false;
+        importPaletteDialogLoader.active = true;
     }
 
     function openExportDialog() {
-        exportPaletteDialog.open();
+        exportPaletteDialogLoader.active = false;
+        exportPaletteDialogLoader.active = true;
     }
 
     function confirmDeletePreset(id, name) {
-        deleteConfirmDialog.presetId = id;
-        deleteConfirmDialog.presetName = name;
-        deleteConfirmDialog.open();
+        deleteConfirmDialogLoader.presetId = id;
+        deleteConfirmDialogLoader.presetName = name;
+        deleteConfirmDialogLoader.active = false;
+        deleteConfirmDialogLoader.active = true;
     }
 
     function confirmDeleteRiceProfile(id, name) {
-        deleteRiceProfileDialog.profileId = id;
-        deleteRiceProfileDialog.profileName = name;
-        deleteRiceProfileDialog.open();
+        deleteRiceProfileDialogLoader.profileId = id;
+        deleteRiceProfileDialogLoader.profileName = name;
+        deleteRiceProfileDialogLoader.active = false;
+        deleteRiceProfileDialogLoader.active = true;
     }
 
     function syncDraft() {
@@ -435,11 +468,13 @@ AppContainer {
     }
 
     function openImportTemplateFileDialog() {
-        importTemplateFileDialog.open();
+        importTemplateFileDialogLoader.active = false;
+        importTemplateFileDialogLoader.active = true;
     }
 
     function openImportTemplateFolderDialog() {
-        importTemplateFolderDialog.open();
+        importTemplateFolderDialogLoader.active = false;
+        importTemplateFolderDialogLoader.active = true;
     }
 
     function runImportTemplateAction(argsList, mode, pendingText) {
@@ -902,16 +937,14 @@ AppContainer {
 
     Component.onCompleted: {
         syncDraft();
-        reloadPresets();
-        reloadRiceProfiles();
-        reloadAppTemplates();
-        paletteTokensProcess.running = true;
+        if (activeSubTab !== "palette")
+            ensureTabDataLoaded(activeSubTab);
     }
 
     Connections {
         target: Theme
         function onThemeApplied() {
-            if (!bgDialog.visible && !fgDialog.visible && !accentDialog.visible && !complementDialog.visible)
+            if (!colorDialogLoader.active)
                 root.syncDraft();
         }
     }
@@ -1224,7 +1257,8 @@ AppContainer {
             if (exitCode === 0 && mode === "preview") {
                 root.importTemplatePreviewText = outText || "The engine returned an empty preview.";
                 root.importTemplateStatus = "Preview ready. No app files have been written.";
-                importTemplatePreviewDialog.open();
+                importTemplatePreviewDialogLoader.active = false;
+                importTemplatePreviewDialogLoader.active = true;
             } else if (exitCode === 0) {
                 root.importTemplateStatus = outText || "Template operation completed.";
                 if (mode === "import") {
@@ -1239,84 +1273,157 @@ AppContainer {
         }
     }
 
-    FileDialog {
-        id: importTemplateFileDialog
+    Loader {
+        id: importTemplateFileDialogLoader
 
-        title: "Select a custom theme template file"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["Template files (*.toml *.css *.conf *.ini *.json *.yaml *.yml *.txt)", "All files (*)"]
-        onAccepted: root.importTemplateSource = selectedFile.toString()
-    }
-
-    FolderDialog {
-        id: importTemplateFolderDialog
-
-        title: "Select a Noctalia template folder"
-        onAccepted: root.importTemplateSource = selectedFolder.toString()
-    }
-
-    Dialog {
-        id: importTemplatePreviewDialog
-
-        title: "Generated template preview"
-        modal: true
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(720, Math.max(320, root.width - 48))
-        height: Math.min(560, Math.max(300, root.height - 48))
-        standardButtons: Dialog.Close
-
-        background: Rectangle {
-            color: Tokens.surface0
-            radius: Tokens.radiusLg
-            border.width: Tokens.outlineWidth
-            border.color: Tokens.outlineSubtle
-        }
-
-        contentItem: ScrollView {
-            id: importTemplatePreviewScroll
-
-            clip: true
-            contentWidth: availableWidth
-            ScrollBar.vertical.policy: ScrollBar.AsNeeded
-
-            Text {
-                width: importTemplatePreviewScroll.availableWidth
-                text: root.importTemplatePreviewText
-                color: Tokens.textPrimary
-                wrapMode: Text.WrapAnywhere
-                textFormat: Text.PlainText
-                font.family: "monospace"
-                font.pixelSize: 11
+        active: false
+        sourceComponent: Component {
+            FileDialog {
+                title: "Select a custom theme template file"
+                fileMode: FileDialog.OpenFile
+                nameFilters: ["Template files (*.toml *.css *.conf *.ini *.json *.yaml *.yml *.txt)", "All files (*)"]
+                onAccepted: {
+                    root.importTemplateSource = selectedFile.toString();
+                    Qt.callLater(() => { importTemplateFileDialogLoader.active = false; });
+                }
+                onRejected: Qt.callLater(() => { importTemplateFileDialogLoader.active = false; })
+                Component.onCompleted: open()
             }
         }
     }
 
-    ColorDialog { id: bgDialog; title: "Background color"; selectedColor: root.draftBg; onAccepted: root.draftBg = selectedColor }
-    ColorDialog { id: fgDialog; title: "Foreground color"; selectedColor: root.draftFg; onAccepted: root.draftFg = selectedColor }
-    ColorDialog { id: accentDialog; title: "Accent color"; selectedColor: root.draftAccent; onAccepted: root.draftAccent = selectedColor }
-    ColorDialog { id: complementDialog; title: "Complementary accent"; selectedColor: root.draftComplementary; onAccepted: root.draftComplementary = selectedColor }
+    Loader {
+        id: importTemplateFolderDialogLoader
 
-    FileDialog {
-        id: importPaletteDialog
-
-        title: "Import Veyra palette"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
-        onAccepted: {
-            root.presetActionMode = "import";
-            presetActionProcess.command = ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "import", selectedFile.toLocalFile()];
-            presetActionProcess.running = true;
+        active: false
+        sourceComponent: Component {
+            FolderDialog {
+                title: "Select a Noctalia template folder"
+                onAccepted: {
+                    root.importTemplateSource = selectedFolder.toString();
+                    Qt.callLater(() => { importTemplateFolderDialogLoader.active = false; });
+                }
+                onRejected: Qt.callLater(() => { importTemplateFolderDialogLoader.active = false; })
+                Component.onCompleted: open()
+            }
         }
     }
 
-    FileDialog {
-        id: exportPaletteDialog
+    Loader {
+        id: importTemplatePreviewDialogLoader
 
-        title: "Export Veyra palette"
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "json"
-        nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
-        onAccepted: root.exportCurrentPalette(selectedFile.toLocalFile())
+        active: false
+        sourceComponent: Component {
+            Dialog {
+                title: "Generated template preview"
+                modal: true
+                anchors.centerIn: Overlay.overlay
+                width: Math.min(720, Math.max(320, root.width - 48))
+                height: Math.min(560, Math.max(300, root.height - 48))
+                standardButtons: Dialog.Close
+                onClosed: Qt.callLater(() => { importTemplatePreviewDialogLoader.active = false; })
+                Component.onCompleted: open()
+
+                background: Rectangle {
+                    color: Tokens.surface0
+                    radius: Tokens.radiusLg
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineSubtle
+                }
+
+                contentItem: ScrollView {
+                    id: importTemplatePreviewScroll
+
+                    clip: true
+                    contentWidth: availableWidth
+                    ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+                    Text {
+                        width: importTemplatePreviewScroll.availableWidth
+                        text: root.importTemplatePreviewText
+                        color: Tokens.textPrimary
+                        wrapMode: Text.WrapAnywhere
+                        textFormat: Text.PlainText
+                        font.family: "monospace"
+                        font.pixelSize: 11
+                    }
+                }
+            }
+        }
+    }
+
+    Loader {
+        id: colorDialogLoader
+
+        property int dialogIndex: 0
+
+        active: false
+        sourceComponent: Component {
+            ColorDialog {
+                title: {
+                    if (colorDialogLoader.dialogIndex === 0) return "Background color";
+                    if (colorDialogLoader.dialogIndex === 1) return "Foreground color";
+                    if (colorDialogLoader.dialogIndex === 2) return "Accent color";
+                    return "Complementary accent";
+                }
+                selectedColor: {
+                    if (colorDialogLoader.dialogIndex === 0) return root.draftBg;
+                    if (colorDialogLoader.dialogIndex === 1) return root.draftFg;
+                    if (colorDialogLoader.dialogIndex === 2) return root.draftAccent;
+                    return root.draftComplementary;
+                }
+                onAccepted: {
+                    if (colorDialogLoader.dialogIndex === 0) root.draftBg = selectedColor;
+                    else if (colorDialogLoader.dialogIndex === 1) root.draftFg = selectedColor;
+                    else if (colorDialogLoader.dialogIndex === 2) root.draftAccent = selectedColor;
+                    else root.draftComplementary = selectedColor;
+                    Qt.callLater(() => { colorDialogLoader.active = false; });
+                }
+                onRejected: Qt.callLater(() => { colorDialogLoader.active = false; })
+                Component.onCompleted: open()
+            }
+        }
+    }
+
+    Loader {
+        id: importPaletteDialogLoader
+
+        active: false
+        sourceComponent: Component {
+            FileDialog {
+                title: "Import Veyra palette"
+                fileMode: FileDialog.OpenFile
+                nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
+                onAccepted: {
+                    root.presetActionMode = "import";
+                    presetActionProcess.command = ["python3", Quickshell.shellDir + "/Scripts/theme/theme_preset_manager.py", "import", selectedFile.toLocalFile()];
+                    presetActionProcess.running = true;
+                    Qt.callLater(() => { importPaletteDialogLoader.active = false; });
+                }
+                onRejected: Qt.callLater(() => { importPaletteDialogLoader.active = false; })
+                Component.onCompleted: open()
+            }
+        }
+    }
+
+    Loader {
+        id: exportPaletteDialogLoader
+
+        active: false
+        sourceComponent: Component {
+            FileDialog {
+                title: "Export Veyra palette"
+                fileMode: FileDialog.SaveFile
+                defaultSuffix: "json"
+                nameFilters: ["Veyra palette (*.json)", "JSON files (*.json)"]
+                onAccepted: {
+                    root.exportCurrentPalette(selectedFile.toLocalFile());
+                    Qt.callLater(() => { exportPaletteDialogLoader.active = false; });
+                }
+                onRejected: Qt.callLater(() => { exportPaletteDialogLoader.active = false; })
+                Component.onCompleted: open()
+            }
+        }
     }
 
     stickyHeader: SettingsSubTabBar {
@@ -1333,77 +1440,123 @@ AppContainer {
         }
     }
 
+    Loader {
+        id: subTabLoader
 
-    ThemePaletteTab {
-        studio: root
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        asynchronous: true
+        sourceComponent: {
+            if (root.activeSubTab === "rice")
+                return riceTabComp;
+            if (root.activeSubTab === "templates")
+                return templatesTabComp;
+            if (root.activeSubTab === "editor")
+                return editorTabComp;
+            return paletteTabComp;
+        }
     }
 
-    ThemeRiceProfilesTab {
-        studio: root
+    Component {
+        id: paletteTabComp
+
+        ThemePaletteTab {
+            studio: root
+        }
     }
 
-    ThemeAppTemplatesTab {
-        studio: root
+    Component {
+        id: riceTabComp
+
+        ThemeRiceProfilesTab {
+            studio: root
+        }
     }
 
-    ThemeEditorPresetsTab {
-        studio: root
+    Component {
+        id: templatesTabComp
+
+        ThemeAppTemplatesTab {
+            studio: root
+        }
     }
 
-    Dialog {
-        id: deleteConfirmDialog
+    Component {
+        id: editorTabComp
+
+        ThemeEditorPresetsTab {
+            studio: root
+        }
+    }
+
+    Loader {
+        id: deleteConfirmDialogLoader
 
         property string presetId: ""
         property string presetName: ""
 
-        anchors.centerIn: Overlay.overlay
-        width: 380
-        title: "Delete palette?"
-        modal: true
-        standardButtons: Dialog.Yes | Dialog.No
-        onAccepted: root.deletePreset(presetId)
-        contentItem: Item {
-            implicitWidth: 340
-            implicitHeight: deleteConfirmText.implicitHeight + 16
+        active: false
+        sourceComponent: Component {
+            Dialog {
+                anchors.centerIn: Overlay.overlay
+                width: 380
+                title: "Delete palette?"
+                modal: true
+                standardButtons: Dialog.Yes | Dialog.No
+                onAccepted: root.deletePreset(deleteConfirmDialogLoader.presetId)
+                onClosed: Qt.callLater(() => { deleteConfirmDialogLoader.active = false; })
+                Component.onCompleted: open()
+                contentItem: Item {
+                    implicitWidth: 340
+                    implicitHeight: deleteConfirmText.implicitHeight + 16
 
-            ThemedText {
-                id: deleteConfirmText
+                    ThemedText {
+                        id: deleteConfirmText
 
-                anchors.fill: parent
-                anchors.margins: 8
-                text: "Delete '" + deleteConfirmDialog.presetName + "'? This cannot be undone."
-                color: Tokens.textPrimary
-                customSize: 12
-                wrapMode: Text.WordWrap
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        text: "Delete '" + deleteConfirmDialogLoader.presetName + "'? This cannot be undone."
+                        color: Tokens.textPrimary
+                        customSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
         }
     }
 
-    Dialog {
-        id: deleteRiceProfileDialog
+    Loader {
+        id: deleteRiceProfileDialogLoader
 
         property string profileId: ""
         property string profileName: ""
 
-        anchors.centerIn: Overlay.overlay
-        width: 380
-        title: "Delete rice profile?"
-        modal: true
-        standardButtons: Dialog.Yes | Dialog.No
-        onAccepted: root.deleteRiceProfile(profileId)
-        contentItem: Item {
-            implicitWidth: 340
-            implicitHeight: deleteRiceProfileText.implicitHeight + 16
+        active: false
+        sourceComponent: Component {
+            Dialog {
+                anchors.centerIn: Overlay.overlay
+                width: 380
+                title: "Delete rice profile?"
+                modal: true
+                standardButtons: Dialog.Yes | Dialog.No
+                onAccepted: root.deleteRiceProfile(deleteRiceProfileDialogLoader.profileId)
+                onClosed: Qt.callLater(() => { deleteRiceProfileDialogLoader.active = false; })
+                Component.onCompleted: open()
+                contentItem: Item {
+                    implicitWidth: 340
+                    implicitHeight: deleteRiceProfileText.implicitHeight + 16
 
-            ThemedText {
-                id: deleteRiceProfileText
+                    ThemedText {
+                        id: deleteRiceProfileText
 
-                anchors.fill: parent
-                anchors.margins: 8
-                text: "Delete '" + deleteRiceProfileDialog.profileName + "'? This cannot be undone."
-                color: Tokens.textPrimary
-                customSize: 12
-                wrapMode: Text.WordWrap
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        text: "Delete '" + deleteRiceProfileDialogLoader.profileName + "'? This cannot be undone."
+                        color: Tokens.textPrimary
+                        customSize: 12
+                        wrapMode: Text.WordWrap
+                    }
+                }
             }
         }
     }
