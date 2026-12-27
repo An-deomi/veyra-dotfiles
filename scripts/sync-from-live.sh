@@ -147,9 +147,7 @@ sync_file "$HOME/.local/bin/steam-veyra-theme" \
     "$REPO_DIR/.local/bin/steam-veyra-theme"
 sync_file "$HOME/.Xresources" "$REPO_DIR/.Xresources"
 
-# Custom Noctalia templates & SDDM theme (exclude personal images & .bg-source)
-sync_dir "$HOME/.local/share/veyra/custom_templates" \
-    "$REPO_DIR/.local/share/veyra/custom_templates"
+# SDDM theme (exclude personal images & .bg-source)
 sync_dir "$HOME/.local/share/veyra/sddm-theme" \
     "$REPO_DIR/.local/share/veyra/sddm-theme" \
     --exclude='/.bg-source' \
