@@ -223,6 +223,57 @@ print(f"{initial}|{after}")
                 self.assertTrue((data_dir / "themes" / slot / "gtk-3.0" / "gtk.css").is_file())
                 self.assertTrue((data_dir / "themes" / slot / "gtk-4.0" / "gtk.css").is_file())
 
+    def test_gtk_applier_strips_colorreload_module_from_settings_and_xsettings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg_dir = tmp_path / ".config"
+            data_dir = tmp_path / ".local" / "share"
+            gtk3_dir = cfg_dir / "gtk-3.0"
+            xsettings_dir = cfg_dir / "xsettingsd"
+            gtk3_dir.mkdir(parents=True)
+            xsettings_dir.mkdir(parents=True)
+            settings_ini = gtk3_dir / "settings.ini"
+            xsettings_conf = xsettings_dir / "xsettingsd.conf"
+
+            env = {
+                "HOME": str(tmp_path),
+                "XDG_CONFIG_HOME": str(cfg_dir),
+                "XDG_DATA_HOME": str(data_dir),
+            }
+
+            # Single colorreload-gtk-module entry is removed cleanly; new xsettingsd.conf omits it.
+            settings_ini.write_text(
+                "[Settings]\ngtk-modules=colorreload-gtk-module\ngtk-font-name=Geist 11\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, env):
+                gtk.apply(str(tmp_path), SAMPLE_COLORS)
+
+            ini_text = settings_ini.read_text(encoding="utf-8")
+            self.assertNotIn("colorreload-gtk-module", ini_text)
+            self.assertNotIn("gtk-modules=", ini_text)
+            self.assertIn("gtk-font-name=Geist 11", ini_text)
+            self.assertNotIn("colorreload-gtk-module", xsettings_conf.read_text(encoding="utf-8"))
+
+            # Other modules in settings.ini and xsettingsd.conf are preserved.
+            settings_ini.write_text(
+                "[Settings]\ngtk-modules=colorreload-gtk-module:canberra-gtk-module\n",
+                encoding="utf-8",
+            )
+            xsettings_conf.write_text(
+                'Net/ThemeName "Veyra-A"\nGtk/Modules "colorreload-gtk-module:window-decorations-gtk-module"\n',
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, env):
+                gtk.apply(str(tmp_path), SAMPLE_COLORS)
+
+            ini_text = settings_ini.read_text(encoding="utf-8")
+            self.assertIn("gtk-modules=canberra-gtk-module", ini_text)
+            self.assertNotIn("colorreload-gtk-module", ini_text)
+            xs_text = xsettings_conf.read_text(encoding="utf-8")
+            self.assertIn('Gtk/Modules "window-decorations-gtk-module"', xs_text)
+            self.assertNotIn("colorreload-gtk-module", xs_text)
+
     def test_matugen_scheme_aliases_and_disk_cache(self):
         self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "auto"), "scheme-fidelity")
         self.assertEqual(matugen_palette.resolve_scheme_type("#65bfcc", "tonal-spot"), "scheme-tonal-spot")

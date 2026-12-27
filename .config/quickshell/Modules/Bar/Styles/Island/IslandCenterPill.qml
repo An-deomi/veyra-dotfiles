@@ -14,7 +14,7 @@ IslandBackground {
     property real openProgress: 0
     readonly property bool isTarget: islandBar.activeIslandTarget === "center" && (islandBar.isOpen || islandBar.isRemoving)
     readonly property string activePanel: root.isTarget ? islandBar.effectivePanel : ""
-    readonly property bool isCachedPanel: activePanel === "controlCenter" || activePanel === "clock" || activePanel === "launcher" || activePanel === "clipboard"
+    readonly property bool isCachedPanel: activePanel === "controlCenter" || activePanel === "clock" || activePanel === "launcher" || activePanel === "clipboard" || activePanel === "wallpaper"
     readonly property bool hasActiveNotifications: notifLayer.hasActiveNotifications
     readonly property bool isRemovingNotif: notifLayer.isRemovingNotif
     property real notifProgress: (hasActiveNotifications && !isRemovingNotif) ? 1 : 0
@@ -53,6 +53,8 @@ IslandBackground {
             return launcherCacheLoader.item;
         if (activePanel === "clipboard")
             return clipboardCacheLoader.item;
+        if (activePanel === "wallpaper")
+            return wallpaperCacheLoader.item;
         return centerLoader.item;
     }
 
@@ -65,6 +67,8 @@ IslandBackground {
             launcherCacheLoader.warm = true;
         else if (activePanel === "clipboard")
             clipboardCacheLoader.warm = true;
+        else if (activePanel === "wallpaper")
+            wallpaperCacheLoader.warm = true;
     }
 
     function restartDisplayTimer() {
@@ -95,6 +99,15 @@ IslandBackground {
         repeat: false
         running: clipboardCacheLoader.warm && root.activePanel !== "clipboard"
         onTriggered: clipboardCacheLoader.warm = false
+    }
+
+    Timer {
+        id: wallpaperTrimTimer
+
+        interval: 180000
+        repeat: false
+        running: wallpaperCacheLoader.warm && root.activePanel !== "wallpaper"
+        onTriggered: wallpaperCacheLoader.warm = false
     }
 
     HoverHandler {
@@ -312,6 +325,37 @@ IslandBackground {
             onVisibleChanged: {
                 if (visible && item) {
                     islandComponents.recordSize("clipboard", item);
+                    islandBar.onCenterItemReady(item);
+                }
+            }
+        }
+
+        Loader {
+            id: wallpaperCacheLoader
+
+            property bool warm: false
+            property real targetW: islandComponents.getContentWidth("wallpaper", item)
+            property real targetH: islandComponents.getContentHeight("wallpaper", item)
+
+            width: targetW > 0 ? targetW : parent.width
+            height: targetH > 0 ? targetH : parent.height
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
+            active: warm
+            visible: root.activePanel === "wallpaper"
+            sourceComponent: warm ? islandComponents.getComponent("wallpaper") : null
+            onLoaded: {
+                if (item) {
+                    if (item.widget !== undefined)
+                        item.widget = islandBar;
+                    islandComponents.recordSize("wallpaper", item);
+                    if (visible)
+                        islandBar.onCenterItemReady(item);
+                }
+            }
+            onVisibleChanged: {
+                if (visible && item) {
+                    islandComponents.recordSize("wallpaper", item);
                     islandBar.onCenterItemReady(item);
                 }
             }

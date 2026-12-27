@@ -213,6 +213,7 @@ Item {
     Process {
         id: settingsRestartProc
 
+        workingDirectory: Quickshell.env("HOME") || ""
         command: ["bash", "-c", "sleep 0.25; qs kill -p \"$1\" >/dev/null 2>&1 || true; exec qs -p \"$1\"", "veyra-restart", Quickshell.shellDir]
     }
 }

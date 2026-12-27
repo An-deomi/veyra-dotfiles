@@ -26,7 +26,7 @@ STARTER_VIBES_BY_SLUG = {
     "antigravity-zero-g": {"shader": "vibrance", "cavaStyle": "wave"},
     "girl-black-and-white": {"shader": "film-grain", "cavaStyle": "bars"},
     "zelda": {"shader": "warm", "cavaStyle": "wave"},
-    "blue-miku": {"shader": "vibrance", "cavaStyle": "mirror"},
+    "miku-blue": {"shader": "vibrance", "cavaStyle": "mirror"},
     "miku-red": {"shader": "vibrance", "cavaStyle": "wave"},
     "mekuxtetu": {"shader": "vibrance", "cavaStyle": "bars"},
     "orange-window": {"shader": "bloom", "cavaStyle": "wave"},

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.SystemTray
 import Quickshell.Wayland
 import qs.Core
 import qs.Core.Services
@@ -26,6 +27,10 @@ ShellRoot {
     readonly property bool isConvex: SettingsService.barStyle === "convex"
     readonly property bool onGamingWorkspace: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.name === "gaming"
     readonly property PanelWindow barSurfaceWindow: barSurface
+    // Eagerly initialize Quickshell's StatusNotifierWatcher at startup so tray apps
+    // (including autostarted apps and Spotify) see an active tray host before any
+    // lazy-loaded Island panel opens.
+    readonly property var _eagerSystemTray: SystemTray.items
 
     IpcHandler {
         function toggle(widgetId: string) {

@@ -20,6 +20,7 @@ Item {
     readonly property var categories: ["All", "Favorites", "Recent", "Internet", "Games", "Development", "Multimedia", "Office", "Graphics", "System", "Utilities"]
     property var allApps: []
     property var filteredApps: []
+    property string _lastAppsJson: ""
     property var categoryCounts: ({})
     property alias initialFocusItem: searchField
     readonly property bool isSearching: searchField.text.trim() !== ""
@@ -172,6 +173,41 @@ Item {
         } catch (e) {
             return null;
         }
+    }
+
+    function resultsMatch(a, b) {
+        if (a === b)
+            return true;
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+            return false;
+        for (let i = 0; i < a.length; i++) {
+            const x = a[i];
+            const y = b[i];
+            if (x === y)
+                continue;
+            if (!x || !y)
+                return false;
+            if (x.id !== y.id
+                || x.name !== y.name
+                || x.exec !== y.exec
+                || x.icon !== y.icon
+                || x.comment !== y.comment
+                || x.genericName !== y.genericName
+                || Boolean(x.terminal) !== Boolean(y.terminal)
+                || Boolean(x.isCartridge) !== Boolean(y.isCartridge)
+                || Boolean(x.isVibe) !== Boolean(y.isVibe)
+                || (x.sourceBadge || "") !== (y.sourceBadge || "")
+                || (x.actions ? x.actions.length : 0) !== (y.actions ? y.actions.length : 0))
+                return false;
+        }
+        return true;
+    }
+
+    function openAppContextMenu(itemData, anchorItem, posX, posY) {
+        if (!itemData || !anchorItem)
+            return;
+        appContextMenu.targetApp = itemData;
+        appContextMenu.popup(anchorItem, posX, posY);
     }
 
     function filterApps(query) {
@@ -435,12 +471,19 @@ Item {
                     "xdg-open " + shQuote("https://duckduckgo.com/?q=" + encodeURIComponent(raw))));
         }
 
-        root.filteredApps = results;
+        const changed = !root.resultsMatch(root.filteredApps, results);
+        if (changed) {
+            if (appContextMenu.opened)
+                appContextMenu.close();
+            root.filteredApps = results;
+        }
         if (appsView) {
-            if (root.filteredApps.length > 0)
-                appsView.currentIndex = 0;
-            else
+            if (root.filteredApps.length > 0) {
+                if (changed || appsView.currentIndex < 0 || appsView.currentIndex >= root.filteredApps.length)
+                    appsView.currentIndex = 0;
+            } else {
                 appsView.currentIndex = -1;
+            }
         }
     }
 
@@ -625,6 +668,9 @@ Item {
     }
 
     function resetLauncher() {
+        if (appContextMenu.opened)
+            appContextMenu.close();
+        appContextMenu.targetApp = null;
         root._navigatingGrid = false;
         searchField.text = "";
         if (npcHeaderLoader.item && typeof npcHeaderLoader.item.resetIdle === "function")
@@ -633,6 +679,11 @@ Item {
             root.allApps = AppState.launcherApps;
             root.updateCategoryCounts();
             filterApps("");
+        }
+        if (appsView) {
+            appsView.currentIndex = root.filteredApps.length > 0 ? 0 : -1;
+            if (appsView.count > 0)
+                appsView.positionViewAtBeginning();
         }
         if (!loadAppsProc.running)
             loadAppsProc.running = true;
@@ -649,6 +700,10 @@ Item {
         : (topRowHeight + layoutSpacing + bentoBodyHeight)
     width: parent && parent.width > 0 ? parent.width : implicitWidth
     height: parent && parent.height > 0 ? parent.height : implicitHeight
+    onVisibleChanged: {
+        if (!visible && appContextMenu.opened)
+            appContextMenu.close();
+    }
     Component.onCompleted: {
         resetLauncher();
     }
@@ -696,11 +751,20 @@ Item {
         onExited: function(exitCode) {
             if (exitCode === 0) {
                 try {
-                    let parsed = JSON.parse(appFetcherOutput.text);
+                    const raw = (appFetcherOutput.text || "").trim();
+                    if (raw === "")
+                        return;
+                    if (raw === root._lastAppsJson && root.allApps.length > 0)
+                        return;
+                    let parsed = JSON.parse(raw);
+                    root._lastAppsJson = raw;
+                    const unchanged = root.allApps.length > 0 && JSON.stringify(root.allApps) === JSON.stringify(parsed);
                     AppState.launcherApps = parsed;
-                    root.allApps = parsed;
-                    root.updateCategoryCounts();
-                    filterApps(searchField.text);
+                    if (!unchanged) {
+                        root.allApps = parsed;
+                        root.updateCategoryCounts();
+                        filterApps(searchField.text);
+                    }
                 } catch (e) {
                     console.error("Error parsing apps JSON: " + e);
                 }
@@ -1025,6 +1089,7 @@ Item {
 
                             anchors.fill: parent
                             clip: true
+                            cacheBuffer: 0
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.filteredApps
                             cellWidth: root.singleColumnMode ? width : Math.max(120, Math.floor(width / 2))
@@ -1049,6 +1114,9 @@ Item {
                                     SettingsService.toggleLauncherPin(appId);
                                     root.updateCategoryCounts();
                                     root.filterApps(searchField.text);
+                                }
+                                onContextMenuRequested: function(anchorItem, posX, posY) {
+                                    root.openAppContextMenu(modelData, anchorItem, posX, posY);
                                 }
                             }
 
@@ -1144,7 +1212,257 @@ Item {
         }
     }
 
+    Menu {
+        id: appContextMenu
+
+        property var targetApp: null
+        readonly property bool isSpecialRow: Boolean(targetApp && targetApp.id && String(targetApp.id).startsWith("__"))
+        readonly property bool isPinned: Boolean(targetApp && targetApp.id && (SettingsService.pinnedLauncherApps || []).indexOf(targetApp.id) !== -1)
+        readonly property bool hasActions: Boolean(targetApp && targetApp.actions && targetApp.actions.length > 0)
+
+        width: 236
+        leftPadding: Constants.sizeXs
+        topPadding: Constants.sizeXs
+        rightPadding: Constants.sizeXs + Tokens.cardShadowOffset
+        bottomPadding: Constants.sizeXs + Tokens.cardShadowOffset
+        modal: false
+        focus: true
+
+        delegate: MenuItem {
+            id: contextMenuItem
+
+            implicitWidth: 220
+            implicitHeight: 34
+            hoverEnabled: true
+
+            contentItem: Text {
+                anchors.fill: parent
+                anchors.leftMargin: Constants.sizeMd
+                anchors.rightMargin: Constants.sizeMd
+                text: contextMenuItem.text
+                color: !contextMenuItem.enabled ? Tokens.textMuted
+                     : (contextMenuItem.hovered || contextMenuItem.highlighted
+                        ? Tokens.accent : Tokens.textPrimary)
+                font.family: Constants.fontFamily
+                font.pixelSize: 13
+                font.bold: contextMenuItem.hovered || contextMenuItem.highlighted
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+
+            background: Rectangle {
+                radius: Tokens.radiusSm
+                color: contextMenuItem.down ? Tokens.surfaceAccentStrong
+                     : (contextMenuItem.hovered || contextMenuItem.highlighted
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: contextMenuItem.hovered || contextMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
+            }
+        }
+
+        background: Item {
+            Rectangle {
+                x: Tokens.cardShadowOffset
+                y: Tokens.cardShadowOffset
+                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
+                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
+                radius: Tokens.radiusMd
+                color: Tokens.hardShadowColor
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.rightMargin: Tokens.cardShadowOffset
+                anchors.bottomMargin: Tokens.cardShadowOffset
+                color: Tokens.surface0
+                radius: Tokens.radiusMd
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineActive
+            }
+        }
+
+        MenuItem {
+            id: launchMenuItem
+
+            hoverEnabled: true
+            implicitHeight: 34
+            text: "Launch"
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                SvgIcon {
+                    icon: "pixel-rocket"
+                    crisp: true
+                    iconSize: 14
+                    flat: true
+                    iconColor: (launchMenuItem.hovered || launchMenuItem.highlighted) ? Tokens.accent : Tokens.textMuted
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: launchMenuItem.text
+                    customSize: Constants.sizeSm
+                    font.bold: launchMenuItem.hovered || launchMenuItem.highlighted
+                    color: !launchMenuItem.enabled ? Tokens.textMuted
+                         : (launchMenuItem.hovered || launchMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
+                    elide: Text.ElideRight
+                }
+            }
+
+            background: Rectangle {
+                radius: Tokens.radiusSm
+                color: launchMenuItem.down ? Tokens.surfaceAccentStrong
+                     : (launchMenuItem.hovered || launchMenuItem.highlighted
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: launchMenuItem.hovered || launchMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
+            }
+
+            onTriggered: {
+                if (appContextMenu.targetApp)
+                    root.launchApp(appContextMenu.targetApp.exec, appContextMenu.targetApp.terminal, appContextMenu.targetApp.id, appContextMenu.targetApp);
+            }
+        }
+
+        MenuItem {
+            id: terminalMenuItem
+
+            hoverEnabled: true
+            implicitHeight: 34
+            text: "Launch in Terminal"
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                SvgIcon {
+                    icon: "pixel-terminal"
+                    crisp: true
+                    iconSize: 14
+                    flat: true
+                    iconColor: (terminalMenuItem.hovered || terminalMenuItem.highlighted) ? Tokens.accent : Tokens.textMuted
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: terminalMenuItem.text
+                    customSize: Constants.sizeSm
+                    font.bold: terminalMenuItem.hovered || terminalMenuItem.highlighted
+                    color: !terminalMenuItem.enabled ? Tokens.textMuted
+                         : (terminalMenuItem.hovered || terminalMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
+                    elide: Text.ElideRight
+                }
+            }
+
+            background: Rectangle {
+                radius: Tokens.radiusSm
+                color: terminalMenuItem.down ? Tokens.surfaceAccentStrong
+                     : (terminalMenuItem.hovered || terminalMenuItem.highlighted
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: terminalMenuItem.hovered || terminalMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
+            }
+
+            onTriggered: {
+                if (appContextMenu.targetApp)
+                    root.launchApp(appContextMenu.targetApp.exec, true, appContextMenu.targetApp.id, appContextMenu.targetApp);
+            }
+        }
+
+        MenuSeparator {
+            visible: !appContextMenu.isSpecialRow
+            height: visible ? implicitHeight : 0
+
+            contentItem: Rectangle {
+                implicitHeight: Tokens.outlineWidth
+                color: Tokens.outlineSubtle
+            }
+        }
+
+        MenuItem {
+            id: pinMenuItem
+
+            visible: !appContextMenu.isSpecialRow
+            height: visible ? implicitHeight : 0
+            hoverEnabled: true
+            implicitHeight: 34
+            text: appContextMenu.isPinned ? "Unpin from Favorites" : "Pin to Favorites"
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Constants.sizeSm
+                anchors.rightMargin: Constants.sizeSm
+                spacing: Constants.sizeXs
+
+                SvgIcon {
+                    icon: appContextMenu.isPinned ? "pixel-star-filled" : "pixel-star"
+                    crisp: true
+                    iconSize: 14
+                    flat: true
+                    iconColor: appContextMenu.isPinned || pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.accent : Tokens.textMuted
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: pinMenuItem.text
+                    customSize: Constants.sizeSm
+                    font.bold: pinMenuItem.hovered || pinMenuItem.highlighted
+                    color: !pinMenuItem.enabled ? Tokens.textMuted
+                         : (pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
+                    elide: Text.ElideRight
+                }
+            }
+
+            background: Rectangle {
+                radius: Tokens.radiusSm
+                color: pinMenuItem.down ? Tokens.surfaceAccentStrong
+                     : (pinMenuItem.hovered || pinMenuItem.highlighted
+                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
+                border.width: pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.outlineWidth : 0
+                border.color: Tokens.outlineActive
+            }
+
+            onTriggered: {
+                if (appContextMenu.targetApp) {
+                    SettingsService.toggleLauncherPin(appContextMenu.targetApp.id);
+                    root.updateCategoryCounts();
+                    root.filterApps(searchField.text);
+                }
+            }
+        }
+
+        MenuSeparator {
+            visible: appContextMenu.hasActions
+            height: visible ? implicitHeight : 0
+
+            contentItem: Rectangle {
+                implicitHeight: Tokens.outlineWidth
+                color: Tokens.outlineSubtle
+            }
+        }
+
+        Repeater {
+            model: (appContextMenu.targetApp && appContextMenu.targetApp.actions) ? appContextMenu.targetApp.actions : []
+
+            delegate: MenuItem {
+                text: modelData.name
+                onTriggered: {
+                    if (appContextMenu.targetApp)
+                        root.launchApp(modelData.exec, false, appContextMenu.targetApp.id, appContextMenu.targetApp);
+                }
+            }
+        }
+    }
+
     Process {
         id: appLauncher
+
+        workingDirectory: Quickshell.env("HOME") || ""
     }
 }

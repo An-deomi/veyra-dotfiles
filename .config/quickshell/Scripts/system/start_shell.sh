@@ -47,6 +47,17 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
         GTK_MODULES GIO_EXTRA_MODULES >/dev/null 2>&1 || true
 fi
 python3 "$CONFIG_DIR/Scripts/system/default_apps.py" sync-terminal >/dev/null 2>&1 || true
+cd "$HOME" 2>/dev/null || true
+if ! busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1; then
+    SNI_BIN="$(python3 "$CONFIG_DIR/Scripts/system/sni_watcher/build.py" --print-path 2>/dev/null || true)"
+    if [ -n "$SNI_BIN" ] && [ -x "$SNI_BIN" ]; then
+        setsid "$SNI_BIN" >/dev/null 2>&1 &
+        for _ in 1 2 3 4 5; do
+            busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1 && break
+            sleep 0.05
+        done
+    fi
+fi
 setsid qs -p "$CONFIG_DIR" >>"$LOG" 2>&1 &
 
 for _ in $(seq 1 "$ATTEMPTS"); do

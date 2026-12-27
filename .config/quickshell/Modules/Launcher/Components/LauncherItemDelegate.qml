@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import qs.Core
@@ -26,6 +25,7 @@ Item {
     signal selected()
     signal launchRequested(string exec, bool inTerminal, string appId)
     signal pinToggleRequested(string appId)
+    signal contextMenuRequested(Item anchorItem, real posX, real posY)
 
     width: GridView.view ? GridView.view.cellWidth : 310
     height: GridView.view ? GridView.view.cellHeight : 55
@@ -108,7 +108,7 @@ Item {
                 onClicked: function(mouse) {
                     delegateRoot.selected();
                     if (mouse.button === Qt.RightButton)
-                        appContextMenu.popup(tileFace, mouse.x, mouse.y);
+                        delegateRoot.contextMenuRequested(tileFace, mouse.x, mouse.y);
                     else if (delegateRoot.modelData)
                         delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id);
                 }
@@ -287,249 +287,9 @@ Item {
                         hoverColor: Tokens.accent
                         onClicked: {
                             delegateRoot.selected();
-                            appContextMenu.popup(tileFace, tileFace.width - 236, tileFace.height);
+                            delegateRoot.contextMenuRequested(tileFace, tileFace.width - 236, tileFace.height);
                         }
                     }
-                }
-            }
-        }
-    }
-
-    Menu {
-        id: appContextMenu
-
-        width: 236
-        leftPadding: Constants.sizeXs
-        topPadding: Constants.sizeXs
-        rightPadding: Constants.sizeXs + Tokens.cardShadowOffset
-        bottomPadding: Constants.sizeXs + Tokens.cardShadowOffset
-        modal: false
-        focus: true
-
-        delegate: MenuItem {
-            id: contextMenuItem
-
-            implicitWidth: 220
-            implicitHeight: 34
-            hoverEnabled: true
-
-            contentItem: Text {
-                anchors.fill: parent
-                anchors.leftMargin: Constants.sizeMd
-                anchors.rightMargin: Constants.sizeMd
-                text: contextMenuItem.text
-                color: !contextMenuItem.enabled ? Tokens.textMuted
-                     : (contextMenuItem.hovered || contextMenuItem.highlighted
-                        ? Tokens.accent : Tokens.textPrimary)
-                font.family: Constants.fontFamily
-                font.pixelSize: 13
-                font.bold: contextMenuItem.hovered || contextMenuItem.highlighted
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-
-            background: Rectangle {
-                radius: Tokens.radiusSm
-                color: contextMenuItem.down ? Tokens.surfaceAccentStrong
-                     : (contextMenuItem.hovered || contextMenuItem.highlighted
-                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
-                border.width: contextMenuItem.hovered || contextMenuItem.highlighted ? Tokens.outlineWidth : 0
-                border.color: Tokens.outlineActive
-            }
-        }
-
-        background: Item {
-            Rectangle {
-                x: Tokens.cardShadowOffset
-                y: Tokens.cardShadowOffset
-                width: Math.max(0, parent.width - Tokens.cardShadowOffset)
-                height: Math.max(0, parent.height - Tokens.cardShadowOffset)
-                radius: Tokens.radiusMd
-                color: Tokens.hardShadowColor
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                anchors.rightMargin: Tokens.cardShadowOffset
-                anchors.bottomMargin: Tokens.cardShadowOffset
-                color: Tokens.surface0
-                radius: Tokens.radiusMd
-                border.width: Tokens.outlineWidth
-                border.color: Tokens.outlineActive
-            }
-        }
-
-        MenuItem {
-            id: launchMenuItem
-
-            hoverEnabled: true
-            implicitHeight: 34
-            text: "Launch"
-
-            contentItem: RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Constants.sizeSm
-                anchors.rightMargin: Constants.sizeSm
-                spacing: Constants.sizeXs
-
-                SvgIcon {
-                    icon: "pixel-rocket"
-                    crisp: true
-                    iconSize: 14
-                    flat: true
-                    iconColor: (launchMenuItem.hovered || launchMenuItem.highlighted) ? Tokens.accent : Tokens.textMuted
-                }
-
-                ThemedText {
-                    Layout.fillWidth: true
-                    text: launchMenuItem.text
-                    customSize: Constants.sizeSm
-                    font.bold: launchMenuItem.hovered || launchMenuItem.highlighted
-                    color: !launchMenuItem.enabled ? Tokens.textMuted
-                         : (launchMenuItem.hovered || launchMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
-                    elide: Text.ElideRight
-                }
-            }
-
-            background: Rectangle {
-                radius: Tokens.radiusSm
-                color: launchMenuItem.down ? Tokens.surfaceAccentStrong
-                     : (launchMenuItem.hovered || launchMenuItem.highlighted
-                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
-                border.width: launchMenuItem.hovered || launchMenuItem.highlighted ? Tokens.outlineWidth : 0
-                border.color: Tokens.outlineActive
-            }
-
-            onTriggered: {
-                if (delegateRoot.modelData)
-                    delegateRoot.launchRequested(delegateRoot.modelData.exec, delegateRoot.modelData.terminal, delegateRoot.modelData.id);
-            }
-        }
-
-        MenuItem {
-            id: terminalMenuItem
-
-            hoverEnabled: true
-            implicitHeight: 34
-            text: "Launch in Terminal"
-
-            contentItem: RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Constants.sizeSm
-                anchors.rightMargin: Constants.sizeSm
-                spacing: Constants.sizeXs
-
-                SvgIcon {
-                    icon: "pixel-terminal"
-                    crisp: true
-                    iconSize: 14
-                    flat: true
-                    iconColor: (terminalMenuItem.hovered || terminalMenuItem.highlighted) ? Tokens.accent : Tokens.textMuted
-                }
-
-                ThemedText {
-                    Layout.fillWidth: true
-                    text: terminalMenuItem.text
-                    customSize: Constants.sizeSm
-                    font.bold: terminalMenuItem.hovered || terminalMenuItem.highlighted
-                    color: !terminalMenuItem.enabled ? Tokens.textMuted
-                         : (terminalMenuItem.hovered || terminalMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
-                    elide: Text.ElideRight
-                }
-            }
-
-            background: Rectangle {
-                radius: Tokens.radiusSm
-                color: terminalMenuItem.down ? Tokens.surfaceAccentStrong
-                     : (terminalMenuItem.hovered || terminalMenuItem.highlighted
-                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
-                border.width: terminalMenuItem.hovered || terminalMenuItem.highlighted ? Tokens.outlineWidth : 0
-                border.color: Tokens.outlineActive
-            }
-
-            onTriggered: {
-                if (delegateRoot.modelData)
-                    delegateRoot.launchRequested(delegateRoot.modelData.exec, true, delegateRoot.modelData.id);
-            }
-        }
-
-        MenuSeparator {
-            visible: !delegateRoot.isSpecialRow
-            height: visible ? implicitHeight : 0
-
-            contentItem: Rectangle {
-                implicitHeight: Tokens.outlineWidth
-                color: Tokens.outlineSubtle
-            }
-        }
-
-        MenuItem {
-            id: pinMenuItem
-
-            visible: !delegateRoot.isSpecialRow
-            height: visible ? implicitHeight : 0
-            hoverEnabled: true
-            implicitHeight: 34
-            text: delegateRoot.isPinned ? "Unpin from Favorites" : "Pin to Favorites"
-
-            contentItem: RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: Constants.sizeSm
-                anchors.rightMargin: Constants.sizeSm
-                spacing: Constants.sizeXs
-
-                SvgIcon {
-                    icon: delegateRoot.isPinned ? "pixel-star-filled" : "pixel-star"
-                    crisp: true
-                    iconSize: 14
-                    flat: true
-                    iconColor: delegateRoot.isPinned || pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.accent : Tokens.textMuted
-                }
-
-                ThemedText {
-                    Layout.fillWidth: true
-                    text: pinMenuItem.text
-                    customSize: Constants.sizeSm
-                    font.bold: pinMenuItem.hovered || pinMenuItem.highlighted
-                    color: !pinMenuItem.enabled ? Tokens.textMuted
-                         : (pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.accent : Tokens.textPrimary)
-                    elide: Text.ElideRight
-                }
-            }
-
-            background: Rectangle {
-                radius: Tokens.radiusSm
-                color: pinMenuItem.down ? Tokens.surfaceAccentStrong
-                     : (pinMenuItem.hovered || pinMenuItem.highlighted
-                        ? Tokens.surfaceAccentWarm : Tokens.surface1)
-                border.width: pinMenuItem.hovered || pinMenuItem.highlighted ? Tokens.outlineWidth : 0
-                border.color: Tokens.outlineActive
-            }
-
-            onTriggered: {
-                if (delegateRoot.modelData)
-                    delegateRoot.pinToggleRequested(delegateRoot.modelData.id);
-            }
-        }
-
-        MenuSeparator {
-            visible: delegateRoot.hasActions
-            height: visible ? implicitHeight : 0
-
-            contentItem: Rectangle {
-                implicitHeight: Tokens.outlineWidth
-                color: Tokens.outlineSubtle
-            }
-        }
-
-        Repeater {
-            model: (delegateRoot.modelData && delegateRoot.modelData.actions) ? delegateRoot.modelData.actions : []
-
-            delegate: MenuItem {
-                text: modelData.name
-                onTriggered: {
-                    if (delegateRoot.modelData)
-                        delegateRoot.launchRequested(modelData.exec, false, delegateRoot.modelData.id);
                 }
             }
         }

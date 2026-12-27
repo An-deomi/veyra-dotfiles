@@ -59,14 +59,18 @@ def _set_ini_key(content: str, section: str, key: str, value: str) -> str:
     return (prefix + f"\n\n[{section}]\n{key}={value}\n") if prefix else f"[{section}]\n{key}={value}\n"
 
 
-def _ensure_gtk_module(content: str, module_name: str) -> str:
+def _remove_gtk_module(content: str, module_name: str) -> str:
     match = re.search(r"(?m)^gtk-modules=(.*)$", content)
-    if match:
-        existing = [m.strip() for m in match.group(1).split(":") if m.strip()]
-        if module_name not in existing:
-            existing.insert(0, module_name)
-        return _set_ini_key(content, "Settings", "gtk-modules", ":".join(existing))
-    return _set_ini_key(content, "Settings", "gtk-modules", module_name)
+    if not match:
+        return content
+    remaining = [
+        m.strip()
+        for m in match.group(1).split(":")
+        if m.strip() and m.strip() != module_name
+    ]
+    if remaining:
+        return _set_ini_key(content, "Settings", "gtk-modules", ":".join(remaining))
+    return re.sub(r"(?m)^gtk-modules=.*\r?\n?", "", content, count=1)
 
 
 def _find_theme_css(home: str, theme_name: str, gtk_version: str) -> str | None:
@@ -119,6 +123,25 @@ def _gsettings_set(key: str, value: str) -> bool:
         return False
 
 
+def _strip_xsettings_gtk_module(content: str, module_name: str) -> str:
+    match = re.search(r'(?m)^Gtk/Modules\s+"([^"]*)"\s*$', content)
+    if not match:
+        return content
+    remaining = [
+        m.strip()
+        for m in match.group(1).split(":")
+        if m.strip() and m.strip() != module_name
+    ]
+    if remaining:
+        return re.sub(
+            r'(?m)^Gtk/Modules\s+"[^"]*"\s*$',
+            'Gtk/Modules "' + ":".join(remaining) + '"',
+            content,
+            count=1,
+        )
+    return re.sub(r'(?m)^Gtk/Modules\s+"[^"]*"\s*\r?\n?', "", content, count=1)
+
+
 def _sync_xsettings_theme(xsettings_path: str, gtk_theme: str) -> None:
     if os.path.isfile(xsettings_path):
         with open(xsettings_path, "r", encoding="utf-8") as f:
@@ -132,11 +155,9 @@ def _sync_xsettings_theme(xsettings_path: str, gtk_theme: str) -> None:
         if count == 0:
             prefix = content.rstrip()
             updated = (prefix + f'\nNet/ThemeName "{gtk_theme}"\n') if prefix else f'Net/ThemeName "{gtk_theme}"\n'
+        updated = _strip_xsettings_gtk_module(updated, "colorreload-gtk-module")
     else:
-        updated = (
-            f'Net/ThemeName "{gtk_theme}"\n'
-            'Gtk/Modules "colorreload-gtk-module:window-decorations-gtk-module"\n'
-        )
+        updated = f'Net/ThemeName "{gtk_theme}"\n'
     atomic_write_text(xsettings_path, updated)
 
 
@@ -543,7 +564,12 @@ def apply(home, colors):
     ini3_content = _set_ini_key(
         ini3_content, "Settings", "gtk-application-prefer-dark-theme", "1" if is_dark else "0"
     )
-    ini3_content = _ensure_gtk_module(ini3_content, "colorreload-gtk-module")
+    # Do not put colorreload-gtk-module in settings.ini: Chromium/CEF apps
+    # (e.g. Spotify on XWayland) strip GTK_MODULES and then reset gtk-modules="",
+    # causing GTK3 to dlclose libcolorreload-gtk-module.so while its GFileMonitor
+    # on colors.css stays alive (SIGSEGV on next theme apply / shell restart).
+    # Regular GTK3 apps still load it safely via the session GTK_MODULES env var.
+    ini3_content = _remove_gtk_module(ini3_content, "colorreload-gtk-module")
     atomic_write_text(gtk3_ini, ini3_content)
 
     gtk4_ini = os.path.join(gtk4_dir, "settings.ini")
