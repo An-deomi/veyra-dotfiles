@@ -237,7 +237,6 @@ for req_dir in \
     "$SCRIPT_DIR/.config/fontconfig" \
     "$SCRIPT_DIR/.config/autostart" \
     "$SCRIPT_DIR/.config/systemd/user" \
-    "$SCRIPT_DIR/.local/share/veyra/custom_templates" \
     "$SCRIPT_DIR/.local/share/veyra/sddm-theme" \
     "$SCRIPT_DIR/.local/share/veyra/sddm-theme/assets"; do
     if [[ ! -d "$req_dir" ]]; then
