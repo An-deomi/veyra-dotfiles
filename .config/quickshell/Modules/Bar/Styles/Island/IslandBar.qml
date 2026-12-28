@@ -409,7 +409,8 @@ Item {
                     readonly property bool isRen: SettingsService.companionType === "ren"
                     readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
                     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
-                    readonly property real idealX: rightPill.x + rightPill.width + SettingsService.islandGap
+                    readonly property real effectiveGap: shieroPill.attachedTop ? (Tokens.pixelMode ? Math.max(SettingsService.islandGap + 4, 12) : Math.max(SettingsService.islandGap + 12, 22)) : SettingsService.islandGap
+                    readonly property real idealX: rightPill.x + rightPill.width + shieroPill.effectiveGap
                     readonly property real maxX: islandContainer.width - width - 16
 
                     parent: islandContainer
@@ -421,7 +422,7 @@ Item {
                         ? Math.max(46, SettingsService.islandRightHeight + 14)
                         : Math.max(34, SettingsService.islandRightHeight + 2)
                     height: SettingsService.islandRightHeight
-                    radius: Math.min(SettingsService.islandCornerRadius, height / 2)
+                    radius: Math.min(SettingsService.islandCornerRadius, shieroPill.attachedTop ? height * 0.45 : height / 2)
                     opacity: idealX <= maxX ? 1 : Math.min(1, Math.max(0, 1 - (idealX - maxX) / 24))
                     visible: opacity > 0.001 && !islandBar.hasActiveNotifications
 

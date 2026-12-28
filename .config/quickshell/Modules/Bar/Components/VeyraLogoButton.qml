@@ -15,11 +15,16 @@ BarButton {
     implicitHeight: veyra.implicitHeight
     height: implicitHeight
 
-    AnimatedVeyra {
+    HoverHandler {
+        id: logoHover
+    }
+
+    VeyraBarMark {
         id: veyra
 
         anchors.centerIn: parent
         iconSize: root.iconSize
+        hovered: logoHover.hovered
         enableIntervalAnim: root.enableIntervalAnim
 
         Behavior on scale {

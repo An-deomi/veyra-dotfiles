@@ -14,6 +14,7 @@ Item {
     // Lets IslandBar draw one continuous surface while the island is idle.
     property real surfaceOpacity: SettingsService.islandBackdropBlur ? SettingsService.islandBackgroundOpacity : 1
     property real radius: height / 2
+    clip: false
     readonly property int shadowOffset: Tokens.buttonShadowOffset
     readonly property bool useGradientBorder: SettingsService.islandBorderEnabled && SettingsService.islandBorderColorMode === "gradient"
     readonly property bool ecoVisualsMax: SystemInfoService.ecoVisualsActive && SettingsService.autoBatteryEcoLevel === "max"
@@ -39,6 +40,10 @@ Item {
         && SettingsService.islandShadowEnabled
         && !DisplayProfileService.gameModeActive
         && (SystemInfoService.effectivePowerProfile !== "power-saver")
+    readonly property real smoothShoulderR: (root.attachedTop && !Tokens.pixelMode) ? Math.max(0, Math.min(10, root.height * 0.35)) : 0
+    readonly property int pixelShoulderStep: 2
+    readonly property real attachedOutsetX: root.attachedTop ? (Tokens.pixelMode ? 4 : root.smoothShoulderR) : 0
+    readonly property real attachedBottomRadius: Math.max(0, Math.min(root.radius, root.width / 2, root.height * 0.45))
     readonly property string attachedBorderPath: {
         const w = root.width;
         const h = root.height;
@@ -46,11 +51,60 @@ Item {
         if (bw <= 0 || w <= bw || h <= bw)
             return "";
         const inset = bw / 2;
-        const r = Math.max(0, Math.min(root.radius, w / 2, h));
+        const xL = root.attachedOutsetX;
+        const xR = xL + w;
+        const s = root.smoothShoulderR;
+        const r = root.attachedBottomRadius;
         const rb = Math.max(0, r - inset);
+        if (s <= 0.1) {
+            if (rb <= 0.1)
+                return `M ${xL + inset} 0 L ${xL + inset} ${h - inset} L ${xR - inset} ${h - inset} L ${xR - inset} 0`;
+            return `M ${xL + inset} 0 L ${xL + inset} ${h - r} A ${rb} ${rb} 0 0 0 ${xL + r} ${h - inset} L ${xR - r} ${h - inset} A ${rb} ${rb} 0 0 0 ${xR - inset} ${h - r} L ${xR - inset} 0`;
+        }
+        const sIn = s + inset;
+        const dx = Math.sqrt(2 * s * inset + inset * inset);
+        const startX = xL - s + dx;
+        const endX = xR + s - dx;
         if (rb <= 0.1)
-            return `M ${inset} 0 L ${inset} ${h - inset} L ${w - inset} ${h - inset} L ${w - inset} 0`;
-        return `M ${inset} 0 L ${inset} ${h - r} A ${rb} ${rb} 0 0 0 ${r} ${h - inset} L ${w - r} ${h - inset} A ${rb} ${rb} 0 0 0 ${w - inset} ${h - r} L ${w - inset} 0`;
+            return `M ${startX} 0 A ${sIn} ${sIn} 0 0 1 ${xL + inset} ${s} L ${xL + inset} ${h - inset} L ${xR - inset} ${h - inset} L ${xR - inset} ${s} A ${sIn} ${sIn} 0 0 1 ${endX} 0`;
+        return `M ${startX} 0 A ${sIn} ${sIn} 0 0 1 ${xL + inset} ${s} L ${xL + inset} ${h - r} A ${rb} ${rb} 0 0 0 ${xL + r} ${h - inset} L ${xR - r} ${h - inset} A ${rb} ${rb} 0 0 0 ${xR - inset} ${h - r} L ${xR - inset} ${s} A ${sIn} ${sIn} 0 0 1 ${endX} 0`;
+    }
+    readonly property string pixelAttachedFillPath: {
+        const W = Math.round(root.width);
+        const H = Math.round(root.height);
+        if (W <= 0 || H <= 0)
+            return "";
+        const xL = 4;
+        const xR = xL + W;
+        const sh = root.pixelShoulderStep;
+        const stepped = W >= 12 && H >= 10;
+        if (stepped)
+            return `M ${xL - sh} 0 L ${xR + sh} 0 L ${xR + sh} 3 L ${xR} 3 L ${xR} ${H - 4} L ${xR - 2} ${H - 4} L ${xR - 2} ${H - 2} L ${xR - 4} ${H - 2} L ${xR - 4} ${H} L ${xL + 4} ${H} L ${xL + 4} ${H - 2} L ${xL + 2} ${H - 2} L ${xL + 2} ${H - 4} L ${xL} ${H - 4} L ${xL} 3 L ${xL - sh} 3 Z`;
+        return `M ${xL - sh} 0 L ${xR + sh} 0 L ${xR + sh} 3 L ${xR} 3 L ${xR} ${H} L ${xL} ${H} L ${xL} 3 L ${xL - sh} 3 Z`;
+    }
+    readonly property string pixelAttachedBorderPath: {
+        const W = Math.round(root.width);
+        const H = Math.round(root.height);
+        if (W < 4 || H < 4)
+            return "";
+        const xL = 4;
+        const xR = xL + W;
+        const stepped = W >= 12 && H >= 10;
+        if (stepped)
+            return `M ${xL - 1} 0 L ${xL - 1} 2 L ${xL + 1} 2 L ${xL + 1} ${H - 5} L ${xL + 3} ${H - 5} L ${xL + 3} ${H - 3} L ${xL + 5} ${H - 3} L ${xL + 5} ${H - 1} L ${xR - 5} ${H - 1} L ${xR - 5} ${H - 3} L ${xR - 3} ${H - 3} L ${xR - 3} ${H - 5} L ${xR - 1} ${H - 5} L ${xR - 1} 2 L ${xR + 1} 2 L ${xR + 1} 0`;
+        return `M ${xL - 1} 0 L ${xL - 1} 2 L ${xL + 1} 2 L ${xL + 1} ${H - 1} L ${xR - 1} ${H - 1} L ${xR - 1} 2 L ${xR + 1} 2 L ${xR + 1} 0`;
+    }
+    readonly property string pixelAttachedShadowPath: {
+        const W = Math.round(root.width);
+        const H = Math.round(root.height);
+        if (W <= 0 || H <= 0)
+            return "";
+        const xL = 4;
+        const xR = xL + W;
+        const stepped = W >= 12 && H >= 10;
+        if (stepped)
+            return `M ${xL} ${H - 4} L ${xL + 2} ${H - 4} L ${xL + 2} ${H - 2} L ${xL} ${H - 2} Z M ${xL + 2} ${H - 2} L ${xL + 4} ${H - 2} L ${xL + 4} ${H} L ${xL + 2} ${H} Z M ${xL + 4} ${H} L ${xR - 4} ${H} L ${xR - 4} ${H + 2} L ${xL + 4} ${H + 2} Z M ${xR - 4} ${H - 2} L ${xR - 2} ${H - 2} L ${xR - 2} ${H} L ${xR - 4} ${H} Z M ${xR - 2} ${H - 4} L ${xR} ${H - 4} L ${xR} ${H - 2} L ${xR - 2} ${H - 2} Z`;
+        return `M ${xL} ${H} L ${xR} ${H} L ${xR} ${H + 2} L ${xL} ${H + 2} Z`;
     }
     property real borderAngle: 0.785398
     default property alias content: contentSlot.data
@@ -96,7 +150,7 @@ Item {
                             const dy = root.shadowOffset;
                             if (w <= 0 || h <= 0 || dy <= 0)
                                 return "";
-                            const r = Math.max(0, Math.min(root.radius, w / 2, root.attachedTop ? h : h / 2));
+                            const r = Math.max(0, Math.min(root.radius, w / 2, root.attachedTop ? h * 0.45 : h / 2));
                             if (r <= 0.1)
                                 return `M 0 ${h} L 0 ${h + dy} L ${w} ${h + dy} L ${w} ${h} Z`;
                             return `M 0 ${h - r} L 0 ${h - r + dy} A ${r} ${r} 0 0 0 ${r} ${h + dy} L ${w - r} ${h + dy} A ${r} ${r} 0 0 0 ${w} ${h - r + dy} L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
@@ -116,6 +170,34 @@ Item {
         height: parent.height
         radius: 0
         color: Tokens.hardShadowColor
+    }
+
+    // Crisp 2px hard stepped shadow below Pixel Attached tab
+    Loader {
+        id: pixelAttachedShadowLoader
+
+        x: -root.attachedOutsetX
+        y: 0
+        width: root.width + root.attachedOutsetX * 2
+        height: root.height + 2
+        active: root.showHardShadow && Tokens.pixelMode && root.attachedTop
+
+        sourceComponent: Component {
+            Shape {
+                antialiasing: false
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: 0
+                    strokeColor: "transparent"
+                    fillColor: Tokens.hardShadowColor
+
+                    PathSvg {
+                        path: root.pixelAttachedShadowPath
+                    }
+                }
+            }
+        }
     }
 
     // Floating capsule background & solid 2px outline
@@ -230,7 +312,10 @@ Item {
     Loader {
         id: attachedFillLoader
 
-        anchors.fill: parent
+        x: -root.attachedOutsetX
+        y: 0
+        width: root.width + root.attachedOutsetX * 2
+        height: root.height
         active: root.attachedTop
 
         sourceComponent: Component {
@@ -238,6 +323,7 @@ Item {
                 id: attachedFillShape
 
                 opacity: root.surfaceOpacity
+                antialiasing: !Tokens.pixelMode
                 preferredRendererType: Shape.CurveRenderer
 
                 Behavior on opacity {
@@ -254,14 +340,23 @@ Item {
 
                     PathSvg {
                         path: {
-                            const w = attachedFillShape.width;
-                            const h = attachedFillShape.height;
+                            if (Tokens.pixelMode)
+                                return root.pixelAttachedFillPath;
+                            const w = root.width;
+                            const h = root.height;
                             if (w <= 0 || h <= 0)
                                 return "";
-                            const r = Tokens.pixelMode ? 0 : Math.max(0, Math.min(root.radius, w / 2, h));
+                            const xL = root.attachedOutsetX;
+                            const xR = xL + w;
+                            const s = root.smoothShoulderR;
+                            const r = root.attachedBottomRadius;
+                            if (s <= 0.1 && r <= 0.1)
+                                return `M ${xL} 0 L ${xR} 0 L ${xR} ${h} L ${xL} ${h} Z`;
+                            if (s <= 0.1)
+                                return `M ${xL} 0 L ${xR} 0 L ${xR} ${h - r} A ${r} ${r} 0 0 1 ${xR - r} ${h} L ${xL + r} ${h} A ${r} ${r} 0 0 1 ${xL} ${h - r} Z`;
                             if (r <= 0.1)
-                                return `M 0 0 L ${w} 0 L ${w} ${h} L 0 ${h} Z`;
-                            return `M 0 0 L ${w} 0 L ${w} ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} L ${r} ${h} A ${r} ${r} 0 0 1 0 ${h - r} Z`;
+                                return `M ${xL - s} 0 L ${xR + s} 0 A ${s} ${s} 0 0 0 ${xR} ${s} L ${xR} ${h} L ${xL} ${h} L ${xL} ${s} A ${s} ${s} 0 0 0 ${xL - s} 0 Z`;
+                            return `M ${xL - s} 0 L ${xR + s} 0 A ${s} ${s} 0 0 0 ${xR} ${s} L ${xR} ${h - r} A ${r} ${r} 0 0 1 ${xR - r} ${h} L ${xL + r} ${h} A ${r} ${r} 0 0 1 ${xL} ${h - r} L ${xL} ${s} A ${s} ${s} 0 0 0 ${xL - s} 0 Z`;
                         }
                     }
                 }
@@ -273,7 +368,10 @@ Item {
     Loader {
         id: attachedSolidBorderLoader
 
-        anchors.fill: parent
+        x: -root.attachedOutsetX
+        y: 0
+        width: root.width + root.attachedOutsetX * 2
+        height: root.height
         active: !Tokens.pixelMode && root.attachedTop && !root.useGradientBorder
 
         sourceComponent: Component {
@@ -308,7 +406,10 @@ Item {
     Loader {
         id: attachedGradientBorderLoader
 
-        anchors.fill: parent
+        x: -root.attachedOutsetX
+        y: 0
+        width: root.width + root.attachedOutsetX * 2
+        height: root.height
         active: !Tokens.pixelMode && root.attachedTop && root.useGradientBorder
 
         sourceComponent: Component {
@@ -361,10 +462,42 @@ Item {
         anchors.fill: parent
     }
 
+    // Open-top stepped pixel HUD tab outline (Pixel Attached mode)
+    Loader {
+        id: pixelAttachedBorderLoader
+
+        x: -root.attachedOutsetX
+        y: 0
+        width: root.width + root.attachedOutsetX * 2
+        height: root.height
+        z: 5
+        active: Tokens.pixelMode && root.attachedTop
+
+        sourceComponent: Component {
+            Shape {
+                visible: root.pixelAttachedBorderPath !== ""
+                antialiasing: false
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeWidth: 2
+                    strokeColor: Theme.accent
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.MiterJoin
+                    capStyle: ShapePath.FlatCap
+
+                    PathSvg {
+                        path: root.pixelAttachedBorderPath
+                    }
+                }
+            }
+        }
+    }
+
     LazyLoader {
         id: pixelBorderLoader
 
-        active: Tokens.pixelMode
+        active: Tokens.pixelMode && !root.attachedTop
 
         component: Component {
             PixelBorderFrame {

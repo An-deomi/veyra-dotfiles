@@ -20,17 +20,18 @@ IslandBackground {
     readonly property bool isSingleMediaPill: SettingsService.islandRightWidgets.length === 1
         && (BarComponents.BarWidgetRegistry.baseType(SettingsService.islandRightWidgets[0]) === "auto_media"
             || BarComponents.BarWidgetRegistry.baseType(SettingsService.islandRightWidgets[0]) === "media")
+    readonly property real effectiveGap: root.attachedTop ? (Tokens.pixelMode ? Math.max(SettingsService.islandGap + 4, 12) : Math.max(SettingsService.islandGap + 12, 22)) : SettingsService.islandGap
     readonly property real rawIdleContentW: idleWidgetsRow.implicitWidth > 0 ? idleWidgetsRow.implicitWidth : (Constants.size3Xl + 10)
-    readonly property real targetIdleW: (root.isSingleMediaPill ? root.rawIdleContentW : Math.max(44, root.rawIdleContentW + 12)) * SettingsService.islandRightWidthScale / 100
+    readonly property real targetIdleW: (root.isSingleMediaPill ? (root.rawIdleContentW + (root.attachedTop ? 6 : 0)) : Math.max(root.attachedTop ? 52 : 44, root.rawIdleContentW + (root.attachedTop ? 20 : 12))) * SettingsService.islandRightWidthScale / 100
     property real smoothIdleW: targetIdleW
     readonly property real idleW: smoothIdleW
     readonly property real idleH: SettingsService.islandRightHeight
-    readonly property real idleR: Math.min(SettingsService.islandCornerRadius, idleH / 2)
+    readonly property real idleR: Math.min(SettingsService.islandCornerRadius, root.attachedTop ? idleH * 0.45 : idleH / 2)
     readonly property real panelW: isTarget ? islandComponents.getTargetWidth(islandBar.effectivePanel, rightLoader.item, 0) : idleW
     readonly property real panelH: isTarget ? islandComponents.getTargetHeight(islandBar.effectivePanel, rightLoader.item) : idleH
     readonly property real panelR: isTarget ? islandComponents.getTargetRadius(islandBar.effectivePanel) : idleR
     readonly property alias activeItem: rightLoader.item
-    readonly property real idealX: centerPill.x + centerPill.width + SettingsService.islandGap
+    readonly property real idealX: centerPill.x + centerPill.width + root.effectiveGap
     readonly property real maxX: islandContainer.width - width - 16
 
     z: isTarget ? 10 : 1

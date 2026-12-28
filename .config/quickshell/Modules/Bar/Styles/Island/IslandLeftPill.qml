@@ -18,15 +18,16 @@ IslandBackground {
     readonly property bool workspaceEventActive: root.hasWorkspacesOnly && IslandEventService.eventActive && IslandEventService.eventType === "workspace" && !islandBar.isOpen && !islandBar.hasActiveNotifications
     readonly property bool isHovered: leftHover.hovered && !islandBar.isOpen && openProgress === 0
     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && (isHovered || isTarget || openProgress > 0)
+    readonly property real effectiveGap: root.attachedTop ? (Tokens.pixelMode ? Math.max(SettingsService.islandGap + 4, 12) : Math.max(SettingsService.islandGap + 12, 22)) : SettingsService.islandGap
     readonly property real idleContentW: idleWidgetsRow.implicitWidth > 0 ? idleWidgetsRow.implicitWidth : 32
-    readonly property real idleW: Math.max(44, (idleContentW + 12) * SettingsService.islandLeftWidthScale / 100)
+    readonly property real idleW: Math.max(root.attachedTop ? 52 : 44, (idleContentW + (root.attachedTop ? 20 : 12)) * SettingsService.islandLeftWidthScale / 100)
     readonly property real idleH: SettingsService.islandLeftHeight
-    readonly property real idleR: Math.min(SettingsService.islandCornerRadius, idleH / 2)
+    readonly property real idleR: Math.min(SettingsService.islandCornerRadius, root.attachedTop ? idleH * 0.45 : idleH / 2)
     readonly property real panelW: isTarget ? islandComponents.getTargetWidth(islandBar.effectivePanel, leftLoader.item, 0) : idleW
     readonly property real panelH: isTarget ? islandComponents.getTargetHeight(islandBar.effectivePanel, leftLoader.item) : idleH
     readonly property real panelR: isTarget ? islandComponents.getTargetRadius(islandBar.effectivePanel) : idleR
     readonly property alias activeItem: leftLoader.item
-    readonly property real idealX: centerPill.x - SettingsService.islandGap - width
+    readonly property real idealX: centerPill.x - root.effectiveGap - width
 
     // The center event toast temporarily replaces the persistent workspace
     // capsule, avoiding the old and new workspace indicators appearing together.
