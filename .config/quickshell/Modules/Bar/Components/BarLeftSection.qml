@@ -37,22 +37,17 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
 
-        BarWidgetLoader {
-            widgetType: SettingsService.barSlotL1
-            mainBar: root.mainBar
-            Layout.alignment: Qt.AlignVCenter
-        }
+        Repeater {
+            model: SettingsService.barWidgetsLeft
 
-        BarWidgetLoader {
-            widgetType: SettingsService.barSlotL2
-            mainBar: root.mainBar
-            Layout.alignment: Qt.AlignVCenter
-        }
+            delegate: BarWidgetLoader {
+                required property string modelData
 
-        BarWidgetLoader {
-            widgetType: SettingsService.barSlotL3
-            mainBar: root.mainBar
-            Layout.alignment: Qt.AlignVCenter
+                widgetType: modelData
+                laneId: "left"
+                mainBar: root.mainBar
+                Layout.alignment: Qt.AlignVCenter
+            }
         }
 
         Item {

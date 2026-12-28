@@ -44,7 +44,7 @@ Item {
     property bool isClosing: false
     property bool _visible: false
     readonly property bool isCompactWidget: displayedWidgetId === "powerMenu" || displayedWidgetId === "screenshot"
-    property int cornerRadius: isCompactWidget ? Constants.sizeMd : Constants.sizeLg * 2
+    property int cornerRadius: Tokens.pixelMode ? 8 : (isCompactWidget ? Constants.sizeMd : Constants.sizeLg * 2)
     property int contentPadding: isCompactWidget ? 0 : Constants.sizeLg
     property color backgroundColor: Theme.bg
     property real contentWidth: loader.item ? (loader.item.implicitWidth > 0 ? loader.item.implicitWidth : loader.item.width) : 0
@@ -243,6 +243,9 @@ Item {
 
             anchors.fill: parent
             color: root.backgroundColor
+            borderWidth: Tokens.pixelMode ? 2 : 0
+            borderColor: Tokens.pixelMode ? Theme.accent : "transparent"
+            antialiasing: !Tokens.pixelMode
             cornerRadius: root.cornerRadius
             edge: root.edge
             enableShadow: false
@@ -388,7 +391,7 @@ Item {
     }
 
     Behavior on cornerRadius {
-        enabled: HyprlandService.enableAnimations && root.isOpen
+        enabled: HyprlandService.enableAnimations && root.isOpen && !Tokens.pixelMode
 
         NumberAnimation {
             duration: Constants.animSlow

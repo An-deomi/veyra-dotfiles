@@ -17,6 +17,7 @@ Rectangle {
     property QtObject mainBar: null
     property real sidePadding: Constants.size3Xl
     property real contentMargin: Constants.sizeLg
+    readonly property bool hasSysmonInRight: (SettingsService.barWidgetsRight || []).some((id) => BarWidgetRegistry.baseType(id) === "sysmon")
     readonly property real targetWidth: contentRow.implicitWidth + root.sidePadding
 
     height: parent ? parent.height : implicitHeight
@@ -30,12 +31,6 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         anchors.rightMargin: root.contentMargin
         spacing: Constants.sizeXs
-
-        BarWidgetLoader {
-            widgetType: SettingsService.barSlotR1
-            mainBar: root.mainBar
-            Layout.alignment: Qt.AlignVCenter
-        }
 
         Rectangle {
             id: statusCapsule
@@ -60,11 +55,18 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: Constants.size3Xs
 
-                BarWidgetLoader {
-                    widgetType: SettingsService.barSlotR2
-                    mainBar: root.mainBar
-                    flat: true
-                    Layout.alignment: Qt.AlignVCenter
+                Repeater {
+                    model: SettingsService.barWidgetsRight
+
+                    delegate: BarWidgetLoader {
+                        required property string modelData
+
+                        widgetType: modelData
+                        laneId: "right"
+                        mainBar: root.mainBar
+                        flat: true
+                        Layout.alignment: Qt.AlignVCenter
+                    }
                 }
 
                 NotificationsButton {
@@ -72,13 +74,6 @@ Rectangle {
 
                     notificationService: root.notificationService
                     notificationsCenterWidget: root.notificationsCenterWidget
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                BarWidgetLoader {
-                    widgetType: SettingsService.barSlotR3
-                    mainBar: root.mainBar
-                    flat: true
                     Layout.alignment: Qt.AlignVCenter
                 }
 
@@ -96,7 +91,7 @@ Rectangle {
 
         SysMonIslandButton {
             id: convexMonitor
-            visible: root.showConvexSysmon
+            visible: root.showConvexSysmon && !root.hasSysmonInRight
             Layout.alignment: Qt.AlignVCenter
             Layout.preferredWidth: visible ? 32 : 0
             Layout.preferredHeight: 32

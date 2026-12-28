@@ -24,7 +24,7 @@ Item {
     readonly property bool hasPlayingMedia: MprisService.activePlayer !== null && (((MprisService.activePlayer.trackTitle || "").trim() !== "") || ((MprisService.activePlayer.trackArtist || "").trim() !== ""))
     // The right capsule can host media, active workspace overview (Smart Auto),
     // or Control Center when explicitly configured.
-    readonly property bool controlCenterOnRight: SettingsService.islandRightMode === "control_center"
+    readonly property bool controlCenterOnRight: (SettingsService.islandRightWidgets || []).some((id) => String(id).split("#")[0] === "control_center")
     property string currentIslandTarget: ""
     readonly property string activeIslandTarget: (isOpen || isRemoving) && currentIslandTarget !== "" ? currentIslandTarget : getTargetPill(effectivePanel)
     readonly property bool isOverlayActive: isOpen || (leftPill.openProgress > 0.001) || (centerPill.openProgress > 0.001) || (rightPill.openProgress > 0.001) || isRemoving

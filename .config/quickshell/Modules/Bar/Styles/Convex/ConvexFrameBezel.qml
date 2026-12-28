@@ -57,7 +57,35 @@ Item {
         }
     }
 
-    function getBezelFillPath() {
+    function resolvePixelSteps(avail, maxStep) {
+        const r = Math.floor(Math.max(0, avail));
+        if (r < 2)
+            return { step: 0, steps: 0 };
+        if (r >= maxStep * 2)
+            return { step: maxStep, steps: 2 };
+        if (r >= 4)
+            return { step: Math.floor(r / 2), steps: 2 };
+        return { step: r, steps: 1 };
+    }
+
+    // Self-dual orthogonal staircase around 90-degree corner (cx, cy),
+    // entering along unit vector (ax, ay) and exiting along unit vector (bx, by).
+    function pixelStepCorner(cx, cy, ax, ay, bx, by, step, steps) {
+        if (steps <= 0 || step <= 0)
+            return `L ${cx} ${cy} `;
+        let p = "";
+        for (let i = 0; i < steps; i++) {
+            const xA = cx - (steps - i) * ax * step + i * bx * step;
+            const yA = cy - (steps - i) * ay * step + i * by * step;
+            const xB = xA + bx * step;
+            const yB = yA + by * step;
+            p += `L ${xA} ${yA} L ${xB} ${yB} `;
+        }
+        p += `L ${cx + steps * bx * step} ${cy + steps * by * step} `;
+        return p;
+    }
+
+    function getBezelFillPath(pixelMode) {
         let W = Math.round(root.width);
         let H = Math.round(root.height);
         let b = root.bezelSize * root.fsTransitionProg;
@@ -70,6 +98,24 @@ Item {
         let inH = H - topY - b + 2 * off;
         if (W <= 0 || H <= 0 || inW <= 0 || inH <= 0)
             return "";
+
+        if (pixelMode) {
+            let topYInt = Math.round(topY);
+            let x0 = Math.round(inX);
+            let y0 = Math.round(inY);
+            let x1 = Math.round(inX + inW);
+            let y1 = Math.round(inY + inH);
+            let sC = resolvePixelSteps(Math.min(r, Math.max(0, (x1 - x0) / 2), Math.max(0, (y1 - y0) / 2)), 4);
+            let sp = sC.step * sC.steps;
+            let outer = `M 0 ${topYInt} L ${W} ${topYInt} L ${W} ${H} L 0 ${H} Z `;
+            let inner = `M ${x0} ${y0 + sp} `
+                + pixelStepCorner(x0, y1, 0, 1, 1, 0, sC.step, sC.steps)
+                + pixelStepCorner(x1, y1, 1, 0, 0, -1, sC.step, sC.steps)
+                + pixelStepCorner(x1, y0, 0, -1, -1, 0, sC.step, sC.steps)
+                + pixelStepCorner(x0, y0, -1, 0, 0, 1, sC.step, sC.steps)
+                + `Z`;
+            return outer + inner;
+        }
 
         let k = r * 0.552285;
         let outer = `M 0 ${topY} L ${W} ${topY} L ${W} ${H} L 0 ${H} Z `;
@@ -85,7 +131,7 @@ Item {
         return outer + inner;
     }
 
-    function getUnifiedBorderPath() {
+    function getUnifiedBorderPath(pixelMode) {
         let W = Math.round(root.width);
         let H = Math.round(root.height);
         let b = root.bezelSize * root.fsTransitionProg;
@@ -107,6 +153,77 @@ Item {
         let inH = H - topY - b + 2 * off;
         if (W <= 0 || H <= 0 || inW <= 0 || inH <= 0)
             return "";
+
+        if (pixelMode) {
+            let x0 = Math.round(inX);
+            let y0 = Math.round(inY);
+            let x1 = Math.round(inX + inW);
+            let y1 = Math.round(inY + inH);
+            let sB = resolvePixelSteps(Math.min(r, Math.max(0, (x1 - x0) / 2), Math.max(0, (y1 - y0) / 2)), 4);
+            if (lW <= 0 || rW <= 0 || cW <= 0) {
+                let sp = sB.step * sB.steps;
+                return `M ${x0} ${y0 + sp} `
+                    + pixelStepCorner(x0, y1, 0, 1, 1, 0, sB.step, sB.steps)
+                    + pixelStepCorner(x1, y1, 1, 0, 0, -1, sB.step, sB.steps)
+                    + pixelStepCorner(x1, y0, 0, -1, -1, 0, sB.step, sB.steps)
+                    + pixelStepCorner(x0, y0, -1, 0, 0, 1, sB.step, sB.steps)
+                    + `Z`;
+            }
+
+            let bh = y0;
+            let fh = Math.max(0, fw - 2);
+            let cH = Math.max(bh, rawCenterH);
+            let centerR = rawCenterBr > 0 ? rawCenterBr : br;
+
+            let sideSpan = Math.max(0, bh - tb);
+            let sideScale = (br + fh > sideSpan && (br + fh) > 0) ? (sideSpan / (br + fh)) : 1;
+            let sBr = br * sideScale;
+            let sFh = fh * sideScale;
+
+            let centerSpan = Math.max(0, cH - tb);
+            let centerScale = (centerR + fh > centerSpan && (centerR + fh) > 0) ? (centerSpan / (centerR + fh)) : 1;
+            let cBr = centerR * centerScale;
+            let cFh = fh * centerScale;
+
+            let tbI = Math.round(tb);
+            let cHI = Math.round(cH);
+            let lWall = Math.round(lW - fw);
+            let cLeftWall = Math.round(cX + fw);
+            let cRightWall = Math.round(cX + cW - fw);
+            let rX = W - rW;
+            let rWall = Math.round(rX + fw);
+
+            let bridge1Half = Math.max(0, (cLeftWall - lWall) / 2);
+            let bridge2Half = Math.max(0, (rWall - cRightWall) / 2);
+            let centerHalf = Math.max(0, (cRightWall - cLeftWall) / 2);
+
+            let sLBot = resolvePixelSteps(Math.min(sBr, Math.max(0, lWall)), 4);
+            let sLTop = resolvePixelSteps(Math.min(sFh, fw, bridge1Half), 4);
+            let sCLTop = resolvePixelSteps(Math.min(cFh, fw, bridge1Half), 4);
+            let sCBot = resolvePixelSteps(Math.min(cBr, centerHalf), 4);
+            let sCRTop = resolvePixelSteps(Math.min(cFh, fw, bridge2Half), 4);
+            let sRTop = resolvePixelSteps(Math.min(sFh, fw, bridge2Half), 4);
+            let sRBot = resolvePixelSteps(Math.min(sBr, Math.max(0, W - rWall)), 4);
+
+            let sTR = resolvePixelSteps(Math.min(r, Math.max(0, x1 - (rWall + sRBot.step * sRBot.steps)), Math.max(0, (y1 - y0) / 2)), 4);
+            let sTL = resolvePixelSteps(Math.min(r, Math.max(0, (lWall - sLBot.step * sLBot.steps) - x0), Math.max(0, (y1 - y0) / 2)), 4);
+
+            let p = `M ${x0} ${y0 + sTL.step * sTL.steps} `;
+            p += pixelStepCorner(x0, y1, 0, 1, 1, 0, sB.step, sB.steps);
+            p += pixelStepCorner(x1, y1, 1, 0, 0, -1, sB.step, sB.steps);
+            p += pixelStepCorner(x1, y0, 0, -1, -1, 0, sTR.step, sTR.steps);
+            p += pixelStepCorner(rWall, bh, -1, 0, 0, -1, sRBot.step, sRBot.steps);
+            p += pixelStepCorner(rWall, tbI, 0, -1, -1, 0, sRTop.step, sRTop.steps);
+            p += pixelStepCorner(cRightWall, tbI, -1, 0, 0, 1, sCRTop.step, sCRTop.steps);
+            p += pixelStepCorner(cRightWall, cHI, 0, 1, -1, 0, sCBot.step, sCBot.steps);
+            p += pixelStepCorner(cLeftWall, cHI, -1, 0, 0, -1, sCBot.step, sCBot.steps);
+            p += pixelStepCorner(cLeftWall, tbI, 0, -1, -1, 0, sCLTop.step, sCLTop.steps);
+            p += pixelStepCorner(lWall, tbI, -1, 0, 0, 1, sLTop.step, sLTop.steps);
+            p += pixelStepCorner(lWall, bh, 0, 1, -1, 0, sLBot.step, sLBot.steps);
+            p += pixelStepCorner(x0, y0, -1, 0, 0, 1, sTL.step, sTL.steps);
+            p += `Z`;
+            return p;
+        }
 
         let k = r * 0.552285;
         if (lW <= 0 || rW <= 0 || cW <= 0) {
@@ -193,6 +310,7 @@ Item {
         id: bezelFillShape
 
         anchors.fill: parent
+        antialiasing: !Tokens.pixelMode
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -202,7 +320,7 @@ Item {
             fillRule: ShapePath.OddEvenFill
 
             PathSvg {
-                path: root.getBezelFillPath()
+                path: root.getBezelFillPath(Tokens.pixelMode)
             }
 
         }
@@ -234,18 +352,19 @@ Item {
         }
 
         anchors.fill: parent
-        visible: root.borderActive && SettingsService.convexBorderWidth > 0
+        visible: root.borderActive && (Tokens.pixelMode || SettingsService.convexBorderWidth > 0)
+        antialiasing: !Tokens.pixelMode
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeWidth: root.borderActive ? SettingsService.convexBorderWidth : 0
-            strokeColor: root.borderStrokeColor
-            strokeGradient: root.useGradientBorder ? unifiedBorderShape.borderGrad : null
+            strokeWidth: root.borderActive ? (Tokens.pixelMode ? 2 : SettingsService.convexBorderWidth) : 0
+            strokeColor: Tokens.pixelMode ? Theme.accent : root.borderStrokeColor
+            strokeGradient: (!Tokens.pixelMode && root.useGradientBorder) ? unifiedBorderShape.borderGrad : null
             fillColor: "transparent"
-            joinStyle: ShapePath.RoundJoin
+            joinStyle: Tokens.pixelMode ? ShapePath.MiterJoin : ShapePath.RoundJoin
 
             PathSvg {
-                path: root.getUnifiedBorderPath()
+                path: root.getUnifiedBorderPath(Tokens.pixelMode)
             }
         }
     }

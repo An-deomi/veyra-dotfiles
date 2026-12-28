@@ -21,7 +21,8 @@ Rectangle {
     Layout.preferredWidth: implicitWidth
     Layout.alignment: Qt.AlignVCenter
     color: isActive ? Tokens.surfaceAccentWarm : (isHovered ? Tokens.surface2 : "transparent")
-    radius: DisplayProfileService.gameModeActive ? 0 : height / 2
+    radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
+    antialiasing: !Tokens.pixelMode
     border.width: (isActive || isHovered) ? Tokens.outlineWidth : 0
     border.color: isActive ? Tokens.outlineActive : Tokens.outlineSubtle
     visible: true

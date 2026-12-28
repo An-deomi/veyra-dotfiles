@@ -10,14 +10,32 @@ Item {
 
     property QtObject mainBar: null
     property bool animateTransitions: true
-    readonly property bool shouldShow: (slot1 && slot1.shouldShow) || (slot2 && slot2.shouldShow)
+    property int layoutVersion: 0
+
+    readonly property int firstVisibleIndex: {
+        const _v = root.layoutVersion;
+        for (let i = 0; i < centerRepeater.count; i++) {
+            const del = centerRepeater.itemAt(i);
+            if (del && del.widgetItem && del.widgetItem.shouldShow)
+                return i;
+        }
+        return -1 + (_v * 0);
+    }
+    readonly property bool shouldShow: root.firstVisibleIndex >= 0
     readonly property real targetWidth: {
-        let w1 = (slot1 && slot1.shouldShow) ? slot1.targetWidth : 0;
-        let w2 = (slot2 && slot2.shouldShow) ? slot2.targetWidth : 0;
-        let hasDivider = (slot1 && slot1.shouldShow) && (slot2 && slot2.shouldShow);
-        let spacing = hasDivider ? centerRow.spacing * 2 : (w1 > 0 && w2 > 0 ? centerRow.spacing : 0);
-        let divW = hasDivider ? 1 : 0;
-        return w1 + w2 + spacing + divW;
+        const _v = root.layoutVersion;
+        let total = 0;
+        let visCount = 0;
+        for (let i = 0; i < centerRepeater.count; i++) {
+            const del = centerRepeater.itemAt(i);
+            if (del && del.widgetItem && del.widgetItem.shouldShow) {
+                total += del.widgetItem.targetWidth;
+                visCount += 1;
+            }
+        }
+        if (visCount > 1)
+            total += (visCount - 1) * (centerRow.spacing * 2 + 1);
+        return total + (_v * 0);
     }
 
     implicitWidth: shouldShow ? targetWidth : 0
@@ -68,34 +86,48 @@ Item {
         anchors.centerIn: parent
         spacing: Constants.sizeXs
 
-        BarWidgetLoader {
-            id: slot1
+        Repeater {
+            id: centerRepeater
 
-            widgetType: SettingsService.barSlotC1
-            mainBar: root.mainBar
-            isCenterSlot: true
-            animateTransitions: false
-        }
+            model: SettingsService.barWidgetsCenter
 
-        Divider {
-            id: centerDivider
+            onItemAdded: root.layoutVersion += 1
+            onItemRemoved: root.layoutVersion += 1
+            onCountChanged: root.layoutVersion += 1
 
-            vertical: true
-            visible: (slot1 && slot1.shouldShow) && (slot2 && slot2.shouldShow)
-            opacity: visible ? 1 : 0
-            Layout.fillHeight: false
-            Layout.preferredHeight: Constants.sizeLg
-            Layout.preferredWidth: visible ? 1 : 0
-            Layout.alignment: Qt.AlignVCenter
-        }
+            delegate: RowLayout {
+                id: centerSlotDelegate
 
-        BarWidgetLoader {
-            id: slot2
+                required property string modelData
+                required property int index
+                property alias widgetItem: widgetLoader
 
-            widgetType: SettingsService.barSlotC2
-            mainBar: root.mainBar
-            isCenterSlot: true
-            animateTransitions: false
+                spacing: centerRow.spacing
+                visible: widgetLoader.shouldShow && widgetLoader.targetWidth > 0.5
+                Layout.alignment: Qt.AlignVCenter
+
+                Divider {
+                    vertical: true
+                    visible: widgetLoader.shouldShow && root.firstVisibleIndex >= 0 && centerSlotDelegate.index > root.firstVisibleIndex
+                    opacity: visible ? 1 : 0
+                    Layout.fillHeight: false
+                    Layout.preferredHeight: Constants.sizeLg
+                    Layout.preferredWidth: visible ? 1 : 0
+                    Layout.alignment: Qt.AlignVCenter
+                }
+
+                BarWidgetLoader {
+                    id: widgetLoader
+
+                    widgetType: centerSlotDelegate.modelData
+                    laneId: "center"
+                    mainBar: root.mainBar
+                    isCenterSlot: true
+                    animateTransitions: false
+                    onShouldShowChanged: root.layoutVersion += 1
+                    onTargetWidthChanged: root.layoutVersion += 1
+                }
+            }
         }
 
     }

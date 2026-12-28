@@ -6,6 +6,7 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Windows
+import qs.Modules.Settings.BarSettings
 import qs.Modules.Settings.Components
 import qs.Modules.Settings.ThemeStudio
 import qs.Modules.Settings.WallpaperSettings
@@ -50,15 +51,28 @@ AppWindow {
 
     function loadTab(tabIndex) {
         const idx = (tabIndex >= 0 && tabIndex < root.pageUrls.length) ? tabIndex : 0;
-        if (idx === 8) {
+        const curSource = pageLoader.source.toString();
+        if (idx === 1) {
+            if (pageLoader.sourceComponent === barSettingsComp && curSource === "")
+                return;
+            pageLoader.source = "";
+            pageLoader.sourceComponent = barSettingsComp;
+        } else if (idx === 8) {
+            if (pageLoader.sourceComponent === wallpaperComp && curSource === "")
+                return;
             pageLoader.source = "";
             pageLoader.sourceComponent = wallpaperComp;
         } else if (idx === 17) {
+            if (pageLoader.sourceComponent === themeStudioComp && curSource === "")
+                return;
             pageLoader.source = "";
             pageLoader.sourceComponent = themeStudioComp;
         } else {
+            const targetUrl = root.pageUrlForTab(idx);
+            if (pageLoader.sourceComponent === null && curSource === targetUrl.toString())
+                return;
             pageLoader.sourceComponent = null;
-            pageLoader.source = root.pageUrlForTab(idx);
+            pageLoader.source = targetUrl;
         }
     }
     property int activeTab: 0
@@ -383,6 +397,15 @@ AppWindow {
         }
     }
 
+    Connections {
+        target: AppState
+
+        function onPendingBarWidgetIdChanged() {
+            if (AppState.pendingBarWidgetId !== "" && root.isOpen)
+                root.activeTab = 1;
+        }
+    }
+
     RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -570,6 +593,11 @@ AppWindow {
         sequence: "Alt+Down"
         enabled: root.isOpen
         onActivated: root.stepWithinCategory(1)
+    }
+
+    Component {
+        id: barSettingsComp
+        BarSettings {}
     }
 
     Component {

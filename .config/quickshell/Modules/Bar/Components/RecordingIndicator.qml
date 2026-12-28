@@ -66,6 +66,7 @@ Item {
                 width: innerRect.width
                 height: Math.max(0, parent.height - 2)
                 radius: innerRect.radius
+                antialiasing: !Tokens.pixelMode
                 color: Tokens.hardShadowColor
             }
 
@@ -80,7 +81,8 @@ Item {
                 color: isHovered ? Tokens.surface2 : Tokens.surface1
                 border.width: Tokens.outlineWidth
                 border.color: RecorderService.paused ? Tokens.outlineActive : Tokens.danger
-                radius: height / 2
+                radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
+                antialiasing: !Tokens.pixelMode
 
                 Behavior on y {
                     NumberAnimation { duration: Tokens.pressDuration; easing.type: Easing.OutCubic }
@@ -98,7 +100,8 @@ Item {
                     Rectangle {
                         width: Constants.sizeXs
                         height: Constants.sizeXs
-                        radius: height / 2
+                        radius: Tokens.pixelMode ? 0 : height / 2
+                        antialiasing: !Tokens.pixelMode
                         color: RecorderService.paused ? Tokens.accent : Tokens.danger
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -122,7 +125,8 @@ Item {
                         id: pauseButton
                         width: Math.max(16, innerRect.height - 6)
                         height: Math.max(16, innerRect.height - 6)
-                        radius: height / 2
+                        radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
+                        antialiasing: !Tokens.pixelMode
                         color: pauseMouse.containsMouse ? Tokens.accent : Tokens.surface2
                         border.width: Tokens.outlineWidth
                         border.color: pauseMouse.containsMouse ? Tokens.outlineContrast : Tokens.outlineSubtle
@@ -150,7 +154,8 @@ Item {
                         id: stopButton
                         width: Math.max(16, innerRect.height - 6)
                         height: Math.max(16, innerRect.height - 6)
-                        radius: height / 2
+                        radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : height / 2
+                        antialiasing: !Tokens.pixelMode
                         color: stopMouse.containsMouse ? Tokens.danger : Tokens.dangerTint
                         border.width: Tokens.outlineWidth
                         border.color: Tokens.danger

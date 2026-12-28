@@ -7,6 +7,7 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 import qs.Core.Utils
+import qs.Modules.Settings.BarSettings
 import qs.Modules.Settings.Components
 
 AppContainer {
@@ -17,25 +18,32 @@ AppContainer {
     pageIcon: "pixel-bar"
     activeSubTab: "style"
 
-    // Widgets a bar slot can host. Order must match the defaults below.
-    readonly property var widgetChoices: ["none", "workspaces", "media", "clock", "tray", "control_center", "recording"]
-    readonly property var widgetNames: ({
-        "none": "None",
-        "workspaces": "Workspaces",
-        "media": "Media",
-        "clock": "Clock",
-        "tray": "System Tray",
-        "control_center": "Control Center",
-        "recording": "Recording Badge"
-    })
+    property string pendingDeepLinkId: ""
+    property string pendingDeepLinkLane: ""
 
-    function widgetIndex(value) {
-        let idx = widgetChoices.indexOf(value);
-        return idx === -1 ? 0 : idx;
+    signal barWidgetDeepLinked(string instanceId, string laneId)
+
+    function consumePendingBarWidget() {
+        const pendingId = String(AppState.pendingBarWidgetId || "").trim();
+        if (pendingId === "")
+            return;
+        const lane = String(AppState.pendingBarWidgetLane || "").trim() || SettingsService.findLaneForWidget(pendingId);
+        barSettingsRoot.activeSubTab = "style";
+        barSettingsRoot.pendingDeepLinkId = pendingId;
+        barSettingsRoot.pendingDeepLinkLane = lane;
+        AppState.pendingBarWidgetId = "";
+        AppState.pendingBarWidgetLane = "";
+        barSettingsRoot.barWidgetDeepLinked(pendingId, lane);
     }
 
-    function widgetAt(index) {
-        return widgetChoices[index] || "none";
+    Component.onCompleted: consumePendingBarWidget()
+
+    Connections {
+        target: AppState
+
+        function onPendingBarWidgetIdChanged() {
+            barSettingsRoot.consumePendingBarWidget();
+        }
     }
 
     stickyHeader: SettingsSubTabBar {
@@ -51,12 +59,30 @@ AppContainer {
         }
     }
 
-    // ── Sub-Tab 1: Style & Layout ───────────────────────────────────────────────
-    SettingsBentoGrid {
-        id: styleGrid
+    Loader {
+        id: subTabLoader
 
-        subTabKey: "style"
-        visible: barSettingsRoot.activeSubTab === "style"
+        Layout.fillWidth: true
+        Layout.fillHeight: false
+        asynchronous: true
+        sourceComponent: {
+            if (barSettingsRoot.activeSubTab === "appearance")
+                return appearanceTabComp;
+            if (barSettingsRoot.activeSubTab === "clock")
+                return clockTabComp;
+            return styleTabComp;
+        }
+    }
+
+    // ── Sub-Tab 1: Style & Layout ───────────────────────────────────────────────
+    Component {
+        id: styleTabComp
+
+        SettingsBentoGrid {
+            id: styleGrid
+
+            subTabKey: "style"
+            visible: barSettingsRoot.activeSubTab === "style"
 
         // Top summary KPI strip
         GridLayout {
@@ -400,60 +426,46 @@ AppContainer {
             }
         }
 
-        // Island mode left column
-        ColumnLayout {
-            visible: SettingsService.barIslandMode
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignTop
-            spacing: Tokens.spaceMd
+        // Interactive Bar Blueprint & Widget Customizer (Island & Convex)
+        AppGroup {
+            id: barWidgetsGroup
 
-            // These controls map directly to the three visible idle capsules.
-            AppGroup {
-                title: "Island Layout"
-                showReset: true
-                icon: "pixel-bar"
-                badge: "LIVE"
-                summary: (SettingsService.islandLeftWidget === "workspaces" ? "Workspaces" : "Sysmon") + " · " + SettingsService.islandCenterWidget
-                collapsible: false
+            Layout.columnSpan: styleGrid.columns
+            title: "Bar Layout & Widgets"
+            icon: "pixel-apps"
+            badge: "LIVE"
+            summary: SettingsService.barIslandMode
+                ? ((SettingsService.islandLeftWidgets || []).length + "L · " + SettingsService.islandCenterWidget + " · " + (SettingsService.islandRightWidgets || []).length + "R")
+                : ((SettingsService.barWidgetsLeft || []).length + "L · " + (SettingsService.barWidgetsCenter || []).length + "C · " + (SettingsService.barWidgetsRight || []).length + "R")
+            showReset: true
+            collapsible: false
+            columns: 1
+            showDividers: false
 
-                SettingSegmented {
-                    label: "Left Capsule"
-                    description: "Choose the compact widget shown on the left side of the Island."
-                    model: [{
-                        "text": "System Monitor",
-                        "value": "sysmon"
-                    }, {
-                        "text": "Workspaces",
-                        "value": "workspaces"
-                    }]
-                    currentValue: SettingsService.islandLeftWidget
-                    defaultValue: "sysmon"
-                    onActivated: (value) => SettingsService.islandLeftWidget = value
+            BarBlueprintEditor {
+                id: blueprintEditor
+
+                Component.onCompleted: {
+                    if (barSettingsRoot.pendingDeepLinkId !== "") {
+                        blueprintEditor.selectFromDeepLink(barSettingsRoot.pendingDeepLinkId, barSettingsRoot.pendingDeepLinkLane);
+                        barSettingsRoot.pendingDeepLinkId = "";
+                        barSettingsRoot.pendingDeepLinkLane = "";
+                    }
                 }
 
-                SettingSegmented {
-                    label: "Center Capsule"
-                    description: "Choose what stays visible in the center capsule."
-                    model: [{
-                        "text": "Clock",
-                        "value": "clock"
-                    }, {
-                        "text": "Workspaces",
-                        "value": "workspaces"
-                    }, {
-                        "text": "Clock + Preview",
-                        "value": "clock_workspaces"
-                    }]
-                    currentValue: SettingsService.islandCenterWidget
-                    defaultValue: "clock_workspaces"
-                    onActivated: (value) => SettingsService.islandCenterWidget = value
+                Connections {
+                    target: barSettingsRoot
+
+                    function onBarWidgetDeepLinked(instanceId, laneId) {
+                        blueprintEditor.selectFromDeepLink(instanceId, laneId);
+                        barSettingsRoot.pendingDeepLinkId = "";
+                        barSettingsRoot.pendingDeepLinkLane = "";
+                    }
                 }
             }
         }
 
-        // Island mode right column
+        // Island mode left column: spacing & shape
         ColumnLayout {
             visible: SettingsService.barIslandMode
             Layout.fillWidth: true
@@ -508,6 +520,16 @@ AppContainer {
                     onMoved: (value) => SettingsService.islandCornerRadius = Math.max(8, Math.min(24, Math.round(value)))
                 }
             }
+        }
+
+        // Island mode right column: independent capsule sizes
+        ColumnLayout {
+            visible: SettingsService.barIslandMode
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            spacing: Tokens.spaceMd
 
             AppGroup {
                 title: "Left Capsule Size"
@@ -609,36 +631,6 @@ AppContainer {
             }
         }
 
-        AppGroup {
-            visible: SettingsService.barIslandMode
-            Layout.columnSpan: styleGrid.columns
-            title: "Right Capsule"
-            showReset: true
-            icon: "pixel-music"
-            summary: SettingsService.islandRightMode === "auto"
-                ? "Smart"
-                : (SettingsService.islandRightMode === "music" ? "Music" : "Control Center")
-            collapsible: false
-
-            SettingSegmented {
-                label: "Right Circular Island"
-                description: "Smart shows album art when media is active and your active workspace (opening Overview) when idle."
-                model: [{
-                    "text": "Smart (Media / Workspace)",
-                    "value": "auto"
-                }, {
-                    "text": "Music",
-                    "value": "music"
-                }, {
-                    "text": "Control Center",
-                    "value": "control_center"
-                }]
-                currentValue: SettingsService.islandRightMode
-                defaultValue: "auto"
-                onActivated: (value) => SettingsService.islandRightMode = value
-            }
-        }
-
         // Convex mode left & right columns
         AppGroup {
             visible: SettingsService.barConvexMode
@@ -735,105 +727,18 @@ AppContainer {
                 onMoved: (value) => SettingsService.convexFrameSize = Math.max(0, Math.min(16, Math.round(value)))
             }
         }
-
-        AppGroup {
-            Layout.columnSpan: styleGrid.columns
-            title: "Bar Widgets"
-            icon: "pixel-apps"
-            summary: "Center: " + (barSettingsRoot.widgetNames[SettingsService.barSlotC1] || "Clock")
-            showReset: true
-            expanded: false
-            columns: styleGrid.columns
-            showDividers: false
-
-            ThemedSelect {
-                label: "Left Slot 1"
-                description: "First widget in the left group. In Island mode the left slots only appear while the bar is expanded."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotL1)
-                defaultIndex: 1
-                onActivated: (index) => SettingsService.barSlotL1 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Left Slot 2"
-                description: "Second widget in the left group."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotL2)
-                defaultIndex: 0
-                onActivated: (index) => SettingsService.barSlotL2 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Left Slot 3"
-                description: "Third widget in the left group."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotL3)
-                defaultIndex: 0
-                onActivated: (index) => SettingsService.barSlotL3 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Center Slot 1"
-                description: "Primary center widget. In Convex mode this sits inside the notch."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotC1)
-                defaultIndex: 3
-                onActivated: (index) => SettingsService.barSlotC1 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Center Slot 2"
-                description: "Secondary center widget, separated by a divider when both are visible."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotC2)
-                defaultIndex: 2
-                onActivated: (index) => SettingsService.barSlotC2 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Right Slot 1"
-                description: "Widget shown before the right status capsule."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotR1)
-                defaultIndex: 6
-                onActivated: (index) => SettingsService.barSlotR1 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Right Slot 2"
-                description: "First widget inside the right status capsule. The notification bell always follows it."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotR2)
-                defaultIndex: 5
-                onActivated: (index) => SettingsService.barSlotR2 = barSettingsRoot.widgetAt(index)
-            }
-
-            ThemedSelect {
-                label: "Right Slot 3"
-                description: "Last widget inside the right status capsule."
-                model: barSettingsRoot.widgetChoices
-                textMap: barSettingsRoot.widgetNames
-                currentIndex: barSettingsRoot.widgetIndex(SettingsService.barSlotR3)
-                defaultIndex: 4
-                onActivated: (index) => SettingsService.barSlotR3 = barSettingsRoot.widgetAt(index)
-            }
         }
     }
 
     // ── Sub-Tab 2: Appearance & Surface ─────────────────────────────────────────
-    SettingsBentoGrid {
-        id: appearanceGrid
+    Component {
+        id: appearanceTabComp
 
-        subTabKey: "appearance"
-        visible: barSettingsRoot.activeSubTab === "appearance"
+        SettingsBentoGrid {
+            id: appearanceGrid
+
+            subTabKey: "appearance"
+            visible: barSettingsRoot.activeSubTab === "appearance"
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -1048,14 +953,18 @@ AppContainer {
                 }
             }
         }
+        }
     }
 
     // ── Sub-Tab 3: Clock & Tray ─────────────────────────────────────────────────
-    SettingsBentoGrid {
-        id: clockGrid
+    Component {
+        id: clockTabComp
 
-        subTabKey: "clock"
-        visible: barSettingsRoot.activeSubTab === "clock"
+        SettingsBentoGrid {
+            id: clockGrid
+
+            subTabKey: "clock"
+            visible: barSettingsRoot.activeSubTab === "clock"
 
         AppGroup {
             Layout.fillWidth: true
@@ -1168,6 +1077,7 @@ AppContainer {
                     SettingsService.trayIconSize = value;
                 }
             }
+        }
         }
     }
 }

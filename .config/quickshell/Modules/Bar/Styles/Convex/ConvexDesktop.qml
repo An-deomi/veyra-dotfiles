@@ -109,7 +109,8 @@ PanelWindow {
         focus: root.needsFocus
         Keys.onEscapePressed: AppState.closeAllWidgets()
         opacity: root.isConvexMode ? 1 : 0
-        layer.enabled: SettingsService.convexShadowEnabled && HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.effectivePowerProfile !== "power-saver")
+        layer.enabled: !Tokens.pixelMode && SettingsService.convexShadowEnabled && HyprlandService.hyprShadow && !DisplayProfileService.gameModeActive && (SystemInfoService.effectivePowerProfile !== "power-saver")
+        layer.smooth: !Tokens.pixelMode
 
         Loader {
             id: convexPanelsLoader
@@ -200,7 +201,7 @@ PanelWindow {
         }
 
         layer.effect: MultiEffect {
-            shadowEnabled: SettingsService.convexShadowEnabled
+            shadowEnabled: !Tokens.pixelMode && SettingsService.convexShadowEnabled
             shadowColor: Qt.rgba(Theme.shadow.r, Theme.shadow.g, Theme.shadow.b, Theme.isDark ? 1 : Math.min(1, Theme.shadow.a * 1.6))
             blurMax: HyprlandService.hyprShadowRange
             shadowBlur: 1

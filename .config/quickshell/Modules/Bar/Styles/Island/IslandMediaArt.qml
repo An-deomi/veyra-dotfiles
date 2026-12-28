@@ -24,6 +24,10 @@ Item {
         return Constants.size3Xl + 10;
     }
 
+    implicitWidth: preferredIdleWidth
+    implicitHeight: SettingsService.islandRightHeight
+    width: implicitWidth
+    height: implicitHeight
     clip: true
 
     // Media Album Art with crisp 2px outline

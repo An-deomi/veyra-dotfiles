@@ -103,6 +103,15 @@ QtObject {
     property string barSlotR1: "recording"
     property string barSlotR2: "control_center"
     property string barSlotR3: "tray"
+    // Dynamic reorderable bar widget lanes & per-instance config map.
+    // Legacy barSlot*, islandLeftWidget, and islandRightMode are retained for
+    // backward compatibility and migrated automatically in loadFromPrefs().
+    property var barWidgetsLeft: ["workspaces"]
+    property var barWidgetsCenter: ["clock", "media"]
+    property var barWidgetsRight: ["recording", "control_center", "tray"]
+    property var islandLeftWidgets: ["sysmon"]
+    property var islandRightWidgets: ["auto_media"]
+    property var barWidgetConfigs: ({})
     readonly property int barWidgetHeight: 28
     property bool pixelShieroEnabled: true
     property string companionType: "ren"
@@ -113,6 +122,245 @@ QtObject {
     property int companionY: 72
     property bool companionLocked: false
     property bool barKbLayoutBadgeEnabled: true
+
+    function baseWidgetType(instanceId) {
+        return String(instanceId || "").split("#")[0].trim();
+    }
+
+    function isPlainObject(val) {
+        return val !== null && typeof val === "object" && !Array.isArray(val);
+    }
+
+    function sanitizeWidgetList(raw) {
+        if (!Array.isArray(raw))
+            return [];
+        const out = [];
+        const seen = {};
+        for (let i = 0; i < raw.length; i++) {
+            const entry = String(raw[i] || "").trim();
+            if (entry === "")
+                continue;
+            const base = baseWidgetType(entry);
+            if (base === "" || base === "none")
+                continue;
+            if (seen[entry])
+                continue;
+            seen[entry] = true;
+            out.push(entry);
+        }
+        return out;
+    }
+
+    function sanitizeWidgetConfigs(raw) {
+        if (!isPlainObject(raw))
+            return ({});
+        const out = {};
+        const keys = Object.keys(raw);
+        for (let i = 0; i < keys.length; i++) {
+            const k = String(keys[i] || "").trim();
+            if (k === "" || !isPlainObject(raw[keys[i]]))
+                continue;
+            const src = raw[keys[i]];
+            const copy = {};
+            const pKeys = Object.keys(src);
+            for (let j = 0; j < pKeys.length; j++) {
+                const pk = pKeys[j];
+                const v = src[pk];
+                const t = typeof v;
+                if (t === "string" || t === "number" || t === "boolean")
+                    copy[pk] = v;
+            }
+            out[k] = copy;
+        }
+        return out;
+    }
+
+    function defaultLaneWidgets(laneId) {
+        switch (laneId) {
+        case "left":
+            return ["workspaces"];
+        case "center":
+            return ["clock", "media"];
+        case "right":
+            return ["recording", "control_center", "tray"];
+        case "island_left":
+            return ["sysmon"];
+        case "island_right":
+            return ["auto_media"];
+        default:
+            return [];
+        }
+    }
+
+    function getLaneWidgets(laneId) {
+        switch (laneId) {
+        case "left":
+            return Array.isArray(cfg.barWidgetsLeft) ? cfg.barWidgetsLeft : [];
+        case "center":
+            return Array.isArray(cfg.barWidgetsCenter) ? cfg.barWidgetsCenter : [];
+        case "right":
+            return Array.isArray(cfg.barWidgetsRight) ? cfg.barWidgetsRight : [];
+        case "island_left":
+            return Array.isArray(cfg.islandLeftWidgets) ? cfg.islandLeftWidgets : [];
+        case "island_right":
+            return Array.isArray(cfg.islandRightWidgets) ? cfg.islandRightWidgets : [];
+        default:
+            return [];
+        }
+    }
+
+    function setLaneWidgets(laneId, list) {
+        const clean = sanitizeWidgetList(list);
+        switch (laneId) {
+        case "left":
+            cfg.barWidgetsLeft = clean;
+            cfg.barSlotL1 = clean.length > 0 ? baseWidgetType(clean[0]) : "none";
+            cfg.barSlotL2 = clean.length > 1 ? baseWidgetType(clean[1]) : "none";
+            cfg.barSlotL3 = clean.length > 2 ? baseWidgetType(clean[2]) : "none";
+            break;
+        case "center":
+            cfg.barWidgetsCenter = clean;
+            cfg.barSlotC1 = clean.length > 0 ? baseWidgetType(clean[0]) : "none";
+            cfg.barSlotC2 = clean.length > 1 ? baseWidgetType(clean[1]) : "none";
+            break;
+        case "right":
+            cfg.barWidgetsRight = clean;
+            cfg.barSlotR1 = clean.length > 0 ? baseWidgetType(clean[0]) : "none";
+            cfg.barSlotR2 = clean.length > 1 ? baseWidgetType(clean[1]) : "none";
+            cfg.barSlotR3 = clean.length > 2 ? baseWidgetType(clean[2]) : "none";
+            break;
+        case "island_left":
+            cfg.islandLeftWidgets = clean;
+            if (clean.length > 0) {
+                const firstLeft = baseWidgetType(clean[0]);
+                if (firstLeft === "sysmon" || firstLeft === "workspaces")
+                    cfg.islandLeftWidget = firstLeft;
+            }
+            break;
+        case "island_right":
+            cfg.islandRightWidgets = clean;
+            if (clean.length > 0) {
+                const firstRight = baseWidgetType(clean[0]);
+                if (firstRight === "auto_media")
+                    cfg.islandRightMode = "auto";
+                else if (firstRight === "media")
+                    cfg.islandRightMode = "music";
+                else if (firstRight === "control_center")
+                    cfg.islandRightMode = "control_center";
+            }
+            break;
+        }
+    }
+
+    function allUsedInstanceIds() {
+        const used = {};
+        const lanes = ["left", "center", "right", "island_left", "island_right"];
+        for (let i = 0; i < lanes.length; i++) {
+            const list = getLaneWidgets(lanes[i]);
+            for (let j = 0; j < list.length; j++)
+                used[list[j]] = true;
+        }
+        if (isPlainObject(cfg.barWidgetConfigs)) {
+            const keys = Object.keys(cfg.barWidgetConfigs);
+            for (let k = 0; k < keys.length; k++)
+                used[keys[k]] = true;
+        }
+        return used;
+    }
+
+    function allocateWidgetInstanceId(widgetType) {
+        const base = baseWidgetType(widgetType);
+        if (base === "" || base === "none")
+            return "";
+        const used = allUsedInstanceIds();
+        if (!used[base])
+            return base;
+        let idx = 2;
+        while (used[base + "#" + idx])
+            idx += 1;
+        return base + "#" + idx;
+    }
+
+    function addBarWidget(laneId, widgetType, initialConfig) {
+        const instanceId = allocateWidgetInstanceId(widgetType);
+        if (instanceId === "")
+            return "";
+        const nextList = getLaneWidgets(laneId).slice();
+        nextList.push(instanceId);
+        setLaneWidgets(laneId, nextList);
+        if (isPlainObject(initialConfig))
+            setWidgetConfig(instanceId, initialConfig);
+        return instanceId;
+    }
+
+    function removeBarWidget(laneId, index) {
+        const current = getLaneWidgets(laneId);
+        const idx = Number(index);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= current.length)
+            return false;
+        const nextList = current.slice();
+        const removed = nextList.splice(idx, 1)[0];
+        setLaneWidgets(laneId, nextList);
+        if (removed && findLaneForWidget(removed) === "" && isPlainObject(cfg.barWidgetConfigs) && cfg.barWidgetConfigs[removed] !== undefined) {
+            const nextConfigs = Object.assign({}, cfg.barWidgetConfigs);
+            delete nextConfigs[removed];
+            cfg.barWidgetConfigs = nextConfigs;
+        }
+        return true;
+    }
+
+    function moveBarWidget(laneId, index, delta) {
+        const current = getLaneWidgets(laneId);
+        const idx = Number(index);
+        const d = Number(delta);
+        if (!Number.isInteger(idx) || !Number.isInteger(d) || d === 0)
+            return false;
+        const target = idx + d;
+        if (idx < 0 || idx >= current.length || target < 0 || target >= current.length)
+            return false;
+        const nextList = current.slice();
+        const moved = nextList.splice(idx, 1)[0];
+        nextList.splice(target, 0, moved);
+        setLaneWidgets(laneId, nextList);
+        return true;
+    }
+
+    function getWidgetConfig(instanceId) {
+        if (!isPlainObject(cfg.barWidgetConfigs))
+            return ({});
+        const entry = cfg.barWidgetConfigs[instanceId];
+        return isPlainObject(entry) ? entry : ({});
+    }
+
+    function setWidgetConfig(instanceId, patch) {
+        const id = String(instanceId || "").trim();
+        if (id === "" || !isPlainObject(patch))
+            return;
+        const nextConfigs = isPlainObject(cfg.barWidgetConfigs) ? Object.assign({}, cfg.barWidgetConfigs) : ({});
+        const currentEntry = isPlainObject(nextConfigs[id]) ? Object.assign({}, nextConfigs[id]) : ({});
+        const keys = Object.keys(patch);
+        for (let i = 0; i < keys.length; i++)
+            currentEntry[keys[i]] = patch[keys[i]];
+        nextConfigs[id] = currentEntry;
+        cfg.barWidgetConfigs = nextConfigs;
+    }
+
+    function resetLaneWidgets(laneId) {
+        setLaneWidgets(laneId, defaultLaneWidgets(laneId));
+    }
+
+    function findLaneForWidget(instanceId) {
+        const id = String(instanceId || "").trim();
+        if (id === "")
+            return "";
+        const lanes = ["left", "center", "right", "island_left", "island_right"];
+        for (let i = 0; i < lanes.length; i++) {
+            const list = getLaneWidgets(lanes[i]);
+            if (list.indexOf(id) !== -1)
+                return lanes[i];
+        }
+        return "";
+    }
 
     function cycleDesktopVisualizerStyle() {
         const order = ["pixel", "wave", "bars", "mirror", "radial"];
@@ -180,6 +428,12 @@ QtObject {
         data.barSlotR1 = cfg.barSlotR1;
         data.barSlotR2 = cfg.barSlotR2;
         data.barSlotR3 = cfg.barSlotR3;
+        data.barWidgetsLeft = sanitizeWidgetList(cfg.barWidgetsLeft);
+        data.barWidgetsCenter = sanitizeWidgetList(cfg.barWidgetsCenter);
+        data.barWidgetsRight = sanitizeWidgetList(cfg.barWidgetsRight);
+        data.islandLeftWidgets = sanitizeWidgetList(cfg.islandLeftWidgets);
+        data.islandRightWidgets = sanitizeWidgetList(cfg.islandRightWidgets);
+        data.barWidgetConfigs = sanitizeWidgetConfigs(cfg.barWidgetConfigs);
         data.barMediaVisualizerEnabled = cfg.barMediaVisualizerEnabled;
         data.desktopCavaEnabled = cfg.desktopCavaEnabled;
         data.desktopCavaHeight = cfg.desktopCavaHeight;
@@ -401,6 +655,43 @@ QtObject {
             cfg.barSlotR2 = prefs.barSlotR2;
         if (prefs.barSlotR3 !== undefined)
             cfg.barSlotR3 = prefs.barSlotR3;
+
+        // Load dynamic widget arrays, migrating legacy slot/capsule keys when absent.
+        if (Array.isArray(prefs.barWidgetsLeft))
+            cfg.barWidgetsLeft = sanitizeWidgetList(prefs.barWidgetsLeft);
+        else
+            cfg.barWidgetsLeft = sanitizeWidgetList([cfg.barSlotL1, cfg.barSlotL2, cfg.barSlotL3]);
+
+        if (Array.isArray(prefs.barWidgetsCenter))
+            cfg.barWidgetsCenter = sanitizeWidgetList(prefs.barWidgetsCenter);
+        else
+            cfg.barWidgetsCenter = sanitizeWidgetList([cfg.barSlotC1, cfg.barSlotC2]);
+
+        if (Array.isArray(prefs.barWidgetsRight))
+            cfg.barWidgetsRight = sanitizeWidgetList(prefs.barWidgetsRight);
+        else
+            cfg.barWidgetsRight = sanitizeWidgetList([cfg.barSlotR1, cfg.barSlotR2, cfg.barSlotR3]);
+
+        if (Array.isArray(prefs.islandLeftWidgets))
+            cfg.islandLeftWidgets = sanitizeWidgetList(prefs.islandLeftWidgets);
+        else
+            cfg.islandLeftWidgets = sanitizeWidgetList([cfg.islandLeftWidget || "sysmon"]);
+
+        if (Array.isArray(prefs.islandRightWidgets)) {
+            cfg.islandRightWidgets = sanitizeWidgetList(prefs.islandRightWidgets);
+        } else if (cfg.islandRightMode === "music") {
+            cfg.islandRightWidgets = ["media"];
+        } else if (cfg.islandRightMode === "control_center") {
+            cfg.islandRightWidgets = ["control_center"];
+        } else {
+            cfg.islandRightWidgets = ["auto_media"];
+        }
+
+        if (isPlainObject(prefs.barWidgetConfigs))
+            cfg.barWidgetConfigs = sanitizeWidgetConfigs(prefs.barWidgetConfigs);
+        else
+            cfg.barWidgetConfigs = ({});
+
         if (prefs.pixelShieroEnabled !== undefined)
             cfg.pixelShieroEnabled = Boolean(prefs.pixelShieroEnabled);
         if (["ren", "shiero", "off"].indexOf(prefs.companionType) !== -1)
@@ -467,6 +758,12 @@ QtObject {
     onBarSlotR1Changed: { if (loaded) dirty(); }
     onBarSlotR2Changed: { if (loaded) dirty(); }
     onBarSlotR3Changed: { if (loaded) dirty(); }
+    onBarWidgetsLeftChanged: { if (loaded) dirty(); }
+    onBarWidgetsCenterChanged: { if (loaded) dirty(); }
+    onBarWidgetsRightChanged: { if (loaded) dirty(); }
+    onIslandLeftWidgetsChanged: { if (loaded) dirty(); }
+    onIslandRightWidgetsChanged: { if (loaded) dirty(); }
+    onBarWidgetConfigsChanged: { if (loaded) dirty(); }
     onIslandWidthScaleChanged: { if (loaded) dirty(); }
     onIslandHeightChanged: { if (loaded) dirty(); }
     onIslandGapChanged: { if (loaded) dirty(); }

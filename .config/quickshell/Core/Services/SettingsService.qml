@@ -97,6 +97,12 @@ Item {
     property alias barSlotR1: barConfig.barSlotR1
     property alias barSlotR2: barConfig.barSlotR2
     property alias barSlotR3: barConfig.barSlotR3
+    property alias barWidgetsLeft: barConfig.barWidgetsLeft
+    property alias barWidgetsCenter: barConfig.barWidgetsCenter
+    property alias barWidgetsRight: barConfig.barWidgetsRight
+    property alias islandLeftWidgets: barConfig.islandLeftWidgets
+    property alias islandRightWidgets: barConfig.islandRightWidgets
+    property alias barWidgetConfigs: barConfig.barWidgetConfigs
     readonly property alias barWidgetHeight: barConfig.barWidgetHeight
     property alias pixelShieroEnabled: barConfig.pixelShieroEnabled
     property alias companionType: barConfig.companionType
@@ -277,6 +283,42 @@ Item {
 
     function cycleDesktopVisualizerStyle() {
         barConfig.cycleDesktopVisualizerStyle();
+    }
+
+    function getLaneWidgets(laneId) {
+        return barConfig.getLaneWidgets(laneId);
+    }
+
+    function setLaneWidgets(laneId, list) {
+        barConfig.setLaneWidgets(laneId, list);
+    }
+
+    function addBarWidget(laneId, widgetType, initialConfig) {
+        return barConfig.addBarWidget(laneId, widgetType, initialConfig);
+    }
+
+    function removeBarWidget(laneId, index) {
+        return barConfig.removeBarWidget(laneId, index);
+    }
+
+    function moveBarWidget(laneId, index, delta) {
+        return barConfig.moveBarWidget(laneId, index, delta);
+    }
+
+    function getWidgetConfig(instanceId) {
+        return barConfig.getWidgetConfig(instanceId);
+    }
+
+    function setWidgetConfig(instanceId, patch) {
+        barConfig.setWidgetConfig(instanceId, patch);
+    }
+
+    function resetLaneWidgets(laneId) {
+        barConfig.resetLaneWidgets(laneId);
+    }
+
+    function findLaneForWidget(instanceId) {
+        return barConfig.findLaneForWidget(instanceId);
     }
 
     function notificationAppKey(appName) {

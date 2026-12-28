@@ -1,7 +1,9 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
+import qs.Modules.Bar.Components as BarComponents
 
 IslandBackground {
     id: root
@@ -14,10 +16,12 @@ IslandBackground {
     readonly property bool isTarget: islandBar.activeIslandTarget === "right" && (islandBar.isOpen || islandBar.isRemoving)
     readonly property bool isHovered: rightHover.hovered && !islandBar.isOpen && openProgress === 0
     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && (isHovered || isTarget || openProgress > 0)
-    readonly property bool hasPlayingMedia: MprisService.activePlayer !== null && (((MprisService.activePlayer.trackTitle || "").trim() !== "") || ((MprisService.activePlayer.trackArtist || "").trim() !== ""))
-    readonly property bool showMedia: SettingsService.islandRightMode === "music" || (SettingsService.islandRightMode === "auto" && hasPlayingMedia)
-    readonly property bool showWorkspace: SettingsService.islandRightMode === "auto" && !hasPlayingMedia
-    readonly property real targetIdleW: mediaArt.preferredIdleWidth * SettingsService.islandRightWidthScale / 100
+    readonly property bool hasWidgets: SettingsService.islandRightWidgets.length > 0
+    readonly property bool isSingleMediaPill: SettingsService.islandRightWidgets.length === 1
+        && (BarComponents.BarWidgetRegistry.baseType(SettingsService.islandRightWidgets[0]) === "auto_media"
+            || BarComponents.BarWidgetRegistry.baseType(SettingsService.islandRightWidgets[0]) === "media")
+    readonly property real rawIdleContentW: idleWidgetsRow.implicitWidth > 0 ? idleWidgetsRow.implicitWidth : (Constants.size3Xl + 10)
+    readonly property real targetIdleW: (root.isSingleMediaPill ? root.rawIdleContentW : Math.max(44, root.rawIdleContentW + 12)) * SettingsService.islandRightWidthScale / 100
     property real smoothIdleW: targetIdleW
     readonly property real idleW: smoothIdleW
     readonly property real idleH: SettingsService.islandRightHeight
@@ -31,7 +35,7 @@ IslandBackground {
 
     z: isTarget ? 10 : 1
     opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : (idealX <= maxX ? 1 : Math.min(1, Math.max(0, 1 - (idealX - maxX) / 24)))
-    visible: opacity > 0.001
+    visible: (root.isTarget || root.openProgress > 0.001) || (root.hasWidgets && opacity > 0.001)
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
     x: Math.min(maxX, idealX)
     y: 0
@@ -52,15 +56,35 @@ IslandBackground {
         enabled: root.openProgress > 0.05
     }
 
-    IslandMediaArt {
-        id: mediaArt
-
+    Item {
         anchors.fill: parent
-        showMedia: root.showMedia
-        showWorkspace: root.showWorkspace
         opacity: Math.min(1, Math.max(0, 1 - root.openProgress / 0.15))
         visible: opacity > 0.001
-        clickable: root.openProgress < 0.05 && root.opacity > 0.5
+        clip: true
+
+        RowLayout {
+            id: idleWidgetsRow
+
+            anchors.centerIn: parent
+            spacing: Constants.sizeXs
+
+            Repeater {
+                model: SettingsService.islandRightWidgets
+
+                delegate: BarComponents.BarWidgetLoader {
+                    required property string modelData
+
+                    widgetType: modelData
+                    laneId: "island_right"
+                    mainBar: root.islandBar
+                    compact: true
+                    flat: true
+                    clickable: root.openProgress < 0.05 && root.opacity > 0.5
+                    animateTransitions: false
+                    Layout.alignment: Qt.AlignVCenter
+                }
+            }
+        }
     }
 
     Item {

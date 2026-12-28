@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import qs.Core
 import qs.Core.Components
 import qs.Core.Services
@@ -12,10 +13,12 @@ IslandBackground {
     required property Item centerPill
     property real openProgress: 0
     readonly property bool isTarget: islandBar.activeIslandTarget === "left" && (islandBar.isOpen || islandBar.isRemoving)
-    readonly property bool workspaceEventActive: SettingsService.islandLeftWidget === "workspaces" && IslandEventService.eventActive && IslandEventService.eventType === "workspace" && !islandBar.isOpen && !islandBar.hasActiveNotifications
+    readonly property bool hasWidgets: SettingsService.islandLeftWidgets.length > 0
+    readonly property bool hasWorkspacesOnly: SettingsService.islandLeftWidgets.length === 1 && BarComponents.BarWidgetRegistry.baseType(SettingsService.islandLeftWidgets[0]) === "workspaces"
+    readonly property bool workspaceEventActive: root.hasWorkspacesOnly && IslandEventService.eventActive && IslandEventService.eventType === "workspace" && !islandBar.isOpen && !islandBar.hasActiveNotifications
     readonly property bool isHovered: leftHover.hovered && !islandBar.isOpen && openProgress === 0
     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && (isHovered || isTarget || openProgress > 0)
-    readonly property real idleContentW: idleWidgetLoader.item ? Math.max(idleWidgetLoader.item.width, idleWidgetLoader.item.implicitWidth) : 32
+    readonly property real idleContentW: idleWidgetsRow.implicitWidth > 0 ? idleWidgetsRow.implicitWidth : 32
     readonly property real idleW: Math.max(44, (idleContentW + 12) * SettingsService.islandLeftWidthScale / 100)
     readonly property real idleH: SettingsService.islandLeftHeight
     readonly property real idleR: Math.min(SettingsService.islandCornerRadius, idleH / 2)
@@ -28,7 +31,7 @@ IslandBackground {
     // The center event toast temporarily replaces the persistent workspace
     // capsule, avoiding the old and new workspace indicators appearing together.
     opacity: (root.isTarget || root.openProgress > 0.001) ? 1 : (idealX >= 16 ? 1 : Math.min(1, Math.max(0, (idealX + 8) / 24)))
-    visible: !workspaceEventActive && opacity > 0.001
+    visible: (root.isTarget || root.openProgress > 0.001) || (root.hasWidgets && !workspaceEventActive && opacity > 0.001)
     z: isTarget ? 10 : 1
     activeOutline: root.isHovered || root.isTarget || root.openProgress > 0.01
     x: Math.max(16, idealX)
@@ -56,23 +59,27 @@ IslandBackground {
         visible: opacity > 0.001
         clip: true
 
-        Loader {
-            id: idleWidgetLoader
+        RowLayout {
+            id: idleWidgetsRow
+
             anchors.centerIn: parent
-            sourceComponent: SettingsService.islandLeftWidget === "workspaces" ? workspaceIdleComponent : sysmonIdleComponent
-        }
+            spacing: Constants.sizeXs
 
-        Component {
-            id: sysmonIdleComponent
-            BarComponents.SysMonIslandButton { }
-        }
+            Repeater {
+                model: SettingsService.islandLeftWidgets
 
-        Component {
-            id: workspaceIdleComponent
-            BarComponents.Workspaces {
-                compact: true
-                bgColor: "transparent"
-                customHeight: 20
+                delegate: BarComponents.BarWidgetLoader {
+                    required property string modelData
+
+                    widgetType: modelData
+                    laneId: "island_left"
+                    mainBar: root.islandBar
+                    compact: true
+                    flat: true
+                    clickable: root.openProgress < 0.05 && root.opacity > 0.5
+                    animateTransitions: false
+                    Layout.alignment: Qt.AlignVCenter
+                }
             }
         }
     }

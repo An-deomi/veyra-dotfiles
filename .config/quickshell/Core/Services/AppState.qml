@@ -15,8 +15,11 @@ Item {
     property string pendingSettingLabel: ""
     property string pendingSettingGroup: ""
     property string pendingSettingSubTab: ""
+    property string pendingBarWidgetId: ""
+    property string pendingBarWidgetLane: ""
     property var launcherApps: []
     property var emojiList: []
+    property var availableFonts: []
     property bool socketsCleaned: true
     property real islandWidth: 180
     property real islandHeight: Constants.size3Xl

@@ -41,7 +41,8 @@ Item {
         centerHeight: root.centerHeight
         rightW: root.rightWidth
         z: -1
-        enableShadow: false
+        enableShadow: Tokens.pixelMode && SettingsService.convexShadowEnabled
+        borderInsetX: root.hasBezelFrame ? (SettingsService.convexFrameSize + 8) : 0
         centerBottomRadius: convexCenter.currentRadius
         // Shape defaults used to be local constants; every one is a setting now
         // so the notch can be tuned without editing QML.
@@ -63,7 +64,7 @@ Item {
         height: root.baseBarHeight
         mainPanelWidget: root.mainPanelWidget
         notificationService: root.notificationService
-        sidePadding: 36
+        sidePadding: Math.max(24, SettingsService.convexNotchFlare + 18)
         mainBar: root
         contentMargin: Constants.sizeXs
     }
@@ -75,7 +76,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         notificationService: root.notificationService
         mainBar: root
-        extraPadding: Constants.size3Xl
+        extraPadding: Math.max(Constants.size3Xl, SettingsService.convexNotchFlare * 2 + 16)
     }
 
     BarRightSection {
@@ -85,7 +86,7 @@ Item {
         anchors.top: parent.top
         height: root.baseBarHeight
         notificationService: root.notificationService
-        sidePadding: 36
+        sidePadding: Math.max(24, SettingsService.convexNotchFlare + 18)
         mainBar: root
         contentMargin: Constants.sizeXs
         controlCenterWidget: root.controlCenterWidget

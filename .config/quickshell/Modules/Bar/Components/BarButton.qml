@@ -21,7 +21,8 @@ Rectangle {
     implicitWidth: hasBackground ? height : (svgIcon.implicitWidth > 0 ? svgIcon.implicitWidth : iconSize)
     Layout.preferredHeight: hasBackground ? SettingsService.barWidgetHeight : implicitHeight
     Layout.preferredWidth: implicitWidth
-    radius: DisplayProfileService.gameModeActive ? 0 : (hasBackground ? height / 2 : Constants.sizeLg)
+    radius: (Tokens.pixelMode || DisplayProfileService.gameModeActive) ? 0 : (hasBackground ? height / 2 : Constants.sizeLg)
+    antialiasing: !Tokens.pixelMode
     color: hasBackground ? ((mouseArea.containsMouse || mouseArea.pressed) ? Tokens.surface2 : Tokens.surface1) : "transparent"
     border.width: hasBackground ? Tokens.outlineWidth : 0
     border.color: hasBackground ? ((mouseArea.containsMouse || mouseArea.pressed) ? Tokens.outlineActive : Tokens.outlineSubtle) : "transparent"

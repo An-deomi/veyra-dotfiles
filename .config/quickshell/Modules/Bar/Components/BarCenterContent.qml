@@ -23,25 +23,18 @@ RowLayout {
         Layout.alignment: Qt.AlignVCenter
     }
 
-    BarWidgetLoader {
-        widgetType: SettingsService.barSlotL1
-        mainBar: root.mainBar
-        islandOnly: true
-        animateTransitions: root.animateTransitions
-    }
+    Repeater {
+        model: SettingsService.barWidgetsLeft
 
-    BarWidgetLoader {
-        widgetType: SettingsService.barSlotL2
-        mainBar: root.mainBar
-        islandOnly: true
-        animateTransitions: root.animateTransitions
-    }
+        delegate: BarWidgetLoader {
+            required property string modelData
 
-    BarWidgetLoader {
-        widgetType: SettingsService.barSlotL3
-        mainBar: root.mainBar
-        islandOnly: true
-        animateTransitions: root.animateTransitions
+            widgetType: modelData
+            laneId: "left"
+            mainBar: root.mainBar
+            islandOnly: true
+            animateTransitions: root.animateTransitions
+        }
     }
 
     BarCenterSection {
@@ -49,25 +42,18 @@ RowLayout {
         animateTransitions: root.animateTransitions
     }
 
-    BarWidgetLoader {
-        widgetType: SettingsService.barSlotR1
-        mainBar: root.mainBar
-        islandOnly: true
-        animateTransitions: root.animateTransitions
-    }
+    Repeater {
+        model: SettingsService.barWidgetsRight
 
-    BarWidgetLoader {
-        widgetType: SettingsService.barSlotR2
-        mainBar: root.mainBar
-        islandOnly: true
-        animateTransitions: root.animateTransitions
-    }
+        delegate: BarWidgetLoader {
+            required property string modelData
 
-    BarWidgetLoader {
-        widgetType: SettingsService.barSlotR3
-        mainBar: root.mainBar
-        islandOnly: true
-        animateTransitions: root.animateTransitions
+            widgetType: modelData
+            laneId: "right"
+            mainBar: root.mainBar
+            islandOnly: true
+            animateTransitions: root.animateTransitions
+        }
     }
 
     Item {
