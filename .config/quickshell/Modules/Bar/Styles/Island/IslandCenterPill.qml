@@ -14,7 +14,7 @@ IslandBackground {
     property real openProgress: 0
     readonly property bool isTarget: islandBar.activeIslandTarget === "center" && (islandBar.isOpen || islandBar.isRemoving)
     readonly property string activePanel: root.isTarget ? islandBar.effectivePanel : ""
-    readonly property bool isCachedPanel: activePanel === "controlCenter" || activePanel === "clock" || activePanel === "launcher" || activePanel === "clipboard" || activePanel === "wallpaper"
+    readonly property bool isCachedPanel: islandBar.effectivePanel === "controlCenter" || islandBar.effectivePanel === "clock" || islandBar.effectivePanel === "launcher" || islandBar.effectivePanel === "clipboard" || islandBar.effectivePanel === "wallpaper"
     readonly property bool hasActiveNotifications: notifLayer.hasActiveNotifications
     readonly property bool isRemovingNotif: notifLayer.isRemovingNotif
     property real notifProgress: (hasActiveNotifications && !isRemovingNotif) ? 1 : 0
@@ -400,9 +400,9 @@ IslandBackground {
             height: targetH > 0 ? targetH : parent.height
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
-            active: root.isTarget && !root.isCachedPanel
+            active: root.isTarget && islandBar.effectivePanel !== "" && !root.isCachedPanel
             visible: active
-            sourceComponent: active ? islandComponents.getComponent(islandBar.effectivePanel) : null
+            sourceComponent: (active && !root.isCachedPanel) ? islandComponents.getComponent(islandBar.effectivePanel) : null
             opacity: status === Loader.Ready ? 1 : 0
             onStatusChanged: {
                 if (status === Loader.Ready && item) {

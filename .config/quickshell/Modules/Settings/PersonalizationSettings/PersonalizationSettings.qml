@@ -15,7 +15,7 @@ AppContainer {
     pageDescription: "Manage system typography and core desktop theme sync."
     pageIcon: "pixel-palette"
 
-    property var availableFonts: ["Geist"]
+    property var availableFonts: (AppState.availableFonts && AppState.availableFonts.length > 0) ? AppState.availableFonts : ["Geist"]
     property string currentFontName: SettingsService.fontFamily || "Geist"
     property int currentFontSize: Math.round(11 * SettingsService.fontScale) || 11
 
@@ -89,31 +89,34 @@ AppContainer {
         id: fetchFontsProc
 
         command: ["sh", "-c", "fc-list : family | cut -d, -f1 | sort -u"]
-        Component.onCompleted: running = true
+        Component.onCompleted: {
+            if (!AppState.availableFonts || AppState.availableFonts.length === 0)
+                running = true;
+        }
 
-        stdout: SplitParser {
-            onRead: (data) => {
-                if (data) {
-                    let lines = data.split('\n').map((x) => {
-                        return x.trim();
-                    }).filter((x) => {
-                        return x !== "";
-                    });
-                    let arr = appearanceRoot.availableFonts.slice();
-                    let changed = false;
-                    lines.forEach((l) => {
-                        if (arr.indexOf(l) === -1) {
-                            arr.push(l);
-                            changed = true;
-                        }
-                    });
-                    if (arr.indexOf(appearanceRoot.currentFontName) === -1) {
-                        arr.unshift(appearanceRoot.currentFontName);
-                        changed = true;
-                    }
-                    if (changed)
-                        appearanceRoot.availableFonts = arr;
+        stdout: StdioCollector {
+            id: fetchFontsOut
+        }
+
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                return;
+            const raw = String(fetchFontsOut.text || "");
+            const lines = raw.split('\n');
+            const seen = ({});
+            const arr = [];
+            for (let i = 0; i < lines.length; i++) {
+                const name = lines[i].trim();
+                if (name !== "" && !seen[name]) {
+                    seen[name] = true;
+                    arr.push(name);
                 }
+            }
+            if (appearanceRoot.currentFontName !== "" && !seen[appearanceRoot.currentFontName])
+                arr.unshift(appearanceRoot.currentFontName);
+            if (arr.length > 0) {
+                AppState.availableFonts = arr;
+                appearanceRoot.availableFonts = arr;
             }
         }
     }

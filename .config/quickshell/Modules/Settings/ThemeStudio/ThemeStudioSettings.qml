@@ -1276,6 +1276,7 @@ AppContainer {
     Loader {
         id: importTemplateFileDialogLoader
 
+        visible: false
         active: false
         sourceComponent: Component {
             FileDialog {
@@ -1295,6 +1296,7 @@ AppContainer {
     Loader {
         id: importTemplateFolderDialogLoader
 
+        visible: false
         active: false
         sourceComponent: Component {
             FolderDialog {
@@ -1312,6 +1314,7 @@ AppContainer {
     Loader {
         id: importTemplatePreviewDialogLoader
 
+        visible: false
         active: false
         sourceComponent: Component {
             Dialog {
@@ -1357,6 +1360,7 @@ AppContainer {
 
         property int dialogIndex: 0
 
+        visible: false
         active: false
         sourceComponent: Component {
             ColorDialog {
@@ -1388,6 +1392,7 @@ AppContainer {
     Loader {
         id: importPaletteDialogLoader
 
+        visible: false
         active: false
         sourceComponent: Component {
             FileDialog {
@@ -1409,6 +1414,7 @@ AppContainer {
     Loader {
         id: exportPaletteDialogLoader
 
+        visible: false
         active: false
         sourceComponent: Component {
             FileDialog {
@@ -1495,6 +1501,7 @@ AppContainer {
         property string presetId: ""
         property string presetName: ""
 
+        visible: false
         active: false
         sourceComponent: Component {
             Dialog {
@@ -1531,6 +1538,7 @@ AppContainer {
         property string profileId: ""
         property string profileName: ""
 
+        visible: false
         active: false
         sourceComponent: Component {
             Dialog {

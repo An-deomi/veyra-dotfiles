@@ -41,6 +41,7 @@ Item {
     property bool vibesMode: false
     property var vibesList: AppState.vibeList || []
     property bool saveVibeDialogOpen: false
+    property bool _destroyed: false
     property bool viewportSettled: false
     property string _warmAttemptedSignature: ""
     property string _warmRunningDir: ""
@@ -272,6 +273,8 @@ Item {
         root.snapToCurrent();
         root.rebuildFavoriteEntries();
         Qt.callLater(() => {
+            if (root._destroyed)
+                return;
             if (scrollAnim && !scrollAnim.running)
                 root.snapToCurrent();
             root.viewportSettled = true;
@@ -493,7 +496,10 @@ Item {
         if (!root.widget)
             resetWallpaperSelector();
     }
-    Component.onDestruction: cancelPendingScans()
+    Component.onDestruction: {
+        root._destroyed = true;
+        cancelPendingScans();
+    }
 
     FileView {
         id: favFile
