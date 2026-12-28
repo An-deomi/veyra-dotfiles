@@ -35,51 +35,6 @@ cd ~/dotfiles
 ./doctor.sh              # verify dependencies, wiring & live daemons
 ```
 
-<details>
-<summary><strong>Full Gallery (19 previews)</strong></summary>
-
-<p align="center">
-  <img src="assets/screenshots/island-desktop.png" alt="Veyra Island Mode Desktop" width="100%" />
-</p>
-
-| Convex Bar & Frame | Live Island Overview (`SUPER + Tab`) |
-| :---: | :---: |
-| <img src="assets/screenshots/convex-desktop.png" alt="Veyra Convex Bar and Frame" width="100%" /> | <img src="assets/screenshots/island-overview.png" alt="Veyra Live Island Overview" width="100%" /> |
-
-| Control Center (`SUPER + X`) | Settings Studio (`SUPER + Z`) |
-| :---: | :---: |
-| <img src="assets/screenshots/control-center.png" alt="Veyra Control Center" width="100%" /> | <img src="assets/screenshots/settings-studio.png" alt="Veyra Settings Studio" width="100%" /> |
-
-| App Launcher (`SUPER + Space`) | Wallpaper Carousel (`SUPER + SHIFT + W`) |
-| :---: | :---: |
-| <img src="assets/screenshots/launcher.png" alt="Veyra App Launcher" width="100%" /> | <img src="assets/screenshots/wallpaper-selector.png" alt="Veyra Wallpaper Carousel" width="100%" /> |
-
-| Clock, Weather & Pomodoro | Field Journal QuickNote (`CTRL + ALT + D`) |
-| :---: | :---: |
-| <img src="assets/screenshots/clock-pomodoro.png" alt="Veyra Clock, Weather and Pomodoro" width="100%" /> | <img src="assets/screenshots/quicknote.png" alt="Veyra Field Journal QuickNote" width="100%" /> |
-
-| Mini Music Widget | RPG Pocket Notifications (`SUPER + A`) |
-| :---: | :---: |
-| <img src="assets/screenshots/music-widget.png" alt="Veyra Mini Music Widget" width="100%" /> | <img src="assets/screenshots/notifications-center.png" alt="Veyra RPG Pocket Notifications" width="100%" /> |
-
-| Bento Clipboard Memory Deck (`SUPER + V`) | Bento Emote Dex (`SUPER + ,`) |
-| :---: | :---: |
-| <img src="assets/screenshots/clipboard.png" alt="Veyra Bento Clipboard Memory Deck" width="100%" /> | <img src="assets/screenshots/emoji.png" alt="Veyra Bento Emote Dex" width="100%" /> |
-
-| System Monitor Panel | System Pause Power Menu (`SUPER + ALT + C`) |
-| :---: | :---: |
-| <img src="assets/screenshots/sysmon-panel.png" alt="Veyra System Monitor Panel" width="100%" /> | <img src="assets/screenshots/power-menu.png" alt="Veyra System Pause Power Menu" width="100%" /> |
-
-| Photo Mode Screen Capture (`Print` / `SUPER + ALT + S`) | Keybinds Manager (`SUPER + K`) |
-| :---: | :---: |
-| <img src="assets/screenshots/screen-capture.png" alt="Veyra Photo Mode Screen Capture" width="100%" /> | <img src="assets/screenshots/keybinds.png" alt="Veyra Keybinds Manager" width="100%" /> |
-
-| Hardened Lock Screen (`SUPER + L`) | Pixel Art SDDM Login Theme (`veyra-glass`) |
-| :---: | :---: |
-| <img src="assets/screenshots/lock-screen.png" alt="Veyra Lock Screen" width="100%" /> | <img src="assets/screenshots/sddm-pixel.png" alt="Veyra Pixel Art SDDM Login Theme" width="100%" /> |
-
-</details>
-
 ## Highlights
 
 - **Hyprland `>= 0.57` (Lua) + Quickshell**: Zero-polling architecture with lean idle footprint (`~1–2%` CPU), Eco Visuals tiers, and AC/battery rules.
@@ -234,7 +189,7 @@ dotfiles/
 │       └── settings_prefs.json.example  # Sanitized default Veyra v2 shell preferences
 ├── assets/
 │   ├── veyra-ren-logo.png           # Pixel Ren 256×256 transparent mascot logo
-│   └── screenshots/                 # Showcase previews
+│   └── screenshots/                 # Animated shell showcase GIF
 ├── LICENSE
 └── README.md
 ```
