@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="#e3e3e3">
+  <!-- Speech bubble frame -->
+  <rect x="4" y="3" width="16" height="2"/>
+  <rect x="2" y="5" width="2" height="16"/>
+  <rect x="20" y="5" width="2" height="10"/>
+  <rect x="8" y="15" width="12" height="2"/>
+  <!-- Tail -->
+  <rect x="6" y="17" width="2" height="2"/>
+  <rect x="4" y="19" width="2" height="2"/>
+  <!-- Message dots -->
+  <rect x="7" y="9" width="2" height="2"/>
+  <rect x="11" y="9" width="2" height="2"/>
+  <rect x="15" y="9" width="2" height="2"/>
+</svg>

@@ -184,7 +184,7 @@ dotfiles/
 │   ├── bin/
 │   │   └── steam-veyra-theme        # Live Material You / Veyra CEF theme sync for Steam
 │   └── share/veyra/
-│       ├── custom_templates/        # Legacy local templates (Discord/Vesktop, Fastfetch, Foot)
+│       ├── plugins/                 # Bundled desktop widget plugins (pixel-weather, nordic-weather)
 │       ├── sddm-theme/              # Pixel Art & Neo-Cartoon Qt6 SDDM theme + pixel SVGs + installer
 │       └── settings_prefs.json.example  # Sanitized default Veyra v2 shell preferences
 ├── assets/
