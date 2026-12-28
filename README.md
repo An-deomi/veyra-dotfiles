@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/veyra-ren-logo.png" alt="Pixel Ren — Veyra Mascot" width="96" height="96" />
+
 # Veyra
 
 Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-Cartoon aesthetic and live Matugen + awww theming — forked from [t4lentles5/minflair](https://github.com/t4lentles5/minflair).
@@ -7,7 +9,8 @@ Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-C
 ![Hyprland >= 0.57 Lua](https://img.shields.io/badge/Hyprland-%3E%3D%200.57%20Lua-58a6ff?style=flat-square&labelColor=181c28)
 ![Shell Quickshell](https://img.shields.io/badge/Shell-Quickshell-4ee2c0?style=flat-square&labelColor=181c28)
 ![Templates 7 Built-in · 10 Catalog](https://img.shields.io/badge/Templates-7%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-4ee2c0?style=flat-square&labelColor=181c28)](LICENSE)
+![Tests 120 Python Unit Tests](https://img.shields.io/badge/Tests-120%20Python%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-58a6ff?style=flat-square&labelColor=181c28)](LICENSE)
 
 [Quick Start](#quick-start) · [Highlights](#highlights) · [App Theming](#app-theming) · [Reference](#reference) · [Ecosystem](#veyra-ecosystem)
 
@@ -80,12 +83,13 @@ cd ~/dotfiles
 ## Highlights
 
 - **Hyprland `>= 0.57` (Lua) + Quickshell**: Zero-polling architecture with lean idle footprint (`~1–2%` CPU), Eco Visuals tiers, and AC/battery rules.
-- **Indie-Pixel & Neo-Cartoon UI**: Matte Matugen surfaces, `2px` outlines, hard-offset shadows, `100+` recolored pixel SVGs, **Pixel Shiero** mascot, and **Pixel Ren** companion overlay/widget.
-- **Dynamic Bars & Overview**: Floating/flush Island, Convex bezel frame, auto-hidden Gaming bar (`SUPER + G`), and live **`SUPER + Tab` Overview**.
+- **Indie-Pixel & Neo-Cartoon UI**: Matte Matugen surfaces, `2px` outlines, hard-offset shadows, `100+` recolored pixel SVGs, and dual branding — the geometric **Split-V** HUD mark (`VeyraBarMark`) in the bar and the animated **Pixel Ren** mascot (`AnimatedVeyra`) in About System & GitHub, alongside **Pixel Shiero** and **Pixel Ren** companion widgets.
+- **Dynamic Bars & Reactive Pixel Mode**: Full reactive **Pixel Mode** across both **Island** (open-top stepped pixel HUD tabs in Attached mode) and **Convex** (stepped pixel notches, bezel, drawers, and square bar pills), sculpted concave shoulders in Smooth Attached mode, auto-hidden Gaming bar (`SUPER + G`), and live **`SUPER + Tab` Overview**.
+- **Interactive Mini-Bar Blueprint Editor (`BarBlueprintEditor`)**: Live clickable bar preview with curated presets, dynamic widget lanes, custom buttons, the active window widget, and middle-click deep-linking straight into widget settings.
 - **Bento Popups & Video Wallpapers**: Control Center (`SUPER + X`), App Launcher (`SUPER + Space`), Wallpaper Carousel with native `.mp4`/`.webm` wallpapers (`SUPER + SHIFT + W`), Clipboard (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), Photo Mode (`Print`), and [rishot](https://github.com/An-deomi/rishot) (`SHIFT + Print`).
 - **Settings Studio (`SUPER + Z`)**: Dual-pane rail, `Ctrl+K` search, **Simple | Advanced** mode, OKLab **Dark Surface Tint** (`Off | Subtle | Rich`), **Antigravity Zero-G** preset, 5 GLSL shaders, and 1-click Rice Profiles.
 - **Appearance & Core Desktop Sync**: 5 Core Desktop sync toggles (GTK, KDE, Qt, Hyprland & SVGs), live Cava/Fastfetch, hardened `WlSessionLock` Lock Screen, and matching Qt6 Pixel SDDM (`veyra-glass`).
-- **Extensible**: Drop-in [Community Extensions](docs/COMMUNITY_EXTENSIONS.md), desktop widgets ([veyra-plugins](https://github.com/An-deomi/veyra-plugins)), and app templates ([veyra-templates](https://github.com/An-deomi/veyra-templates)).
+- **Extensible & Verified**: Drop-in [Community Extensions](docs/COMMUNITY_EXTENSIONS.md), desktop widgets ([veyra-plugins](https://github.com/An-deomi/veyra-plugins)), app templates ([veyra-templates](https://github.com/An-deomi/veyra-templates)), `./doctor.sh` (54 checks), and a **120-test Python unit test suite**.
 
 ## App Theming
 
@@ -109,7 +113,7 @@ Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** 
 
 `install.sh` backs up existing configs before writing, preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, links `~/.config/starship.toml`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
 
-To sync edits from `$HOME` back into the repo and run leak/lint/unit checks, run `./scripts/sync-from-live.sh`.
+To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (including the 120-test Python unit test suite), run `./scripts/sync-from-live.sh`.
 
 ### Optional Daemons & SDDM Preview
 
@@ -208,7 +212,7 @@ dotfiles/
 ├── .config/
 │   ├── hypr/                        # Hyprland 0.57+ Lua modules, animations, 5 GLSL shaders, hypridle, alt-tab
 │   │   └── examples/                # Templates for userprefs.local.lua, monitors.lua, veyra-settings.lua
-│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, ControlCenter, QuickNote, Settings, LockScreen, pixel SVGs, Tests)
+│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, BarBlueprintEditor, ControlCenter, QuickNote, Settings, LockScreen, pixel SVGs, 120-test suite)
 │   ├── kitty/                       # Kitty config + fallback theme
 │   ├── foot/                        # Foot config wired to dynamic veyra palette
 │   ├── btop/                        # Btop config wired to dynamic quickshell theme
@@ -228,7 +232,9 @@ dotfiles/
 │       ├── custom_templates/        # Legacy local templates (Discord/Vesktop, Fastfetch, Foot)
 │       ├── sddm-theme/              # Pixel Art & Neo-Cartoon Qt6 SDDM theme + pixel SVGs + installer
 │       └── settings_prefs.json.example  # Sanitized default Veyra v2 shell preferences
-├── assets/screenshots/              # Showcase previews
+├── assets/
+│   ├── veyra-ren-logo.png           # Pixel Ren 256×256 transparent mascot logo
+│   └── screenshots/                 # Showcase previews
 ├── LICENSE
 └── README.md
 ```
