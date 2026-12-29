@@ -49,13 +49,28 @@ def safe_copy_tree(source: Path, destination: Path) -> None:
         raise TemplateError("The selected folder contains no regular template files.")
 
 
+def _validate_https_url(url: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise TemplateError(f"Only https:// URLs are allowed (got {parsed.scheme or 'missing scheme'}).")
+
+
 def fetch_bytes(url: str, max_bytes: int = MAX_DOWNLOAD) -> bytes:
     import urllib.error
     import urllib.request
 
+    _validate_https_url(url)
+
+    class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            _validate_https_url(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
     req = urllib.request.Request(url, headers={"User-Agent": "Veyra-Template-Importer/1.0"})
+    opener = urllib.request.build_opener(_HttpsOnlyRedirectHandler())
     try:
-        with urllib.request.urlopen(req, timeout=25) as response:
+        with opener.open(req, timeout=25) as response:
+            _validate_https_url(response.geturl())
             data = response.read(max_bytes + 1)
     except (OSError, urllib.error.URLError, urllib.error.HTTPError) as exc:
         raise TemplateError(f"Download failed: {exc}") from exc

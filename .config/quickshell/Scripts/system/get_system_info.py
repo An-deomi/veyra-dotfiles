@@ -157,7 +157,7 @@ def get_cpu_info() -> tuple[str, str]:
     if not cpu_model or cpu_model.lower() in ["unknown", "arm"]:
         try:
             lscpu_out = subprocess.check_output(
-                ["lscpu"], text=True, stderr=subprocess.DEVNULL
+                ["lscpu"], text=True, stderr=subprocess.DEVNULL, timeout=5
             )
             for l in lscpu_out.splitlines():
                 if "Model name:" in l and not cpu_model:
@@ -193,7 +193,7 @@ def get_gpus() -> str:
 
     # 1. Scan PCI devices
     try:
-        res = subprocess.run(["lspci"], capture_output=True, text=True, errors="ignore")
+        res = subprocess.run(["lspci"], capture_output=True, text=True, errors="ignore", timeout=5)
         if res.returncode == 0:
             for line in res.stdout.splitlines():
                 if any(
@@ -285,6 +285,7 @@ def get_displays() -> str:
             capture_output=True,
             text=True,
             errors="ignore",
+            timeout=5,
         )
         if mon_proc.returncode == 0:
             mons = json.loads(mon_proc.stdout)
@@ -317,14 +318,29 @@ def get_displays() -> str:
                             with open(modes_path) as mf:
                                 first_mode = mf.readline().strip()
                                 if first_mode:
-                                    clean_conn = conn.replace("card0-", "").replace(
-                                        "card1-", ""
-                                    )
+                                    clean_conn = re.sub(r"^card\d+-", "", conn)
                                     displays.append(f"{clean_conn}: {first_mode}")
         except Exception:
             pass
 
     return ", ".join(displays) if displays else "1920x1080 @ 60Hz"
+
+
+def _count_pacman_packages(flag: str) -> int:
+    try:
+        res = subprocess.run(
+            ["pacman", flag],
+            capture_output=True,
+            text=True,
+            errors="ignore",
+            timeout=5,
+            check=False,
+        )
+        if res.returncode == 0:
+            return sum(1 for line in res.stdout.splitlines() if line.strip())
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return 0
 
 
 def get_system_specs():
@@ -359,21 +375,8 @@ def get_system_specs():
     data["wm"] = "Hyprland (Wayland)"
 
     # Installed Packages Count
-    n_pacman = 0
-    n_aur = 0
-    try:
-        n_pacman = int(
-            subprocess.check_output("pacman -Qn 2>/dev/null | wc -l", shell=True)
-            .decode()
-            .strip()
-        )
-        n_aur = int(
-            subprocess.check_output("pacman -Qm 2>/dev/null | wc -l", shell=True)
-            .decode()
-            .strip()
-        )
-    except Exception:
-        pass
+    n_pacman = _count_pacman_packages("-Qn")
+    n_aur = _count_pacman_packages("-Qm")
     data["packages"] = (
         f"{n_pacman} (pacman), {n_aur} (aur)" if n_aur > 0 else f"{n_pacman} (pacman)"
     )

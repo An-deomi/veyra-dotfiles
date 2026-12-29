@@ -10,4 +10,11 @@ return {
     primary_monitor = "", -- e.g. "DP-1"; empty keeps workspaces monitor-agnostic.
 
     use_uwsm = false, -- set true only when your session is managed by UWSM
+
+    -- Optional GPU/DRM pinning (useful on hybrid laptops to keep a dGPU asleep).
+    -- Set either drm_pci_slot (resolved via /dev/dri/by-path/pci-<slot>-card)
+    -- or an explicit drm_devices path list (e.g. "/dev/dri/card1:/dev/dri/card0").
+    -- drm_pci_slot = "0000:00:02.0",
+    -- drm_devices = "/dev/dri/card1",
+    -- libva_driver = "iHD", -- e.g. "iHD", "radeonsi", "nvidia"
 }

@@ -35,11 +35,15 @@ def main():
     full_font = f"{font_name} {font_size}"
 
     if live and shutil.which("gsettings"):
-        subprocess.run(
-            ["gsettings", "set", "org.gnome.desktop.interface", "font-name", full_font],
-            capture_output=True,
-            check=False,
-        )
+        try:
+            subprocess.run(
+                ["gsettings", "set", "org.gnome.desktop.interface", "font-name", full_font],
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
 
     for gtk_ver in ["gtk-3.0", "gtk-4.0"]:
         ini_path = cfg_home / gtk_ver / "settings.ini"
@@ -94,14 +98,17 @@ def main():
     }
     result = subprocess.run(
         [sys.executable, str(updater), json.dumps(args)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, timeout=10,
     )
     if result.returncode:
         print(result.stderr or result.stdout, file=sys.stderr)
         sys.exit(result.returncode)
 
     if live and shutil.which("hyprctl"):
-        subprocess.run(["hyprctl", "reload"], check=False)
+        try:
+            subprocess.run(["hyprctl", "reload"], timeout=5, check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
     kitty_conf = cfg_home / "kitty" / "kitty.conf"
     if kitty_conf.is_file():
@@ -116,7 +123,7 @@ def main():
             if count:
                 kitty_conf.write_text(new_content, encoding="utf-8")
                 if live and shutil.which("pkill"):
-                    subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL, check=False)
+                    subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL, timeout=5, check=False)
         except Exception as exc:
             print(f"Warning: Failed to update Kitty font: {exc}", file=sys.stderr)
 

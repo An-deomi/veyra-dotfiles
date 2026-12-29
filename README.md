@@ -9,7 +9,7 @@ Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-C
 ![Hyprland >= 0.57 Lua](https://img.shields.io/badge/Hyprland-%3E%3D%200.57%20Lua-58a6ff?style=flat-square&labelColor=181c28)
 ![Shell Quickshell](https://img.shields.io/badge/Shell-Quickshell-4ee2c0?style=flat-square&labelColor=181c28)
 ![Templates 7 Built-in · 10 Catalog](https://img.shields.io/badge/Templates-7%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
-![Tests 120 Python Unit Tests](https://img.shields.io/badge/Tests-120%20Python%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
+![Tests 121 Python Unit Tests](https://img.shields.io/badge/Tests-121%20Python%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-58a6ff?style=flat-square&labelColor=181c28)](LICENSE)
 
 [Quick Start](#quick-start) · [Highlights](#highlights) · [App Theming](#app-theming) · [Reference](#reference) · [Ecosystem](#veyra-ecosystem)
@@ -44,7 +44,7 @@ cd ~/dotfiles
 - **Bento Popups & Video Wallpapers**: Control Center (`SUPER + X`), App Launcher (`SUPER + Space`), Wallpaper Carousel with native `.mp4`/`.webm` wallpapers (`SUPER + SHIFT + W`), Clipboard (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), Photo Mode (`Print`), and [rishot](https://github.com/An-deomi/rishot) (`SHIFT + Print`).
 - **Settings Studio (`SUPER + Z`)**: Dual-pane rail, `Ctrl+K` search, **Simple | Advanced** mode, OKLab **Dark Surface Tint** (`Off | Subtle | Rich`), **Antigravity Zero-G** preset, 5 GLSL shaders, and 1-click Rice Profiles.
 - **Appearance & Core Desktop Sync**: 5 Core Desktop sync toggles (GTK, KDE, Qt, Hyprland & SVGs), live Cava/Fastfetch, hardened `WlSessionLock` Lock Screen, and matching Qt6 Pixel SDDM (`veyra-glass`).
-- **Extensible & Verified**: Drop-in [Community Extensions](docs/COMMUNITY_EXTENSIONS.md), desktop widgets ([veyra-plugins](https://github.com/An-deomi/veyra-plugins)), app templates ([veyra-templates](https://github.com/An-deomi/veyra-templates)), `./doctor.sh` (54 checks), and a **120-test Python unit test suite**.
+- **Extensible & Verified**: Drop-in [Community Extensions](docs/COMMUNITY_EXTENSIONS.md), desktop widgets ([veyra-plugins](https://github.com/An-deomi/veyra-plugins)), app templates ([veyra-templates](https://github.com/An-deomi/veyra-templates)), `./doctor.sh` (54 checks), and a **121-test Python unit test suite**.
 
 ## App Theming
 
@@ -68,7 +68,7 @@ Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** 
 
 `install.sh` backs up existing configs before writing, preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, links `~/.config/starship.toml`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
 
-To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (including the 120-test Python unit test suite), run `./scripts/sync-from-live.sh`.
+To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (including the 121-test Python unit test suite), run `./scripts/sync-from-live.sh`.
 
 ### Optional Daemons & SDDM Preview
 
@@ -167,7 +167,7 @@ dotfiles/
 ├── .config/
 │   ├── hypr/                        # Hyprland 0.57+ Lua modules, animations, 5 GLSL shaders, hypridle, alt-tab
 │   │   └── examples/                # Templates for userprefs.local.lua, monitors.lua, veyra-settings.lua
-│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, BarBlueprintEditor, ControlCenter, QuickNote, Settings, LockScreen, pixel SVGs, 120-test suite)
+│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, BarBlueprintEditor, ControlCenter, QuickNote, Settings, LockScreen, pixel SVGs, 121-test suite)
 │   ├── kitty/                       # Kitty config + fallback theme
 │   ├── foot/                        # Foot config wired to dynamic veyra palette
 │   ├── btop/                        # Btop config wired to dynamic quickshell theme

@@ -98,12 +98,16 @@ def main():
             validate(section, key, value)
             option_name = f"{section}:{key}"
             # Skip options that are not supported by the installed Hyprland build.
-            probe = subprocess.run(
-                ["hyprctl", "getoption", option_name, "-j"],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
+            try:
+                probe = subprocess.run(
+                    ["hyprctl", "getoption", option_name, "-j"],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+            except (OSError, subprocess.SubprocessError):
+                continue
             if probe.returncode != 0:
                 continue
             try:
@@ -111,12 +115,17 @@ def main():
             except json.JSONDecodeError:
                 continue
 
-            result = subprocess.run(
-                ["hyprctl", "keyword", option_name, value_text(value)],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
+            try:
+                result = subprocess.run(
+                    ["hyprctl", "keyword", option_name, value_text(value)],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                failures.append(f"{section}:{key}: {exc}")
+                continue
             if result.returncode != 0:
                 message = (result.stderr or result.stdout or "unknown error").strip()
                 failures.append(f"{section}:{key}: {message}")

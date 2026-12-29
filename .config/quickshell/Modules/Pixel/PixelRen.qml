@@ -6,7 +6,7 @@ import qs.Core.Services
 import "RenFrames.js" as RenFrames
 
 // Compact live Pixel Ren companion for the Veyra Top Island / Convex Bar.
-// Watches /tmp/veyra-ren-pet.json event-driven (zero idle polling when present).
+// Watches $XDG_RUNTIME_DIR/veyra-ren-pet.json event-driven (zero idle polling when present).
 // Pauses ONLY on ecoMax or screen lock — never on desktopCovered — so Ren stays
 // live while Antigravity or any other window is open.
 Item {
@@ -236,11 +236,11 @@ Item {
         }
     }
 
-    // Event-driven watcher on /tmp/veyra-ren-pet.json (active even when desktop is covered)
+    // Event-driven watcher on $XDG_RUNTIME_DIR/veyra-ren-pet.json (active even when desktop is covered)
     FileView {
         id: stateFile
 
-        path: "/tmp/veyra-ren-pet.json"
+        path: XdgPaths.runtimeDir + "/veyra-ren-pet.json"
         watchChanges: true
         printErrors: false
         onLoaded: {

@@ -24,7 +24,7 @@ def main() -> int:
                 pinned_ids.add(str(entry["itemId"]))
 
         history = subprocess.run(
-            ["cliphist", "list"], check=False, capture_output=True, text=True
+            ["cliphist", "list"], check=False, capture_output=True, text=True, timeout=10
         )
         if history.returncode != 0:
             message = history.stderr.strip() or "cliphist list failed"
@@ -52,6 +52,7 @@ def main() -> int:
                 check=False,
                 capture_output=True,
                 text=True,
+                timeout=5,
             )
             if result.returncode != 0:
                 message = result.stderr.strip() or f"cliphist delete failed for item {line.partition(chr(9))[0]}"
@@ -62,7 +63,7 @@ def main() -> int:
         kept = history_count - deleted
         print(f"Cleared {deleted} unpinned item(s); kept {kept} pinned item(s).")
         return 0
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError) as exc:
         print(f"Clipboard was not cleared to protect pinned items: {exc}", file=sys.stderr)
         return 1
 

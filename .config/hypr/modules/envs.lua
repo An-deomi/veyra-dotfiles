@@ -59,18 +59,30 @@ hl.env("GTK_MODULES", "colorreload-gtk-module")
 -- Load Veyra's GIO module in GTK 4 / Libadwaita apps to watch and live-reload gtk-4.0/veyra.css.
 hl.env("GIO_EXTRA_MODULES", home .. "/.local/lib/veyra-gio-modules")
 
--- Pin Hyprland to Intel iGPU (all display outputs are wired to 0000:00:02.0)
--- so the NVIDIA MX130 dGPU can stay asleep until explicitly offloaded.
-local igpuHandle = io.popen("readlink -f /dev/dri/by-path/pci-0000:00:02.0-card 2>/dev/null")
-if igpuHandle then
-    local igpuCard = igpuHandle:read("*l")
-    igpuHandle:close()
-    if igpuCard and igpuCard:match("^/dev/dri/card%d+$") then
-        hl.env("AQ_DRM_DEVICES", igpuCard)
-        local ihd = io.open("/usr/lib/dri/iHD_drv_video.so", "r") or io.open("/usr/lib64/dri/iHD_drv_video.so", "r")
-        if ihd then
-            ihd:close()
-            hl.env("LIBVA_DRIVER_NAME", "iHD")
+-- Optional GPU/DRM pinning and VA-API driver from userprefs.local.lua.
+local drmDevices = userPrefs.drm_devices
+if type(drmDevices) == "string" and drmDevices ~= "" then
+    hl.env("AQ_DRM_DEVICES", drmDevices)
+elseif type(userPrefs.drm_pci_slot) == "string" and userPrefs.drm_pci_slot ~= "" then
+    local slot = userPrefs.drm_pci_slot:gsub("^pci%-", ""):gsub("%-card$", "")
+    if slot:match("^%x%x%x%x:%x%x:%x%x%.%x$") then
+        local gpuHandle = io.popen("readlink -f /dev/dri/by-path/pci-" .. slot .. "-card 2>/dev/null")
+        if gpuHandle then
+            local gpuCard = gpuHandle:read("*l")
+            gpuHandle:close()
+            if gpuCard and gpuCard:match("^/dev/dri/card%d+$") then
+                hl.env("AQ_DRM_DEVICES", gpuCard)
+            end
         end
+    end
+end
+
+local libvaDriver = userPrefs.libva_driver
+if type(libvaDriver) == "string" and libvaDriver:match("^[%w_%-]+$") then
+    local drvFile = io.open("/usr/lib/dri/" .. libvaDriver .. "_drv_video.so", "r")
+        or io.open("/usr/lib64/dri/" .. libvaDriver .. "_drv_video.so", "r")
+    if drvFile then
+        drvFile:close()
+        hl.env("LIBVA_DRIVER_NAME", libvaDriver)
     end
 end

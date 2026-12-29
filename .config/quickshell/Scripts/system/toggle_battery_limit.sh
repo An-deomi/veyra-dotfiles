@@ -144,11 +144,11 @@ get_status() {
 write_value() {
   local new_val="$1"
   if [ -w "$TARGET_FILE" ]; then
-    echo "$new_val" >"$TARGET_FILE"
+    printf '%s\n' "$new_val" >"$TARGET_FILE"
   elif command -v pkexec >/dev/null 2>&1 && [ -z "$SUDO_USER" ] && [ "$EUID" -ne 0 ]; then
-    sh -c "echo '$new_val' > '$TARGET_FILE'" 2>/dev/null || pkexec sh -c "echo '$new_val' > '$TARGET_FILE'"
+    printf '%s\n' "$new_val" >"$TARGET_FILE" 2>/dev/null || printf '%s\n' "$new_val" | pkexec tee "$TARGET_FILE" >/dev/null
   else
-    echo "$new_val" >"$TARGET_FILE"
+    printf '%s\n' "$new_val" >"$TARGET_FILE"
   fi
 }
 

@@ -16,6 +16,7 @@ QtObject {
     readonly property string configDir: configHome + "/quickshell"
     readonly property string cacheDir: cacheHome + "/quickshell"
     readonly property string stateDir: stateHome + "/veyra"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || stateDir
     // User-generated, wallpaper-colored copies of the shipped SVG icons.
     readonly property string dataDir: dataHome + "/veyra"
 

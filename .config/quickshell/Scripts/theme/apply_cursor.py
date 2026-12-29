@@ -444,6 +444,7 @@ def apply_cursor(
                     "cursor_size": size,
                 })],
                 check=True,
+                timeout=10,
             )
 
     if is_live:

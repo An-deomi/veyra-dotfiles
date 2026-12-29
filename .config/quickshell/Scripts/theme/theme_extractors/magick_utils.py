@@ -22,6 +22,7 @@ def get_brightness(magick_path):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            timeout=15,
             check=True,
         )
         out_clean = res_mean.stdout.strip()
@@ -58,6 +59,7 @@ def extract_histogram_colors(magick_path):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            timeout=15,
             check=True,
         )
         for line in res_magick.stdout.splitlines():

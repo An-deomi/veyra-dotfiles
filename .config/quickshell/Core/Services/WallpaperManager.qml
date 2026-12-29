@@ -208,14 +208,39 @@ QtObject {
             startVideoPlayback(currentWallpaperPath);
     }
 
+    function _sanitizeResizeMode(mode) {
+        const allowed = ["crop", "fit", "stretch", "no"];
+        const value = String(mode || "");
+        return allowed.indexOf(value) !== -1 ? value : "crop";
+    }
+
+    function _sanitizeCropGravity(grav) {
+        const allowed = ["center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"];
+        const value = String(grav || "");
+        return allowed.indexOf(value) !== -1 ? value : "center";
+    }
+
+    function _sanitizeTransitionType(t) {
+        const allowed = ["none", "simple", "fade", "left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "any", "outer", "random"];
+        const value = String(t || "");
+        return allowed.indexOf(value) !== -1 ? value : "grow";
+    }
+
+    function _sanitizeInt(value, fallback, minVal, maxVal) {
+        const n = Math.round(Number(value));
+        if (!isFinite(n))
+            return fallback;
+        return Math.max(minVal, Math.min(maxVal, n));
+    }
+
     function applyWallpaperInstant(rawPath) {
         if (XdgPaths.safeTestMode) {
             console.info("Veyra safe test: skipped wallpaper changes.");
             return;
         }
         wallpaperApplyProc.running = false;
-        let rMode = HyprlandService.wpResizeMode || "crop";
-        let gravity = HyprlandService.wpCropGravity || "center";
+        let rMode = _sanitizeResizeMode(HyprlandService.wpResizeMode);
+        let gravity = _sanitizeCropGravity(HyprlandService.wpCropGravity);
         let cmd = ["awww", "img", rawPath, "--resize", rMode];
         if (rMode === "crop")
             cmd.push("--crop-gravity", gravity);
@@ -231,37 +256,36 @@ QtObject {
             return;
         }
         wallpaperApplyProc.running = false;
-        let rMode = HyprlandService.wpResizeMode || "crop";
-        let gravity = HyprlandService.wpCropGravity || "center";
-        let cmd = ["awww", "img", rawPath, "--resize", rMode];
+        let rMode = _sanitizeResizeMode(HyprlandService.wpResizeMode);
+        let gravity = _sanitizeCropGravity(HyprlandService.wpCropGravity);
+        let args = [rawPath, "--resize", rMode];
         if (rMode === "crop")
-            cmd.push("--crop-gravity", gravity);
+            args.push("--crop-gravity", gravity);
 
         if (enableTransitions) {
+            let tType = _sanitizeTransitionType(transitionType);
+            let tStep = String(_sanitizeInt(transitionStep, 120, 1, 255));
+            let tFps = String(_sanitizeInt(transitionFps, 60, 1, 300));
+            args.push("--transition-type", tType, "--transition-step", tStep, "--transition-fps", tFps);
+            if (tType === "wipe" || tType === "wave")
+                args.push("--transition-angle", String(_sanitizeInt(transitionAngle, 30, 0, 360)));
+
             if (transitionPos === "cursor") {
-                let posExpr = '$(hyprctl cursorpos 2>/dev/null | tr -d " ")';
-                let angleArg = (transitionType === "wipe" || transitionType === "wave") ? (" --transition-angle " + String(transitionAngle)) : "";
-                let cropArg = (rMode === "crop") ? (" --crop-gravity " + gravity) : "";
                 wallpaperApplyProc.command = [
                     "sh", "-c",
-                    'pos="' + posExpr + '"; [ -n "$pos" ] || pos=center; inv=""; [ "$pos" = "center" ] || inv="--invert-y"; '
-                    + 'awww img "$1" --resize ' + rMode + cropArg
-                    + ' --transition-type ' + transitionType
-                    + ' --transition-pos "$pos" $inv'
-                    + ' --transition-step ' + String(transitionStep)
-                    + ' --transition-fps ' + String(transitionFps) + angleArg,
-                    "sh", rawPath
-                ];
+                    'pos="$(hyprctl cursorpos 2>/dev/null | tr -d " ")"; '
+                    + '[ -n "$pos" ] || pos=center; '
+                    + 'if [ "$pos" = "center" ]; then exec awww img "$@" --transition-pos "$pos"; '
+                    + 'else exec awww img "$@" --transition-pos "$pos" --invert-y; fi',
+                    "sh"
+                ].concat(args);
             } else {
-                cmd.push("--transition-type", transitionType, "--transition-pos", transitionPos, "--transition-step", String(transitionStep), "--transition-fps", String(transitionFps));
-                if (transitionType === "wipe" || transitionType === "wave")
-                    cmd.push("--transition-angle", String(transitionAngle));
-
-                wallpaperApplyProc.command = cmd;
+                args.push("--transition-pos", String(transitionPos || "center"));
+                wallpaperApplyProc.command = ["awww", "img"].concat(args);
             }
         } else {
-            cmd.push("--transition-type", "none");
-            wallpaperApplyProc.command = cmd;
+            args.push("--transition-type", "none");
+            wallpaperApplyProc.command = ["awww", "img"].concat(args);
         }
         wallpaperApplyProc.startDetached();
     }

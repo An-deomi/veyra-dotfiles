@@ -1023,11 +1023,291 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 template_engine.apply_all(home, PALETTE, template_id="untrusted-tpl", force=True)
                 self.assertFalse(marker.exists())
 
+    def _create_synthetic_catalog_repo(self, repo_root: Path) -> Path:
+        repo_root.mkdir(parents=True, exist_ok=True)
+        templates_root = repo_root / "templates"
+
+        def write_files(tid: str, files: dict[str, str]) -> None:
+            tdir = templates_root / tid
+            for rel, content in files.items():
+                dest = tdir / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(content, encoding="utf-8")
+
+        write_files(
+            "spicetify",
+            {
+                "manifest.json": json.dumps({
+                    "schemaVersion": 1,
+                    "id": "spicetify",
+                    "name": "Spicetify",
+                    "version": "1.0.0",
+                    "author": "veyra",
+                    "category": "audio",
+                    "description": "Synthetic spicetify template",
+                    "requires": {
+                        "paths": ["$XDG_CONFIG_HOME/spicetify"],
+                        "binaries": [],
+                        "match": "any",
+                    },
+                    "mappings": {"primary": "primary"},
+                    "outputs": [
+                        {
+                            "source": "spicetify.ini",
+                            "target": "$XDG_CONFIG_HOME/spicetify/Themes/veyra/color.ini",
+                            "mode": "replace",
+                        }
+                    ],
+                    "hooks": {
+                        "postInstall": [],
+                        "postApply": [{"type": "script", "path": "hooks/refresh.sh", "timeout": 10}],
+                        "undo": [{"type": "script", "path": "hooks/undo.sh", "timeout": 10}],
+                    },
+                }, indent=2) + "\n",
+                "spicetify.ini": "[veyra]\naccent = {{primary}}\n",
+                "spicetify_veyra_pixel.ini": "[veyra-pixel]\naccent = {{primary}}\n",
+                "hooks/refresh.sh": "#!/bin/sh\nexit 0\n",
+                "hooks/undo.sh": "#!/bin/sh\nexit 0\n",
+            },
+        )
+        write_files(
+            "antigravity",
+            {
+                "manifest.json": json.dumps({
+                    "schemaVersion": 1,
+                    "id": "antigravity",
+                    "name": "Antigravity",
+                    "version": "1.1.0",
+                    "author": "veyra",
+                    "category": "ai",
+                    "description": "Synthetic Antigravity template",
+                    "requires": {
+                        "paths": ["~/.gemini/config"],
+                        "binaries": [],
+                        "match": "any",
+                    },
+                    "mappings": {
+                        "surface": "surface",
+                        "on_surface": "on_surface",
+                        "primary": "primary",
+                    },
+                    "outputs": [
+                        {
+                            "source": "antigravity.json",
+                            "target": "~/.gemini/config/theme.json",
+                            "mode": "replace",
+                        }
+                    ],
+                    "hooks": {
+                        "postInstall": [],
+                        "postApply": [
+                            {
+                                "type": "json_merge",
+                                "source": "~/.gemini/config/theme.json",
+                                "target": "~/.gemini/config/config.json",
+                                "section": "userSettings",
+                                "keys": ["customThemeSeedsDark", "customThemeSeedsLight"],
+                            }
+                        ],
+                        "undo": [
+                            {
+                                "type": "json_restore",
+                                "target": "~/.gemini/config/config.json",
+                            }
+                        ],
+                    },
+                }, indent=2) + "\n",
+                "antigravity.json": json.dumps({
+                    "userSettings": {
+                        "customThemeSeedsDark": {
+                            "background": "{{surface.dark}}",
+                            "foregroundOverride": "{{on_surface.dark}}",
+                            "primary": "{{primary.dark}}",
+                        },
+                        "customThemeSeedsLight": {
+                            "background": "{{surface.light}}",
+                            "foregroundOverride": "{{on_surface.light}}",
+                            "primary": "{{primary.light}}",
+                        },
+                    }
+                }, indent=2) + "\n",
+            },
+        )
+        write_files(
+            "lazygit",
+            {
+                "manifest.json": json.dumps({
+                    "schemaVersion": 1,
+                    "id": "lazygit",
+                    "name": "lazygit",
+                    "version": "1.0.0",
+                    "author": "veyra",
+                    "category": "terminal",
+                    "description": "Synthetic lazygit template",
+                    "requires": {
+                        "paths": ["$XDG_CONFIG_HOME/lazygit"],
+                        "binaries": [],
+                        "match": "any",
+                    },
+                    "mappings": {
+                        "accent": "accent",
+                        "border": "border",
+                        "accentComplementary": "accentComplementary",
+                        "bgAccent": "bgAccent",
+                        "bgAccentComplementary": "bgAccentComplementary",
+                        "bg": "bg",
+                        "fg": "fg",
+                    },
+                    "outputs": [
+                        {
+                            "source": "theme.yml",
+                            "target": "$XDG_CACHE_HOME/quickshell/app-themes/lazygit-theme.yml",
+                            "mode": "replace",
+                        }
+                    ],
+                    "hooks": {
+                        "postInstall": [],
+                        "postApply": [
+                            {
+                                "type": "yaml_merge",
+                                "source": "$XDG_CACHE_HOME/quickshell/app-themes/lazygit-theme.yml",
+                                "target": "$XDG_CONFIG_HOME/lazygit/config.yml",
+                                "section": "gui",
+                                "keys": ["border", "nerdFontsVersion", "theme"],
+                            }
+                        ],
+                        "undo": [
+                            {
+                                "type": "yaml_restore",
+                                "target": "$XDG_CONFIG_HOME/lazygit/config.yml",
+                            }
+                        ],
+                    },
+                }, indent=2) + "\n",
+                "theme.yml": (
+                    "gui:\n"
+                    "  border: 'rounded'\n"
+                    "  nerdFontsVersion: '3'\n"
+                    "  theme:\n"
+                    "    activeBorderColor:\n"
+                    "      - '{{accent}}'\n"
+                    "    inactiveBorderColor:\n"
+                    "      - '{{border}}'\n"
+                    "    optionsTextColor:\n"
+                    "      - '{{accentComplementary}}'\n"
+                    "    selectedLineBgColor:\n"
+                    "      - '{{bgAccent}}'\n"
+                    "    cherryPickedCommitBgColor:\n"
+                    "      - '{{bgAccentComplementary}}'\n"
+                    "    cherryPickedCommitFgColor:\n"
+                    "      - '{{bg}}'\n"
+                    "    unstagedChangesColor:\n"
+                    "      - '{{accentComplementary}}'\n"
+                    "    defaultFgColor:\n"
+                    "      - '{{fg}}'\n"
+                ),
+            },
+        )
+        write_files(
+            "veyra-pixel-steam",
+            {
+                "manifest.json": json.dumps({
+                    "schemaVersion": 1,
+                    "id": "veyra-pixel-steam",
+                    "name": "Veyra Pixel Steam",
+                    "version": "1.0.0",
+                    "author": "veyra",
+                    "category": "gaming",
+                    "description": "Synthetic steam theme",
+                    "requires": {
+                        "paths": ["$XDG_DATA_HOME/Steam/skins"],
+                        "binaries": [],
+                        "match": "any",
+                    },
+                    "mappings": {"primary": "primary"},
+                    "outputs": [
+                        {
+                            "source": "theme.css",
+                            "target": "$XDG_DATA_HOME/Steam/skins/veyra-pixel/theme.css",
+                            "mode": "replace",
+                        }
+                    ],
+                }, indent=2) + "\n",
+                "theme.css": ":root { --accent: {{primary}}; }\n",
+            },
+        )
+
+        registry = {
+            "schemaVersion": 1,
+            "repo": "An-deomi/veyra-templates",
+            "templates": [
+                {
+                    "id": "antigravity",
+                    "name": "Antigravity",
+                    "version": "1.1.0",
+                    "author": "veyra",
+                    "category": "ai",
+                    "description": "Synthetic Antigravity template",
+                    "requires": {"paths": ["~/.gemini/config"], "binaries": [], "match": "any"},
+                    "hasScriptHooks": False,
+                    "path": "templates/antigravity",
+                    "files": ["manifest.json", "antigravity.json"],
+                },
+                {
+                    "id": "lazygit",
+                    "name": "lazygit",
+                    "version": "1.0.0",
+                    "author": "veyra",
+                    "category": "terminal",
+                    "description": "Synthetic lazygit template",
+                    "requires": {"paths": ["$XDG_CONFIG_HOME/lazygit"], "binaries": [], "match": "any"},
+                    "hasScriptHooks": False,
+                    "path": "templates/lazygit",
+                    "files": ["manifest.json", "theme.yml"],
+                },
+                {
+                    "id": "spicetify",
+                    "name": "Spicetify",
+                    "version": "1.0.0",
+                    "author": "veyra",
+                    "category": "audio",
+                    "description": "Synthetic spicetify template",
+                    "requires": {"paths": ["$XDG_CONFIG_HOME/spicetify"], "binaries": [], "match": "any"},
+                    "hasScriptHooks": True,
+                    "path": "templates/spicetify",
+                    "files": [
+                        "manifest.json",
+                        "spicetify.ini",
+                        "spicetify_veyra_pixel.ini",
+                        "hooks/refresh.sh",
+                        "hooks/undo.sh",
+                    ],
+                    "executables": ["hooks/refresh.sh", "hooks/undo.sh"],
+                },
+                {
+                    "id": "veyra-pixel-steam",
+                    "name": "Veyra Pixel Steam",
+                    "version": "1.0.0",
+                    "author": "veyra",
+                    "category": "gaming",
+                    "description": "Synthetic steam theme",
+                    "requires": {"paths": ["$XDG_DATA_HOME/Steam/skins"], "binaries": [], "match": "any"},
+                    "hasScriptHooks": False,
+                    "path": "templates/veyra-pixel-steam",
+                    "files": ["manifest.json", "theme.css"],
+                },
+            ],
+        }
+        (repo_root / "registry.json").write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+        return repo_root
+
     def test_template_catalog_list_preinstall_detection_and_offline_cache(self):
         import os
 
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
+            home = Path(tmp) / "home"
+            home.mkdir(parents=True, exist_ok=True)
+            local_repo = self._create_synthetic_catalog_repo(Path(tmp) / "catalog")
             env = {
                 "HOME": str(home),
                 "XDG_CONFIG_HOME": str(home / ".config"),
@@ -1036,35 +1316,27 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 "XDG_CACHE_HOME": str(home / ".cache"),
             }
             with patch.dict("os.environ", env, clear=False):
-                local_repo = Path("/home/andeomi/veyra-templates")
-                if local_repo.is_dir():
-                    listed = template_catalog.cmd_list(home=home, local_repo=local_repo)
-                    self.assertTrue(listed["ok"])
-                    self.assertFalse(listed["cached"])
-                    self.assertFalse(listed["offline"])
-                    by_id = {t["id"]: t for t in listed["templates"]}
-                    self.assertEqual(
-                        set(by_id.keys()),
-                        {
-                            "antigravity",
-                            "btop",
-                            "discord",
-                            "fastfetch",
-                            "foot",
-                            "lazygit",
-                            "neovim",
-                            "spicetify",
-                            "starship",
-                            "veyra-pixel-steam",
-                        },
-                    )
-                    self.assertFalse(by_id["spicetify"]["overridesBuiltin"])
-                    self.assertTrue(by_id["spicetify"]["hasScriptHooks"])
-                    self.assertFalse(by_id["spicetify"]["scriptHooksAllowed"])
-                    self.assertFalse(by_id["veyra-pixel-steam"]["overridesBuiltin"])
-                    self.assertFalse(by_id["veyra-pixel-steam"]["appDetected"])
-                    self.assertFalse(by_id["spicetify"]["appDetected"])
-                    self.assertFalse(by_id["antigravity"]["installed"])
+                listed = template_catalog.cmd_list(home=home, local_repo=local_repo)
+                self.assertTrue(listed["ok"])
+                self.assertFalse(listed["cached"])
+                self.assertFalse(listed["offline"])
+                by_id = {t["id"]: t for t in listed["templates"]}
+                self.assertEqual(
+                    set(by_id.keys()),
+                    {
+                        "antigravity",
+                        "lazygit",
+                        "spicetify",
+                        "veyra-pixel-steam",
+                    },
+                )
+                self.assertFalse(by_id["spicetify"]["overridesBuiltin"])
+                self.assertTrue(by_id["spicetify"]["hasScriptHooks"])
+                self.assertFalse(by_id["spicetify"]["scriptHooksAllowed"])
+                self.assertFalse(by_id["veyra-pixel-steam"]["overridesBuiltin"])
+                self.assertFalse(by_id["veyra-pixel-steam"]["appDetected"])
+                self.assertFalse(by_id["spicetify"]["appDetected"])
+                self.assertFalse(by_id["antigravity"]["installed"])
 
                 # Remote fetch caches registry.json; offline failure falls back gracefully
                 fake_reg = {
@@ -1115,7 +1387,9 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
         import stat
 
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
+            home = Path(tmp) / "home"
+            home.mkdir(parents=True, exist_ok=True)
+            local_repo = self._create_synthetic_catalog_repo(Path(tmp) / "catalog")
             env = {
                 "HOME": str(home),
                 "XDG_CONFIG_HOME": str(home / ".config"),
@@ -1124,18 +1398,16 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 "XDG_CACHE_HOME": str(home / ".cache"),
             }
             with patch.dict("os.environ", env, clear=False):
-                local_repo = Path("/home/andeomi/veyra-templates")
-                if local_repo.is_dir():
-                    res_sp = template_catalog.cmd_install("spicetify", home=home, local_repo=local_repo)
-                    self.assertTrue(res_sp["ok"])
-                    sp_dir = Path(res_sp["dir"])
-                    for rel in ("hooks/refresh.sh", "hooks/undo.sh"):
-                        mode = stat.S_IMODE((sp_dir / rel).stat().st_mode)
-                        self.assertEqual(mode, 0o755, f"{rel} expected 0755, got {oct(mode)}")
-                        self.assertTrue(os.access(sp_dir / rel, os.X_OK))
-                    for rel in ("manifest.json", "spicetify.ini", "spicetify_veyra_pixel.ini"):
-                        mode = stat.S_IMODE((sp_dir / rel).stat().st_mode)
-                        self.assertEqual(mode, 0o644, f"{rel} expected 0644, got {oct(mode)}")
+                res_sp = template_catalog.cmd_install("spicetify", home=home, local_repo=local_repo)
+                self.assertTrue(res_sp["ok"])
+                sp_dir = Path(res_sp["dir"])
+                for rel in ("hooks/refresh.sh", "hooks/undo.sh"):
+                    mode = stat.S_IMODE((sp_dir / rel).stat().st_mode)
+                    self.assertEqual(mode, 0o755, f"{rel} expected 0755, got {oct(mode)}")
+                    self.assertTrue(os.access(sp_dir / rel, os.X_OK))
+                for rel in ("manifest.json", "spicetify.ini", "spicetify_veyra_pixel.ini"):
+                    mode = stat.S_IMODE((sp_dir / rel).stat().st_mode)
+                    self.assertEqual(mode, 0o644, f"{rel} expected 0644, got {oct(mode)}")
 
                 # Build synthetic versioned catalog to test update + postInstall + state preservation
                 ver = {"v": "1.0.0"}
@@ -1211,13 +1483,14 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
 
     def test_template_catalog_uninstall_restores_backups_and_runs_undo(self):
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
+            home = Path(tmp) / "home"
             cfg_dir = home / ".gemini/config"
             cfg_dir.mkdir(parents=True, exist_ok=True)
             cfg_file = cfg_dir / "config.json"
             original_cfg = {"userSettings": {"themeMode": "DARK", "customThemeSeedsDark": {"primary": "#111111"}}, "keep": True}
             cfg_file.write_text(json.dumps(original_cfg, indent=2) + "\n", encoding="utf-8")
 
+            local_repo = self._create_synthetic_catalog_repo(Path(tmp) / "catalog")
             env = {
                 "HOME": str(home),
                 "XDG_CONFIG_HOME": str(home / ".config"),
@@ -1225,9 +1498,6 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 "XDG_STATE_HOME": str(home / ".local/state"),
                 "XDG_CACHE_HOME": str(home / ".cache"),
             }
-            local_repo = Path("/home/andeomi/veyra-templates")
-            if not local_repo.is_dir():
-                self.skipTest("local /home/andeomi/veyra-templates not present")
             with patch.dict("os.environ", env, clear=False):
                 inst = template_catalog.cmd_install("antigravity", home=home, local_repo=local_repo)
                 self.assertTrue(inst["ok"])
@@ -1329,7 +1599,7 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
         import yaml
 
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
+            home = Path(tmp) / "home"
             cfg_dir = home / ".config/lazygit"
             cfg_dir.mkdir(parents=True, exist_ok=True)
             cfg_file = cfg_dir / "config.yml"
@@ -1345,6 +1615,7 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
             )
             cfg_file.write_text(original_text, encoding="utf-8")
 
+            local_repo = self._create_synthetic_catalog_repo(Path(tmp) / "catalog")
             env = {
                 "HOME": str(home),
                 "XDG_CONFIG_HOME": str(home / ".config"),
@@ -1352,9 +1623,6 @@ class TemplateEngineAndPluginsTests(unittest.TestCase):
                 "XDG_STATE_HOME": str(home / ".local/state"),
                 "XDG_CACHE_HOME": str(home / ".cache"),
             }
-            local_repo = Path("/home/andeomi/veyra-templates")
-            if not local_repo.is_dir():
-                self.skipTest("local /home/andeomi/veyra-templates not present")
             with patch.dict("os.environ", env, clear=False):
                 inst = template_catalog.cmd_install("lazygit", home=home, local_repo=local_repo)
                 self.assertTrue(inst["ok"])
