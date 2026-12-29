@@ -357,7 +357,6 @@ def _pixel_svg(rects: list[tuple[int, int, int, int, str]]) -> str:
 
 
 def _generate_pixel_svgs(palette: dict[str, str]) -> dict[str, str]:
-    border_subtle = palette["border_subtle"]
     border_bright = palette["border_bright"]
     button_bg = palette["button_bg_color"]
     entry_bg = palette["entry_bg_color"]
@@ -367,16 +366,6 @@ def _generate_pixel_svgs(palette: dict[str, str]) -> dict[str, str]:
     accent_shade = palette["accent_shade"]
 
     return {
-        "frame-stepped.svg": _pixel_svg([
-            (1, 0, 14, 1, border_subtle),
-            (1, 15, 14, 1, border_subtle),
-            (0, 1, 1, 14, border_subtle),
-            (15, 1, 1, 14, border_subtle),
-            (1, 1, 1, 1, border_subtle),
-            (14, 1, 1, 1, border_subtle),
-            (1, 14, 1, 1, border_subtle),
-            (14, 14, 1, 1, border_subtle),
-        ]),
         "checkbox-unchecked.svg": _pixel_svg([
             (1, 0, 14, 16, border_bright),
             (0, 1, 16, 14, border_bright),

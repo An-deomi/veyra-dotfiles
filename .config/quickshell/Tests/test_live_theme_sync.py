@@ -254,7 +254,6 @@ print(f"{initial}|{after}")
                 "checkbox-mixed.svg",
                 "radio-unchecked.svg",
                 "radio-checked.svg",
-                "frame-stepped.svg",
             )
 
             for rel in ("gtk-3.0/veyra.css", "gtk-4.0/veyra.css"):
