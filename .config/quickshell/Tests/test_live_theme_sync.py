@@ -223,6 +223,64 @@ print(f"{initial}|{after}")
                 self.assertTrue((data_dir / "themes" / slot / "gtk-3.0" / "gtk.css").is_file())
                 self.assertTrue((data_dir / "themes" / slot / "gtk-4.0" / "gtk.css").is_file())
 
+    def test_gtk_applier_pixel_mode_uses_live_palette_and_generates_svgs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg_dir = tmp_path / ".config"
+            data_dir = tmp_path / ".local" / "share"
+            state_dir = tmp_path / ".local" / "state"
+            prefs_dir = state_dir / "veyra"
+            prefs_dir.mkdir(parents=True)
+            (prefs_dir / "settings_prefs.json").write_text(
+                json.dumps({"pixelModeEnabled": True}),
+                encoding="utf-8",
+            )
+
+            colors = dict(SAMPLE_COLORS, accent="#89b4fa", m3_primary="#89b4fa")
+            with patch.dict(
+                os.environ,
+                {
+                    "HOME": str(tmp_path),
+                    "XDG_CONFIG_HOME": str(cfg_dir),
+                    "XDG_DATA_HOME": str(data_dir),
+                    "XDG_STATE_HOME": str(state_dir),
+                },
+            ):
+                gtk.apply(str(tmp_path), colors)
+
+            expected_svgs = (
+                "checkbox-unchecked.svg",
+                "checkbox-checked.svg",
+                "checkbox-mixed.svg",
+                "radio-unchecked.svg",
+                "radio-checked.svg",
+                "frame-stepped.svg",
+            )
+
+            for rel in ("gtk-3.0/veyra.css", "gtk-4.0/veyra.css"):
+                css = (cfg_dir / rel).read_text(encoding="utf-8")
+                self.assertIn("Pixel Mode", css)
+                self.assertIn("@define-color accent_color #89b4fa;", css)
+                self.assertIn("button.suggested-action", css)
+                self.assertIn('url("assets/checkbox-checked.svg")', css)
+
+            for slot in ("Veyra-A", "Veyra-B"):
+                slot_dir = data_dir / "themes" / slot
+                self.assertIn("#89b4fa", (slot_dir / "gtk-3.0" / "gtk.css").read_text(encoding="utf-8"))
+                self.assertIn("#89b4fa", (slot_dir / "gtk-4.0" / "gtk.css").read_text(encoding="utf-8"))
+                self.assertIn("Pixel Mode", (slot_dir / "gtk-4.0" / "gtk.css").read_text(encoding="utf-8"))
+
+            for assets_dir in (
+                cfg_dir / "gtk-3.0" / "assets",
+                cfg_dir / "gtk-4.0" / "assets",
+                data_dir / "themes" / "Veyra-A" / "gtk-4.0" / "assets",
+                data_dir / "themes" / "Veyra-B" / "gtk-4.0" / "assets",
+            ):
+                for name in expected_svgs:
+                    svg_path = assets_dir / name
+                    self.assertTrue(svg_path.is_file(), f"Missing {svg_path}")
+                    ET.fromstring(svg_path.read_text(encoding="utf-8"))
+
     def test_gtk_applier_strips_colorreload_module_from_settings_and_xsettings(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

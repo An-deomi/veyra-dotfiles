@@ -184,7 +184,13 @@ Item {
     onMatugenSchemeTypeChanged: { if (loaded) dirty(); }
     onMatugenContrastChanged: { if (loaded) dirty(); }
     onDarkSurfaceTintChanged: { if (loaded) dirty(); }
-    onPixelModeEnabledChanged: { if (loaded) dirty(); }
+    onPixelModeEnabledChanged: {
+        if (loaded) {
+            dirty();
+            if (dynamicThemeGtkEnabled && !XdgPaths.safeTestMode)
+                pixelGtkRefreshTimer.restart();
+        }
+    }
     onFontFamilyChanged: {
         if (loaded) {
             dirty();
@@ -225,6 +231,23 @@ Item {
     onDynamicThemeBtopEnabledChanged: { if (loaded) dirty(); }
     onDynamicThemeLazygitEnabledChanged: { if (loaded) dirty(); }
     onDynamicThemeSvgAssetsEnabledChanged: { if (loaded) dirty(); }
+
+    Timer {
+        id: pixelGtkRefreshTimer
+
+        interval: 300
+        repeat: false
+        onTriggered: {
+            if (cfg.dynamicThemeGtkEnabled && !XdgPaths.safeTestMode && !pixelGtkRefreshProc.running)
+                pixelGtkRefreshProc.running = true;
+        }
+    }
+
+    Process {
+        id: pixelGtkRefreshProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/theme/apply_theme.py"]
+    }
 
     Process {
         id: applyCursorProc

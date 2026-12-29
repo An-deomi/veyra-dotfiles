@@ -1,11 +1,13 @@
+import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
 
-from color_utils import sanitize_color
+from color_utils import blend_hex, ensure_contrast, sanitize_color
 from theme_appliers.file_utils import atomic_write_text
-from xdg_paths import config_home, data_home, is_live_session
+from xdg_paths import config_home, data_home, is_live_session, state_home
 
 LIBADWAITA_ACCENTS = {
     "blue": (0x35, 0x84, 0xE4),
@@ -159,6 +161,285 @@ def _sync_xsettings_theme(xsettings_path: str, gtk_theme: str) -> None:
     else:
         updated = f'Net/ThemeName "{gtk_theme}"\n'
     atomic_write_text(xsettings_path, updated)
+
+
+def _is_pixel_mode_enabled(home: str) -> bool:
+    prefs_path = Path(state_home(home)) / "veyra" / "settings_prefs.json"
+    try:
+        data = json.loads(prefs_path.read_text(encoding="utf-8"))
+        return bool(isinstance(data, dict) and data.get("pixelModeEnabled", False))
+    except (OSError, ValueError):
+        return False
+
+
+def _load_pixel_styles() -> tuple[str, str] | None:
+    tpl_dir = Path(__file__).resolve().parent.parent / "templates" / "gtk_pixel"
+    gtk3_path = tpl_dir / "style-gtk3.css"
+    gtk4_path = tpl_dir / "style-gtk4.css"
+    try:
+        if not gtk3_path.is_file() or not gtk4_path.is_file():
+            return None
+        return (
+            gtk3_path.read_text(encoding="utf-8"),
+            gtk4_path.read_text(encoding="utf-8"),
+        )
+    except OSError:
+        return None
+
+
+def _build_pixel_palette(mapping: dict, gtk_roles: dict, is_dark: bool) -> dict[str, str]:
+    surface = sanitize_color(mapping["surface"])
+    surface_container_low = sanitize_color(mapping["surface_container_low"])
+    surface_container = sanitize_color(mapping["surface_container"])
+    surface_container_high = sanitize_color(mapping["surface_container_high"])
+    primary = sanitize_color(gtk_roles["accent_bg_color"])
+    on_primary = sanitize_color(mapping["on_primary"])
+    secondary = sanitize_color(mapping["secondary"])
+    on_secondary = sanitize_color(mapping["on_secondary"])
+    tertiary = sanitize_color(mapping["tertiary"])
+    on_tertiary = sanitize_color(mapping["on_tertiary"])
+    error = sanitize_color(mapping["error"])
+    on_error = sanitize_color(mapping["on_error"])
+    outline = sanitize_color(mapping["outline"])
+    inverse_surface = sanitize_color(mapping["inverse_surface"])
+    inverse_on_surface = sanitize_color(mapping["inverse_on_surface"])
+
+    fg = ensure_contrast(mapping["on_surface"], surface, 7.0)
+    muted_fg = ensure_contrast(mapping["on_surface_variant"], surface, 4.0)
+    accent_fg = ensure_contrast(on_primary, primary, 4.5)
+    destructive_fg = ensure_contrast(on_error, error, 4.5)
+    success_fg = ensure_contrast(on_secondary, secondary, 4.5)
+    warning_fg = ensure_contrast(on_tertiary, tertiary, 4.5)
+    close_hover_bg = "#ff6584" if is_dark else "#f04868"
+    close_hover_fg = ensure_contrast("#140910" if is_dark else "#ffffff", close_hover_bg, 4.5)
+
+    if is_dark:
+        view_bg = blend_hex("#000000", surface, 0.28)
+        entry_bg = view_bg
+        trough_bg = blend_hex("#000000", surface, 0.38)
+        headerbar_bg = blend_hex(surface_container, surface, 0.55)
+        sidebar_bg = blend_hex(surface_container_low, surface, 0.65)
+        card_bg = surface_container
+        popover_bg = surface_container_high
+        tooltip_bg = surface_container_high
+        tooltip_fg = fg
+        button_bg = blend_hex("#ffffff", surface_container_high, 0.08)
+        button_hover_bg = blend_hex(primary, button_bg, 0.18)
+        button_active_bg = blend_hex("#000000", button_bg, 0.16)
+        button_top_sheen = blend_hex("#ffffff", button_bg, 0.18)
+        button_lip_color = blend_hex("#000000", surface, 0.48)
+        surface_hover = blend_hex(primary, surface_container_high, 0.12)
+        ink_color = blend_hex("#000000", surface, 0.65)
+        border_subtle = blend_hex(primary, surface_container_high, 0.22)
+        border_bright = blend_hex(primary, border_subtle, 0.32)
+        subtle_border = blend_hex(border_subtle, surface, 0.45)
+        shadow_color = blend_hex("#000000", surface, 0.72)
+    else:
+        view_bg = blend_hex("#000000", surface, 0.04)
+        entry_bg = "#ffffff"
+        trough_bg = blend_hex("#000000", surface, 0.12)
+        headerbar_bg = surface_container
+        sidebar_bg = surface_container_low
+        card_bg = blend_hex("#ffffff", surface, 0.72)
+        popover_bg = "#ffffff"
+        tooltip_bg = inverse_surface
+        tooltip_fg = inverse_on_surface
+        button_bg = "#ffffff"
+        button_hover_bg = blend_hex(primary, "#ffffff", 0.12)
+        button_active_bg = blend_hex(primary, "#ffffff", 0.20)
+        button_top_sheen = "#ffffff"
+        button_lip_color = blend_hex("#000000", surface, 0.20)
+        surface_hover = blend_hex(primary, surface, 0.10)
+        ink_color = fg
+        border_subtle = blend_hex(outline, surface, 0.42)
+        border_bright = blend_hex(primary, border_subtle, 0.35)
+        subtle_border = blend_hex(border_subtle, surface, 0.50)
+        shadow_color = blend_hex("#000000", surface, 0.28)
+
+    return {
+        "window_bg_color": surface,
+        "window_fg_color": fg,
+        "view_bg_color": view_bg,
+        "view_fg_color": fg,
+        "entry_bg_color": entry_bg,
+        "trough_bg_color": trough_bg,
+        "headerbar_bg_color": headerbar_bg,
+        "headerbar_fg_color": fg,
+        "headerbar_border_color": border_subtle,
+        "headerbar_backdrop_color": surface,
+        "headerbar_shade_color": shadow_color,
+        "overview_bg_color": headerbar_bg,
+        "overview_fg_color": fg,
+        "sidebar_bg_color": sidebar_bg,
+        "sidebar_fg_color": fg,
+        "sidebar_backdrop_color": surface,
+        "sidebar_border_color": border_subtle,
+        "secondary_sidebar_bg_color": surface,
+        "secondary_sidebar_fg_color": fg,
+        "card_bg_color": card_bg,
+        "card_fg_color": fg,
+        "card_shade_color": shadow_color,
+        "surface_bg": card_bg,
+        "surface_color": card_bg,
+        "dialog_bg_color": surface,
+        "dialog_fg_color": fg,
+        "popover_bg_color": popover_bg,
+        "popover_fg_color": fg,
+        "popover_shade_color": shadow_color,
+        "tooltip_bg_color": tooltip_bg,
+        "tooltip_fg_color": tooltip_fg,
+        "muted_fg_color": muted_fg,
+        "button_bg_color": button_bg,
+        "button_hover_bg": button_hover_bg,
+        "button_active_bg": button_active_bg,
+        "button_top_sheen": button_top_sheen,
+        "button_lip_color": button_lip_color,
+        "surface_hover_color": surface_hover,
+        "surface_active_color": button_active_bg,
+        "ink_color": ink_color,
+        "border_subtle": border_subtle,
+        "border_color": border_subtle,
+        "border_bright": border_bright,
+        "subtle_border_color": subtle_border,
+        "shadow_color": shadow_color,
+        "shade_color": shadow_color,
+        "accent_color": primary,
+        "accent_bg_color": primary,
+        "accent_fg_color": accent_fg,
+        "accent_highlight": blend_hex("#ffffff", primary, 0.46),
+        "accent_shade": blend_hex("#000000", primary, 0.36),
+        "accent_alt_color": tertiary,
+        "destructive_color": error,
+        "destructive_bg_color": error,
+        "destructive_fg_color": destructive_fg,
+        "destructive_highlight": blend_hex("#ffffff", error, 0.40),
+        "destructive_shade": blend_hex("#000000", error, 0.35),
+        "close_hover_bg": close_hover_bg,
+        "close_hover_fg": close_hover_fg,
+        "success_color": secondary,
+        "success_bg_color": secondary,
+        "success_fg_color": success_fg,
+        "warning_color": tertiary,
+        "warning_bg_color": tertiary,
+        "warning_fg_color": warning_fg,
+        "error_color": error,
+        "error_bg_color": error,
+        "error_fg_color": destructive_fg,
+        "theme_fg_color": fg,
+        "theme_text_color": fg,
+        "theme_bg_color": surface,
+        "theme_base_color": view_bg,
+        "theme_selected_bg_color": primary,
+        "theme_selected_fg_color": accent_fg,
+        "insensitive_bg_color": surface,
+        "insensitive_fg_color": muted_fg,
+        "insensitive_base_color": surface,
+        "theme_unfocused_fg_color": muted_fg,
+        "theme_unfocused_text_color": fg,
+        "theme_unfocused_bg_color": surface,
+        "theme_unfocused_base_color": view_bg,
+        "theme_unfocused_selected_bg_color": primary,
+        "theme_unfocused_selected_fg_color": accent_fg,
+        "borders": border_subtle,
+        "unfocused_borders": subtle_border,
+    }
+
+
+def _pixel_svg(rects: list[tuple[int, int, int, int, str]]) -> str:
+    lines = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" '
+        'viewBox="0 0 16 16" shape-rendering="crispEdges">'
+    ]
+    for x, y, w, h, fill in rects:
+        lines.append(f'  <rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}"/>')
+    lines.append("</svg>\n")
+    return "\n".join(lines)
+
+
+def _generate_pixel_svgs(palette: dict[str, str]) -> dict[str, str]:
+    border_subtle = palette["border_subtle"]
+    border_bright = palette["border_bright"]
+    button_bg = palette["button_bg_color"]
+    entry_bg = palette["entry_bg_color"]
+    accent_bg = palette["accent_bg_color"]
+    accent_fg = palette["accent_fg_color"]
+    accent_hi = palette["accent_highlight"]
+    accent_shade = palette["accent_shade"]
+
+    return {
+        "frame-stepped.svg": _pixel_svg([
+            (1, 0, 14, 1, border_subtle),
+            (1, 15, 14, 1, border_subtle),
+            (0, 1, 1, 14, border_subtle),
+            (15, 1, 1, 14, border_subtle),
+            (1, 1, 1, 1, border_subtle),
+            (14, 1, 1, 1, border_subtle),
+            (1, 14, 1, 1, border_subtle),
+            (14, 14, 1, 1, border_subtle),
+        ]),
+        "checkbox-unchecked.svg": _pixel_svg([
+            (1, 0, 14, 16, border_bright),
+            (0, 1, 16, 14, border_bright),
+            (2, 2, 12, 12, entry_bg),
+            (2, 2, 12, 1, button_bg),
+            (2, 2, 1, 12, button_bg),
+        ]),
+        "checkbox-checked.svg": _pixel_svg([
+            (1, 0, 14, 16, accent_bg),
+            (0, 1, 16, 14, accent_bg),
+            (2, 1, 12, 2, accent_hi),
+            (2, 14, 12, 1, accent_shade),
+            (3, 7, 2, 2, accent_fg),
+            (4, 8, 2, 2, accent_fg),
+            (5, 9, 2, 2, accent_fg),
+            (6, 8, 2, 2, accent_fg),
+            (7, 7, 2, 2, accent_fg),
+            (8, 6, 2, 2, accent_fg),
+            (9, 5, 2, 2, accent_fg),
+            (10, 4, 2, 2, accent_fg),
+        ]),
+        "checkbox-mixed.svg": _pixel_svg([
+            (1, 0, 14, 16, accent_bg),
+            (0, 1, 16, 14, accent_bg),
+            (2, 1, 12, 2, accent_hi),
+            (2, 14, 12, 1, accent_shade),
+            (4, 7, 8, 2, accent_fg),
+        ]),
+        "radio-unchecked.svg": _pixel_svg([
+            (4, 0, 8, 16, border_bright),
+            (2, 2, 12, 12, border_bright),
+            (0, 4, 16, 8, border_bright),
+            (4, 2, 8, 12, entry_bg),
+            (2, 4, 12, 8, entry_bg),
+        ]),
+        "radio-checked.svg": _pixel_svg([
+            (4, 0, 8, 16, accent_bg),
+            (2, 2, 12, 12, accent_bg),
+            (0, 4, 16, 8, accent_bg),
+            (4, 1, 8, 2, accent_hi),
+            (4, 14, 8, 1, accent_shade),
+            (7, 5, 2, 6, accent_fg),
+            (6, 6, 4, 4, accent_fg),
+            (5, 7, 6, 2, accent_fg),
+        ]),
+    }
+
+
+def _write_pixel_assets(assets_dir: str, svgs: dict[str, str]) -> None:
+    if os.path.islink(assets_dir):
+        os.unlink(assets_dir)
+    os.makedirs(assets_dir, exist_ok=True)
+    try:
+        os.chmod(assets_dir, 0o755)
+    except OSError:
+        pass
+    for name, svg_content in svgs.items():
+        path = os.path.join(assets_dir, name)
+        atomic_write_text(path, svg_content)
+        try:
+            os.chmod(path, 0o644)
+        except OSError:
+            pass
 
 
 def apply(home, colors):
@@ -412,10 +693,36 @@ def apply(home, colors):
     ])
     gtk4_css = "\n".join(gtk4_lines) + "\n"
 
+    pixel_styles = _load_pixel_styles() if _is_pixel_mode_enabled(home) else None
+    pixel_svgs: dict[str, str] | None = None
+    if pixel_styles is not None:
+        style_gtk3, style_gtk4 = pixel_styles
+        pixel_palette = _build_pixel_palette(mapping, gtk_roles, is_dark)
+        pixel_svgs = _generate_pixel_svgs(pixel_palette)
+        palette_lines = [
+            f"@define-color {key} {sanitize_color(value)};"
+            for key, value in pixel_palette.items()
+        ]
+        palette_block = "\n".join(palette_lines)
+        gtk3_css = (
+            "/* Veyra palette - GTK3 Pixel Mode; generated by Veyra */\n\n"
+            f"{palette_block}\n\n"
+            f"{style_gtk3}"
+        )
+        gtk4_css = (
+            "/* Veyra palette - GTK4 Pixel Mode; generated by Veyra */\n\n"
+            f"{palette_block}\n\n"
+            f"{style_gtk4}"
+        )
+
     gtk3_dir = os.path.join(str(config_home(home)), "gtk-3.0")
     gtk4_dir = os.path.join(str(config_home(home)), "gtk-4.0")
     os.makedirs(gtk3_dir, exist_ok=True)
     os.makedirs(gtk4_dir, exist_ok=True)
+
+    if pixel_svgs is not None:
+        _write_pixel_assets(os.path.join(gtk3_dir, "assets"), pixel_svgs)
+        _write_pixel_assets(os.path.join(gtk4_dir, "assets"), pixel_svgs)
 
     atomic_write_text(os.path.join(gtk3_dir, "veyra.css"), gtk3_css)
     # libcolorreload-gtk-module watches ~/.config/gtk-3.0/colors.css for instant live reload.
@@ -485,31 +792,40 @@ def apply(home, colors):
 
     # Dual-slot themes (~/.local/share/themes/Veyra-A & Veyra-B) let running
     # GTK 3 and plain GTK 4 apps reload CSS via theme-name swap without flashing light mode.
-    adw_variant = "adw-gtk3-dark" if is_dark else "adw-gtk3"
-    base_gtk3_path = _find_theme_css(home, adw_variant, "gtk-3.0")
-    base_gtk4_path = _find_theme_css(home, adw_variant, "gtk-4.0")
-
-    base_gtk3_import = (
-        f'@import url("file://{base_gtk3_path}");'
-        if base_gtk3_path
-        else (
+    if pixel_svgs is not None:
+        base_gtk3_import = (
             '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");'
             if is_dark
             else '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");'
         )
-    )
-    base_gtk4_import = (
-        f'@import url("file://{base_gtk4_path}");'
-        if base_gtk4_path
-        else (
-            '@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");'
-            if is_dark
-            else '@import url("resource:///org/gtk/libgtk/theme/Default/Default-light.css");'
-        )
-    )
+        slot_gtk3_css = f"{base_gtk3_import}\n\n{gtk3_css}"
+        slot_gtk4_css = gtk4_css
+    else:
+        adw_variant = "adw-gtk3-dark" if is_dark else "adw-gtk3"
+        base_gtk3_path = _find_theme_css(home, adw_variant, "gtk-3.0")
+        base_gtk4_path = _find_theme_css(home, adw_variant, "gtk-4.0")
 
-    slot_gtk3_css = f"{base_gtk3_import}\n\n{gtk3_css}"
-    slot_gtk4_css = f"{base_gtk4_import}\n\n{gtk4_css}"
+        base_gtk3_import = (
+            f'@import url("file://{base_gtk3_path}");'
+            if base_gtk3_path
+            else (
+                '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");'
+                if is_dark
+                else '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");'
+            )
+        )
+        base_gtk4_import = (
+            f'@import url("file://{base_gtk4_path}");'
+            if base_gtk4_path
+            else (
+                '@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");'
+                if is_dark
+                else '@import url("resource:///org/gtk/libgtk/theme/Default/Default-light.css");'
+            )
+        )
+
+        slot_gtk3_css = f"{base_gtk3_import}\n\n{gtk3_css}"
+        slot_gtk4_css = f"{base_gtk4_import}\n\n{gtk4_css}"
     themes_root = os.path.join(str(data_home(home)), "themes")
     for slot in ("Veyra-A", "Veyra-B"):
         slot_dir = os.path.join(themes_root, slot)
@@ -522,6 +838,10 @@ def apply(home, colors):
                 os.chmod(d, 0o755)
             except OSError:
                 pass
+        if pixel_svgs is not None:
+            _write_pixel_assets(os.path.join(slot_dir, "assets"), pixel_svgs)
+            _write_pixel_assets(os.path.join(gtk3_slot_dir, "assets"), pixel_svgs)
+            _write_pixel_assets(os.path.join(gtk4_slot_dir, "assets"), pixel_svgs)
         index_content = (
             "[Desktop Entry]\n"
             "Type=X-GNOME-Metatheme\n"

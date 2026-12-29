@@ -1,0 +1,384 @@
+/* Veyra Pixel GTK — Modern Anime Pixel-Art Game UI (GTK 3)
+ * Layered on top of built-in Adwaita + colors.css + generated assets/.
+ * Twilight indigo-navy tonal depth, tactile pixel keycaps, zero wireframe clutter.
+ */
+
+/* Global Pixel Geometry Baseline */
+window, decoration, headerbar, .titlebar, button, entry, spinbutton, combobox,
+switch, switch slider, scale, scale trough, scale highlight, scale fill,
+scale slider, progressbar, progressbar trough, progressbar progress, levelbar,
+levelbar block, notebook, notebook header, notebook header tab, popover,
+popover.background, menu, menuitem, list, row, frame, frame > border, tooltip,
+scrolledwindow, scrollbar, scrollbar trough, scrollbar slider, check, radio,
+infobar, actionbar, paned, treeview, .card, .view {
+    border-radius: 0px;
+}
+
+/* Windows & CSD Decorations */
+window.background, dialog.background { background-color: @window_bg_color; color: @window_fg_color; }
+window.popup, .background.popup { background-color: transparent; }
+
+decoration { border: 2px solid @border_subtle; box-shadow: 0 4px 0 @shadow_color; }
+decoration:backdrop { border-color: @subtle_border_color; box-shadow: none; }
+
+/* Sleek Headerbars & Borderless Indigo Window Controls */
+headerbar, .titlebar {
+    background-image: none;
+    background-color: @headerbar_bg_color;
+    color: @headerbar_fg_color;
+    border-bottom: 2px solid @border_subtle;
+    box-shadow: none;
+    min-height: 44px;
+    padding: 4px 10px;
+}
+
+headerbar:backdrop, .titlebar:backdrop {
+    background-color: @headerbar_backdrop_color;
+    color: @muted_fg_color;
+    border-bottom-color: @subtle_border_color;
+}
+
+headerbar .title, .titlebar .title { font-weight: 700; }
+headerbar .subtitle, .titlebar .subtitle { color: @muted_fg_color; }
+
+headerbar button:not(.suggested-action):not(.destructive-action):not(.titlebutton) {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding: 6px 8px;
+}
+
+headerbar button:not(.suggested-action):not(.destructive-action):not(.titlebutton):hover {
+    background-color: @button_bg_color;
+    border-color: @accent_color;
+}
+
+button.titlebutton {
+    background-image: none;
+    background-color: alpha(@button_bg_color, 0.65);
+    color: @headerbar_fg_color;
+    border: 1px solid transparent;
+    box-shadow: none;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 2px;
+    margin: 2px;
+}
+
+button.titlebutton:hover { background-color: @button_hover_bg; border-color: @accent_color; }
+button.titlebutton.close:hover { background-color: @close_hover_bg; color: @close_hover_fg; border-color: @close_hover_bg; }
+button.titlebutton:active { padding: 3px 2px 1px 2px; }
+
+/* Tactile Anime-Pixel Keycap Buttons */
+button {
+    background-image: none;
+    background-color: @button_bg_color;
+    color: @window_fg_color;
+    border: 2px solid @border_subtle;
+    padding: 7px 14px;
+    box-shadow: inset 0 2px 0 @button_top_sheen, inset 0 -3px 0 @button_lip_color;
+    text-shadow: none;
+    transition: none;
+}
+
+grid > button:not(.flat) { margin: 2px; }
+
+button:hover {
+    background-color: @button_hover_bg;
+    border-color: @accent_color;
+    color: @window_fg_color;
+    box-shadow: inset 0 2px 0 alpha(@accent_highlight, 0.35), inset 0 -3px 0 @button_lip_color;
+}
+
+button:focus { border-color: @accent_color; outline: none; }
+
+button:active {
+    background-color: @button_active_bg;
+    color: @window_fg_color;
+    border-color: @accent_color;
+    padding: 8px 14px 6px 14px;
+    box-shadow: inset 0 2px 0 @button_lip_color;
+}
+
+button:checked {
+    background-color: alpha(@accent_color, 0.22);
+    color: @accent_highlight;
+    border-color: @accent_color;
+    box-shadow: inset 0 2px 0 alpha(@accent_highlight, 0.30);
+}
+
+button:checked:hover { background-color: alpha(@accent_color, 0.30); border-color: @accent_highlight; }
+
+button:disabled {
+    background-color: @window_bg_color;
+    color: @muted_fg_color;
+    border-color: @subtle_border_color;
+    box-shadow: none;
+}
+
+button.flat { background-color: transparent; border-color: transparent; box-shadow: none; }
+button.flat:hover { background-color: @button_bg_color; border-color: @border_bright; box-shadow: none; }
+button.flat:active, button.flat:checked { background-color: alpha(@accent_color, 0.20); color: @accent_highlight; border-color: @accent_color; padding: 8px 14px 6px 14px; box-shadow: none; }
+
+/* Primary Crystal & Sakura-Coral Keycaps */
+button.suggested-action, button.default, button.destructive-action {
+    background-image: none;
+    border: 2px solid @ink_color;
+    font-weight: 700;
+}
+
+button.suggested-action, button.default {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+    box-shadow: inset 0 2px 0 @accent_highlight, inset 0 -3px 0 @accent_shade, 0 2px 0 @shadow_color;
+}
+
+button.suggested-action:hover, button.default:hover {
+    background-color: mix(@accent_bg_color, @accent_highlight, 0.35);
+    border-color: @accent_highlight;
+    color: @accent_fg_color;
+}
+
+button.suggested-action:active, button.default:active {
+    background-color: @accent_shade;
+    color: @accent_fg_color;
+    padding: 8px 14px 6px 14px;
+    box-shadow: inset 0 2px 0 @ink_color;
+}
+
+button.destructive-action {
+    background-color: @destructive_bg_color;
+    color: @destructive_fg_color;
+    box-shadow: inset 0 2px 0 @destructive_highlight, inset 0 -3px 0 @destructive_shade, 0 2px 0 @shadow_color;
+}
+
+button.destructive-action:hover { background-color: @destructive_highlight; border-color: @destructive_highlight; color: @destructive_fg_color; }
+button.destructive-action:active { background-color: @destructive_shade; color: @destructive_fg_color; padding: 8px 14px 6px 14px; box-shadow: inset 0 2px 0 @ink_color; }
+
+.linked > button { margin: 0; }
+.linked > button:not(:first-child),
+.linked > entry:not(:first-child),
+.linked > combobox:not(:first-child) > box > button.combo {
+    margin-left: -2px;
+}
+
+/* Sleek Anime Dialogue Entries & Comboboxes (Zero ScrolledWindow/TextView Boxes) */
+scrolledwindow, scrolledwindow.frame, textview, textview text { border: none; box-shadow: none; }
+scrolledwindow.frame, textview text { background-color: @view_bg_color; color: @view_fg_color; }
+
+entry, spinbutton:not(.vertical) {
+    background-image: none;
+    background-color: @entry_bg_color;
+    color: @view_fg_color;
+    border: 2px solid @subtle_border_color;
+    box-shadow: none;
+    padding: 8px 12px;
+    transition: none;
+}
+
+entry:focus, spinbutton:not(.vertical):focus-within {
+    border-color: @accent_color;
+    outline: none;
+    box-shadow: inset 0 -2px 0 @accent_color;
+}
+
+entry:disabled, spinbutton:disabled { background-color: @window_bg_color; color: @muted_fg_color; border-color: @subtle_border_color; }
+spinbutton:not(.vertical) entry { border: none; padding: 0 4px; background-color: transparent; box-shadow: none; }
+spinbutton:not(.vertical) button { border-top: none; border-bottom: none; border-right: none; box-shadow: none; padding: 4px 10px; background-color: @button_bg_color; }
+
+combobox button.combo {
+    background-image: none;
+    background-color: @button_bg_color;
+    color: @window_fg_color;
+    border: 2px solid @border_subtle;
+    box-shadow: inset 0 2px 0 @button_top_sheen, inset 0 -3px 0 @button_lip_color;
+}
+
+combobox button.combo:hover, combobox button.combo:focus { background-color: @button_hover_bg; border-color: @accent_color; }
+selection, *:selected { background-color: @accent_bg_color; color: @accent_fg_color; }
+
+/* Anime-Pixel Crystal Checkboxes, Radios & Arcade Switches */
+check, radio {
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 6px 0 0;
+    min-width: 16px;
+    min-height: 16px;
+    -gtk-icon-shadow: none;
+    transition: none;
+}
+
+check { -gtk-icon-source: url("assets/checkbox-unchecked.svg"); }
+check:checked { -gtk-icon-source: url("assets/checkbox-checked.svg"); }
+check:indeterminate { -gtk-icon-source: url("assets/checkbox-mixed.svg"); }
+
+radio { -gtk-icon-source: url("assets/radio-unchecked.svg"); }
+radio:checked { -gtk-icon-source: url("assets/radio-checked.svg"); }
+radio:indeterminate { -gtk-icon-source: url("assets/checkbox-mixed.svg"); }
+
+check:hover, radio:hover { outline: 2px solid @accent_color; outline-offset: 2px; }
+
+switch {
+    background-image: none;
+    background-color: @trough_bg_color;
+    border: 2px solid @border_subtle;
+    box-shadow: none;
+    min-width: 46px;
+    min-height: 24px;
+    padding: 0;
+    transition: none;
+}
+
+switch:checked { background-color: @accent_bg_color; border-color: @ink_color; box-shadow: inset 0 2px 0 @accent_highlight; }
+switch:disabled { background-color: @window_bg_color; border-color: @subtle_border_color; }
+
+switch slider {
+    background-image: none;
+    background-color: @window_fg_color;
+    border: 2px solid @ink_color;
+    box-shadow: none;
+    min-width: 18px;
+    min-height: 18px;
+    margin: 1px;
+}
+
+/* Glowing RPG Segmented Energy Sliders & Progress Bars */
+scale trough, progressbar trough, levelbar trough {
+    background-image: none;
+    background-color: @trough_bg_color;
+    border: 2px solid @border_subtle;
+    box-shadow: none;
+    min-height: 10px;
+    min-width: 10px;
+}
+
+scale highlight, scale fill, progressbar progress, levelbar block.filled {
+    background-color: @accent_bg_color;
+    background-image: repeating-linear-gradient(90deg, @accent_color 0px, @accent_color 8px, @accent_shade 8px, @accent_shade 10px);
+    box-shadow: inset 0 2px 0 @accent_highlight;
+    border: none;
+}
+
+scale.vertical highlight, scale.vertical fill, progressbar.vertical progress {
+    background-image: repeating-linear-gradient(0deg, @accent_color 0px, @accent_color 8px, @accent_shade 8px, @accent_shade 10px);
+    box-shadow: inset 2px 0 0 @accent_highlight;
+}
+
+scale slider {
+    background-image: none;
+    background-color: @window_fg_color;
+    border: 2px solid @accent_color;
+    box-shadow: 0 2px 0 @shadow_color;
+    min-width: 16px;
+    min-height: 16px;
+    margin: -5px;
+    transition: none;
+}
+
+scale slider:hover, scale slider:active { background-color: @accent_highlight; border-color: @accent_highlight; }
+
+/* Modern Game Menu Tabs (Glow Bar Underline) */
+notebook > header {
+    background-color: @headerbar_bg_color;
+    border-color: @border_subtle;
+    box-shadow: none;
+    padding: 0 6px;
+}
+
+notebook > header.top { border-bottom: 2px solid @border_subtle; }
+notebook > header.bottom { border-top: 2px solid @border_subtle; }
+
+notebook > header > tabs > tab {
+    background-color: transparent;
+    color: @muted_fg_color;
+    border: none;
+    padding: 8px 14px;
+    margin: 0 2px 0 0;
+    box-shadow: none;
+    transition: none;
+}
+
+notebook > header > tabs > tab:hover { background-color: @button_bg_color; color: @window_fg_color; }
+
+notebook > header > tabs > tab:checked {
+    background-color: @card_bg_color;
+    color: @window_fg_color;
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 @accent_color;
+}
+
+notebook > stack { background-color: @card_bg_color; border: none; }
+
+/* Floating Popovers, Menus & Tooltips */
+popover.background, menu, .menu, .context-menu {
+    background-color: @popover_bg_color;
+    color: @popover_fg_color;
+    border: 2px solid @accent_color;
+    box-shadow: inset 0 1px 0 alpha(@accent_highlight, 0.35), 4px 4px 0 @shadow_color;
+    padding: 6px;
+}
+
+menuitem { padding: 7px 12px; transition: none; }
+menuitem:hover { background-color: alpha(@accent_color, 0.20); color: @accent_highlight; font-weight: 700; }
+
+tooltip, tooltip.background {
+    background-color: @tooltip_bg_color;
+    color: @tooltip_fg_color;
+    border: 2px solid @accent_color;
+    box-shadow: inset 0 1px 0 alpha(@accent_highlight, 0.35), 3px 3px 0 @shadow_color;
+    padding: 6px 10px;
+}
+
+/* Tonal Cards, Borderless Lists & Glowing Selection Rows */
+.card, frame > border {
+    background-color: @card_bg_color;
+    color: @card_fg_color;
+    border: 1px solid @border_subtle;
+    box-shadow: none;
+}
+
+.view, treeview.view { background-color: @view_bg_color; color: @view_fg_color; }
+treeview.view header button { background-color: @headerbar_bg_color; border: 1px solid @subtle_border_color; box-shadow: none; padding: 6px 10px; }
+
+list { background-color: @card_bg_color; color: @window_fg_color; border: none; box-shadow: none; }
+row { padding: 7px 12px; border: none; transition: none; }
+row:hover { background-color: @surface_hover_color; }
+
+row:selected, treeview.view:selected {
+    background-color: alpha(@accent_color, 0.18);
+    color: @accent_highlight;
+    font-weight: 700;
+    box-shadow: inset 4px 0 0 @accent_color;
+}
+
+row:selected label { color: @accent_highlight; }
+
+.sidebar, .navigation-sidebar {
+    background-color: @sidebar_bg_color;
+    color: @sidebar_fg_color;
+    border-right: 1px solid @border_subtle;
+}
+
+/* Scrollbars, Separators, Infobars & Actionbars */
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+
+scrollbar slider {
+    background-color: @border_subtle;
+    border: 1px solid @border_bright;
+    margin: 0;
+    min-width: 8px;
+    min-height: 8px;
+    transition: none;
+}
+
+scrollbar slider:hover, scrollbar slider:active { background-color: @accent_color; border-color: @accent_highlight; }
+
+separator { background-color: @subtle_border_color; min-width: 1px; min-height: 1px; }
+infobar > revealer > box { background-color: @card_bg_color; color: @window_fg_color; border-bottom: 2px solid @border_subtle; padding: 6px 12px; }
+infobar.info > revealer > box { border-left: 4px solid @accent_color; }
+infobar.warning > revealer > box { border-left: 4px solid @warning_color; }
+infobar.error > revealer > box { border-left: 4px solid @error_color; }
+actionbar > revealer > box { background-color: @headerbar_bg_color; border-top: 2px solid @border_subtle; padding: 6px 12px; }
