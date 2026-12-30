@@ -883,6 +883,9 @@ DETECTED_KB_LAYOUT=""
 detect_hardware_defaults() {
     local dev class_hex vendor_hex slot
     local intel_slot="" amd_slot="" nvidia_slot=""
+    local intel_connected=0 amd_connected=0 nvidia_connected=0
+    local status_file card_dir card pci_path pci_slot conn_vendor
+
     if [[ -d /sys/bus/pci/devices ]]; then
         for dev in /sys/bus/pci/devices/*; do
             [[ -r "$dev/class" && -r "$dev/vendor" ]] || continue
@@ -901,17 +904,50 @@ detect_hardware_defaults() {
         done
     fi
 
+    # Check which GPU actually drives connected display(s) so a desktop CPU with
+    # an unused Ryzen/Intel iGPU + discrete NVIDIA card isn't misclassified as Optimus.
+    for status_file in /sys/class/drm/card*-*/status; do
+        [[ -r "$status_file" ]] || continue
+        [[ "$(cat "$status_file" 2>/dev/null || true)" == "connected" ]] || continue
+        card_dir="${status_file%/status}"
+        card="${card_dir##*/}"
+        card="${card%%-*}"
+        pci_path="$(readlink -f "/sys/class/drm/$card/device" 2>/dev/null || true)"
+        [[ -r "$pci_path/vendor" ]] || continue
+        conn_vendor="$(cat "$pci_path/vendor" 2>/dev/null || true)"
+        pci_slot="${pci_path##*/}"
+        case "$conn_vendor" in
+            0x8086) intel_connected=1; intel_slot="$pci_slot" ;;
+            0x1002) amd_connected=1; amd_slot="$pci_slot" ;;
+            0x10de) nvidia_connected=1; nvidia_slot="$pci_slot" ;;
+        esac
+    done
+
     if [[ -n "$intel_slot" && -n "$nvidia_slot" ]]; then
-        DETECTED_GPU_PROFILE="hybrid-intel-nvidia"
-        DETECTED_IGPU_SLOT="$intel_slot"
-        DETECTED_LIBVA="iHD"
+        if [[ "$nvidia_connected" -eq 1 && "$intel_connected" -eq 0 ]]; then
+            DETECTED_GPU_PROFILE="nvidia-only"
+            DETECTED_LIBVA="nvidia"
+        else
+            DETECTED_GPU_PROFILE="hybrid-intel-nvidia"
+            DETECTED_IGPU_SLOT="$intel_slot"
+            DETECTED_LIBVA="iHD"
+        fi
     elif [[ -n "$amd_slot" && -n "$nvidia_slot" ]]; then
-        DETECTED_GPU_PROFILE="hybrid-amd-nvidia"
-        DETECTED_IGPU_SLOT="$amd_slot"
-        DETECTED_LIBVA="radeonsi"
+        if [[ "$nvidia_connected" -eq 1 && "$amd_connected" -eq 0 ]]; then
+            DETECTED_GPU_PROFILE="nvidia-only"
+            DETECTED_LIBVA="nvidia"
+        else
+            DETECTED_GPU_PROFILE="hybrid-amd-nvidia"
+            DETECTED_IGPU_SLOT="$amd_slot"
+            DETECTED_LIBVA="radeonsi"
+        fi
     elif [[ -n "$nvidia_slot" ]]; then
         DETECTED_GPU_PROFILE="nvidia-only"
         DETECTED_LIBVA="nvidia"
+    elif [[ -n "$amd_slot" ]]; then
+        DETECTED_GPU_PROFILE="amd"
+    elif [[ -n "$intel_slot" ]]; then
+        DETECTED_GPU_PROFILE="intel"
     fi
 
     if command -v uwsm >/dev/null 2>&1; then
@@ -950,7 +986,10 @@ seed_uwsm_env_local() {
         log_ok "Preserved existing $(pretty_path "$env_local")"
         return 0
     fi
-    [[ "$DETECTED_GPU_PROFILE" == "generic" ]] && return 0
+    case "$DETECTED_GPU_PROFILE" in
+        hybrid-intel-nvidia|hybrid-amd-nvidia|nvidia-only) ;;
+        *) return 0 ;;
+    esac
 
     if [[ "$DRY_RUN" -eq 1 ]]; then
         log_dry "Would auto-seed $(pretty_path "$env_local") for detected GPU profile: $DETECTED_GPU_PROFILE"
