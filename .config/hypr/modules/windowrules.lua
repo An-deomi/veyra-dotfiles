@@ -101,7 +101,7 @@ addMonitorAwareRule({
     -- The app lays its pages out as a single bounded column, so a narrower
     -- window keeps the controls close to their labels instead of leaving
     -- hundreds of pixels of dead space on both sides.
-    size = { "monitor_w*0.75", "monitor_h*0.88" },
+    size = { "monitor_w*0.56", "monitor_h*0.68" },
     opacity = "1.0 override",
     border_size = 1,
 })

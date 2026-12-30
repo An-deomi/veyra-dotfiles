@@ -9,24 +9,24 @@
       "right": 3
     },
     "color": {
-      "1": "38;5;74",
-      "2": "38;5;179",
+      "1": "38;2;84;217;221",
+      "2": "38;2;198;134;107",
       "3": "bright_white"
     }
   },
   "display": {
     "separator": " │ ",
     "color": {
-      "keys": "38;5;74",
-      "title": "38;5;74",
+      "keys": "38;2;84;217;221",
+      "title": "38;2;84;217;221",
       "output": "default",
-      "separator": "38;5;244"
+      "separator": "38;2;156;163;164"
     },
     "percent": {
       "color": {
-        "green": "38;5;74",
-        "yellow": "38;5;179",
-        "red": "red"
+        "green": "38;2;84;217;221",
+        "yellow": "38;2;198;134;107",
+        "red": "38;2;255;180;171"
       }
     }
   },
@@ -34,68 +34,68 @@
     {
       "type": "title",
       "color": {
-        "user": "38;5;74",
-        "at": "38;5;244",
-        "host": "38;5;179"
+        "user": "38;2;84;217;221",
+        "at": "38;2;156;163;164",
+        "host": "38;2;198;134;107"
       }
     },
     {
       "type": "separator",
       "string": "─",
-      "outputColor": "38;5;244"
+      "outputColor": "38;2;156;163;164"
     },
     {
       "type": "os",
       "key": "󰣇  OS     ",
-      "keyColor": "38;5;74"
+      "keyColor": "38;2;84;217;221"
     },
     {
       "type": "kernel",
       "key": "  Kernel ",
       "format": "{2}",
-      "keyColor": "38;5;74"
+      "keyColor": "38;2;84;217;221"
     },
     {
       "type": "wm",
       "key": "  WM     ",
-      "keyColor": "38;5;74"
+      "keyColor": "38;2;84;217;221"
     },
     {
       "type": "packages",
       "key": "󰏗  Pkgs   ",
-      "keyColor": "38;5;74"
+      "keyColor": "38;2;84;217;221"
     },
     {
       "type": "shell",
       "key": "  Shell  ",
-      "keyColor": "38;5;74"
+      "keyColor": "38;2;84;217;221"
     },
     {
       "type": "terminal",
       "key": "  Term   ",
-      "keyColor": "38;5;74"
+      "keyColor": "38;2;84;217;221"
     },
     "break",
     {
       "type": "cpu",
       "key": "  CPU    ",
       "format": "{1}",
-      "keyColor": "38;5;179"
+      "keyColor": "38;2;198;134;107"
     },
     {
       "type": "memory",
       "key": "󰘚  Memory ",
-      "keyColor": "38;5;179"
+      "keyColor": "38;2;198;134;107"
     },
     {
       "type": "uptime",
       "key": "󰅐  Uptime ",
-      "keyColor": "38;5;179"
+      "keyColor": "38;2;198;134;107"
     },
     {
       "type": "battery",
       "key": "󰁹  Battery",
-      "keyColor": "38;5;179"
+      "keyColor": "38;2;198;134;107"
     },
     "break",
     {

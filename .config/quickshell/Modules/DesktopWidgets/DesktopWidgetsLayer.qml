@@ -445,7 +445,7 @@ Scope {
             LazyLoader {
                 id: screenWinLoader
 
-                active: !root.gamingWorkspaceHidden && (screenScope.screenWidgets.length > 0 || DesktopWidgetRegistry.editMode)
+                active: screenScope.screenWidgets.length > 0 || DesktopWidgetRegistry.editMode
 
                 component: Component {
                     PanelWindow {
@@ -657,15 +657,24 @@ Scope {
             }
 
             Region {
+                id: emptyRegion
+            }
+
+            Region {
                 id: activeWidgetsRegion
 
                 regions: screenWin.widgetRegionList
             }
 
-            // Null mask during editMode allows dragging anywhere; Region mask
-            // keeps empty wallpaper 100% click-through in normal mode.
-            mask: DesktopWidgetRegistry.editMode ? null : activeWidgetsRegion
-            HyprlandWindow.visibleMask: DesktopWidgetRegistry.editMode ? null : activeWidgetsRegion
+            // Null mask during editMode allows dragging anywhere; empty Region
+            // hides input and rendering on the gaming workspace without tearing
+            // down the PanelWindow (avoiding WlrLayershell/ProxyWindowBase teardown crashes).
+            mask: root.gamingWorkspaceHidden
+                ? emptyRegion
+                : (DesktopWidgetRegistry.editMode ? null : activeWidgetsRegion)
+            HyprlandWindow.visibleMask: root.gamingWorkspaceHidden
+                ? emptyRegion
+                : (DesktopWidgetRegistry.editMode ? null : activeWidgetsRegion)
 
             Connections {
                 target: DesktopWidgetRegistry
@@ -677,10 +686,21 @@ Scope {
                 }
             }
 
+            Connections {
+                target: root
+                function onGamingWorkspaceHiddenChanged() {
+                    if (root.gamingWorkspaceHidden) {
+                        screenWin.menuOpen = false;
+                        screenWin.clearGuides();
+                    }
+                }
+            }
+
             Item {
                 id: canvasRoot
 
                 anchors.fill: parent
+                visible: !root.gamingWorkspaceHidden
 
                 // Dismiss context menu on background click in edit mode
                 MouseArea {

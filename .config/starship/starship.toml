@@ -66,9 +66,9 @@ vimcmd_symbol = "[❮](bold accentcomplementary)"
 
 # >>> VEYRA starship BEGIN
 [palettes.quickshell]
-bg = "#0d1117"
-fg = "#e6e9ef"
-accent = "#7aa2f7"
-accentcomplementary = "#f7768e"
-muted = "#8c95a6"
+bg = "#091819"
+fg = "#eff3f4"
+accent = "#54d9dd"
+accentcomplementary = "#c6866b"
+muted = "#9ca3a4"
 # <<< VEYRA starship END

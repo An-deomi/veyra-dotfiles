@@ -448,6 +448,58 @@ FocusScope {
             passwordInput.text = "";
             rootBox.clearRequested();
         }
+        Keys.onPressed: function(event) {
+            if (!rootBox.locked || rootBox.authenticating || event.text !== "")
+                return;
+            const blockedMods = Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier;
+            if ((event.modifiers & blockedMods) !== 0)
+                return;
+
+            let kpChar = "";
+            if ((event.modifiers & Qt.KeypadModifier) !== 0) {
+                switch (event.key) {
+                case Qt.Key_Insert: kpChar = "0"; break;
+                case Qt.Key_End: kpChar = "1"; break;
+                case Qt.Key_Down: kpChar = "2"; break;
+                case Qt.Key_PageDown: kpChar = "3"; break;
+                case Qt.Key_Left: kpChar = "4"; break;
+                case Qt.Key_Clear: kpChar = "5"; break;
+                case Qt.Key_Right: kpChar = "6"; break;
+                case Qt.Key_Home: kpChar = "7"; break;
+                case Qt.Key_Up: kpChar = "8"; break;
+                case Qt.Key_PageUp: kpChar = "9"; break;
+                case Qt.Key_Delete: kpChar = "."; break;
+                default: break;
+                }
+            }
+            if (kpChar === "") {
+                // Fallback using XKB evdev keypad scan codes when Qt6 Wayland omits KeypadModifier.
+                switch (event.nativeScanCode) {
+                case 90: kpChar = "0"; break;
+                case 87: kpChar = "1"; break;
+                case 88: kpChar = "2"; break;
+                case 89: kpChar = "3"; break;
+                case 83: kpChar = "4"; break;
+                case 84: kpChar = "5"; break;
+                case 85: kpChar = "6"; break;
+                case 79: kpChar = "7"; break;
+                case 80: kpChar = "8"; break;
+                case 81: kpChar = "9"; break;
+                case 91: kpChar = "."; break;
+                default: break;
+                }
+            }
+            if (kpChar === "")
+                return;
+
+            if (passwordInput.selectionStart !== passwordInput.selectionEnd) {
+                const start = Math.min(passwordInput.selectionStart, passwordInput.selectionEnd);
+                const end = Math.max(passwordInput.selectionStart, passwordInput.selectionEnd);
+                passwordInput.remove(start, end);
+            }
+            passwordInput.insert(passwordInput.cursorPosition, kpChar);
+            event.accepted = true;
+        }
         onActiveFocusChanged: {
             if (rootBox.locked && !activeFocus)
                 Qt.callLater(rootBox.forceFocus);
