@@ -122,6 +122,28 @@ QtObject {
     property int companionY: 72
     property bool companionLocked: false
     property bool barKbLayoutBadgeEnabled: true
+    property var hiddenTrayApps: ["antigravity"]
+
+    function isTrayItemHidden(trayItem) {
+        if (!trayItem || !Array.isArray(cfg.hiddenTrayApps) || cfg.hiddenTrayApps.length === 0)
+            return false;
+        const fields = [
+            trayItem.id,
+            trayItem.title,
+            trayItem.tooltipTitle,
+            trayItem.iconName
+        ].filter(function(v) { return v !== undefined && v !== null && String(v).trim() !== ""; })
+         .map(function(v) { return String(v).toLowerCase(); })
+         .join(" ");
+        if (fields === "")
+            return false;
+        for (let i = 0; i < cfg.hiddenTrayApps.length; i++) {
+            const needle = String(cfg.hiddenTrayApps[i] || "").trim().toLowerCase();
+            if (needle !== "" && fields.includes(needle))
+                return true;
+        }
+        return false;
+    }
 
     function baseWidgetType(instanceId) {
         return String(instanceId || "").split("#")[0].trim();
@@ -457,6 +479,7 @@ QtObject {
         data.companionY = cfg.companionY;
         data.companionLocked = cfg.companionLocked;
         data.barKbLayoutBadgeEnabled = cfg.barKbLayoutBadgeEnabled;
+        data.hiddenTrayApps = Array.isArray(cfg.hiddenTrayApps) ? cfg.hiddenTrayApps : [];
     }
 
     function loadFromPrefs(prefs) {
@@ -723,6 +746,11 @@ QtObject {
             cfg.companionLocked = Boolean(prefs.companionLocked);
         if (prefs.barKbLayoutBadgeEnabled !== undefined)
             cfg.barKbLayoutBadgeEnabled = Boolean(prefs.barKbLayoutBadgeEnabled);
+        if (Array.isArray(prefs.hiddenTrayApps)) {
+            cfg.hiddenTrayApps = prefs.hiddenTrayApps
+                .map(function(v) { return String(v || "").trim().toLowerCase(); })
+                .filter(function(v) { return v !== ""; });
+        }
     }
 
     onShellBackgroundOpacityChanged: { if (loaded) dirty(); }
@@ -804,4 +832,5 @@ QtObject {
     onCompanionYChanged: { if (loaded) dirty(); }
     onCompanionLockedChanged: { if (loaded) dirty(); }
     onBarKbLayoutBadgeEnabledChanged: { if (loaded) dirty(); }
+    onHiddenTrayAppsChanged: { if (loaded) dirty(); }
 }

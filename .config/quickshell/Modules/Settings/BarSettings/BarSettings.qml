@@ -1086,6 +1086,49 @@ AppContainer {
                     SettingsService.trayIconSize = value;
                 }
             }
+
+            VeyraTextField {
+                id: hiddenTrayAppsField
+
+                Layout.fillWidth: true
+                label: "Hidden Tray Apps"
+                placeholderText: "antigravity, steam, discord"
+                showSubmitHint: true
+
+                function syncFromSettings() {
+                    const joined = Array.isArray(SettingsService.hiddenTrayApps)
+                        ? SettingsService.hiddenTrayApps.join(", ")
+                        : "";
+                    if (text !== joined)
+                        text = joined;
+                }
+
+                function commitHiddenApps() {
+                    const parsed = text.split(",")
+                        .map((s) => s.trim().toLowerCase())
+                        .filter((s) => s !== "");
+                    SettingsService.hiddenTrayApps = parsed;
+                    syncFromSettings();
+                }
+
+                Component.onCompleted: syncFromSettings()
+                onEditingFinished: commitHiddenApps()
+
+                Connections {
+                    target: SettingsService
+                    function onHiddenTrayAppsChanged() {
+                        hiddenTrayAppsField.syncFromSettings();
+                    }
+                }
+            }
+
+            ThemedText {
+                Layout.fillWidth: true
+                text: "Comma-separated app names or tray IDs to hide from the system tray."
+                customSize: Constants.sizeXs
+                color: Tokens.textMuted
+                wrapMode: Text.WordWrap
+            }
         }
         }
     }

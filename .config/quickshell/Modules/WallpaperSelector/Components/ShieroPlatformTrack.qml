@@ -278,8 +278,8 @@ Item {
             clip: true
 
             Image {
-                source: "file://" + Quickshell.shellDir + "/assets/pixel/shiero.png"
-                width: 384
+                source: "file://" + Quickshell.shellDir + "/assets/pixel/" + (SettingsService.companionType === "kuro" ? "kuro.png" : "shiero.png")
+                width: 768
                 height: 48
                 x: -shieroAnchor.frameIdx * 48
                 y: 0

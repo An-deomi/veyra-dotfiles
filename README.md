@@ -1,64 +1,189 @@
 <div align="center">
 
-<img src="assets/veyra-ren-logo.png" alt="Pixel Ren — Veyra Mascot" width="96" height="96" />
+<p>
+  <img src="assets/veyra-shiero-logo.png" alt="Pixel Shiero — Ginger Tabby Companion" width="76" height="76" />
+  &nbsp;&nbsp;
+  <img src="assets/veyra-ren-logo.png" alt="Pixel Ren — Veyra Mascot" width="92" height="92" />
+  &nbsp;&nbsp;
+  <img src="assets/veyra-kuro-logo.png" alt="Pixel Kuro — Midnight Tuxedo Companion" width="76" height="76" />
+</p>
 
 # Veyra
 
-Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-Cartoon aesthetic and live Matugen + awww theming — forked from [t4lentles5/minflair](https://github.com/t4lentles5/minflair).
+**Minimal and sleek when you want focus. Indie pixel art when you want soul. All configured from the UI — no config files required.**
+
+A daily-driver **Hyprland 0.57+ (Lua) + Quickshell** desktop with live wallpaper-to-everything theming, interactive pixel cat companions, and a full Settings Studio that lets you tune your entire compositor without opening a code editor.
 
 ![Hyprland >= 0.57 Lua](https://img.shields.io/badge/Hyprland-%3E%3D%200.57%20Lua-58a6ff?style=flat-square&labelColor=181c28)
 ![Shell Quickshell](https://img.shields.io/badge/Shell-Quickshell-4ee2c0?style=flat-square&labelColor=181c28)
-![Templates 8 Built-in · 10 Catalog](https://img.shields.io/badge/Templates-8%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
-![Tests 121 Python Unit Tests](https://img.shields.io/badge/Tests-121%20Python%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
+![App Templates 8 Built-in · 10 Catalog](https://img.shields.io/badge/App%20Templates-8%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
+![Tests 128 Unit Tests](https://img.shields.io/badge/Tests-128%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-58a6ff?style=flat-square&labelColor=181c28)](LICENSE)
 
-[Quick Start](#quick-start) · [Highlights](#highlights) · [App Theming](#app-theming) · [Reference](#reference) · [Ecosystem](#veyra-ecosystem)
+[Showcase](#showcase) · [Why Veyra](#what-veyra-is-best-at) · [Companions](#meet-shiero--kuro) · [Quick Start](#quick-start) · [Reference](#reference) · [Ecosystem](#veyra-ecosystem)
 
 </div>
 
 <p align="center">
-  <img src="assets/screenshots/veyra-showcase.gif" alt="Veyra Animated Shell Showcase" width="100%" />
+  <img src="assets/screenshots/veyra-showcase.gif" alt="Veyra Animated Desktop Showcase" width="100%" />
 </p>
 
 > [!IMPORTANT]
-> **Requires Hyprland >= 0.57 (native Lua config).** Older `.conf`-based Hyprland releases are not supported.
+> **Requires Hyprland >= 0.57 (native Lua config).** Older `.conf`-based Hyprland releases are not supported. Works on Arch / CachyOS desktops & laptops across **Intel**, **AMD (Ryzen + AMDGPU)**, **NVIDIA**, and **hybrid GPU** setups.
+
+---
+
+## Showcase
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/veyra-desktop.png" alt="Veyra Pixel Mode Desktop with Live Widgets and Kuro" width="100%" />
+      <sub><strong>Desktop &amp; Live Widgets</strong> — Pixel Mode Island bar, spinning vinyl deck, pixel weather, Pomodoro lamp, live audio bars &amp; Kuro.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/veyra-settings.png" alt="Veyra Settings Studio" width="100%" />
+      <sub><strong>Veyra Settings Studio (<code>SUPER + Z</code>)</strong> — Simple &amp; Advanced modes, <code>Ctrl+K</code> search, live font specimen &amp; 1-click theme sync.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/veyra-control-center.png" alt="Veyra Control Center" width="100%" />
+      <sub><strong>Control Center (<code>SUPER + X</code>)</strong> — Wi-Fi, Bluetooth, Hotspot, VPN, Screen Shaders, Game Mode, Pixel Mode &amp; power profiles in one grid.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="assets/screenshots/veyra-launcher.png" alt="Veyra App Launcher with Pixel Clerk" width="100%" />
+      <sub><strong>App Launcher (<code>SUPER + Space</code>)</strong> — Instant search with <code>=math</code>, <code>:emoji</code>, <code>cb</code> clipboard, <code>&gt;cmd</code>, web bangs &amp; Pixel Clerk NPC.</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/screenshots/veyra-wallpaper.png" alt="Veyra Wallpaper and Video Carousel" width="88%" />
+  <br />
+  <sub><strong>Wallpaper &amp; Video Carousel (<code>SUPER + SHIFT + W</code>)</strong> — Static images + native <code>.mp4</code>/<code>.webm</code> wallpapers, live Matugen recoloring &amp; a walking cat track.</sub>
+</p>
+
+---
+
+## What Veyra Is Best At
+
+### 1. Sleek Minimal *and* Retro Pixel Art — Switch in One Click
+You shouldn't have to pick between a clean modern desktop and an expressive pixel-art rice. Toggle **Pixel Mode** right from the Control Center or First-Run Welcome Wizard to instantly transform the entire shell:
+- **Smooth Mode:** Soft rounded capsules, sculpted concave bar shoulders, and sleek modern typography.
+- **Pixel Mode:** Crisp `2px` outlines, neo-cartoon hard shadows, stepped pixel HUD notches, 200+ recolored pixel SVGs, and custom animated cursors ([veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors)).
+- **3 Bar Styles + Visual Editor:** Switch between **Dynamic Island**, **Convex Bar**, and auto-hidden **Gaming Bar**, then rearrange widgets visually in the **Bar Blueprint Editor** — and hide noisy tray apps (like `antigravity`) right from *Clock & Tray*.
+
+### 2. Zero-Editor Hyprland 0.57 Studio
+Most Hyprland rices make you dig through Lua or `.conf` files just to fix a monitor or tweak an animation. In Veyra, nearly every compositor setting lives in **Settings Studio (`SUPER + Z`)**:
+- **Safe Display Layout:** Visual monitor preview, quick placement buttons (*Side-by-Side / Left / Right / Above / Below*), scaling, rotation, VRR, and a **15-second auto-revert timer** so a bad resolution never leaves you stuck on a black screen.
+- **Hyprland 0.57 Blur & Animations:** Pick from all **11 Hyprland 0.57 blur variants** (`kawase`, `frost`, `acrylic`, `prism`, `aurora`, `haze`, `drops`, `water`, `ripple`, `heat_shimmer`, `fluid_jar`), **1-click Animation Presets** (*Expressive*, *Snappy*, *Silk*, *Neo-Bounce*, *Minimal*), 7 bezier curves, window/workspace/layer styles, wraparound, and resize/drag animations.
+- **Input, Gestures & Power:** Keyboard layout switcher, Caps Lock remap, repeat rate/delay, NumLock at login, 3-finger touchpad swipe & invert, plus **Hypridle** timers with **Auto-Dim Before Lock** and **Only Auto-Suspend on Battery**.
+- **Workspaces, GPU & Self-Care:** Primary monitor, persistent workspace count, GPU profile switcher (`auto`, Intel+NVIDIA, AMD+NVIDIA, NVIDIA-only), UWSM toggle, plus built-in **Run Health Check (`doctor.sh`)**, **Check Hyprland Config**, and **1-Click Update** right inside *About System*.
+
+### 3. Live Wallpaper-to-Everything Theming
+Pick any image or `.mp4`/`.webm` video wallpaper and **Matugen** recolors your entire desktop live — no logout required:
+- **Core Desktop Sync:** GTK 3 & live-reloading GTK 4 (via a tiny built-in GIO module), Qt5/Qt6, KDE Color Schemes, Hyprland borders/glows, Starship, Kitty, Foot, Btop, Cava, Fastfetch, Lock Screen, and the matching Qt6 **Veyra Glass SDDM** login screen.
+- **18 App Templates (8 Built-in + 10 Catalog):** Manage everything in *Theme Studio → App Templates* — built-in support for `gtk_pixel`, `kitty`, `steam` (live CEF sync), `zen-browser`, `vscodium`, `telegram`, `heroiclauncher`, and `papirus-icons`, plus 1-click installs from [veyra-templates](https://github.com/An-deomi/veyra-templates) with automatic **App detected** badges.
+- **Fine-Tune the Mood:** OKLab **Dark Surface Tint** (*Off / Subtle / Rich*), 5 live GLSL screen shaders (`SUPER + ALT + H`), and 1-click **Rice Profiles** to save and swap whole setups.
+
+### 4. Built for Daily Driving, Laptops & Gaming
+- **First-Run Welcome Wizard:** Pops up once on fresh login so you can pick *Smooth vs Pixel*, *Island vs Convex*, and auto-theme your installed apps in 10 seconds.
+- **Gaming Mode (`SUPER + G`):** Dedicated gaming workspace that hides the bar, pauses background effects, and stays out of your GPU's way.
+- **Smart Battery Eco Visuals:** Automatically tones down heavy blur/animations when unplugged or on low battery, while keeping a lean `~1–2%` idle CPU footprint.
+- **Hardware-Agnostic & Safe to Try:** Auto-detects Intel, AMD, NVIDIA, and hybrid setups on install, backs up your existing configs automatically, and supports `--dry-run`, `--only`/`--skip`, `--update`, and `--rollback`.
+
+---
+
+## Meet Shiero & Kuro
+
+Two interactive 16-frame pixel cats that live in your top bar or float anywhere on your screen as a click-through overlay — **Shiero** (warm ginger tabby) and **Kuro** (midnight tuxedo cat).
+
+<p align="center">
+  <img src="assets/screenshots/companions-showcase.png" alt="Shiero and Kuro 16-Frame Pixel Companion Cats" width="92%" />
+</p>
+
+They react automatically to your music, rain, late-night coding, battery saver, and CPU spikes — and you can interact with them directly:
+- **Click** — Chirp, little hop, and a cat-specific contextual chat bubble.
+- **Double-click** — **Pet / Scritches** with purr animation, floating pixel hearts, and an affection streak.
+- **Middle-click** — **Toss Yarn** for a playful pounce animation.
+- **Scroll wheel on the cat** — **Give a Fish Treat** for a happy snack animation.
+- **Right-click** — Toggle **Nap / Wake** in the bar, or open the quick menu (*Shiero / Kuro*, *Pet / Yarn / Treat / Nap*, size `1x–3x`, backdrop & lock) in Floating Overlay mode.
+
+---
 
 ## Quick Start
 
-```bash
-# Fast 1-line bootstrap (shallow clone + installer; pass any install.sh flags after --)
-curl -fsSL https://raw.githubusercontent.com/An-deomi/veyra-dotfiles/main/bootstrap.sh | bash -s -- --deps
+### 1-Line Install (Recommended)
 
-# Or clone manually (--depth 1 avoids downloading historical showcase assets)
+```bash
+curl -fsSL https://raw.githubusercontent.com/An-deomi/veyra-dotfiles/main/bootstrap.sh | bash -s -- --deps
+```
+
+### Manual Clone (Full Control & Safe Preview)
+
+```bash
 git clone --depth 1 https://github.com/An-deomi/veyra-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 
-./install.sh --dry-run                 # preview changes without modifying anything
-./install.sh --deps                    # install Arch/CachyOS packages + auto-detect GPU/UWSM/KB
-# or: ./install.sh --no-deps           # deploy configs only, skips pacman/AUR & sudo
-# or: ./install.sh --only hypr,quickshell  # install only Hyprland + Quickshell (keep your shell/terminal)
-./doctor.sh                            # verify dependencies, wiring & live daemons
+# Preview everything first without touching a single file
+./install.sh --dry-run
+
+# Full install on Arch / CachyOS (installs packages + auto-detects GPU, UWSM & keyboard)
+./install.sh --deps
+
+# Or deploy configs only (skips pacman/AUR & sudo)
+./install.sh --no-deps
+
+# Or keep your own terminal/shell and install only Hyprland + Quickshell
+./install.sh --only hypr,quickshell
+
+# Verify everything is wired cleanly
+./doctor.sh
 ```
 
-## Highlights
+> [!TIP]
+> **Changed your mind or want to update later?** Run `./install.sh --update` to pull the latest improvements without touching your personal settings, or `./install.sh --rollback` to restore your previous configs from `~/.local/share/veyra-backups/`.
 
-- **Hyprland `>= 0.57` (Lua) + Quickshell**: Zero-polling architecture with lean idle footprint (`~1–2%` CPU), Eco Visuals tiers, and AC/battery rules.
-- **Indie-Pixel & Neo-Cartoon UI**: Matte Matugen surfaces, `2px` outlines, hard-offset shadows, `100+` recolored pixel SVGs, and dual branding — the geometric **Split-V** HUD mark (`VeyraBarMark`) in the bar and the animated **Pixel Ren** mascot (`AnimatedVeyra`) in About System & GitHub, alongside **Pixel Shiero** and **Pixel Ren** companion widgets.
-- **Dynamic Bars & Reactive Pixel Mode**: Full reactive **Pixel Mode** across both **Island** (open-top stepped pixel HUD tabs in Attached mode) and **Convex** (stepped pixel notches, bezel, drawers, and square bar pills), sculpted concave shoulders in Smooth Attached mode, auto-hidden Gaming bar (`SUPER + G`), and live **`SUPER + Tab` Overview**.
-- **Interactive Mini-Bar Blueprint Editor (`BarBlueprintEditor`)**: Live clickable bar preview with curated presets, dynamic widget lanes, custom buttons, the active window widget, and middle-click deep-linking straight into widget settings.
-- **Bento Popups & Video Wallpapers**: Control Center (`SUPER + X`), App Launcher (`SUPER + Space`), Wallpaper Carousel with native `.mp4`/`.webm` wallpapers (`SUPER + SHIFT + W`), Clipboard (`SUPER + V`), Emote Dex (`SUPER + ,`), QuickNote (`CTRL + ALT + D`), Photo Mode (`Print`), and [rishot](https://github.com/An-deomi/rishot) (`SHIFT + Print`).
-- **Settings Studio (`SUPER + Z`)**: Dual-pane rail, `Ctrl+K` search, **Simple | Advanced** mode, OKLab **Dark Surface Tint** (`Off | Subtle | Rich`), **Antigravity Zero-G** preset, 5 GLSL shaders, and 1-click Rice Profiles.
-- **Appearance & Core Desktop Sync**: 5 Core Desktop sync toggles (GTK, KDE, Qt, Hyprland & SVGs), live Cava/Fastfetch, hardened `WlSessionLock` Lock Screen, and matching Qt6 Pixel SDDM (`veyra-glass`).
-- **Extensible & Verified**: Drop-in [Community Extensions](docs/COMMUNITY_EXTENSIONS.md), desktop widgets ([veyra-plugins](https://github.com/An-deomi/veyra-plugins)), app templates ([veyra-templates](https://github.com/An-deomi/veyra-templates)), `./doctor.sh` (54 checks), and a **121-test Python unit test suite**.
-
-## App Theming
-
-Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** via a compact 3-tab layout (**Installed**, **Catalog**, **Import**).
-
-- **8 Built-in Templates**: `gtk_pixel`, `heroiclauncher`, `kitty` (live `SIGUSR1` + OSC broadcast), `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, `zen-browser`.
-- **10 Community Templates**: On-demand install/update/uninstall from [veyra-templates](https://github.com/An-deomi/veyra-templates) with **App detected** badges (`requires`), preserved color-slot overrides, and default-off per-template script-hook consent.
+---
 
 ## Reference
+
+<details>
+<summary><strong>Keybinds Cheat Sheet</strong></summary>
+
+| Shortcut | Action |
+|---|---|
+| `SUPER + Space` | App Launcher (`=math`, `:emoji`, `!g`, `!yt`, `!ddg`, `!gh`, `!aw`, `cb`, `>cmd`) |
+| `SUPER + Tab` | Live Island Overview (drag-and-drop workspaces, quick controls & tray) |
+| `ALT + Tab` / `ALT + SHIFT + Tab` | Instant window toggle / workspace cycle |
+| `` SUPER + ` `` (Grave) | Dropdown scratchpad terminal |
+| `SUPER + T` / `SUPER + SHIFT + T` | Default terminal / floating terminal |
+| `SUPER + E` | File manager |
+| `SUPER + Return` | Code editor |
+| `SUPER + W` | Browser |
+| `SUPER + Q` | Close active window |
+| `SUPER + F` / `SUPER + D` | Fullscreen / Maximize |
+| `SUPER + ALT + Space` | Toggle floating |
+| `SUPER + G` | Toggle Gaming workspace (hides top bar) |
+| `SUPER + Z` | Veyra Settings Studio |
+| `SUPER + K` | Keybinds Manager |
+| `SUPER + X` | Control Center |
+| `SUPER + H` | Toggle Wi-Fi Hotspot |
+| `SUPER + V` | Clipboard History |
+| `SUPER + ,` | Emoji Picker |
+| `SUPER + A` | Notifications Center |
+| `SUPER + SHIFT + W` | Wallpaper & Video Selector |
+| `SUPER + ALT + S` / `Print` | Screenshot Widget (`Shift + Print` launches [rishot](https://github.com/An-deomi/rishot), `Ctrl + Print` silent) |
+| `SUPER + ALT + N` | Toggle Night Light (`hyprsunset`) |
+| `SUPER + ALT + H` | Cycle GLSL Screen Shader (`Bloom`, `Vibrance`, `Film Grain`, `CRT`, `Warm`) |
+| `SUPER + L` | Lock Screen |
+| `SUPER + ALT + C` | Power Menu |
+| `SUPER + R` | Restart Quickshell |
+| `CTRL + ALT + D` | Quick Note |
+| `3-finger swipe` (left / right) | Switch workspaces |
+
+</details>
 
 <details>
 <summary><strong>Installer Flags, Guarantees &amp; Optional Daemons</strong></summary>
@@ -75,9 +200,9 @@ Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** 
 - `--sddm`: Sync wallpaper/palette and install `~/.local/share/veyra/sddm-theme/` into `/usr/share/sddm/themes/veyra-glass` (uses `sudo`).
 - `--backup-dir <dir>`: Override backup location (defaults to `~/.local/share/veyra-backups/<timestamp>/`).
 
-`install.sh` backs up existing configs before writing, auto-detects GPU topology / UWSM / keyboard layout on fresh installs, preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/uwsm/env.local`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, links `~/.config/starship.toml`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
+`install.sh` backs up existing configs before writing, auto-detects GPU topology / UWSM / keyboard layout on fresh installs, auto-installs [veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors) (`Veyra-Pixel-Dark`, falling back to `Bibata-Modern-Ice` offline), preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/uwsm/env.local`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
 
-To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (including the 121-test Python unit test suite), run `./scripts/sync-from-live.sh`.
+To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (128 Python unit tests + `qmllint` + `luac` + `shellcheck`), run `./scripts/sync-from-live.sh`.
 
 ### Optional Daemons & SDDM Preview
 
@@ -101,13 +226,13 @@ systemctl --user enable --now fast-alt-tab.service
 <details>
 <summary><strong>Doctor 54-Check Breakdown (<code>./doctor.sh</code>)</strong></summary>
 
-`./doctor.sh` runs **54** checks across 8 categories:
+`./doctor.sh` runs **54** checks across 8 categories (and can also be launched directly from **Settings Studio → About System → Run Health Check**):
 
 - **Environment & Session (3):** OS/distribution, active Wayland session, Hyprland `>= 0.57` Lua support.
 - **Core Binaries (7):** `hyprland`/`hyprctl`, `quickshell`, `awww`, `matugen`, `python3`, `python-pam` (lock auth), `jq`.
 - **Rice Apps (6):** `kitty`, `foot`, `btop`, `fastfetch`, `starship`, `fish`.
 - **Desktop Utilities (13):** `grim`, `slurp`, `wl-clipboard`, `cliphist`, `brightnessctl`, `hypridle`, `hyprsunset`, `hyprpicker`, `pw-play`, `wpctl`, `cava`, `nmcli`, `bluetoothctl`.
-- **Fonts & Cursors (3):** `Geist`, `JetBrainsMono Nerd Font`, `Bibata-Modern-Ice`.
+- **Fonts & Cursors (3):** `Geist`, `JetBrainsMono Nerd Font`, `Veyra-Pixel-Dark` (or `Bibata-Modern-Ice` fallback).
 - **Config & Wiring (14):** Hyprland Lua config, local prefs, GLSL shaders, Quickshell `shell.qml`, Starship symlink, Kitty config & theme, Fastfetch config, rice extras & session env, GTK 4 live-reload GIO module, Veyra Glass SDDM theme, Steam CEF live theming, custom templates, Veyra & UI sound assets, portable paths check.
 - **Theme Pipeline (2):** `apply_theme.py` compile check and generated palette targets.
 - **Live Daemons (6):** Hyprland, Quickshell (Veyra bar), `awww-daemon`, `hypridle`, `cliphist` watcher, `pipewire`.
@@ -120,44 +245,8 @@ systemctl --user enable --now fast-alt-tab.service
 - **Core:** `hyprland` (`>= 0.57` with Lua config support), `quickshell`, `awww`, `matugen`, `python`, `python-aiohttp`, `python-pam`, `python-dbus`, `python-gobject`, `jq`, `gcc`, `pkgconf`
 - **Terminals, Shell & Apps:** `kitty`, `foot`, `btop`, `lazygit`, `fastfetch`, `starship`, `fish`, `qt5ct`, `qt6ct`
 - **Desktop Utilities:** `grim`, `slurp`, `wf-recorder`, `tesseract`, `tesseract-data-eng`, `imagemagick`, `wl-clipboard`, `cliphist`, `libnotify` (`notify-send`), `playerctl`, `brightnessctl`, `power-profiles-daemon` (skipped by `install.sh` if `tlp` or `tuned` is installed), `hypridle`, `hyprsunset`, `hyprpicker`, `pipewire` (`pw-play`), `wireplumber` (`wpctl`), `sound-theme-freedesktop`, `cava`, `networkmanager` (`nmcli`), `iw`, `udiskie`, `bluez-utils` (`bluetoothctl`), `linux-wifi-hotspot` (AUR)
-- **Fonts & Cursor:** `ttf-jetbrains-mono-nerd`, `otf-geist` (AUR), `bibata-cursor-theme-bin` (AUR)
-- **Optional Extras:** [**rishot**](https://github.com/An-deomi/rishot) (Veyra-themed annotation screenshot fork used by `SHIFT + Print`; install with `curl -fsSL https://raw.githubusercontent.com/An-deomi/rishot/main/install.sh | sh`)
-
-</details>
-
-<details>
-<summary><strong>Keybinds Table</strong></summary>
-
-| Shortcut | Action |
-|---|---|
-| `SUPER + Space` | App Launcher (`=math`, `:emoji`, `!g`, `!yt`, `!ddg`, `!gh`, `!aw`, `cb`, `>cmd`) |
-| `SUPER + Tab` | Live Island Overview (drag-and-drop moves, quick controls, badges, right-click menu & tray) |
-| `ALT + Tab` / `ALT + SHIFT + Tab` | Instant window toggle / workspace cycle |
-| `` SUPER + ` `` (Grave) | Dropdown scratchpad terminal |
-| `SUPER + T` / `SUPER + SHIFT + T` | Default terminal / floating terminal |
-| `SUPER + E` | File manager |
-| `SUPER + Return` | Code editor |
-| `SUPER + W` | Browser |
-| `SUPER + Q` | Close active window |
-| `SUPER + F` / `SUPER + D` | Fullscreen / Maximize |
-| `SUPER + ALT + Space` | Toggle floating |
-| `SUPER + G` | Toggle Gaming workspace (hides top bar) |
-| `SUPER + Z` | Veyra Settings Studio |
-| `SUPER + K` | Keybinds Manager |
-| `SUPER + X` | Control Center |
-| `SUPER + H` | Toggle Wi-Fi Hotspot |
-| `SUPER + V` | Clipboard History |
-| `SUPER + ,` | Emoji Picker |
-| `SUPER + A` | Notifications Center |
-| `SUPER + SHIFT + W` | Wallpaper Selector |
-| `SUPER + ALT + S` / `Print` | Screenshot Widget (`Shift + Print` launches [rishot](https://github.com/An-deomi/rishot) or falls back to full screen, `Ctrl + Print` silent) |
-| `SUPER + ALT + N` | Toggle Night Light (`hyprsunset`) |
-| `SUPER + ALT + H` | Cycle GLSL Screen Shader (`Bloom`, `Vibrance`, `Film Grain`, `CRT`, `Warm`) |
-| `SUPER + L` | Lock Screen |
-| `SUPER + ALT + C` | Power Menu |
-| `SUPER + R` | Restart Quickshell |
-| `CTRL + ALT + D` | Quick Note |
-| `3-finger swipe` (left / right) | Switch workspaces |
+- **Fonts & Cursors:** `ttf-jetbrains-mono-nerd`, `otf-geist` (AUR), [veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors) (auto-installed by `install.sh`), `bibata-cursor-theme-bin` (AUR fallback)
+- **Optional Extras:** [**rishot**](https://github.com/An-deomi/rishot) (Veyra-themed annotation screenshot tool used by `SHIFT + Print`; install with `curl -fsSL https://raw.githubusercontent.com/An-deomi/rishot/main/install.sh | sh`)
 
 </details>
 
@@ -166,17 +255,18 @@ systemctl --user enable --now fast-alt-tab.service
 
 ```text
 dotfiles/
-├── install.sh                       # Idempotent installer (--dry-run, --deps/--no-deps, --sddm, backups)
+├── bootstrap.sh                     # 1-line remote shallow-clone + install wrapper
+├── install.sh                       # Idempotent installer (--dry-run, --deps, --only/--skip, --update, --rollback, --sddm)
 ├── doctor.sh                        # 54-check dependency, wiring, leak & live daemon health checker
 ├── docs/
-│   └── COMMUNITY_EXTENSIONS.md      # Guide for drop-in wings, app templates, and themes/icon packs
+│   └── COMMUNITY_EXTENSIONS.md      # Guide for drop-in widgets, app templates, and themes/icon packs
 ├── scripts/
 │   └── sync-from-live.sh            # Sync $HOME edits into repo + run leak scan, check.sh & hyprctl checks
-├── .Xresources                      # Bibata-Modern-Ice Xcursor config for XWayland
+├── .Xresources                      # Default Xcursor config for XWayland
 ├── .config/
 │   ├── hypr/                        # Hyprland 0.57+ Lua modules, animations, 5 GLSL shaders, hypridle, alt-tab
 │   │   └── examples/                # Templates for userprefs.local.lua, monitors.lua, veyra-settings.lua
-│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, BarBlueprintEditor, ControlCenter, QuickNote, Settings, LockScreen, pixel SVGs, 121-test suite)
+│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, Settings Studio, ControlCenter, Launcher, Shiero & Kuro, LockScreen, 128-test suite)
 │   ├── kitty/                       # Kitty config + fallback theme
 │   ├── foot/                        # Foot config wired to dynamic veyra palette
 │   ├── btop/                        # Btop config wired to dynamic quickshell theme
@@ -184,26 +274,30 @@ dotfiles/
 │   ├── fastfetch/                   # Fastfetch layout + custom pixel-art cat ASCII logo
 │   ├── starship/                    # Starship prompt using [palettes.quickshell]
 │   ├── starship.toml                # Relative symlink -> starship/starship.toml
-│   ├── fish/                        # Portable Fish config & functions (steam, cbonsai)
-│   ├── uwsm/                        # Wayland session env (Qt/GTK reload, GIO_EXTRA_MODULES, cursor)
+│   ├── fish/                        # Portable Fish config & functions
+│   ├── uwsm/                        # GPU-agnostic Wayland session env (+ env.local override support)
 │   ├── fontconfig/                  # Geist + JetBrainsMono Nerd Font defaults
-│   ├── autostart/                   # User XDG autostart overrides (cachy-update tray delay, nm/blueman off)
+│   ├── autostart/                   # User XDG autostart overrides
 │   └── systemd/user/                # Optional user units (steam-veyra-theme.service, fast-alt-tab.service)
 ├── .local/
 │   ├── bin/
 │   │   └── steam-veyra-theme        # Live Material You / Veyra CEF theme sync for Steam
 │   └── share/veyra/
 │       ├── plugins/                 # Bundled desktop widget plugins (pixel-weather, nordic-weather)
-│       ├── sddm-theme/              # Pixel Art & Neo-Cartoon Qt6 SDDM theme + pixel SVGs + installer
-│       └── settings_prefs.json.example  # Sanitized default Veyra v2 shell preferences
+│       ├── sddm-theme/              # Pixel Art & Neo-Cartoon Qt6 SDDM theme + installer
+│       └── settings_prefs.json.example  # Sanitized default Veyra shell preferences
 ├── assets/
-│   ├── veyra-ren-logo.png           # Pixel Ren 256×256 transparent mascot logo
-│   └── screenshots/                 # Animated shell showcase GIF
+│   ├── veyra-shiero-logo.png        # Pixel Shiero mascot icon
+│   ├── veyra-ren-logo.png           # Pixel Ren mascot icon
+│   ├── veyra-kuro-logo.png          # Pixel Kuro mascot icon
+│   └── screenshots/                 # Showcase GIF, desktop/UI screenshots & Shiero/Kuro strip
 ├── LICENSE
 └── README.md
 ```
 
 </details>
+
+---
 
 ## Veyra Ecosystem
 

@@ -10,6 +10,7 @@ PanelWindow {
     id: root
 
     property string text: ""
+    property string speakerName: "SHIERO"
     property real anchorCenterX: 960
     property real barBottomY: 42
     property bool bubbleOpen: false
@@ -108,7 +109,7 @@ PanelWindow {
                     }
 
                     ThemedText {
-                        text: "SHIERO"
+                        text: root.speakerName
                         customSize: 9
                         font.family: Tokens.displayFontFamily
                         font.bold: true

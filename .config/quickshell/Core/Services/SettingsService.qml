@@ -113,6 +113,11 @@ Item {
     property alias companionY: barConfig.companionY
     property alias companionLocked: barConfig.companionLocked
     property alias barKbLayoutBadgeEnabled: barConfig.barKbLayoutBadgeEnabled
+    property alias hiddenTrayApps: barConfig.hiddenTrayApps
+
+    function isTrayItemHidden(trayItem) {
+        return barConfig.isTrayItemHidden(trayItem);
+    }
 
     // Theme & Appearance domain
     property alias fontFamily: themeConfig.fontFamily

@@ -67,7 +67,16 @@ ColumnLayout {
             id: trayHost
             readonly property int iconHeight: Math.min(30, Math.round(22 * SettingsService.trayScale))
             readonly property int iconSpacing: Constants.sizeXs
-            implicitWidth: trayRepeater.count > 0 ? trayRepeater.count * iconHeight + (trayRepeater.count - 1) * iconSpacing : 0
+            readonly property int visibleTrayCount: {
+                let count = 0;
+                const items = SystemTray.items && SystemTray.items.values ? SystemTray.items.values : [];
+                for (let i = 0; i < items.length; i++) {
+                    if (!SettingsService.isTrayItemHidden(items[i]))
+                        count += 1;
+                }
+                return count;
+            }
+            implicitWidth: visibleTrayCount > 0 ? visibleTrayCount * iconHeight + (visibleTrayCount - 1) * iconSpacing : 0
             implicitHeight: iconHeight
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight
@@ -76,11 +85,14 @@ ColumnLayout {
             Row {
                 anchors.fill: parent
                 spacing: trayHost.iconSpacing
-                visible: trayRepeater.count > 0
+                visible: trayHost.visibleTrayCount > 0
                 Repeater {
                     id: trayRepeater
                     model: SystemTray.items
                     delegate: TrayModule.TrayItem {
+                        readonly property bool hiddenByUser: SettingsService.isTrayItemHidden(modelData)
+
+                        visible: !hiddenByUser
                         trayItem: modelData
                         itemIndex: index
                         customHeight: trayHost.iconHeight

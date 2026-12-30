@@ -71,10 +71,15 @@ Rectangle {
                 model: SystemTray.items
 
                 delegate: STray.TrayItem {
+                    readonly property bool hiddenByUser: SettingsService.isTrayItemHidden(modelData)
+
+                    visible: !hiddenByUser
                     trayItem: modelData
                     itemIndex: index
                     customHeight: root.customHeight
                     iconSize: Math.min(Math.round(16 * SettingsService.trayScale), root.customHeight - 4)
+                    implicitWidth: hiddenByUser ? 0 : customHeight
+                    Layout.preferredWidth: hiddenByUser ? 0 : customHeight
                     onClicked: (mouse) => {
                         let isRight = (mouse.button === Qt.RightButton);
                         let isMenuClick = isRight || (mouse.button === Qt.LeftButton && modelData.onlyMenu);

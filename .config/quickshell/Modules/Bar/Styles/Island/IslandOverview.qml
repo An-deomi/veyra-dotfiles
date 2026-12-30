@@ -1678,9 +1678,11 @@ Item {
 
                         required property var modelData
                         required property int index
+                        readonly property bool hiddenByUser: SettingsService.isTrayItemHidden(modelData)
 
-                        width: 30
-                        height: 30 + Tokens.buttonShadowOffset
+                        visible: !hiddenByUser
+                        width: hiddenByUser ? 0 : 30
+                        height: hiddenByUser ? 0 : (30 + Tokens.buttonShadowOffset)
 
                         Rectangle {
                             z: 0

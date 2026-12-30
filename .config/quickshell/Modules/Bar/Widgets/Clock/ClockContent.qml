@@ -926,8 +926,8 @@ Item {
                                 clip: true
 
                                 Image {
-                                    source: "file://" + Quickshell.shellDir + "/assets/pixel/shiero.png"
-                                    width: 192
+                                    source: "file://" + Quickshell.shellDir + "/assets/pixel/" + (SettingsService.companionType === "kuro" ? "kuro.png" : "shiero.png")
+                                    width: 384
                                     height: 24
                                     x: -(root.pomoRunning ? (4 + root._pomoAnimStep) : 0) * 24
                                     y: 0

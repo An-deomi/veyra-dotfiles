@@ -576,6 +576,7 @@ Item {
         component: Component {
             PixelShieroBubbleWindow {
                 text: root.bubbleText
+                speakerName: root.catVariant === "kuro" ? "KURO" : "SHIERO"
                 bubbleOpen: root.bubbleVisible
                 barBottomY: root.barBottomY
                 anchorCenterX: {
