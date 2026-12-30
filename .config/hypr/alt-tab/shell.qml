@@ -97,15 +97,21 @@ ShellRoot {
         return name.charAt(0).toUpperCase() + name.slice(1);
     }
     function appIcon(client) {
-        const official = {
-            'com.mitchellh.ghostty': 'file:///usr/share/icons/hicolor/128x128/apps/com.mitchellh.ghostty.png',
-            'zen': 'file:///opt/zen-browser-bin/browser/chrome/icons/default/default128.png',
-            'firefox': 'file:///usr/share/icons/hicolor/128x128/apps/firefox.png'
-        };
-        if (official[client.class]) return official[client.class];
         const entry = DesktopEntries.heuristicLookup(client.class || '');
-        if (!entry || !entry.icon) return Quickshell.iconPath('application-x-executable');
-        return entry.icon.startsWith('/') ? 'file://' + entry.icon : Quickshell.iconPath(entry.icon);
+        if (entry && entry.icon) {
+            return entry.icon.startsWith('/') ? 'file://' + entry.icon : Quickshell.iconPath(entry.icon);
+        }
+        const iconNames = {
+            'com.mitchellh.ghostty': 'com.mitchellh.ghostty',
+            'zen': 'zen-browser',
+            'firefox': 'firefox'
+        };
+        const fallbackName = iconNames[client.class];
+        if (fallbackName) {
+            const resolved = Quickshell.iconPath(fallbackName, true);
+            if (resolved) return resolved;
+        }
+        return Quickshell.iconPath('application-x-executable');
     }
     FileView {
         id: schemeWatcher

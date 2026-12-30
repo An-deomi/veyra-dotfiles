@@ -62,7 +62,7 @@ QtObject {
     // Default application preferences used by Veyra and Linux MIME associations.
     property string defaultTerminalCommand: "kitty"
     property string defaultBrowserAppId: ""
-    property string defaultCodingAppId: "codium.desktop"
+    property string defaultCodingAppId: ""
     property string defaultFileManagerAppId: ""
     property string defaultTextEditorAppId: ""
     property string defaultImageViewerAppId: ""

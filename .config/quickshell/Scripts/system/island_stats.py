@@ -58,15 +58,21 @@ def network():
 
 def cpu_temp():
     for d in glob.glob("/sys/class/hwmon/hwmon*"):
-        if read(d + "/name") == "coretemp":
+        if read(d + "/name") in ("coretemp", "k10temp", "zenpower"):
             v = read(d + "/temp1_input")
             if v:
-                return round(int(v) / 1000)
+                try:
+                    return round(int(v) / 1000)
+                except ValueError:
+                    pass
     for z in glob.glob("/sys/class/thermal/thermal_zone*"):
-        if read(z + "/type") == "x86_pkg_temp":
+        if read(z + "/type") in ("x86_pkg_temp", "cpu-thermal", "Tctl", "acpitz"):
             v = read(z + "/temp")
             if v:
-                return round(int(v) / 1000)
+                try:
+                    return round(int(v) / 1000)
+                except ValueError:
+                    pass
     return None
 
 
@@ -139,6 +145,61 @@ def find_nvidia():
     return None
 
 
+def find_amd():
+    best_dev = None
+    best_vram = -1
+    for d in sorted(glob.glob("/sys/bus/pci/devices/*")):
+        if read(d + "/vendor") == "0x1002" and (read(d + "/class") or "").startswith("0x03"):
+            if not (os.path.exists(d + "/gpu_busy_percent") or os.path.exists(d + "/mem_info_vram_total")):
+                continue
+            raw_vram = read(d + "/mem_info_vram_total")
+            try:
+                vram = int(raw_vram) if raw_vram else 0
+            except ValueError:
+                vram = 0
+            if vram > best_vram:
+                best_vram = vram
+                best_dev = d
+    return best_dev
+
+
+def find_gpu():
+    nv = find_nvidia()
+    if nv is not None:
+        return "nvidia", nv
+    amd = find_amd()
+    if amd is not None:
+        return "amd", amd
+    return None, None
+
+
+def amd_query(dev):
+    try:
+        util_raw = read(dev + "/gpu_busy_percent")
+        used_raw = read(dev + "/mem_info_vram_used")
+        total_raw = read(dev + "/mem_info_vram_total")
+        if util_raw is None and total_raw is None:
+            return None
+        util = int(util_raw) if util_raw is not None else 0
+        used_mib = round(int(used_raw) / (1024 * 1024)) if used_raw is not None else 0
+        total_mib = round(int(total_raw) / (1024 * 1024)) if total_raw is not None else 0
+        temp = None
+        for hw in sorted(glob.glob(dev + "/hwmon/hwmon*/temp1_input")):
+            raw_t = read(hw)
+            if raw_t:
+                temp = round(int(raw_t) / 1000)
+                break
+        return {
+            "state": "on",
+            "util": util,
+            "temp": temp,
+            "memUsed": used_mib,
+            "memTotal": total_mib,
+        }
+    except Exception:
+        return None
+
+
 def nvidia_query():
     try:
         out = subprocess.run(
@@ -158,7 +219,7 @@ def nvidia_query():
 
 
 def main():
-    dev = find_nvidia()
+    gpu_vendor, dev = find_gpu()
     t1, i1 = cpu_times()
     rx1, tx1 = network()
     n1 = time.monotonic()
@@ -181,7 +242,7 @@ def main():
             if status not in (None, "active"):
                 gpu = {"state": "off"}
             elif gpu is None or gpu.get("state") == "off" or n2 - gpu_at >= GPU_EVERY:
-                gpu = nvidia_query()
+                gpu = nvidia_query() if gpu_vendor == "nvidia" else amd_query(dev)
                 gpu_at = n2
         used, total, swap_used, swap_total = meminfo()
         disk_used, disk_total = disk_usage()

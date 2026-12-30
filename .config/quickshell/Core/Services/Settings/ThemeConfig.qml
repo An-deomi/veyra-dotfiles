@@ -16,7 +16,7 @@ Item {
     property string wallpaperDirectory: XdgPaths.picturesDir + "/Wallpapers"
     property bool animatedWallpaperPlayback: true
     property bool pauseDesktopWhenCovered: false
-    property string cursorTheme: "Bibata-Modern-Classic"
+    property string cursorTheme: "Bibata-Modern-Ice"
     property int cursorSize: Constants.size2Xl
     property string matugenSchemeType: "auto"
     property real matugenContrast: 0.0
