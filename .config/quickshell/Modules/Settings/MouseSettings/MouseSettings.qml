@@ -327,6 +327,21 @@ command: ["sh", "-c", "find /usr/share/icons \"${XDG_DATA_HOME:-$HOME/.local/sha
 
             }
 
+            SettingToggle {
+                label: "3-Finger Workspace Swipe"
+                description: "Swipe horizontally with three fingers on the touchpad to switch workspaces"
+                onToggled: (val) => SettingsService.gestureWorkspaceEnabled = val
+                Binding on checked { value: SettingsService.gestureWorkspaceEnabled }
+            }
+
+            SettingToggle {
+                label: "Invert Workspace Swipe Direction"
+                description: "Natural swipe direction when switching workspaces with three fingers"
+                visible: SettingsService.gestureWorkspaceEnabled
+                onToggled: (val) => SettingsService.gestureWorkspaceInvert = val
+                Binding on checked { value: SettingsService.gestureWorkspaceInvert }
+            }
+
         }
     }
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Safe, targeted Hypridle timeout editor for Veyra's Settings UI.
+"""Safe, targeted Hypridle configuration editor for Veyra's Settings UI.
 
-Only edits timeout values in listener blocks whose active on-timeout command
-can be confidently recognized as lock, DPMS-off, or system suspend. It never
-creates/removes listener blocks or changes their commands.
+Supports updating timeout values for lock, DPMS-off, suspend, and auto-dim
+listeners, toggling auto-dim before lock, and gating automatic suspend on
+battery power (Discharging) while creating timestamped backups before every
+atomic write.
 """
 from __future__ import annotations
 
@@ -26,6 +27,15 @@ ACTION_LABELS = {
     "screen_off": "Turn display off",
     "suspend": "Suspend system",
 }
+BATTERY_SUSPEND_CMD = "sh -c 'grep -q Discharging /sys/class/power_supply/BAT*/status 2>/dev/null && systemctl suspend'"
+PLAIN_SUSPEND_CMD = "systemctl suspend"
+DEFAULT_DIM_BLOCK = [
+    "listener {\n",
+    "  timeout = {seconds}\n",
+    "  on-timeout = brightnessctl -s set 15% 2>/dev/null || true\n",
+    "  on-resume = brightnessctl -r 2>/dev/null || true\n",
+    "}\n",
+]
 
 
 def emit(data: dict[str, Any], exit_code: int = 0) -> None:
@@ -162,6 +172,9 @@ def expand_vars(command: str, variables: dict[str, str]) -> str:
 
 def classify_command(command: str, variables: dict[str, str]) -> str | None:
     command = expand_vars(command, variables).lower()
+    # Brightness auto-dim commands.
+    if re.search(r"\bbrightnessctl\b", command) and re.search(r"\bset\b", command):
+        return "dim"
     # Lock-session commands or recognizable Wayland lock applications.
     lock_patterns = (
         r"\bloginctl\s+lock-session\b",
@@ -175,6 +188,54 @@ def classify_command(command: str, variables: dict[str, str]) -> str | None:
         return "screen_off"
     if re.search(r"\bsystemctl\s+(?:suspend|hibernate|hybrid-sleep|suspend-then-hibernate)\b", command) or re.search(r"\bloginctl\s+(?:suspend|hibernate)\b", command) or re.search(r"\bzzz\b", command):
         return "suspend"
+    return None
+
+
+def is_battery_guarded_suspend(command: str) -> bool:
+    lower = command.lower()
+    return "discharging" in lower and "systemctl" in lower and "suspend" in lower
+
+
+def supports_battery_suspend_toggle(command: str) -> bool:
+    stripped = command.strip().lower()
+    return stripped == PLAIN_SUSPEND_CMD or is_battery_guarded_suspend(command)
+
+
+def find_commented_dim_block(lines: list[str]) -> dict[str, Any] | None:
+    """Locate a commented-out brightnessctl auto-dim listener block."""
+    i = 0
+    while i < len(lines):
+        m = re.match(r"^\s*#\s*listener\s*\{", lines[i])
+        if m:
+            start = i
+            j = i + 1
+            timeout_line: int | None = None
+            timeout_val: int | None = None
+            has_dim_cmd = False
+            while j < len(lines):
+                raw = lines[j]
+                if not re.match(r"^\s*#", raw):
+                    break
+                uncommented = re.sub(r"^\s*#\s?", "", raw)
+                tm = re.match(r"^\s*timeout\s*=\s*(\d+)\b", uncommented)
+                if tm:
+                    timeout_line = j
+                    timeout_val = int(tm.group(1))
+                if re.search(r"\bbrightnessctl\b.*\bset\b", uncommented, flags=re.IGNORECASE):
+                    has_dim_cmd = True
+                if re.match(r"^\s*\}\s*$", uncommented):
+                    if has_dim_cmd:
+                        return {
+                            "start": start,
+                            "end": j,
+                            "timeout_line": timeout_line,
+                            "timeout": timeout_val or 180,
+                        }
+                    break
+                j += 1
+            i = j + 1
+        else:
+            i += 1
     return None
 
 
@@ -204,6 +265,7 @@ def parse_listeners(text: str) -> tuple[list[dict[str, Any]], dict[str, str]]:
 def read_listener(lines: list[str], start: int, end: int, variables: dict[str, str]) -> dict[str, Any]:
     timeout_line: int | None = None
     timeout_value: int | None = None
+    command_line: int | None = None
     timeout_command = ""
     for i in range(start + 1, end):
         code = uncomment(lines[i])
@@ -213,12 +275,14 @@ def read_listener(lines: list[str], start: int, end: int, variables: dict[str, s
             timeout_value = int(timeout_match.group(1))
         command_match = re.match(r"^\s*on-timeout\s*=\s*(.*?)\s*$", code)
         if command_match:
+            command_line = i
             timeout_command = command_match.group(1).strip()
     return {
         "start": start,
         "end": end,
         "timeout_line": timeout_line,
         "timeout": timeout_value,
+        "command_line": command_line,
         "command": timeout_command,
         "action": classify_command(timeout_command, variables),
     }
@@ -230,6 +294,11 @@ def inspect_config(path: Path) -> dict[str, Any]:
         "config": str(path),
         "message": "",
         "actions": {key: {"found": False, "minutes": 0, "count": 0} for key in ACTIONS},
+        "suspend_on_battery_only": False,
+        "battery_suspend_supported": False,
+        "auto_dim_enabled": False,
+        "auto_dim_supported": False,
+        "dim_minutes": 3,
     }
     if not path.is_file():
         result["message"] = f"Hypridle config not found: {path}. The controls stay disabled rather than creating a new idle configuration."
@@ -239,6 +308,7 @@ def inspect_config(path: Path) -> dict[str, Any]:
     except OSError as exc:
         result["message"] = f"Could not read {path}: {exc}"
         return result
+    lines = text.splitlines(keepends=True)
     blocks, _ = parse_listeners(text)
     result["ok"] = True
     for action in ACTIONS:
@@ -252,9 +322,36 @@ def inspect_config(path: Path) -> dict[str, Any]:
             target["reason"] = "Multiple matching listeners; edit manually to avoid changing the wrong one."
         else:
             target["reason"] = "No recognizable listener found."
+
+    suspend_matches = [block for block in blocks if block["action"] == "suspend"]
+    if len(suspend_matches) == 1 and suspend_matches[0]["command_line"] is not None:
+        cmd = suspend_matches[0]["command"]
+        result["battery_suspend_supported"] = supports_battery_suspend_toggle(cmd)
+        result["suspend_on_battery_only"] = is_battery_guarded_suspend(cmd)
+
+    dim_matches = [block for block in blocks if block["action"] == "dim"]
+    if len(dim_matches) == 1 and dim_matches[0]["timeout"] is not None:
+        result["auto_dim_supported"] = True
+        result["auto_dim_enabled"] = True
+        result["dim_minutes"] = max(1, int(round(dim_matches[0]["timeout"] / 60)))
+    else:
+        commented_dim = find_commented_dim_block(lines)
+        if commented_dim is not None:
+            result["auto_dim_supported"] = True
+            result["auto_dim_enabled"] = False
+            result["dim_minutes"] = max(1, int(round(commented_dim["timeout"] / 60)))
+        elif result["actions"]["lock"]["found"]:
+            result["auto_dim_supported"] = True
+            result["auto_dim_enabled"] = False
+            result["dim_minutes"] = max(1, min(3, result["actions"]["lock"]["minutes"]))
+
     present = [f"{ACTION_LABELS[a]}: {result['actions'][a]['minutes']} min" for a in ACTIONS if result["actions"][a]["found"]]
     missing = [ACTION_LABELS[a] for a in ACTIONS if not result["actions"][a]["found"]]
     summary = "; ".join(present) if present else "No supported timeout listeners were detected."
+    if result["auto_dim_enabled"]:
+        summary += f"; Auto-dim: {result['dim_minutes']} min"
+    if result["suspend_on_battery_only"]:
+        summary += " (suspend on battery only)"
     if missing:
         summary += " Not detected: " + ", ".join(missing) + "."
     result["message"] = summary
@@ -331,7 +428,15 @@ def restart_hypridle(argvs: list[list[str]]) -> str:
         return "Settings saved, but Hypridle could not be restarted. Restart it manually to apply them."
 
 
-def apply_changes(path: Path, requested: dict[str, int], argvs: list[list[str]]) -> dict[str, Any]:
+def apply_changes(
+    path: Path,
+    requested: dict[str, int],
+    argvs: list[list[str]],
+    *,
+    suspend_on_battery_only: bool | None = None,
+    auto_dim_enabled: bool | None = None,
+    dim_minutes: int | None = None,
+) -> dict[str, Any]:
     status = inspect_config(path)
     if not status["ok"]:
         return status
@@ -356,10 +461,41 @@ def apply_changes(path: Path, requested: dict[str, int], argvs: list[list[str]])
         bounded_minutes = max(1, min(480, int(minutes)))
         to_update[matches[0]["timeout_line"]] = bounded_minutes * 60
         changed.append(ACTION_LABELS[action])
-    if not to_update:
+
+    suspend_cmd_update: tuple[int, str] | None = None
+    if suspend_on_battery_only is not None:
+        suspend_matches = [block for block in blocks if block["action"] == "suspend"]
+        if len(suspend_matches) == 1 and suspend_matches[0]["command_line"] is not None:
+            cmd = suspend_matches[0]["command"]
+            if supports_battery_suspend_toggle(cmd):
+                target_cmd = BATTERY_SUSPEND_CMD if suspend_on_battery_only else PLAIN_SUSPEND_CMD
+                suspend_cmd_update = (suspend_matches[0]["command_line"], target_cmd)
+                changed.append("Battery-only suspend" if suspend_on_battery_only else "Always auto-suspend")
+
+    dim_action: str | None = None
+    dim_seconds = max(1, min(60, int(dim_minutes if dim_minutes is not None else status.get("dim_minutes", 3)))) * 60
+    active_dim = [block for block in blocks if block["action"] == "dim"]
+    commented_dim = find_commented_dim_block(lines)
+    if auto_dim_enabled is True:
+        if len(active_dim) == 1 and active_dim[0]["timeout_line"] is not None:
+            to_update[active_dim[0]["timeout_line"]] = dim_seconds
+            changed.append("Auto-dim")
+        elif commented_dim is not None:
+            dim_action = "uncomment"
+            changed.append("Auto-dim")
+        else:
+            dim_action = "insert"
+            changed.append("Auto-dim")
+    elif auto_dim_enabled is False:
+        if len(active_dim) == 1:
+            dim_action = "comment"
+            changed.append("Auto-dim disabled")
+
+    if not to_update and suspend_cmd_update is None and dim_action is None:
         status["ok"] = False
-        status["message"] = "No timeout was changed. " + ("Could not safely identify: " + ", ".join(not_found) if not_found else "")
+        status["message"] = "No Hypridle setting was changed. " + ("Could not safely identify: " + ", ".join(not_found) if not_found else "")
         return status
+
     backup_root = Path.home() / ".local" / "share" / "veyra-backups" / "hypridle-settings"
     backup_root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -374,6 +510,32 @@ def apply_changes(path: Path, requested: dict[str, int], argvs: list[list[str]])
                 status["message"] = f"Timeout line changed format unexpectedly; no config written. Backup: {backup_path}"
                 return status
             lines[idx] = f"{match.group(1)}{new_seconds}{match.group(3)}{match.group(4)}"
+
+        if suspend_cmd_update is not None:
+            cmd_idx, target_cmd = suspend_cmd_update
+            line = lines[cmd_idx]
+            match = re.match(r"^(\s*on-timeout\s*=\s*)(.*?)(\r?\n?)\Z", line, flags=re.IGNORECASE)
+            if match:
+                lines[cmd_idx] = f"{match.group(1)}{target_cmd}{match.group(3)}"
+
+        if dim_action == "comment" and len(active_dim) == 1:
+            blk = active_dim[0]
+            for idx in range(blk["start"], blk["end"] + 1):
+                if not lines[idx].lstrip().startswith("#"):
+                    lines[idx] = "# " + lines[idx]
+        elif dim_action == "uncomment" and commented_dim is not None:
+            for idx in range(commented_dim["start"], commented_dim["end"] + 1):
+                lines[idx] = re.sub(r"^(\s*)#\s?", r"\1", lines[idx], count=1)
+                if idx == commented_dim["timeout_line"]:
+                    tm = re.match(r"^(\s*timeout\s*=\s*)(\d+)([^\r\n]*)(\r?\n?)\Z", lines[idx], flags=re.IGNORECASE)
+                    if tm:
+                        lines[idx] = f"{tm.group(1)}{dim_seconds}{tm.group(3)}{tm.group(4)}"
+        elif dim_action == "insert":
+            lock_matches = [block for block in blocks if block["action"] == "lock"]
+            insert_at = lock_matches[0]["start"] if lock_matches else len(lines)
+            new_block = [item.format(seconds=dim_seconds) for item in DEFAULT_DIM_BLOCK] + ["\n"]
+            lines[insert_at:insert_at] = new_block
+
         mode = path.stat().st_mode & 0o777
         atomic_write(path, "".join(lines), mode)
     except OSError as exc:
@@ -389,6 +551,10 @@ def apply_changes(path: Path, requested: dict[str, int], argvs: list[list[str]])
     return updated
 
 
+def _parse_bool_flag(raw: str) -> bool:
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
 def main() -> None:
     argvs = process_argvs()
     config = choose_config(argvs)
@@ -396,17 +562,42 @@ def main() -> None:
         emit(inspect_config(config))
     if sys.argv[1] == "apply":
         requested: dict[str, int] = {}
+        positional: list[str] = []
+        suspend_on_battery_only: bool | None = None
+        auto_dim_enabled: bool | None = None
+        dim_minutes: int | None = None
         try:
-            if len(sys.argv) > 2 and sys.argv[2] != "-":
-                requested["lock"] = int(sys.argv[2])
-            if len(sys.argv) > 3 and sys.argv[3] != "-":
-                requested["screen_off"] = int(sys.argv[3])
-            if len(sys.argv) > 4 and sys.argv[4] != "-":
-                requested["suspend"] = int(sys.argv[4])
+            for arg in sys.argv[2:]:
+                if arg.startswith("--battery-suspend="):
+                    suspend_on_battery_only = _parse_bool_flag(arg.split("=", 1)[1])
+                elif arg.startswith("--auto-dim="):
+                    auto_dim_enabled = _parse_bool_flag(arg.split("=", 1)[1])
+                elif arg.startswith("--dim-minutes="):
+                    val = arg.split("=", 1)[1]
+                    if val != "-":
+                        dim_minutes = int(val)
+                else:
+                    positional.append(arg)
+            if len(positional) > 0 and positional[0] != "-":
+                requested["lock"] = int(positional[0])
+            if len(positional) > 1 and positional[1] != "-":
+                requested["screen_off"] = int(positional[1])
+            if len(positional) > 2 and positional[2] != "-":
+                requested["suspend"] = int(positional[2])
         except ValueError:
             emit({"ok": False, "config": str(config), "message": "Invalid timeout value supplied."}, 2)
-        emit(apply_changes(config, requested, argvs), 0)
-    emit({"ok": False, "config": str(config), "message": "Usage: hypridle_settings.py status | apply [lock_minutes|-] [screen_off_minutes|-] [suspend_minutes|-]"}, 2)
+        emit(
+            apply_changes(
+                config,
+                requested,
+                argvs,
+                suspend_on_battery_only=suspend_on_battery_only,
+                auto_dim_enabled=auto_dim_enabled,
+                dim_minutes=dim_minutes,
+            ),
+            0,
+        )
+    emit({"ok": False, "config": str(config), "message": "Usage: hypridle_settings.py status | apply [lock_minutes|-] [screen_off_minutes|-] [suspend_minutes|-] [--battery-suspend=true|false] [--auto-dim=true|false] [--dim-minutes=N]"}, 2)
 
 
 if __name__ == "__main__":

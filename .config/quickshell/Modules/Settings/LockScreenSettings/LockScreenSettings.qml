@@ -16,9 +16,14 @@ AppContainer {
     property int hypridleLockMinutes: 5
     property int hypridleScreenOffMinutes: 10
     property int hypridleSuspendMinutes: 30
+    property int hypridleDimMinutes: 3
     property bool hypridleHasLock: false
     property bool hypridleHasScreenOff: false
     property bool hypridleHasSuspend: false
+    property bool hypridleAutoDimSupported: false
+    property bool hypridleAutoDimEnabled: false
+    property bool hypridleBatterySuspendSupported: false
+    property bool hypridleSuspendBatteryOnly: false
     property bool hypridleBusy: false
     property bool hypridleReceivedResponse: false
     property string hypridleProcessMode: "status"
@@ -53,6 +58,12 @@ AppContainer {
             if (actions.suspend.found)
                 root.hypridleSuspendMinutes = Math.max(1, Number(actions.suspend.minutes));
         }
+        root.hypridleAutoDimSupported = Boolean(result.auto_dim_supported);
+        root.hypridleAutoDimEnabled = Boolean(result.auto_dim_enabled);
+        if (result.dim_minutes !== undefined)
+            root.hypridleDimMinutes = Math.max(1, Number(result.dim_minutes));
+        root.hypridleBatterySuspendSupported = Boolean(result.battery_suspend_supported);
+        root.hypridleSuspendBatteryOnly = Boolean(result.suspend_on_battery_only);
         root.hypridleBusy = false;
     }
 
@@ -66,8 +77,12 @@ AppContainer {
     }
 
     function applyHypridleConfig() {
-        if (root.hypridleBusy || !(root.hypridleHasLock || root.hypridleHasScreenOff || root.hypridleHasSuspend))
+        if (root.hypridleBusy || !(root.hypridleHasLock || root.hypridleHasScreenOff || root.hypridleHasSuspend || root.hypridleAutoDimSupported))
             return;
+        if (root.hypridleAutoDimSupported && root.hypridleAutoDimEnabled && root.hypridleHasLock && root.hypridleDimMinutes > root.hypridleLockMinutes) {
+            root.hypridleStatus = "Please set the auto-dim timeout earlier than (or equal to) the lock timeout.";
+            return;
+        }
         if (root.hypridleHasLock && root.hypridleHasScreenOff && root.hypridleLockMinutes > root.hypridleScreenOffMinutes) {
             root.hypridleStatus = "Please set the lock timeout earlier than display-off so the session is locked before the screen turns off.";
             return;
@@ -84,7 +99,7 @@ AppContainer {
         root.hypridleProcessMode = "apply";
         root.hypridleReceivedResponse = false;
         root.hypridleStatus = "Updating Hypridle and restarting it…";
-        hypridleApplyProcess.command = [
+        const cmd = [
             "python3",
             Quickshell.shellDir + "/Scripts/system/hypridle_settings.py",
             "apply",
@@ -92,6 +107,15 @@ AppContainer {
             root.hypridleHasScreenOff ? String(root.hypridleScreenOffMinutes) : "-",
             root.hypridleHasSuspend ? String(root.hypridleSuspendMinutes) : "-"
         ];
+        if (root.hypridleAutoDimSupported) {
+            cmd.push("--auto-dim=" + (root.hypridleAutoDimEnabled ? "true" : "false"));
+            if (root.hypridleAutoDimEnabled)
+                cmd.push("--dim-minutes=" + String(root.hypridleDimMinutes));
+        }
+        if (root.hypridleBatterySuspendSupported) {
+            cmd.push("--battery-suspend=" + (root.hypridleSuspendBatteryOnly ? "true" : "false"));
+        }
+        hypridleApplyProcess.command = cmd;
         hypridleApplyProcess.running = true;
     }
 
@@ -329,6 +353,36 @@ AppContainer {
                 defaultValue: 30
                 enabled: root.hypridleHasSuspend && !root.hypridleBusy
                 onMoved: (val) => root.hypridleSuspendMinutes = Math.round(val)
+            }
+
+            SettingToggle {
+                label: "Auto-Dim Screen Before Lock"
+                description: "Dim the display brightness while idle before locking, then restore it on activity"
+                checked: root.hypridleAutoDimEnabled
+                enabled: root.hypridleAutoDimSupported && !root.hypridleBusy
+                onToggled: (val) => root.hypridleAutoDimEnabled = val
+            }
+
+            SettingSpinBox {
+                visible: root.hypridleAutoDimEnabled
+                label: "Dim Screen After"
+                description: "Idle time before dimming the backlight to 15%"
+                from: 1
+                to: 60
+                stepSize: 1
+                suffix: " min"
+                value: root.hypridleDimMinutes
+                defaultValue: 3
+                enabled: root.hypridleAutoDimSupported && root.hypridleAutoDimEnabled && !root.hypridleBusy
+                onMoved: (val) => root.hypridleDimMinutes = Math.round(val)
+            }
+
+            SettingToggle {
+                label: "Only Auto-Suspend on Battery"
+                description: "Skip automatic system suspend while plugged into AC power"
+                checked: root.hypridleSuspendBatteryOnly
+                enabled: root.hypridleBatterySuspendSupported && !root.hypridleBusy
+                onToggled: (val) => root.hypridleSuspendBatteryOnly = val
             }
 
             Text {

@@ -150,9 +150,15 @@ Item {
     property alias hyprAnimCurve: hyprConfig.hyprAnimCurve
     property alias hyprAnimWindowStyle: hyprConfig.hyprAnimWindowStyle
     property alias hyprAnimWorkspaceStyle: hyprConfig.hyprAnimWorkspaceStyle
+    property alias hyprAnimSpecialStyle: hyprConfig.hyprAnimSpecialStyle
+    property alias hyprAnimLayerStyle: hyprConfig.hyprAnimLayerStyle
     property alias hyprAnimBorderSpin: hyprConfig.hyprAnimBorderSpin
     property alias hyprAnimBorderSpeed: hyprConfig.hyprAnimBorderSpeed
     property alias hyprAnimLayers: hyprConfig.hyprAnimLayers
+    property alias hyprAnimWorkspaceWraparound: hyprConfig.hyprAnimWorkspaceWraparound
+    property alias hyprAnimManualResizes: hyprConfig.hyprAnimManualResizes
+    property alias hyprAnimMouseDragging: hyprConfig.hyprAnimMouseDragging
+    property alias hyprBlurVariant: hyprConfig.hyprBlurVariant
     property alias hyprScreenShader: hyprConfig.hyprScreenShader
     property alias hyprBorderStyle: hyprConfig.hyprBorderStyle
     property alias hyprBorderAngle: hyprConfig.hyprBorderAngle
@@ -169,6 +175,13 @@ Item {
     property alias terminalOpacityKitty: hyprConfig.terminalOpacityKitty
     property alias enabledKbLayouts: hyprConfig.enabledKbLayouts
     readonly property alias keyboardLayoutCodes: hyprConfig.keyboardLayoutCodes
+    property alias kbToggleShortcut: hyprConfig.kbToggleShortcut
+    property alias kbCapsBehavior: hyprConfig.kbCapsBehavior
+    property alias kbRepeatRate: hyprConfig.kbRepeatRate
+    property alias kbRepeatDelay: hyprConfig.kbRepeatDelay
+    property alias kbNumlockByDefault: hyprConfig.kbNumlockByDefault
+    property alias gestureWorkspaceEnabled: hyprConfig.gestureWorkspaceEnabled
+    property alias gestureWorkspaceInvert: hyprConfig.gestureWorkspaceInvert
 
     // System, LockScreen, Notifications, Launcher & Defaults domain
     property alias adaptivePowerEnabled: systemConfig.adaptivePowerEnabled
@@ -256,6 +269,10 @@ Item {
 
     function applyKeyboardLayouts() {
         hyprConfig.applyKeyboardLayouts();
+    }
+
+    function applyAnimationPreset(preset) {
+        hyprConfig.applyAnimationPreset(preset);
     }
 
     function applyShadowGlow() {

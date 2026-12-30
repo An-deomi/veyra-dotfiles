@@ -10,6 +10,16 @@ ALLOWED = {
     "cursor_theme",
     "cursor_size",
     "keyboard_layout",
+    "keyboard_options",
+    "repeat_rate",
+    "repeat_delay",
+    "numlock_by_default",
+    "no_hardware_cursors",
+    "primary_monitor",
+    "persistent_workspaces",
+    "gesture_workspace_enabled",
+    "gesture_workspace_invert",
+    "blur_variant",
     "shadow_glow_enabled",
     "shadow_glow_mode",
     "shadow_glow_opacity",
@@ -27,10 +37,15 @@ ALLOWED = {
     "anim_curve",
     "anim_window_style",
     "anim_workspace_style",
+    "anim_special_style",
+    "anim_layer_style",
     "anim_speed_factor",
     "anim_border_spin",
     "anim_border_speed",
     "anim_layers",
+    "anim_workspace_wraparound",
+    "anim_manual_resizes",
+    "anim_mouse_dragging",
     "screen_shader",
 }
 
@@ -70,6 +85,42 @@ def main():
                     r"[A-Za-z0-9_-]{1,20}(,[A-Za-z0-9_-]{1,20}){0,7}", value
                 ):
                     raise ValueError("Invalid keyboard layout list")
+            elif key == "keyboard_options":
+                if not isinstance(value, str) or (
+                    value != "" and not re.fullmatch(r"[A-Za-z0-9_:,-]{1,120}", value)
+                ):
+                    raise ValueError("Invalid keyboard_options")
+            elif key == "repeat_rate":
+                if isinstance(value, bool) or not isinstance(value, int) or not 10 <= value <= 120:
+                    raise ValueError("repeat_rate must be an integer from 10 to 120")
+            elif key == "repeat_delay":
+                if isinstance(value, bool) or not isinstance(value, int) or not 100 <= value <= 1500:
+                    raise ValueError("repeat_delay must be an integer from 100 to 1500")
+            elif key in (
+                "numlock_by_default",
+                "no_hardware_cursors",
+                "gesture_workspace_enabled",
+                "gesture_workspace_invert",
+                "anim_workspace_wraparound",
+                "anim_manual_resizes",
+                "anim_mouse_dragging",
+            ):
+                if not isinstance(value, bool):
+                    raise ValueError(f"{key} must be a boolean")
+            elif key == "primary_monitor":
+                if not isinstance(value, str) or (
+                    value != "" and not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", value)
+                ):
+                    raise ValueError("Invalid primary_monitor")
+            elif key == "persistent_workspaces":
+                if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 9:
+                    raise ValueError("persistent_workspaces must be an integer from 0 to 9")
+            elif key == "blur_variant":
+                if value not in (
+                    "kawase", "frost", "ripple", "drops", "water",
+                    "fluid_jar", "prism", "heat_shimmer", "acrylic", "aurora", "haze",
+                ):
+                    raise ValueError("Invalid blur_variant")
             elif key == "shadow_glow_enabled":
                 if not isinstance(value, bool):
                     raise ValueError("shadow_glow_enabled must be a boolean")
@@ -80,14 +131,20 @@ def main():
                 if isinstance(value, bool) or not isinstance(value, int) or not 5 <= value <= 100:
                     raise ValueError("shadow_glow_opacity must be an integer from 5 to 100")
             elif key == "anim_curve":
-                if value not in ("overshot", "spring", "ease", "snappy"):
-                    raise ValueError("anim_curve must be overshot, spring, ease, or snappy")
+                if value not in ("overshot", "spring", "ease", "snappy", "bouncy", "silk", "instant"):
+                    raise ValueError("Invalid anim_curve")
             elif key == "anim_window_style":
-                if value not in ("popin 80%", "popin 60%", "slide", "gnomed"):
+                if value not in ("popin 80%", "popin 60%", "popin 90%", "slide", "slide top", "slide bottom", "gnomed"):
                     raise ValueError("Invalid anim_window_style")
             elif key == "anim_workspace_style":
-                if value not in ("slide", "slidevert", "slidefade 20%", "fade"):
+                if value not in ("slide", "slidevert", "slidefade 20%", "slidefadevert 20%", "fade"):
                     raise ValueError("Invalid anim_workspace_style")
+            elif key == "anim_special_style":
+                if value not in ("slidevert", "slidefadevert 20%", "fade", "popin 85%"):
+                    raise ValueError("Invalid anim_special_style")
+            elif key == "anim_layer_style":
+                if value not in ("popin 90%", "slide top", "fade"):
+                    raise ValueError("Invalid anim_layer_style")
             elif key == "anim_speed_factor":
                 if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.2 <= float(value) <= 3.0:
                     raise ValueError("anim_speed_factor must be between 0.2 and 3.0")

@@ -103,6 +103,79 @@ AppContainer {
                     currentIndex = Qt.binding(() => 0);
                 }
             }
+
+            ThemedSelect {
+                label: "Layout Switch Shortcut"
+                description: "Key combination to cycle between active keyboard layouts"
+                model: ["Alt + Shift", "Super + Space", "Caps Lock", "Ctrl + Shift", "None"]
+                currentIndex: {
+                    const vals = ["grp:alt_shift_toggle", "grp:win_space_toggle", "grp:caps_toggle", "grp:ctrl_shift_toggle", ""];
+                    const idx = vals.indexOf(SettingsService.kbToggleShortcut);
+                    return idx >= 0 ? idx : 0;
+                }
+                comboWidth: 190
+                onActivated: (index) => {
+                    const vals = ["grp:alt_shift_toggle", "grp:win_space_toggle", "grp:caps_toggle", "grp:ctrl_shift_toggle", ""];
+                    SettingsService.kbToggleShortcut = vals[index] !== undefined ? vals[index] : "grp:alt_shift_toggle";
+                }
+            }
+
+            ThemedSelect {
+                label: "Caps Lock Behavior"
+                description: "Optionally remap Caps Lock for faster Vim/terminal or gaming ergonomics"
+                model: ["Normal Caps Lock", "Act as Escape", "Act as Ctrl", "Swap Caps Lock & Escape"]
+                currentIndex: {
+                    const vals = ["", "caps:escape", "caps:ctrl_modifier", "caps:swapescape"];
+                    const idx = vals.indexOf(SettingsService.kbCapsBehavior);
+                    return idx >= 0 ? idx : 0;
+                }
+                comboWidth: 210
+                onActivated: (index) => {
+                    const vals = ["", "caps:escape", "caps:ctrl_modifier", "caps:swapescape"];
+                    SettingsService.kbCapsBehavior = vals[index] || "";
+                }
+            }
+        }
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            collapsible: true
+            title: "Typing Feel & NumLock"
+            icon: "pixel-sliders"
+
+            SettingSpinBox {
+                label: "Key Repeat Rate"
+                description: "Characters per second when holding a key down"
+                from: 15
+                to: 100
+                stepSize: 5
+                value: SettingsService.kbRepeatRate
+                defaultValue: 40
+                suffix: "/s"
+                onMoved: (val) => SettingsService.kbRepeatRate = Math.round(val)
+            }
+
+            SettingSpinBox {
+                label: "Key Repeat Delay"
+                description: "Milliseconds before a held key starts repeating"
+                from: 150
+                to: 1000
+                stepSize: 25
+                value: SettingsService.kbRepeatDelay
+                defaultValue: 400
+                suffix: "ms"
+                onMoved: (val) => SettingsService.kbRepeatDelay = Math.round(val)
+            }
+
+            SettingToggle {
+                label: "NumLock On at Login"
+                description: "Automatically enable NumLock when Hyprland starts"
+                onToggled: (val) => SettingsService.kbNumlockByDefault = val
+                Binding on checked { value: SettingsService.kbNumlockByDefault }
+            }
         }
 
         AppGroup {

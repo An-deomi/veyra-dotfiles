@@ -88,10 +88,12 @@ hl.config({
     },
 })
 
--- ## Animations -------------------------------------------------------------
+-- ## Animations & Blur Variant (Hyprland 0.57+) -----------------------------
 local animCurve = veyraPrefs.anim_curve or "overshot"
 local animWinStyle = veyraPrefs.anim_window_style or "popin 80%"
 local animWsStyle = veyraPrefs.anim_workspace_style or "slide"
+local animSpecialStyle = veyraPrefs.anim_special_style or "slidevert"
+local animLayerStyle = veyraPrefs.anim_layer_style or "popin 90%"
 local animSpeedFactor = tonumber(veyraPrefs.anim_speed_factor) or 1.0
 if animSpeedFactor < 0.2 then animSpeedFactor = 0.2 end
 if animSpeedFactor > 3.0 then animSpeedFactor = 3.0 end
@@ -101,6 +103,23 @@ if borderSpin == nil then borderSpin = true end
 local borderSpeed = tonumber(veyraPrefs.anim_border_speed) or 60
 local layersAnim = veyraPrefs.anim_layers
 if layersAnim == nil then layersAnim = true end
+
+-- Hyprland 0.57 blur variants (0=kawase .. 10=haze)
+local blurVariantMap = {
+    kawase = 0,
+    frost = 1,
+    ripple = 2,
+    drops = 3,
+    water = 4,
+    fluid_jar = 5,
+    prism = 6,
+    heat_shimmer = 7,
+    acrylic = 8,
+    aurora = 9,
+    haze = 10,
+}
+local blurVariantName = tostring(veyraPrefs.blur_variant or "kawase")
+local blurVariantId = blurVariantMap[blurVariantName] or 0
 
 -- Battery-aware eye candy: any `hyprctl reload` on battery (wallpaper change,
 -- settings change) would otherwise undo Veyra's eco rules. Respect Veyra's
@@ -131,7 +150,10 @@ local function ecoEyeCandyEnabled()
 end
 if onBattery() and ecoEyeCandyEnabled() then
     borderSpin = false
-    hl.config({ decoration = { blur = { passes = 1 }, screen_shader = "" } })
+    blurVariantId = 0
+    hl.config({ decoration = { blur = { passes = 1, variant = 0 }, screen_shader = "" } })
+elseif blurVariantId ~= 0 then
+    hl.config({ decoration = { blur = { variant = blurVariantId } } })
 end
 
 local function scaledSpeed(base)
@@ -144,6 +166,9 @@ end
 hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
 hl.curve("snappy", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.0 } } })
 hl.curve("spring", { type = "bezier", points = { { 0.22, 1.35 }, { 0.36, 1.0 } } })
+hl.curve("bouncy", { type = "bezier", points = { { 0.18, 1.50 }, { 0.32, 0.98 } } })
+hl.curve("silk", { type = "bezier", points = { { 0.22, 1.0 }, { 0.36, 1.0 } } })
+hl.curve("instant", { type = "bezier", points = { { 0.0, 1.0 }, { 0.0, 1.0 } } })
 -- Material-style emphasized curves: decelerate for things arriving,
 -- accelerate for things leaving (exits should feel lighter than entries).
 hl.curve("emphasizedDecel", { type = "bezier", points = { { 0.05, 0.7 }, { 0.1, 1.0 } } })
@@ -157,15 +182,17 @@ hl.animation({ leaf = "fadeOut", enabled = true, speed = scaledSpeed(2), bezier 
 hl.animation({ leaf = "fadeDim", enabled = true, speed = scaledSpeed(4), bezier = "ease" })
 hl.animation({ leaf = "border", enabled = true, speed = scaledSpeed(3), bezier = "emphasizedDecel" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = scaledSpeed(5), bezier = animCurve, style = animWsStyle })
-hl.animation({ leaf = "specialWorkspace", enabled = true, speed = scaledSpeed(5), bezier = animCurve, style = "slidevert" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = scaledSpeed(5), bezier = animCurve, style = animSpecialStyle })
 hl.animation({ leaf = "borderangle", enabled = borderSpin, speed = borderSpeed, bezier = "linear", style = "loop" })
-hl.animation({ leaf = "layers", enabled = layersAnim, speed = scaledSpeed(3), bezier = animCurve, style = "popin 90%" })
+hl.animation({ leaf = "layers", enabled = layersAnim, speed = scaledSpeed(3), bezier = animCurve, style = animLayerStyle })
 hl.animation({ leaf = "fadeLayers", enabled = layersAnim, speed = scaledSpeed(3), bezier = "ease" })
-hl.animation({ leaf = "layersOut", enabled = layersAnim, speed = scaledSpeed(2), bezier = "emphasizedAccel", style = "popin 95%" })
+hl.animation({ leaf = "layersOut", enabled = layersAnim, speed = scaledSpeed(2), bezier = "emphasizedAccel", style = animLayerStyle == "fade" and "fade" or "popin 95%" })
 hl.animation({ leaf = "fadeLayersOut", enabled = layersAnim, speed = scaledSpeed(2), bezier = "emphasizedAccel" })
 
 -- ## Touchpad gestures ------------------------------------------------------
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+if veyraPrefs.gesture_workspace_enabled ~= false then
+    hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+end
 
 -- ## Dropdown terminal (SUPER + `) ------------------------------------------
 hl.window_rule({

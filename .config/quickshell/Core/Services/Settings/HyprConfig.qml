@@ -18,9 +18,15 @@ Item {
     property string hyprAnimCurve: "overshot"
     property string hyprAnimWindowStyle: "popin 80%"
     property string hyprAnimWorkspaceStyle: "slide"
+    property string hyprAnimSpecialStyle: "slidevert"
+    property string hyprAnimLayerStyle: "popin 90%"
     property bool hyprAnimBorderSpin: true
     property int hyprAnimBorderSpeed: 60
     property bool hyprAnimLayers: true
+    property bool hyprAnimWorkspaceWraparound: false
+    property bool hyprAnimManualResizes: false
+    property bool hyprAnimMouseDragging: false
+    property string hyprBlurVariant: "kawase"
     property string hyprScreenShader: "none"
     property string hyprBorderStyle: "gradient"
     property int hyprBorderAngle: 45
@@ -36,6 +42,22 @@ Item {
     property int terminalOpacityFoot: 90
     property int terminalOpacityKitty: 90
     property var enabledKbLayouts: ["us"]
+    property string kbToggleShortcut: "grp:alt_shift_toggle"
+    property string kbCapsBehavior: ""
+    property int kbRepeatRate: 40
+    property int kbRepeatDelay: 400
+    property bool kbNumlockByDefault: true
+    property bool gestureWorkspaceEnabled: true
+    property bool gestureWorkspaceInvert: true
+
+    readonly property string keyboardOptionsCombined: {
+        const parts = [];
+        if (kbToggleShortcut && kbToggleShortcut !== "")
+            parts.push(kbToggleShortcut);
+        if (kbCapsBehavior && kbCapsBehavior !== "")
+            parts.push(kbCapsBehavior);
+        return parts.join(",");
+    }
 
     // Keyboard layouts are stored as xkb codes. Hyprland only knows the layouts
     // it was configured with, so the list has to be applied live and also
@@ -54,14 +76,91 @@ Item {
     function applyKeyboardLayouts() {
         if (!loaded || XdgPaths.safeTestMode)
             return;
-        kbLayoutApplyProc.command = ["hyprctl", "eval", "hl.config({input = {kb_layout = '" + keyboardLayoutCodes + "'}})"];
+        kbLayoutApplyProc.command = [
+            "hyprctl",
+            "eval",
+            "hl.config({input = {kb_layout = '" + keyboardLayoutCodes
+                + "', kb_options = '" + keyboardOptionsCombined
+                + "', repeat_rate = " + Math.max(10, Math.min(120, Math.round(kbRepeatRate)))
+                + ", repeat_delay = " + Math.max(100, Math.min(1500, Math.round(kbRepeatDelay)))
+                + ", numlock_by_default = " + (kbNumlockByDefault ? "true" : "false")
+                + "}})"
+        ];
         kbLayoutApplyProc.running = false;
         kbLayoutApplyProc.running = true;
         kbLayoutPersistProc.command = ["python3", Quickshell.shellDir + "/Core/Services/scripts/update_veyra_prefs.py", JSON.stringify({
-            "keyboard_layout": keyboardLayoutCodes
+            "keyboard_layout": keyboardLayoutCodes,
+            "keyboard_options": keyboardOptionsCombined,
+            "repeat_rate": Math.max(10, Math.min(120, Math.round(kbRepeatRate))),
+            "repeat_delay": Math.max(100, Math.min(1500, Math.round(kbRepeatDelay))),
+            "numlock_by_default": kbNumlockByDefault
         })];
         kbLayoutPersistProc.running = false;
         kbLayoutPersistProc.running = true;
+    }
+
+    function applyAnimationPreset(preset) {
+        if (preset === "expressive") {
+            hyprAnimCurve = "overshot";
+            hyprAnimWindowStyle = "popin 80%";
+            hyprAnimWorkspaceStyle = "slide";
+            hyprAnimSpecialStyle = "slidevert";
+            hyprAnimLayerStyle = "popin 90%";
+            hyprAnimBorderSpin = true;
+            hyprAnimLayers = true;
+            hyprAnimManualResizes = false;
+            hyprAnimMouseDragging = false;
+            HyprlandService.enableAnimations = true;
+            HyprlandService.animationSpeedFactor = 1.0;
+        } else if (preset === "snappy") {
+            hyprAnimCurve = "snappy";
+            hyprAnimWindowStyle = "popin 90%";
+            hyprAnimWorkspaceStyle = "slidefade 20%";
+            hyprAnimSpecialStyle = "fade";
+            hyprAnimLayerStyle = "fade";
+            hyprAnimBorderSpin = false;
+            hyprAnimLayers = true;
+            hyprAnimManualResizes = false;
+            hyprAnimMouseDragging = false;
+            HyprlandService.enableAnimations = true;
+            HyprlandService.animationSpeedFactor = 1.5;
+        } else if (preset === "silk") {
+            hyprAnimCurve = "silk";
+            hyprAnimWindowStyle = "slide";
+            hyprAnimWorkspaceStyle = "slidefade 20%";
+            hyprAnimSpecialStyle = "slidefadevert 20%";
+            hyprAnimLayerStyle = "slide top";
+            hyprAnimBorderSpin = true;
+            hyprAnimLayers = true;
+            hyprAnimManualResizes = true;
+            hyprAnimMouseDragging = true;
+            HyprlandService.enableAnimations = true;
+            HyprlandService.animationSpeedFactor = 0.9;
+        } else if (preset === "bouncy") {
+            hyprAnimCurve = "bouncy";
+            hyprAnimWindowStyle = "popin 60%";
+            hyprAnimWorkspaceStyle = "slidevert";
+            hyprAnimSpecialStyle = "popin 85%";
+            hyprAnimLayerStyle = "popin 90%";
+            hyprAnimBorderSpin = true;
+            hyprAnimLayers = true;
+            hyprAnimManualResizes = true;
+            hyprAnimMouseDragging = false;
+            HyprlandService.enableAnimations = true;
+            HyprlandService.animationSpeedFactor = 1.0;
+        } else if (preset === "minimal") {
+            hyprAnimCurve = "instant";
+            hyprAnimWindowStyle = "popin 90%";
+            hyprAnimWorkspaceStyle = "fade";
+            hyprAnimSpecialStyle = "fade";
+            hyprAnimLayerStyle = "fade";
+            hyprAnimBorderSpin = false;
+            hyprAnimLayers = false;
+            hyprAnimManualResizes = false;
+            hyprAnimMouseDragging = false;
+            HyprlandService.enableAnimations = true;
+            HyprlandService.animationSpeedFactor = 2.0;
+        }
     }
 
     function applyShadowGlow() {
@@ -102,10 +201,15 @@ Item {
                 "anim_curve": hyprAnimCurve,
                 "anim_window_style": hyprAnimWindowStyle,
                 "anim_workspace_style": hyprAnimWorkspaceStyle,
+                "anim_special_style": hyprAnimSpecialStyle,
+                "anim_layer_style": hyprAnimLayerStyle,
                 "anim_speed_factor": Math.max(0.2, Math.min(3.0, Number(HyprlandService.animationSpeedFactor.toFixed(2)))),
                 "anim_border_spin": hyprAnimBorderSpin,
                 "anim_border_speed": Math.max(15, Math.min(120, Math.round(hyprAnimBorderSpeed))),
-                "anim_layers": hyprAnimLayers
+                "anim_layers": hyprAnimLayers,
+                "anim_workspace_wraparound": hyprAnimWorkspaceWraparound,
+                "anim_manual_resizes": hyprAnimManualResizes,
+                "anim_mouse_dragging": hyprAnimMouseDragging
             })
         ];
         hyprAnimPersistProc.running = false;
@@ -154,15 +258,28 @@ Item {
 
     function writeToPrefs(data) {
         data.enabledKbLayouts = cfg.enabledKbLayouts;
+        data.kbToggleShortcut = cfg.kbToggleShortcut;
+        data.kbCapsBehavior = cfg.kbCapsBehavior;
+        data.kbRepeatRate = cfg.kbRepeatRate;
+        data.kbRepeatDelay = cfg.kbRepeatDelay;
+        data.kbNumlockByDefault = cfg.kbNumlockByDefault;
+        data.gestureWorkspaceEnabled = cfg.gestureWorkspaceEnabled;
+        data.gestureWorkspaceInvert = cfg.gestureWorkspaceInvert;
         data.shadowGlowEnabled = cfg.shadowGlowEnabled;
         data.shadowGlowMode = cfg.shadowGlowMode;
         data.shadowGlowOpacity = cfg.shadowGlowOpacity;
         data.hyprAnimCurve = cfg.hyprAnimCurve;
         data.hyprAnimWindowStyle = cfg.hyprAnimWindowStyle;
         data.hyprAnimWorkspaceStyle = cfg.hyprAnimWorkspaceStyle;
+        data.hyprAnimSpecialStyle = cfg.hyprAnimSpecialStyle;
+        data.hyprAnimLayerStyle = cfg.hyprAnimLayerStyle;
         data.hyprAnimBorderSpin = cfg.hyprAnimBorderSpin;
         data.hyprAnimBorderSpeed = cfg.hyprAnimBorderSpeed;
         data.hyprAnimLayers = cfg.hyprAnimLayers;
+        data.hyprAnimWorkspaceWraparound = cfg.hyprAnimWorkspaceWraparound;
+        data.hyprAnimManualResizes = cfg.hyprAnimManualResizes;
+        data.hyprAnimMouseDragging = cfg.hyprAnimMouseDragging;
+        data.hyprBlurVariant = cfg.hyprBlurVariant;
         data.hyprScreenShader = cfg.hyprScreenShader;
         data.hyprBorderStyle = cfg.hyprBorderStyle;
         data.hyprBorderAngle = cfg.hyprBorderAngle;
@@ -187,18 +304,30 @@ Item {
         if (prefs.shadowGlowOpacity !== undefined)
             cfg.shadowGlowOpacity = Math.max(5, Math.min(100, Math.round(Number(prefs.shadowGlowOpacity))));
 
-        if (["overshot", "spring", "ease", "snappy"].indexOf(prefs.hyprAnimCurve) !== -1)
+        if (["overshot", "spring", "ease", "snappy", "bouncy", "silk", "instant"].indexOf(prefs.hyprAnimCurve) !== -1)
             cfg.hyprAnimCurve = prefs.hyprAnimCurve;
-        if (["popin 80%", "popin 60%", "slide", "gnomed"].indexOf(prefs.hyprAnimWindowStyle) !== -1)
+        if (["popin 80%", "popin 60%", "popin 90%", "slide", "slide top", "slide bottom", "gnomed"].indexOf(prefs.hyprAnimWindowStyle) !== -1)
             cfg.hyprAnimWindowStyle = prefs.hyprAnimWindowStyle;
-        if (["slide", "slidevert", "slidefade 20%", "fade"].indexOf(prefs.hyprAnimWorkspaceStyle) !== -1)
+        if (["slide", "slidevert", "slidefade 20%", "slidefadevert 20%", "fade"].indexOf(prefs.hyprAnimWorkspaceStyle) !== -1)
             cfg.hyprAnimWorkspaceStyle = prefs.hyprAnimWorkspaceStyle;
+        if (["slidevert", "slidefadevert 20%", "fade", "popin 85%"].indexOf(prefs.hyprAnimSpecialStyle) !== -1)
+            cfg.hyprAnimSpecialStyle = prefs.hyprAnimSpecialStyle;
+        if (["popin 90%", "slide top", "fade"].indexOf(prefs.hyprAnimLayerStyle) !== -1)
+            cfg.hyprAnimLayerStyle = prefs.hyprAnimLayerStyle;
         if (prefs.hyprAnimBorderSpin !== undefined)
             cfg.hyprAnimBorderSpin = Boolean(prefs.hyprAnimBorderSpin);
         if (prefs.hyprAnimBorderSpeed !== undefined)
             cfg.hyprAnimBorderSpeed = Math.max(15, Math.min(120, Math.round(Number(prefs.hyprAnimBorderSpeed))));
         if (prefs.hyprAnimLayers !== undefined)
             cfg.hyprAnimLayers = Boolean(prefs.hyprAnimLayers);
+        if (prefs.hyprAnimWorkspaceWraparound !== undefined)
+            cfg.hyprAnimWorkspaceWraparound = Boolean(prefs.hyprAnimWorkspaceWraparound);
+        if (prefs.hyprAnimManualResizes !== undefined)
+            cfg.hyprAnimManualResizes = Boolean(prefs.hyprAnimManualResizes);
+        if (prefs.hyprAnimMouseDragging !== undefined)
+            cfg.hyprAnimMouseDragging = Boolean(prefs.hyprAnimMouseDragging);
+        if (["kawase", "frost", "ripple", "drops", "water", "fluid_jar", "prism", "heat_shimmer", "acrylic", "aurora", "haze"].indexOf(prefs.hyprBlurVariant) !== -1)
+            cfg.hyprBlurVariant = prefs.hyprBlurVariant;
         if (["none", "vibrance", "bloom", "film-grain", "crt", "warm"].indexOf(prefs.hyprScreenShader) !== -1)
             cfg.hyprScreenShader = prefs.hyprScreenShader;
 
@@ -231,6 +360,20 @@ Item {
 
         if (prefs.enabledKbLayouts !== undefined)
             cfg.enabledKbLayouts = prefs.enabledKbLayouts;
+        if (typeof prefs.kbToggleShortcut === "string")
+            cfg.kbToggleShortcut = prefs.kbToggleShortcut;
+        if (typeof prefs.kbCapsBehavior === "string")
+            cfg.kbCapsBehavior = prefs.kbCapsBehavior;
+        if (prefs.kbRepeatRate !== undefined && isFinite(Number(prefs.kbRepeatRate)))
+            cfg.kbRepeatRate = Math.max(10, Math.min(120, Math.round(Number(prefs.kbRepeatRate))));
+        if (prefs.kbRepeatDelay !== undefined && isFinite(Number(prefs.kbRepeatDelay)))
+            cfg.kbRepeatDelay = Math.max(100, Math.min(1500, Math.round(Number(prefs.kbRepeatDelay))));
+        if (prefs.kbNumlockByDefault !== undefined)
+            cfg.kbNumlockByDefault = Boolean(prefs.kbNumlockByDefault);
+        if (prefs.gestureWorkspaceEnabled !== undefined)
+            cfg.gestureWorkspaceEnabled = Boolean(prefs.gestureWorkspaceEnabled);
+        if (prefs.gestureWorkspaceInvert !== undefined)
+            cfg.gestureWorkspaceInvert = Boolean(prefs.gestureWorkspaceInvert);
     }
 
     onEnabledKbLayoutsChanged: {
@@ -239,6 +382,19 @@ Item {
             applyKeyboardLayouts();
         }
     }
+    onKbToggleShortcutChanged: { if (loaded) { dirty(); applyKeyboardLayouts(); } }
+    onKbCapsBehaviorChanged: { if (loaded) { dirty(); applyKeyboardLayouts(); } }
+    onKbRepeatRateChanged: { if (loaded) { dirty(); applyKeyboardLayouts(); } }
+    onKbRepeatDelayChanged: { if (loaded) { dirty(); applyKeyboardLayouts(); } }
+    onKbNumlockByDefaultChanged: { if (loaded) { dirty(); applyKeyboardLayouts(); } }
+    onGestureWorkspaceEnabledChanged: { if (loaded) { dirty(); scheduleHyprRiceSync(); } }
+    onGestureWorkspaceInvertChanged: { if (loaded) { dirty(); scheduleHyprRiceSync(); } }
+    onHyprBlurVariantChanged: { if (loaded) { dirty(); scheduleHyprRiceSync(); } }
+    onHyprAnimSpecialStyleChanged: { if (loaded) { dirty(); applyHyprAnimations(); } }
+    onHyprAnimLayerStyleChanged: { if (loaded) { dirty(); applyHyprAnimations(); } }
+    onHyprAnimWorkspaceWraparoundChanged: { if (loaded) { dirty(); applyHyprAnimations(); } }
+    onHyprAnimManualResizesChanged: { if (loaded) { dirty(); applyHyprAnimations(); } }
+    onHyprAnimMouseDraggingChanged: { if (loaded) { dirty(); applyHyprAnimations(); } }
     onShadowGlowEnabledChanged: { if (loaded) { dirty(); applyShadowGlow(); } }
     onShadowGlowModeChanged: { if (loaded) { dirty(); applyShadowGlow(); } }
     onShadowGlowOpacityChanged: { if (loaded) { dirty(); applyShadowGlow(); } }
@@ -345,8 +501,11 @@ Item {
                 JSON.stringify({
                     "border_style": hyprBorderStyle,
                     "border_angle": Math.max(0, Math.min(360, Math.round(hyprBorderAngle))),
+                    "blur_variant": hyprBlurVariant,
                     "smart_gaps": hyprSmartGaps,
                     "smart_borderless": hyprSmartBorderless,
+                    "gesture_workspace_enabled": gestureWorkspaceEnabled,
+                    "gesture_workspace_invert": gestureWorkspaceInvert,
                     "app_opacity_browsers": Math.max(50, Math.min(100, Math.round(appOpacityBrowsers))),
                     "app_opacity_discord": Math.max(50, Math.min(100, Math.round(appOpacityDiscord))),
                     "app_opacity_spotify": Math.max(50, Math.min(100, Math.round(appOpacitySpotify))),

@@ -21,6 +21,14 @@ AppContainer {
     property var customRules: []
     property string monitorStatus: ""
     property string rulesStatus: ""
+    property string sessionStatus: ""
+    property int revertSecondsLeft: 15
+    property var detectedGpus: []
+    property string sessionGpuProfile: "auto"
+    property bool sessionUseUwsm: false
+    property bool sessionNoHardwareCursors: false
+    property string sessionPrimaryMonitor: ""
+    property int sessionPersistentWorkspaces: 3
     property bool ruleFloat: true
     property bool ruleCenter: false
     property bool rulePin: false
@@ -70,6 +78,69 @@ AppContainer {
 
     onSelectedMonitorIndexChanged: Qt.callLater(function() { root.syncMonitorPositionField(); })
 
+    function refreshSessionSettings() {
+        sessionReadProc.running = false;
+        sessionReadProc.running = true;
+    }
+
+    function saveSessionSettings() {
+        sessionStatus = "Saving Graphics, Workspaces & Session settings…";
+        sessionSaveProc.stdinEnabled = true;
+        sessionSaveProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "save-session"];
+        sessionSaveProc.running = false;
+        sessionSaveProc.running = true;
+        sessionSaveProc.write(JSON.stringify({
+            gpuProfile: root.sessionGpuProfile,
+            useUwsm: root.sessionUseUwsm,
+            noHardwareCursors: root.sessionNoHardwareCursors,
+            primaryMonitor: root.sessionPrimaryMonitor,
+            persistentWorkspaces: root.sessionPersistentWorkspaces
+        }) + "\n");
+        sessionSaveProc.stdinEnabled = false;
+    }
+
+    function arrangeSideBySide() {
+        if (pendingMonitors.length === 0)
+            return;
+        const next = [];
+        let cursorX = 0;
+        for (let i = 0; i < pendingMonitors.length; i++) {
+            const m = Object.assign({}, pendingMonitors[i]);
+            m.position = cursorX + "x0";
+            next.push(m);
+            const parts = String(m.currentMode || "1920x1080").split("@")[0].split("x");
+            const w = Math.max(640, Math.round((Number(parts[0]) || 1920) / Math.max(0.5, Number(m.scale) || 1)));
+            cursorX += w;
+        }
+        pendingMonitors = next;
+        syncMonitorPositionField();
+        monitorStatus = "Arranged displays side-by-side. Click Apply Display Settings to test.";
+    }
+
+    function placeSelectedRelative(dir) {
+        if (pendingMonitors.length < 2 || !selectedMonitor)
+            return;
+        const otherIdx = selectedMonitorIndex === 0 ? 1 : 0;
+        const ref = pendingMonitors[otherIdx];
+        const refPos = String(ref.position || "0x0").split("x");
+        const rx = Number(refPos[0]) || 0;
+        const ry = Number(refPos[1]) || 0;
+        const refDims = String(ref.currentMode || "1920x1080").split("@")[0].split("x");
+        const rw = Math.round((Number(refDims[0]) || 1920) / Math.max(0.5, Number(ref.scale) || 1));
+        const rh = Math.round((Number(refDims[1]) || 1080) / Math.max(0.5, Number(ref.scale) || 1));
+        const selDims = String(selectedMonitor.currentMode || "1920x1080").split("@")[0].split("x");
+        const sw = Math.round((Number(selDims[0]) || 1920) / Math.max(0.5, Number(selectedMonitor.scale) || 1));
+        const sh = Math.round((Number(selDims[1]) || 1080) / Math.max(0.5, Number(selectedMonitor.scale) || 1));
+        let nx = rx;
+        let ny = ry;
+        if (dir === "right") nx = rx + rw;
+        else if (dir === "left") nx = Math.max(0, rx - sw);
+        else if (dir === "above") ny = Math.max(0, ry - sh);
+        else if (dir === "below") ny = ry + rh;
+        updateSelectedMonitor("position", nx + "x" + ny);
+        syncMonitorPositionField();
+    }
+
     function applyAndSaveMonitors() {
         if (pendingMonitors.length === 0)
             return;
@@ -78,11 +149,27 @@ AppContainer {
 
     function commitApplyAndSaveMonitors() {
         monitorStatus = "Applying display configuration…";
+        saveMonitorProc.stdinEnabled = true;
         saveMonitorProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "save-monitors"];
         saveMonitorProc.running = false;
         saveMonitorProc.running = true;
         saveMonitorProc.write(JSON.stringify(pendingMonitors) + "\n");
         saveMonitorProc.stdinEnabled = false;
+    }
+
+    function confirmAppliedMonitors() {
+        revertCountdownTimer.stop();
+        confirmDisplayDialog.close();
+        confirmMonitorProc.running = false;
+        confirmMonitorProc.running = true;
+    }
+
+    function revertAppliedMonitors() {
+        revertCountdownTimer.stop();
+        confirmDisplayDialog.close();
+        monitorStatus = "Reverting to previous display settings…";
+        revertMonitorProc.running = false;
+        revertMonitorProc.running = true;
     }
 
     function addWindowRule() {
@@ -173,15 +260,18 @@ AppContainer {
 
     function saveWindowRules() {
         rulesStatus = "Saving custom window rules…";
+        saveRulesProc.stdinEnabled = true;
         saveRulesProc.command = ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "save-rules"];
         saveRulesProc.running = false;
         saveRulesProc.running = true;
         saveRulesProc.write(JSON.stringify(customRules) + "\n");
+        saveRulesProc.stdinEnabled = false;
     }
 
     Component.onCompleted: {
         refreshMonitors();
         refreshOpenClients();
+        refreshSessionSettings();
         rulesReadProc.running = true;
     }
 
@@ -189,7 +279,8 @@ AppContainer {
         currentTab: root.activeSubTab
         tabs: [
             { id: "displays", label: "Displays", icon: "pixel-monitor", badge: root.pendingMonitors.length > 0 ? String(root.pendingMonitors.length) : "" },
-            { id: "rules", label: "Window Rules", icon: "pixel-window", badge: root.customRules.length > 0 ? String(root.customRules.length) : "" }
+            { id: "rules", label: "Window Rules", icon: "pixel-window", badge: root.customRules.length > 0 ? String(root.customRules.length) : "" },
+            { id: "session", label: "Workspaces & GPU", icon: "pixel-cpu", badge: root.detectedGpus.length > 0 ? String(root.detectedGpus.length) : "" }
         ]
         onTabSelected: (tabId) => {
             root.activeSubTab = tabId;
@@ -274,6 +365,100 @@ AppContainer {
                 label: "Current position"
                 value: root.selectedMonitor ? root.selectedMonitor.position : "—"
                 icon: "pixel-cursor"
+            }
+
+            // Visual Display Arrangement Preview & Quick Placement
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 112
+                radius: Tokens.radiusMd
+                color: Tokens.surface0
+                border.width: Tokens.outlineWidth
+                border.color: Tokens.outlineSubtle
+                clip: true
+                visible: root.pendingMonitors.length > 0
+
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 10
+
+                    Repeater {
+                        model: root.pendingMonitors
+
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            readonly property bool isSelected: index === root.selectedMonitorIndex
+
+                            width: Math.min(132, Math.max(88, Math.floor((parent.parent.width - 36) / Math.max(1, root.pendingMonitors.length))))
+                            height: 76
+                            radius: Tokens.radiusSm
+                            color: isSelected ? Tokens.surfaceAccentStrong : Tokens.surface2
+                            border.width: isSelected ? 2 : 1
+                            border.color: isSelected ? Tokens.accent : Tokens.outlineSubtle
+
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 2
+
+                                ThemedText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: modelData.output || ("Monitor " + (index + 1))
+                                    customSize: 11
+                                    font.bold: true
+                                    color: isSelected ? Tokens.accent : Tokens.textPrimary
+                                }
+
+                                ThemedText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: String(modelData.currentMode || modelData.mode || "preferred").split("@")[0]
+                                    customSize: 9
+                                    color: Tokens.textMuted
+                                }
+
+                                ThemedText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: (modelData.position || "auto") + " · " + Number(modelData.scale || 1).toFixed(2) + "x"
+                                    customSize: 9
+                                    color: Tokens.textMuted
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.selectedMonitorIndex = index
+                            }
+                        }
+                    }
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: root.pendingMonitors.length > 1
+
+                VeyraButton {
+                    text: "Side-by-Side"
+                    onClicked: root.arrangeSideBySide()
+                }
+                VeyraButton {
+                    text: "Place Left"
+                    onClicked: root.placeSelectedRelative("left")
+                }
+                VeyraButton {
+                    text: "Place Right"
+                    onClicked: root.placeSelectedRelative("right")
+                }
+                VeyraButton {
+                    text: "Place Above"
+                    onClicked: root.placeSelectedRelative("above")
+                }
+                VeyraButton {
+                    text: "Place Below"
+                    onClicked: root.placeSelectedRelative("below")
+                }
             }
         }
 
@@ -709,6 +894,129 @@ AppContainer {
         }
     }
 
+    // ── Sub-Tab 3: Workspaces & GPU ────────────────────────────────────────────
+    SettingsBentoGrid {
+        id: sessionGrid
+
+        subTabKey: "session"
+        visible: root.activeSubTab === "session"
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Workspaces & Primary Display"
+            icon: "pixel-layers"
+            collapsible: false
+
+            ThemedSelect {
+                label: "Primary Monitor"
+                description: "Pin default workspaces (1..N) and the Gaming workspace to a specific display, or leave Auto."
+                model: ["Auto (Monitor-Agnostic)"].concat(root.monitorNames)
+                currentIndex: {
+                    if (!root.sessionPrimaryMonitor)
+                        return 0;
+                    const idx = root.monitorNames.indexOf(root.sessionPrimaryMonitor);
+                    return idx >= 0 ? idx + 1 : 0;
+                }
+                comboWidth: 210
+                onActivated: (index) => {
+                    root.sessionPrimaryMonitor = index === 0 ? "" : root.monitorNames[index - 1];
+                }
+            }
+
+            SettingSpinBox {
+                label: "Persistent Workspaces"
+                description: "Number of numbered workspaces kept always-created on your primary monitor (0 = fully dynamic)."
+                from: 0
+                to: 9
+                stepSize: 1
+                value: root.sessionPersistentWorkspaces
+                defaultValue: 3
+                allowOff: true
+                offText: "Dynamic"
+                onMoved: (value) => root.sessionPersistentWorkspaces = Math.round(value)
+            }
+        }
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
+            title: "Graphics, Cursor & Session"
+            icon: "pixel-cpu"
+            collapsible: false
+
+            InfoRow {
+                label: "Detected GPUs"
+                icon: "pixel-monitor"
+                value: {
+                    if (!root.detectedGpus || root.detectedGpus.length === 0)
+                        return "Detecting…";
+                    return root.detectedGpus.map((g) => g.vendor + " (" + g.slot + ")").join(" · ");
+                }
+            }
+
+            ThemedSelect {
+                label: "GPU Environment Profile"
+                description: "Writes ~/.config/uwsm/env.local & userprefs.local.lua (takes effect on next login)."
+                model: [
+                    "Auto (AMD / Intel / Default Mesa)",
+                    "Hybrid Intel + NVIDIA Laptop",
+                    "Hybrid AMD + NVIDIA Laptop",
+                    "NVIDIA-Only Desktop"
+                ]
+                currentIndex: {
+                    const vals = ["auto", "hybrid-intel-nvidia", "hybrid-amd-nvidia", "nvidia-only"];
+                    const idx = vals.indexOf(root.sessionGpuProfile);
+                    return idx >= 0 ? idx : 0;
+                }
+                comboWidth: 240
+                onActivated: (index) => {
+                    const vals = ["auto", "hybrid-intel-nvidia", "hybrid-amd-nvidia", "nvidia-only"];
+                    root.sessionGpuProfile = vals[index] || "auto";
+                }
+            }
+
+            SettingToggle {
+                label: "Disable Hardware Cursors (NVIDIA Fix)"
+                description: "Use software cursors immediately if your pointer flickers or disappears on NVIDIA."
+                checked: root.sessionNoHardwareCursors
+                onToggled: (value) => root.sessionNoHardwareCursors = value
+            }
+
+            SettingToggle {
+                label: "UWSM Session Integration"
+                description: "Launch keybind apps via uwsm app -- when your Hyprland session is managed by UWSM."
+                checked: root.sessionUseUwsm
+                onToggled: (value) => root.sessionUseUwsm = value
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Item { Layout.fillWidth: true }
+
+                VeyraButton {
+                    variant: "primary"
+                    text: "Save Workspaces & GPU"
+                    onClicked: root.saveSessionSettings()
+                }
+            }
+
+            ThemedText {
+                text: root.sessionStatus
+                visible: text !== ""
+                color: Tokens.accent
+                customSize: Constants.sizeXs + 1
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
     Dialog {
         id: applyCurrentDialog
 
@@ -725,12 +1033,52 @@ AppContainer {
 
                 anchors.fill: parent
                 anchors.margins: 10
-                text: "The selected resolution, position and scale will be applied to your active displays. If the result is not right, reopen this page and restore the previous setup."
+                text: "The selected resolution, position, and scale will be applied now. You will have 15 seconds to confirm—otherwise Veyra automatically restores your previous display setup."
                 wrapMode: Text.WordWrap
                 color: Tokens.textPrimary
             }
         }
         onAccepted: root.commitApplyAndSaveMonitors()
+    }
+
+    Dialog {
+        id: confirmDisplayDialog
+
+        width: 440
+        title: "Keep these display settings?"
+        modal: true
+        closePolicy: Popup.NoAutoClose
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        contentItem: Item {
+            implicitWidth: 400
+            implicitHeight: confirmMsg.implicitHeight + 20
+
+            ThemedText {
+                id: confirmMsg
+
+                anchors.fill: parent
+                anchors.margins: 10
+                text: "Click OK to keep your new display setup, or Cancel to revert immediately.\n\nAutomatically reverting in " + root.revertSecondsLeft + " second(s)…"
+                wrapMode: Text.WordWrap
+                color: Tokens.textPrimary
+            }
+        }
+        onAccepted: root.confirmAppliedMonitors()
+        onRejected: root.revertAppliedMonitors()
+    }
+
+    Timer {
+        id: revertCountdownTimer
+
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (root.revertSecondsLeft <= 1) {
+                root.revertAppliedMonitors();
+            } else {
+                root.revertSecondsLeft -= 1;
+            }
+        }
     }
 
     Process {
@@ -790,6 +1138,80 @@ AppContainer {
                 const detail = saveMonitorError.text.trim();
                 root.monitorStatus = "Display update failed: " + root.monitorStatus
                     + (detail ? " — " + detail : "");
+            } else {
+                root.revertSecondsLeft = 15;
+                confirmDisplayDialog.open();
+                revertCountdownTimer.restart();
+            }
+        }
+    }
+
+    Process {
+        id: confirmMonitorProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "confirm-monitors"]
+        onExited: (code) => {
+            if (code === 0) {
+                root.monitorStatus = "Display settings confirmed and saved.";
+                root.refreshMonitors();
+            }
+        }
+    }
+
+    Process {
+        id: revertMonitorProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "revert-monitors"]
+        stdout: StdioCollector { id: revertMonitorOutput }
+        onExited: (code) => {
+            try {
+                const result = JSON.parse(revertMonitorOutput.text || "{}");
+                root.monitorStatus = result.message || "Reverted display settings.";
+            } catch (error) {
+                root.monitorStatus = "Reverted display settings.";
+            }
+            root.refreshMonitors();
+        }
+    }
+
+    Process {
+        id: sessionReadProc
+
+        command: ["python3", Quickshell.shellDir + "/Scripts/system/manage_hypr_desktop.py", "read-session"]
+        stdout: StdioCollector { id: sessionReadOutput }
+        onExited: (code) => {
+            if (code !== 0)
+                return;
+            try {
+                const data = JSON.parse(sessionReadOutput.text || "{}");
+                if (Array.isArray(data.gpus))
+                    root.detectedGpus = data.gpus;
+                if (typeof data.gpuProfile === "string")
+                    root.sessionGpuProfile = data.gpuProfile;
+                if (data.useUwsm !== undefined)
+                    root.sessionUseUwsm = Boolean(data.useUwsm);
+                if (data.noHardwareCursors !== undefined)
+                    root.sessionNoHardwareCursors = Boolean(data.noHardwareCursors);
+                if (typeof data.primaryMonitor === "string")
+                    root.sessionPrimaryMonitor = data.primaryMonitor;
+                if (data.persistentWorkspaces !== undefined)
+                    root.sessionPersistentWorkspaces = Number(data.persistentWorkspaces);
+            } catch (error) {
+            }
+        }
+    }
+
+    Process {
+        id: sessionSaveProc
+
+        stdinEnabled: true
+        stdout: StdioCollector { id: sessionSaveOutput }
+        onExited: (code) => {
+            try {
+                const result = JSON.parse(sessionSaveOutput.text || "{}");
+                root.sessionStatus = result.message || (code === 0 ? "Session settings saved." : "Could not save session settings.");
+            } catch (error) {
+                root.sessionStatus = code === 0 ? "Session settings saved." : "Could not save session settings.";
             }
         }
     }
@@ -885,6 +1307,7 @@ AppContainer {
     Process {
         id: saveRulesProc
 
+        stdinEnabled: true
         stdout: StdioCollector { id: saveRulesOutput }
         onExited: (code) => {
             try {

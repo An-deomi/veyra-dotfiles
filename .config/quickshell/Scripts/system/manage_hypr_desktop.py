@@ -138,8 +138,281 @@ def write_monitor_configuration(monitors: list[dict[str, Any]]) -> dict[str, Any
     }
 
 
+def monitor_revert_path() -> Path:
+    return state_home() / "veyra" / "monitors_revert.json"
+
+
+def snapshot_monitors_for_revert() -> None:
+    lua_path = config_home() / "hypr" / "monitors.lua"
+    if lua_path.exists():
+        payload = {"existed": True, "content": lua_path.read_text(encoding="utf-8")}
+    else:
+        payload = {"existed": False, "content": ""}
+    atomic_write(monitor_revert_path(), json.dumps(payload) + "\n")
+
+
+def revert_monitors() -> dict[str, Any]:
+    snap_path = monitor_revert_path()
+    lua_path = config_home() / "hypr" / "monitors.lua"
+    if not snap_path.exists():
+        return {"ok": False, "message": "No previous display snapshot found to revert."}
+    snap = read_json(snap_path)
+    if isinstance(snap, dict) and snap.get("existed"):
+        atomic_write(lua_path, str(snap.get("content", "")))
+    elif lua_path.exists():
+        lua_path.unlink()
+    try:
+        snap_path.unlink()
+    except OSError:
+        pass
+    try:
+        subprocess.run(["hyprctl", "reload"], check=False, capture_output=True, text=True, timeout=15)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        pass
+    return {"ok": True, "message": "Reverted to previous display configuration and reloaded Hyprland."}
+
+
+def confirm_monitors() -> dict[str, Any]:
+    snap_path = monitor_revert_path()
+    try:
+        if snap_path.exists():
+            snap_path.unlink()
+    except OSError:
+        pass
+    return {"ok": True, "message": "Display configuration confirmed."}
+
+
+def detect_pci_gpus() -> list[dict[str, str]]:
+    gpus: list[dict[str, str]] = []
+    pci_root = Path("/sys/bus/pci/devices")
+    if not pci_root.is_dir():
+        return gpus
+    vendor_names = {"0x8086": "Intel", "0x1002": "AMD", "0x10de": "NVIDIA"}
+    for dev in sorted(pci_root.iterdir()):
+        try:
+            cls = (dev / "class").read_text(encoding="utf-8").strip()
+            if not cls.startswith(("0x0300", "0x0302", "0x0380")):
+                continue
+            vendor = (dev / "vendor").read_text(encoding="utf-8").strip().lower()
+            gpus.append({
+                "slot": dev.name,
+                "vendorId": vendor,
+                "vendor": vendor_names.get(vendor, vendor),
+            })
+        except OSError:
+            continue
+    return gpus
+
+
+def read_session_settings() -> dict[str, Any]:
+    cfg = config_home()
+    local_lua = cfg / "hypr" / "userprefs.local.lua"
+    veyra_lua = cfg / "hypr" / "veyra-settings.lua"
+    env_local = cfg / "uwsm" / "env.local"
+
+    local_text = local_lua.read_text(encoding="utf-8") if local_lua.exists() else ""
+    veyra_text = veyra_lua.read_text(encoding="utf-8") if veyra_lua.exists() else ""
+    env_text = env_local.read_text(encoding="utf-8") if env_local.exists() else ""
+
+    def extract_str(text: str, key: str) -> str:
+        m = re.search(rf'^\s*{re.escape(key)}\s*=\s*"([^"]*)"', text, re.MULTILINE)
+        return m.group(1) if m else ""
+
+    def extract_bool(text: str, key: str, default: bool) -> bool:
+        m = re.search(rf'^\s*{re.escape(key)}\s*=\s*(true|false)\b', text, re.MULTILINE)
+        if not m:
+            return default
+        return m.group(1) == "true"
+
+    def extract_int(text: str, key: str, default: int) -> int:
+        m = re.search(rf'^\s*{re.escape(key)}\s*=\s*(-?\d+)\b', text, re.MULTILINE)
+        if not m:
+            return default
+        return int(m.group(1))
+
+    gpu_profile = "auto"
+    if "GBM_BACKEND=nvidia-drm" in env_text:
+        gpu_profile = "nvidia-only"
+    elif "LIBVA_DRIVER_NAME=iHD" in env_text and "__GLX_VENDOR_LIBRARY_NAME=mesa" in env_text:
+        gpu_profile = "hybrid-intel-nvidia"
+    elif "LIBVA_DRIVER_NAME=radeonsi" in env_text and "__GLX_VENDOR_LIBRARY_NAME=mesa" in env_text:
+        gpu_profile = "hybrid-amd-nvidia"
+
+    primary_monitor = extract_str(veyra_text, "primary_monitor") or extract_str(local_text, "primary_monitor")
+    use_uwsm = extract_bool(local_text, "use_uwsm", False)
+    no_hw_cursors = extract_bool(veyra_text, "no_hardware_cursors", False)
+    persistent_ws = extract_int(veyra_text, "persistent_workspaces", 3)
+
+    return {
+        "ok": True,
+        "gpus": detect_pci_gpus(),
+        "gpuProfile": gpu_profile,
+        "useUwsm": use_uwsm,
+        "noHardwareCursors": no_hw_cursors,
+        "primaryMonitor": primary_monitor,
+        "persistentWorkspaces": max(0, min(9, persistent_ws)),
+    }
+
+
+def _upsert_lua_local(path: Path, updates: dict[str, Any]) -> None:
+    if path.exists():
+        lines = path.read_text(encoding="utf-8").splitlines()
+    else:
+        lines = [
+            "-- Machine-local Hyprland overrides managed by Veyra Settings.",
+            "return {",
+            "}",
+        ]
+
+    def fmt(val: Any) -> str:
+        if isinstance(val, bool):
+            return "true" if val else "false"
+        if isinstance(val, str):
+            return lua_string(val)
+        return str(val)
+
+    found = set()
+    out = []
+    for line in lines:
+        matched_key = None
+        for key in updates:
+            if re.match(rf'^\s*{re.escape(key)}\s*=', line):
+                matched_key = key
+                break
+        if matched_key is not None:
+            indent = re.match(r'^(\s*)', line).group(1) or "    "
+            out.append(f"{indent}{matched_key} = {fmt(updates[matched_key])},")
+            found.add(matched_key)
+        else:
+            out.append(line)
+
+    missing = [k for k in updates if k not in found]
+    if missing:
+        closing = next((i for i in range(len(out) - 1, -1, -1) if out[i].strip() == "}"), None)
+        if closing is not None:
+            insert_lines = [f"    {k} = {fmt(updates[k])}," for k in missing]
+            out[closing:closing] = insert_lines
+    atomic_write(path, "\n".join(out) + "\n")
+
+
+def save_session_settings() -> dict[str, Any]:
+    raw = read_stdin_json()
+    if not isinstance(raw, dict):
+        raise ValueError("Expected JSON object for session settings")
+
+    cfg = config_home()
+    local_lua = cfg / "hypr" / "userprefs.local.lua"
+    env_local = cfg / "uwsm" / "env.local"
+
+    local_updates: dict[str, Any] = {}
+    if "useUwsm" in raw:
+        local_updates["use_uwsm"] = bool(raw["useUwsm"])
+    if "primaryMonitor" in raw:
+        pm = str(raw["primaryMonitor"] or "").strip()
+        if pm and not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", pm):
+            raise ValueError("Invalid monitor name")
+        local_updates["primary_monitor"] = pm
+
+    gpu_profile = str(raw.get("gpuProfile") or "auto").strip()
+    if gpu_profile not in ("auto", "hybrid-intel-nvidia", "hybrid-amd-nvidia", "nvidia-only"):
+        raise ValueError("Invalid GPU profile")
+
+    gpus = detect_pci_gpus()
+    intel_slot = next((g["slot"] for g in gpus if g["vendorId"] == "0x8086"), "")
+    amd_slot = next((g["slot"] for g in gpus if g["vendorId"] == "0x1002"), "")
+
+    if gpu_profile == "auto":
+        if env_local.exists():
+            env_local.unlink()
+        local_updates["drm_pci_slot"] = ""
+        local_updates["libva_driver"] = ""
+    elif gpu_profile == "hybrid-intel-nvidia":
+        atomic_write(
+            env_local,
+            "# Managed by Veyra Settings (Graphics & Session): Intel + NVIDIA hybrid GPU\n"
+            "export LIBVA_DRIVER_NAME=iHD\n"
+            "export __GLX_VENDOR_LIBRARY_NAME=mesa\n"
+            "export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json\n",
+            mode=0o644,
+        )
+        if intel_slot:
+            local_updates["drm_pci_slot"] = intel_slot
+        local_updates["libva_driver"] = "iHD"
+    elif gpu_profile == "hybrid-amd-nvidia":
+        atomic_write(
+            env_local,
+            "# Managed by Veyra Settings (Graphics & Session): AMD + NVIDIA hybrid GPU\n"
+            "export LIBVA_DRIVER_NAME=radeonsi\n"
+            "export __GLX_VENDOR_LIBRARY_NAME=mesa\n"
+            "export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json\n",
+            mode=0o644,
+        )
+        if amd_slot:
+            local_updates["drm_pci_slot"] = amd_slot
+        local_updates["libva_driver"] = "radeonsi"
+    elif gpu_profile == "nvidia-only":
+        atomic_write(
+            env_local,
+            "# Managed by Veyra Settings (Graphics & Session): NVIDIA-only GPU\n"
+            "export GBM_BACKEND=nvidia-drm\n"
+            "export __GLX_VENDOR_LIBRARY_NAME=nvidia\n"
+            "export LIBVA_DRIVER_NAME=nvidia\n",
+            mode=0o644,
+        )
+        local_updates["drm_pci_slot"] = ""
+        local_updates["libva_driver"] = "nvidia"
+
+    if local_updates:
+        _upsert_lua_local(local_lua, local_updates)
+
+    # Also persist live-reloadable keys via update_veyra_prefs.py
+    veyra_updates: dict[str, Any] = {}
+    if "noHardwareCursors" in raw:
+        veyra_updates["no_hardware_cursors"] = bool(raw["noHardwareCursors"])
+    if "primaryMonitor" in raw:
+        veyra_updates["primary_monitor"] = str(raw["primaryMonitor"] or "").strip()
+    if "persistentWorkspaces" in raw:
+        pw = int(raw["persistentWorkspaces"])
+        veyra_updates["persistent_workspaces"] = max(0, min(9, pw))
+
+    if veyra_updates:
+        updater = Path(__file__).resolve().parents[2] / "Core" / "Services" / "scripts" / "update_veyra_prefs.py"
+        if updater.is_file():
+            subprocess.run(
+                [sys.executable, str(updater), json.dumps(veyra_updates)],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        if "no_hardware_cursors" in veyra_updates:
+            val = 1 if veyra_updates["no_hardware_cursors"] else 0
+            try:
+                subprocess.run(
+                    ["hyprctl", "eval", f"hl.config({{ cursor = {{ no_hardware_cursors = {val} }} }})"],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                pass
+        if "primary_monitor" in veyra_updates or "persistent_workspaces" in veyra_updates:
+            try:
+                subprocess.run(["hyprctl", "reload"], check=False, capture_output=True, text=True, timeout=10)
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                pass
+
+    return {
+        "ok": True,
+        "message": "Saved Graphics, Workspaces & Session settings (GPU/UWSM changes apply on next login).",
+    }
+
+
 def save_monitors(apply: bool) -> dict[str, Any]:
     monitors = normalize_monitors(read_stdin_json())
+    if apply:
+        snapshot_monitors_for_revert()
     result = write_monitor_configuration(monitors)
 
     if apply:
@@ -308,6 +581,18 @@ def main() -> int:
         if command == "save-monitors":
             apply = "--no-apply" not in sys.argv[2:]
             print(json.dumps(save_monitors(apply)))
+            return 0
+        if command == "revert-monitors":
+            print(json.dumps(revert_monitors()))
+            return 0
+        if command == "confirm-monitors":
+            print(json.dumps(confirm_monitors()))
+            return 0
+        if command == "read-session":
+            print(json.dumps(read_session_settings()))
+            return 0
+        if command == "save-session":
+            print(json.dumps(save_session_settings()))
             return 0
         raise ValueError(f"Unknown command: {command}")
     except (ValueError, RuntimeError, OSError) as exc:

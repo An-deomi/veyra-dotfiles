@@ -676,6 +676,36 @@ AppContainer {
                 onMoved: (value) => HyprlandService.hyprBlurPasses = Math.round(value)
             }
 
+            ThemedSelect {
+                label: "Blur Variant (Hyprland 0.57+)"
+                description: "Choose a special blur shader effect (animated variants use extra GPU; auto-pauses on battery Eco)."
+                enabled: HyprlandService.hyprBlur
+                opacity: enabled ? 1 : 0.48
+                comboWidth: 200
+                model: [
+                    "Kawase (Standard)",
+                    "Frost",
+                    "Acrylic",
+                    "Prism",
+                    "Haze",
+                    "Aurora (Animated)",
+                    "Drops (Animated)",
+                    "Water (Animated)",
+                    "Ripple (Animated)",
+                    "Heat Shimmer (Animated)",
+                    "Fluid Jar (Animated)"
+                ]
+                currentIndex: {
+                    const vals = ["kawase", "frost", "acrylic", "prism", "haze", "aurora", "drops", "water", "ripple", "heat_shimmer", "fluid_jar"];
+                    const idx = vals.indexOf(SettingsService.hyprBlurVariant);
+                    return idx >= 0 ? idx : 0;
+                }
+                onActivated: (index) => {
+                    const vals = ["kawase", "frost", "acrylic", "prism", "haze", "aurora", "drops", "water", "ripple", "heat_shimmer", "fluid_jar"];
+                    SettingsService.hyprBlurVariant = vals[index] || "kawase";
+                }
+            }
+
             SettingSpinBox {
                 label: "Blur Vibrancy"
                 description: "Boost color saturation behind frosted translucent surfaces."
@@ -1029,50 +1059,119 @@ AppContainer {
 
             SettingSegmented {
                 Layout.columnSpan: motionGrid.columns
-                label: "Animation Curve (Feel)"
-                description: "Choose the motion easing curve for windows and workspaces."
+                label: "Quick Animation Preset"
+                description: "Apply a curated Hyprland 0.57 motion bundle in one click."
                 enabled: HyprlandService.enableAnimations
                 opacity: enabled ? 1 : 0.48
                 model: [
-                    { "text": "Overshot", "value": "overshot" },
-                    { "text": "Spring", "value": "spring" },
-                    { "text": "Smooth", "value": "ease" },
-                    { "text": "Snappy", "value": "snappy" }
+                    { "text": "Expressive", "value": "expressive" },
+                    { "text": "Snappy", "value": "snappy" },
+                    { "text": "Silk", "value": "silk" },
+                    { "text": "Neo-Bounce", "value": "bouncy" },
+                    { "text": "Minimal", "value": "minimal" }
                 ]
-                currentValue: SettingsService.hyprAnimCurve
-                onActivated: (value) => SettingsService.hyprAnimCurve = value
+                currentValue: {
+                    if (SettingsService.hyprAnimCurve === "bouncy") return "bouncy";
+                    if (SettingsService.hyprAnimCurve === "silk") return "silk";
+                    if (SettingsService.hyprAnimCurve === "instant") return "minimal";
+                    if (SettingsService.hyprAnimCurve === "snappy") return "snappy";
+                    return "expressive";
+                }
+                onActivated: (value) => SettingsService.applyAnimationPreset(value)
             }
 
-            SettingSegmented {
-                Layout.columnSpan: motionGrid.columns
+            ThemedSelect {
+                label: "Animation Curve (Feel)"
+                description: "Motion easing curve for windows, workspaces, and popups."
+                enabled: HyprlandService.enableAnimations
+                opacity: enabled ? 1 : 0.48
+                comboWidth: 210
+                model: [
+                    "Overshot (Balanced Pop)",
+                    "Spring (Lively)",
+                    "Neo-Bounce (Cartoon Pop)",
+                    "Silk (Ultra-Smooth)",
+                    "Smooth (Ease)",
+                    "Snappy (Fast Gaming)",
+                    "Instant (Crisp)"
+                ]
+                currentIndex: {
+                    const vals = ["overshot", "spring", "bouncy", "silk", "ease", "snappy", "instant"];
+                    const idx = vals.indexOf(SettingsService.hyprAnimCurve);
+                    return idx >= 0 ? idx : 0;
+                }
+                onActivated: (index) => {
+                    const vals = ["overshot", "spring", "bouncy", "silk", "ease", "snappy", "instant"];
+                    SettingsService.hyprAnimCurve = vals[index] || "overshot";
+                }
+            }
+
+            ThemedSelect {
                 label: "Window Open & Close Style"
                 description: "Choose how windows appear and disappear."
                 enabled: HyprlandService.enableAnimations
                 opacity: enabled ? 1 : 0.48
+                comboWidth: 210
                 model: [
-                    { "text": "Pop-in 80%", "value": "popin 80%" },
-                    { "text": "Deep Zoom", "value": "popin 60%" },
-                    { "text": "Slide", "value": "slide" },
-                    { "text": "Gnomed", "value": "gnomed" }
+                    "Pop-in 80% (Default)",
+                    "Deep Zoom (Pop-in 60%)",
+                    "Subtle Pop (Pop-in 90%)",
+                    "Slide",
+                    "Slide from Top",
+                    "Slide from Bottom",
+                    "Gnomed"
                 ]
-                currentValue: SettingsService.hyprAnimWindowStyle
-                onActivated: (value) => SettingsService.hyprAnimWindowStyle = value
+                currentIndex: {
+                    const vals = ["popin 80%", "popin 60%", "popin 90%", "slide", "slide top", "slide bottom", "gnomed"];
+                    const idx = vals.indexOf(SettingsService.hyprAnimWindowStyle);
+                    return idx >= 0 ? idx : 0;
+                }
+                onActivated: (index) => {
+                    const vals = ["popin 80%", "popin 60%", "popin 90%", "slide", "slide top", "slide bottom", "gnomed"];
+                    SettingsService.hyprAnimWindowStyle = vals[index] || "popin 80%";
+                }
             }
 
-            SettingSegmented {
-                Layout.columnSpan: motionGrid.columns
+            ThemedSelect {
                 label: "Workspace Switch Style"
                 description: "Choose how workspaces transition when switching."
                 enabled: HyprlandService.enableAnimations
                 opacity: enabled ? 1 : 0.48
+                comboWidth: 210
                 model: [
-                    { "text": "Slide", "value": "slide" },
-                    { "text": "Vertical", "value": "slidevert" },
-                    { "text": "Slide + Fade", "value": "slidefade 20%" },
-                    { "text": "Fade", "value": "fade" }
+                    "Slide (Horizontal)",
+                    "Slide (Vertical)",
+                    "Slide + Fade (Horizontal)",
+                    "Slide + Fade (Vertical)",
+                    "Fade Only"
                 ]
-                currentValue: SettingsService.hyprAnimWorkspaceStyle
-                onActivated: (value) => SettingsService.hyprAnimWorkspaceStyle = value
+                currentIndex: {
+                    const vals = ["slide", "slidevert", "slidefade 20%", "slidefadevert 20%", "fade"];
+                    const idx = vals.indexOf(SettingsService.hyprAnimWorkspaceStyle);
+                    return idx >= 0 ? idx : 0;
+                }
+                onActivated: (index) => {
+                    const vals = ["slide", "slidevert", "slidefade 20%", "slidefadevert 20%", "fade"];
+                    SettingsService.hyprAnimWorkspaceStyle = vals[index] || "slide";
+                }
+            }
+
+            ThemedSelect {
+                label: "Dropdown / Special Workspace Style"
+                description: "Transition for special workspaces like the SUPER + ` scratchpad terminal."
+                enabled: HyprlandService.enableAnimations
+                opacity: enabled ? 1 : 0.48
+                comboWidth: 210
+                model: ["Slide Vertical", "Slide + Fade Vertical", "Pop-in 85%", "Fade"]
+                currentIndex: {
+                    const vals = ["slidevert", "slidefadevert 20%", "popin 85%", "fade"];
+                    const idx = vals.indexOf(SettingsService.hyprAnimSpecialStyle);
+                    return idx >= 0 ? idx : 0;
+                }
+                onActivated: (index) => {
+                    const vals = ["slidevert", "slidefadevert 20%", "popin 85%", "fade"];
+                    SettingsService.hyprAnimSpecialStyle = vals[index] || "slidevert";
+                }
             }
 
             SettingToggle {
@@ -1100,11 +1199,53 @@ AppContainer {
 
             SettingToggle {
                 label: "Shell & Layer Pop-in"
-                description: "Animate bars, menus, and overlay popups with pop-in and fade."
+                description: "Animate bars, menus, and overlay popups."
                 enabled: HyprlandService.enableAnimations
                 opacity: enabled ? 1 : 0.48
                 onToggled: (value) => SettingsService.hyprAnimLayers = value
                 Binding on checked { value: SettingsService.hyprAnimLayers }
+            }
+
+            SettingSegmented {
+                label: "Layer Animation Style"
+                description: "Transition style for popups, launchers, and overlays."
+                enabled: HyprlandService.enableAnimations
+                visible: SettingsService.hyprAnimLayers
+                opacity: enabled ? 1 : 0.48
+                model: [
+                    { "text": "Pop-in", "value": "popin 90%" },
+                    { "text": "Slide Top", "value": "slide top" },
+                    { "text": "Fade", "value": "fade" }
+                ]
+                currentValue: SettingsService.hyprAnimLayerStyle
+                onActivated: (value) => SettingsService.hyprAnimLayerStyle = value
+            }
+
+            SettingToggle {
+                label: "Workspace Wraparound Animation"
+                description: "Keep slide direction natural when wrapping between the first and last workspace."
+                enabled: HyprlandService.enableAnimations
+                opacity: enabled ? 1 : 0.48
+                onToggled: (value) => SettingsService.hyprAnimWorkspaceWraparound = value
+                Binding on checked { value: SettingsService.hyprAnimWorkspaceWraparound }
+            }
+
+            SettingToggle {
+                label: "Animate Manual Window Resizes"
+                description: "Smoothly interpolate window frames while resizing by mouse or keyboard."
+                enabled: HyprlandService.enableAnimations
+                opacity: enabled ? 1 : 0.48
+                onToggled: (value) => SettingsService.hyprAnimManualResizes = value
+                Binding on checked { value: SettingsService.hyprAnimManualResizes }
+            }
+
+            SettingToggle {
+                label: "Animate Mouse Window Dragging"
+                description: "Add smooth trailing motion when dragging windows with the mouse."
+                enabled: HyprlandService.enableAnimations
+                opacity: enabled ? 1 : 0.48
+                onToggled: (value) => SettingsService.hyprAnimMouseDragging = value
+                Binding on checked { value: SettingsService.hyprAnimMouseDragging }
             }
 
             ThemedText {
