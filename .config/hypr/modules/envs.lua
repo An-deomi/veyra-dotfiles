@@ -32,7 +32,9 @@ end
 local preferredCursor = veyraPrefs.cursor_theme or userPrefs.cursor_theme or os.getenv("VEYRA_CURSOR_THEME")
 local cursorTheme = preferredCursor
 if not cursorTheme or cursorTheme == "" or not cursorThemeInstalled(cursorTheme) then
-    if cursorThemeInstalled("Bibata-Modern-Ice") then
+    if cursorThemeInstalled("Veyra-Pixel-Dark") then
+        cursorTheme = "Veyra-Pixel-Dark"
+    elseif cursorThemeInstalled("Bibata-Modern-Ice") then
         cursorTheme = "Bibata-Modern-Ice"
     elseif cursorThemeInstalled("Bibata-Modern-Classic") then
         cursorTheme = "Bibata-Modern-Classic"

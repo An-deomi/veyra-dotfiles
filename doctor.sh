@@ -436,23 +436,27 @@ else
 fi
 
 CURSOR_FOUND=""
-for cursor_dir in \
-    "$HOME/.icons/Bibata-Modern-Ice" \
-    "$DATA_HOME/icons/Bibata-Modern-Ice" \
-    "/usr/share/icons/Bibata-Modern-Ice"; do
-    if [[ -d "$cursor_dir/cursors" || -f "$cursor_dir/index.theme" ]]; then
-        CURSOR_FOUND="$cursor_dir"
-        break
-    fi
+CURSOR_NAME=""
+for candidate_name in "Veyra-Pixel-Dark" "Bibata-Modern-Ice"; do
+    for cursor_dir in \
+        "$DATA_HOME/icons/$candidate_name" \
+        "$HOME/.icons/$candidate_name" \
+        "/usr/share/icons/$candidate_name"; do
+        if [[ -d "$cursor_dir/cursors" || -d "$cursor_dir/hyprcursors" || -f "$cursor_dir/index.theme" ]]; then
+            CURSOR_FOUND="$cursor_dir"
+            CURSOR_NAME="$candidate_name"
+            break 2
+        fi
+    done
 done
 
 if [[ -n "$CURSOR_FOUND" ]]; then
-    record_check "$CAT_ASSETS" "Cursor: Bibata-Modern-Ice" "PASS" "$(pretty_path "$CURSOR_FOUND")" ""
+    record_check "$CAT_ASSETS" "Cursor: $CURSOR_NAME" "PASS" "$(pretty_path "$CURSOR_FOUND")" ""
 else
     record_pkg_missing "bibata-cursor-theme-bin" 1
-    record_check "$CAT_ASSETS" "Cursor: Bibata-Modern-Ice" "WARN" \
-        "Not found in ~/.icons, ~/.local/share/icons, or /usr/share/icons" \
-        "$AUR_HELPER -S --needed bibata-cursor-theme-bin"
+    record_check "$CAT_ASSETS" "Cursor: Veyra-Pixel-Dark" "WARN" \
+        "Neither Veyra-Pixel-Dark nor Bibata-Modern-Ice found in ~/.local/share/icons, ~/.icons, or /usr/share/icons" \
+        "./install.sh"
 fi
 
 # ==============================================================================

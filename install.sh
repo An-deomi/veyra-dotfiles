@@ -1028,6 +1028,100 @@ EOF
     log_ok "Auto-seeded GPU overrides -> $(pretty_path "$env_local") ($DETECTED_GPU_PROFILE)"
 }
 
+# ------------------------------------------------------------------------------
+# Step 3b: Install Veyra Pixel Cursors (Hyprcursor + XCursor)
+# ------------------------------------------------------------------------------
+VEYRA_CURSORS_URL="${VEYRA_CURSORS_URL:-https://github.com/An-deomi/veyra-pixel-cursors.git}"
+
+veyra_cursor_installed() {
+    local d
+    for d in \
+        "$DATA_HOME/icons/Veyra-Pixel-Dark" \
+        "$HOME/.icons/Veyra-Pixel-Dark" \
+        "/usr/share/icons/Veyra-Pixel-Dark"; do
+        if [[ -d "$d/cursors" || -d "$d/hyprcursors" || -f "$d/index.theme" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+install_veyra_cursors() {
+    if ! (component_selected "hypr" || component_selected "uwsm"); then
+        return 0
+    fi
+    log_step "Checking Veyra Pixel Cursors"
+    if veyra_cursor_installed; then
+        log_ok "Veyra-Pixel-Dark cursor theme is already installed"
+        return 0
+    fi
+    if [[ "${VEYRA_OFFLINE:-0}" == "1" ]]; then
+        log_info "VEYRA_OFFLINE=1 — skipping Veyra Pixel Cursors download"
+        return 0
+    fi
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        log_dry "Would install Veyra-Pixel-Dark & Veyra-Pixel-Light from $VEYRA_CURSORS_URL into $(pretty_path "$DATA_HOME/icons")"
+        return 0
+    fi
+
+    local src_dir=""
+    if [[ -n "${VEYRA_CURSORS_REPO:-}" && -d "${VEYRA_CURSORS_REPO}/Veyra-Pixel-Dark" ]]; then
+        src_dir="$VEYRA_CURSORS_REPO"
+    elif command -v git >/dev/null 2>&1; then
+        local tmp_cursors
+        tmp_cursors="$(mktemp -d "${TMPDIR:-/tmp}/veyra-cursors.XXXXXX")"
+        TMP_ITEMS+=("$tmp_cursors")
+        if git clone --depth 1 "$VEYRA_CURSORS_URL" "$tmp_cursors/repo" >/dev/null 2>&1 \
+            || git -c http.version=HTTP/1.1 clone --depth 1 "$VEYRA_CURSORS_URL" "$tmp_cursors/repo" >/dev/null 2>&1; then
+            src_dir="$tmp_cursors/repo"
+        else
+            log_warn "Could not download Veyra Pixel Cursors (offline or GitHub unreachable); will use Bibata-Modern-Ice fallback if installed"
+            return 0
+        fi
+    else
+        log_warn "git unavailable — skipping Veyra Pixel Cursors download"
+        return 0
+    fi
+
+    mkdir -p -- "$DATA_HOME/icons" "$HOME/.icons"
+    local variant installed_any=0
+    for variant in Veyra-Pixel-Dark Veyra-Pixel-Light; do
+        if [[ -d "$src_dir/$variant" ]]; then
+            rm -rf -- "$DATA_HOME/icons/$variant"
+            cp -a -- "$src_dir/$variant" "$DATA_HOME/icons/$variant"
+            if [[ ! -d "$HOME/.icons/$variant" || -L "$HOME/.icons/$variant" ]]; then
+                ln -sfn -- "$DATA_HOME/icons/$variant" "$HOME/.icons/$variant"
+            fi
+            installed_any=1
+        fi
+    done
+
+    if [[ "$installed_any" -eq 1 ]]; then
+        for default_dir in "$HOME/.icons/default" "$DATA_HOME/icons/default"; do
+            if [[ ! -f "$default_dir/index.theme" ]]; then
+                mkdir -p -- "$default_dir"
+                printf '[Icon Theme]\nInherits=Veyra-Pixel-Dark\n' > "$default_dir/index.theme"
+            fi
+        done
+        log_ok "Installed Veyra-Pixel-Dark & Veyra-Pixel-Light cursors into $(pretty_path "$DATA_HOME/icons")"
+    fi
+}
+
+install_veyra_cursors
+
+# If Veyra-Pixel-Dark could not be installed (e.g. offline) and Bibata-Modern-Ice
+# is available, fall back cleanly so newly deployed configs never point at a missing cursor.
+if [[ "$DRY_RUN" -eq 0 ]] && ! veyra_cursor_installed; then
+    for bibata_dir in "$HOME/.icons/Bibata-Modern-Ice" "$DATA_HOME/icons/Bibata-Modern-Ice" "/usr/share/icons/Bibata-Modern-Ice"; do
+        if [[ -d "$bibata_dir/cursors" || -f "$bibata_dir/index.theme" ]]; then
+            [[ -f "$CONFIG_HOME/uwsm/env" ]] && sed -i 's/Veyra-Pixel-Dark/Bibata-Modern-Ice/g' "$CONFIG_HOME/uwsm/env"
+            [[ -f "$HOME/.Xresources" ]] && sed -i 's/Veyra-Pixel-Dark/Bibata-Modern-Ice/g' "$HOME/.Xresources"
+            log_info "Fell back to Bibata-Modern-Ice cursor theme (Veyra-Pixel-Dark unavailable offline)"
+            break
+        fi
+    done
+fi
+
 # Report preserved local files and seed .example templates when absent
 log_step "Preserving user-local settings & seeding templates"
 
