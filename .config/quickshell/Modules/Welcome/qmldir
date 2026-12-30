@@ -1,0 +1,2 @@
+module qs.Modules.Welcome
+WelcomeDialog 1.0 WelcomeDialog.qml

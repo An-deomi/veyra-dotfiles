@@ -228,6 +228,7 @@ Item {
     property alias uiSoundsMuteInMedia: systemConfig.uiSoundsMuteInMedia
     property alias lyricsEnabled: systemConfig.lyricsEnabled
     property alias gamingBarTelemetryEnabled: systemConfig.gamingBarTelemetryEnabled
+    property alias firstRunCompleted: systemConfig.firstRunCompleted
 
     function saveSettings() {
         storage.saveSettings();

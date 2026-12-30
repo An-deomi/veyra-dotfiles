@@ -19,6 +19,14 @@ INSTALL_SDDM=0
 BACKUP_DIR=""
 USE_COLOR=1
 COLOR_FLAG=""
+ONLY_COMPONENTS=""
+SKIP_COMPONENTS=""
+DO_UPDATE=0
+DO_ROLLBACK=0
+ROLLBACK_TARGET=""
+NO_AUTODETECT=0
+
+ALL_COMPONENTS=(hypr quickshell kitty foot fastfetch starship fish btop cava uwsm fontconfig autostart)
 
 if [[ -n "${NO_COLOR:-}" || "${TERM:-}" == "dumb" || ! -t 1 ]]; then
     USE_COLOR=0
@@ -31,16 +39,25 @@ Usage: ./install.sh [OPTIONS]
 Safe, idempotent installer for Veyra Dotfiles (Hyprland 0.57+ Lua & Quickshell).
 
 Options:
-  -h, --help              Show this help message and exit
-  -n, --dry-run           Preview all planned actions without modifying any files
-  -y, --yes               Non-interactive mode (accept prompts automatically)
-      --deps              Install Arch/CachyOS dependencies (pacman + paru/yay)
-      --no-deps           Skip system package installation (never invokes sudo)
-      --sddm              Also install the Veyra Glass SDDM login theme (uses sudo)
-      --backup-dir <dir>  Custom backup directory
-                          (default: ~/.local/share/veyra-backups/<timestamp>)
-      --no-color          Disable ANSI color output
-      --color             Force ANSI color output
+  -h, --help                Show this help message and exit
+  -n, --dry-run             Preview all planned actions without modifying any files
+  -y, --yes                 Non-interactive mode (accept prompts automatically)
+      --deps                Install Arch/CachyOS dependencies (pacman + paru/yay)
+      --no-deps             Skip system package installation (never invokes sudo)
+      --only <csv>          Deploy only selected components (comma-separated)
+                            Available: hypr,quickshell,kitty,foot,fastfetch,
+                            starship,fish,btop,cava,uwsm,fontconfig,autostart
+      --skip <csv>          Skip selected components (comma-separated)
+      --no-autodetect       Skip hardware auto-detection (GPU, UWSM, keyboard)
+      --update              Pull latest repo changes (git pull --ff-only),
+                            redeploy configs safely, and reload live session
+      --rollback [target]   Restore a previous backup from ~/.local/share/veyra-backups
+                            (defaults to "latest"; pass "list" to list backups)
+      --sddm                Also install the Veyra Glass SDDM login theme (uses sudo)
+      --backup-dir <dir>    Custom backup directory
+                            (default: ~/.local/share/veyra-backups/<timestamp>)
+      --no-color            Disable ANSI color output
+      --color               Force ANSI color output
 
 Preserved User-Local Files (never overwritten on re-install):
   ~/.config/hypr/userprefs.local.lua
@@ -75,6 +92,62 @@ while [[ $# -gt 0 ]]; do
             ;;
         --no-deps)
             DEPS_MODE="skip"
+            shift
+            ;;
+        --only)
+            if [[ $# -lt 2 || -z "${2:-}" ]]; then
+                printf 'Error: --only requires a comma-separated component list.\n' >&2
+                exit 2
+            fi
+            ONLY_COMPONENTS="$2"
+            shift 2
+            ;;
+        --only=*)
+            ONLY_COMPONENTS="${1#*=}"
+            if [[ -z "$ONLY_COMPONENTS" ]]; then
+                printf 'Error: --only requires a non-empty component list.\n' >&2
+                exit 2
+            fi
+            shift
+            ;;
+        --skip)
+            if [[ $# -lt 2 || -z "${2:-}" ]]; then
+                printf 'Error: --skip requires a comma-separated component list.\n' >&2
+                exit 2
+            fi
+            SKIP_COMPONENTS="$2"
+            shift 2
+            ;;
+        --skip=*)
+            SKIP_COMPONENTS="${1#*=}"
+            if [[ -z "$SKIP_COMPONENTS" ]]; then
+                printf 'Error: --skip requires a non-empty component list.\n' >&2
+                exit 2
+            fi
+            shift
+            ;;
+        --no-autodetect)
+            NO_AUTODETECT=1
+            shift
+            ;;
+        --update)
+            DO_UPDATE=1
+            shift
+            ;;
+        --rollback)
+            DO_ROLLBACK=1
+            if [[ $# -ge 2 && -n "${2:-}" && "${2}" != -* ]]; then
+                ROLLBACK_TARGET="$2"
+                shift 2
+            else
+                ROLLBACK_TARGET="latest"
+                shift
+            fi
+            ;;
+        --rollback=*)
+            DO_ROLLBACK=1
+            ROLLBACK_TARGET="${1#*=}"
+            [[ -z "$ROLLBACK_TARGET" ]] && ROLLBACK_TARGET="latest"
             shift
             ;;
         --sddm)
@@ -220,6 +293,157 @@ printf '  %sTarget HOME:%s  %s\n' "$C_DIM" "$C_RESET" "$HOME"
 if [[ "$DRY_RUN" -eq 1 ]]; then
     printf '  %sMode:%s         %sDRY-RUN (no filesystem changes or sudo calls)%s\n' \
         "$C_DIM" "$C_RESET" "$C_CYAN" "$C_RESET"
+fi
+
+# ------------------------------------------------------------------------------
+# Component Selection Helpers (--only / --skip) & Rollback / Update Handlers
+# ------------------------------------------------------------------------------
+is_valid_component() {
+    local name="$1"
+    local c
+    for c in "${ALL_COMPONENTS[@]}"; do
+        [[ "$c" == "$name" ]] && return 0
+    done
+    return 1
+}
+
+csv_contains() {
+    local csv="$1"
+    local needle="$2"
+    local item
+    local IFS=','
+    for item in $csv; do
+        [[ "$item" == "$needle" ]] && return 0
+    done
+    return 1
+}
+
+validate_csv_components() {
+    local flag="$1"
+    local csv="$2"
+    local item
+    local IFS=','
+    for item in $csv; do
+        if [[ -z "$item" ]] || ! is_valid_component "$item"; then
+            log_err "Unknown component '$item' in $flag. Valid: ${ALL_COMPONENTS[*]}"
+            exit 2
+        fi
+    done
+}
+
+CONFIG_COMPONENTS=()
+if [[ -n "$ONLY_COMPONENTS" ]]; then
+    validate_csv_components "--only" "$ONLY_COMPONENTS"
+fi
+if [[ -n "$SKIP_COMPONENTS" ]]; then
+    validate_csv_components "--skip" "$SKIP_COMPONENTS"
+fi
+for comp in "${ALL_COMPONENTS[@]}"; do
+    if [[ -n "$ONLY_COMPONENTS" ]] && ! csv_contains "$ONLY_COMPONENTS" "$comp"; then
+        continue
+    fi
+    if [[ -n "$SKIP_COMPONENTS" ]] && csv_contains "$SKIP_COMPONENTS" "$comp"; then
+        continue
+    fi
+    CONFIG_COMPONENTS+=("$comp")
+done
+
+component_selected() {
+    local target="$1"
+    local c
+    for c in "${CONFIG_COMPONENTS[@]}"; do
+        [[ "$c" == "$target" ]] && return 0
+    done
+    return 1
+}
+
+if [[ "$DO_ROLLBACK" -eq 1 ]]; then
+    BACKUPS_ROOT="$DATA_HOME/veyra-backups"
+    log_step "Veyra Rollback"
+    if [[ ! -d "$BACKUPS_ROOT" ]]; then
+        log_err "No backups directory found at $(pretty_path "$BACKUPS_ROOT")."
+        exit 1
+    fi
+    mapfile -t AVAILABLE_BACKUPS < <(find "$BACKUPS_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r)
+    if (( ${#AVAILABLE_BACKUPS[@]} == 0 )); then
+        log_err "No backup snapshots found in $(pretty_path "$BACKUPS_ROOT")."
+        exit 1
+    fi
+    if [[ "$ROLLBACK_TARGET" == "list" ]]; then
+        log_info "Available backups in $(pretty_path "$BACKUPS_ROOT"):"
+        for b in "${AVAILABLE_BACKUPS[@]}"; do
+            printf '    - %s\n' "$b"
+        done
+        exit 0
+    fi
+    if [[ "$ROLLBACK_TARGET" == "latest" ]]; then
+        SELECTED_BACKUP="$BACKUPS_ROOT/${AVAILABLE_BACKUPS[0]}"
+    elif [[ -d "$ROLLBACK_TARGET" ]]; then
+        SELECTED_BACKUP="$ROLLBACK_TARGET"
+    elif [[ -d "$BACKUPS_ROOT/$ROLLBACK_TARGET" ]]; then
+        SELECTED_BACKUP="$BACKUPS_ROOT/$ROLLBACK_TARGET"
+    else
+        log_err "Backup '$ROLLBACK_TARGET' not found. Run ./install.sh --rollback list to inspect backups."
+        exit 1
+    fi
+
+    log_info "Selected backup: $(pretty_path "$SELECTED_BACKUP")"
+    if [[ "$DRY_RUN" -eq 0 && "$ASSUME_YES" -eq 0 ]]; then
+        if [[ ! -t 0 ]]; then
+            log_err "Non-interactive shell without --yes (-y). Re-run with --rollback --yes."
+            exit 1
+        fi
+        printf '  Restore files from %s into %s? [y/N] ' "$(pretty_path "$SELECTED_BACKUP")" "$HOME"
+        read -r rb_reply
+        if [[ ! "$rb_reply" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+            log_info "Rollback cancelled by user."
+            exit 0
+        fi
+    fi
+
+    RESTORED=0
+    while IFS= read -r -d '' bfile; do
+        rel="${bfile#"$SELECTED_BACKUP"/}"
+        dest="$HOME/$rel"
+        if [[ "$DRY_RUN" -eq 1 ]]; then
+            log_dry "Would restore $(pretty_path "$dest")"
+        else
+            mkdir -p -- "$(dirname -- "$dest")"
+            cp -a -- "$bfile" "$dest"
+        fi
+        RESTORED=$((RESTORED + 1))
+    done < <(find "$SELECTED_BACKUP" \( -type f -o -type l \) -print0)
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        log_dry "Would restore $RESTORED file(s) from $(pretty_path "$SELECTED_BACKUP")"
+    else
+        log_ok "Restored $RESTORED file(s) from $(pretty_path "$SELECTED_BACKUP")"
+    fi
+    exit 0
+fi
+
+if (( ${#CONFIG_COMPONENTS[@]} == 0 )); then
+    log_err "No components selected after applying --only / --skip filters."
+    exit 2
+fi
+
+if [[ "$DO_UPDATE" -eq 1 ]]; then
+    log_step "Updating Veyra repository (--update)"
+    if [[ "$DEPS_MODE" == "auto" ]]; then
+        DEPS_MODE="skip"
+    fi
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        log_dry "Would run: git -C $SCRIPT_DIR pull --ff-only"
+    elif command -v git >/dev/null 2>&1 && [[ -d "$SCRIPT_DIR/.git" ]]; then
+        if git -C "$SCRIPT_DIR" pull --ff-only; then
+            log_ok "Repository updated cleanly"
+        else
+            log_err "git pull --ff-only failed (local commits or dirty tree in $SCRIPT_DIR). Resolve manually before --update."
+            exit 1
+        fi
+    else
+        log_warn "Not a git checkout; skipping git pull and redeploying current files"
+    fi
 fi
 
 log_step "Running pre-flight checks"
@@ -470,8 +694,10 @@ esac
 # ------------------------------------------------------------------------------
 log_step "Checking existing configuration for backup"
 
-CONFIG_COMPONENTS=(hypr quickshell kitty foot fastfetch starship fish btop cava uwsm fontconfig autostart)
-SYSTEMD_UNITS=(steam-veyra-theme.service fast-alt-tab.service)
+SYSTEMD_UNITS=()
+if component_selected "quickshell" || component_selected "hypr"; then
+    SYSTEMD_UNITS=(steam-veyra-theme.service fast-alt-tab.service)
+fi
 BACKUP_ITEMS=()
 
 for comp in "${CONFIG_COMPONENTS[@]}"; do
@@ -481,19 +707,19 @@ for comp in "${CONFIG_COMPONENTS[@]}"; do
     fi
 done
 
-if [[ -e "$CONFIG_HOME/starship.toml" || -L "$CONFIG_HOME/starship.toml" ]]; then
+if component_selected "starship" && [[ -e "$CONFIG_HOME/starship.toml" || -L "$CONFIG_HOME/starship.toml" ]]; then
     BACKUP_ITEMS+=(".config/starship.toml::$CONFIG_HOME/starship.toml")
 fi
 
-if [[ -e "$HOME/.Xresources" || -L "$HOME/.Xresources" ]]; then
+if (component_selected "hypr" || component_selected "uwsm") && [[ -e "$HOME/.Xresources" || -L "$HOME/.Xresources" ]]; then
     BACKUP_ITEMS+=(".Xresources::$HOME/.Xresources")
 fi
 
-if [[ -e "$DATA_HOME/veyra" || -L "$DATA_HOME/veyra" ]]; then
+if component_selected "quickshell" && [[ -e "$DATA_HOME/veyra" || -L "$DATA_HOME/veyra" ]]; then
     BACKUP_ITEMS+=(".local/share/veyra::$DATA_HOME/veyra")
 fi
 
-if [[ -e "$HOME/.local/bin/steam-veyra-theme" || -L "$HOME/.local/bin/steam-veyra-theme" ]]; then
+if component_selected "quickshell" && [[ -e "$HOME/.local/bin/steam-veyra-theme" || -L "$HOME/.local/bin/steam-veyra-theme" ]]; then
     BACKUP_ITEMS+=(".local/bin/steam-veyra-theme::$HOME/.local/bin/steam-veyra-theme")
 fi
 
@@ -617,7 +843,9 @@ sync_tree() {
 for comp in "${CONFIG_COMPONENTS[@]}"; do
     sync_tree ".config/$comp" "$SCRIPT_DIR/.config/$comp" "$CONFIG_HOME/$comp"
 done
-sync_tree ".local/share/veyra" "$SCRIPT_DIR/.local/share/veyra" "$DATA_HOME/veyra"
+if component_selected "quickshell"; then
+    sync_tree ".local/share/veyra" "$SCRIPT_DIR/.local/share/veyra" "$DATA_HOME/veyra"
+fi
 
 deploy_single_file() {
     local src_file="$1"
@@ -633,19 +861,147 @@ deploy_single_file() {
     log_ok "Deployed $label -> $(pretty_path "$dst_file")"
 }
 
-deploy_single_file "$SCRIPT_DIR/.Xresources" "$HOME/.Xresources" "Xcursor resources"
-deploy_single_file "$SCRIPT_DIR/.local/bin/steam-veyra-theme" "$HOME/.local/bin/steam-veyra-theme" "Steam CEF theme sync script"
+if component_selected "hypr" || component_selected "uwsm"; then
+    deploy_single_file "$SCRIPT_DIR/.Xresources" "$HOME/.Xresources" "Xcursor resources"
+fi
+if component_selected "quickshell"; then
+    deploy_single_file "$SCRIPT_DIR/.local/bin/steam-veyra-theme" "$HOME/.local/bin/steam-veyra-theme" "Steam CEF theme sync script"
+fi
 for unit in "${SYSTEMD_UNITS[@]}"; do
     deploy_single_file "$SCRIPT_DIR/.config/systemd/user/$unit" "$CONFIG_HOME/systemd/user/$unit" "systemd user unit ($unit)"
 done
 
+# ------------------------------------------------------------------------------
+# Hardware Auto-Detection (GPU topology, UWSM, keyboard layout) for fresh installs
+# ------------------------------------------------------------------------------
+DETECTED_GPU_PROFILE="generic" # generic | hybrid-intel-nvidia | hybrid-amd-nvidia | nvidia-only
+DETECTED_IGPU_SLOT=""
+DETECTED_LIBVA=""
+DETECTED_UWSM=0
+DETECTED_KB_LAYOUT=""
+
+detect_hardware_defaults() {
+    local dev class_hex vendor_hex slot
+    local intel_slot="" amd_slot="" nvidia_slot=""
+    if [[ -d /sys/bus/pci/devices ]]; then
+        for dev in /sys/bus/pci/devices/*; do
+            [[ -r "$dev/class" && -r "$dev/vendor" ]] || continue
+            class_hex="$(cat "$dev/class" 2>/dev/null || true)"
+            case "$class_hex" in
+                0x0300*|0x0302*|0x0380*) ;;
+                *) continue ;;
+            esac
+            vendor_hex="$(cat "$dev/vendor" 2>/dev/null || true)"
+            slot="${dev##*/}"
+            case "$vendor_hex" in
+                0x8086) [[ -z "$intel_slot" ]] && intel_slot="$slot" ;;
+                0x1002) [[ -z "$amd_slot" ]] && amd_slot="$slot" ;;
+                0x10de) [[ -z "$nvidia_slot" ]] && nvidia_slot="$slot" ;;
+            esac
+        done
+    fi
+
+    if [[ -n "$intel_slot" && -n "$nvidia_slot" ]]; then
+        DETECTED_GPU_PROFILE="hybrid-intel-nvidia"
+        DETECTED_IGPU_SLOT="$intel_slot"
+        DETECTED_LIBVA="iHD"
+    elif [[ -n "$amd_slot" && -n "$nvidia_slot" ]]; then
+        DETECTED_GPU_PROFILE="hybrid-amd-nvidia"
+        DETECTED_IGPU_SLOT="$amd_slot"
+        DETECTED_LIBVA="radeonsi"
+    elif [[ -n "$nvidia_slot" ]]; then
+        DETECTED_GPU_PROFILE="nvidia-only"
+        DETECTED_LIBVA="nvidia"
+    fi
+
+    if command -v uwsm >/dev/null 2>&1; then
+        DETECTED_UWSM=1
+    fi
+
+    if command -v localectl >/dev/null 2>&1; then
+        local xkb
+        xkb="$(localectl status 2>/dev/null | awk -F: '/X11 Layout/{gsub(/[[:space:]]+/,"",$2); print $2; exit}' || true)"
+        if [[ -n "$xkb" && "$xkb" =~ ^[a-z0-9,_-]+$ && "$xkb" != "n/a" ]]; then
+            DETECTED_KB_LAYOUT="$xkb"
+        fi
+    fi
+}
+
+apply_autodetected_userprefs() {
+    local target_file="$1"
+    [[ -f "$target_file" ]] || return 0
+    if [[ "$DETECTED_UWSM" -eq 1 ]]; then
+        sed -i 's/use_uwsm = false/use_uwsm = true/' "$target_file"
+    fi
+    if [[ -n "$DETECTED_KB_LAYOUT" ]]; then
+        sed -i "s/keyboard_layout = \"us\"/keyboard_layout = \"${DETECTED_KB_LAYOUT}\"/" "$target_file"
+    fi
+    if [[ -n "$DETECTED_IGPU_SLOT" ]]; then
+        sed -i "s|-- drm_pci_slot = \"0000:00:02.0\",|drm_pci_slot = \"${DETECTED_IGPU_SLOT}\",|" "$target_file"
+    fi
+    if [[ -n "$DETECTED_LIBVA" && "$DETECTED_GPU_PROFILE" != "nvidia-only" ]]; then
+        sed -i "s|-- libva_driver = \"iHD\",.*|libva_driver = \"${DETECTED_LIBVA}\",|" "$target_file"
+    fi
+}
+
+seed_uwsm_env_local() {
+    local env_local="$CONFIG_HOME/uwsm/env.local"
+    if [[ -f "$env_local" ]]; then
+        log_ok "Preserved existing $(pretty_path "$env_local")"
+        return 0
+    fi
+    [[ "$DETECTED_GPU_PROFILE" == "generic" ]] && return 0
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        log_dry "Would auto-seed $(pretty_path "$env_local") for detected GPU profile: $DETECTED_GPU_PROFILE"
+        return 0
+    fi
+
+    mkdir -p -- "$(dirname -- "$env_local")"
+    case "$DETECTED_GPU_PROFILE" in
+        hybrid-intel-nvidia)
+            cat > "$env_local" <<'EOF'
+# Auto-detected by Veyra install.sh: Intel + NVIDIA hybrid GPU
+# Keeps desktop OpenGL/EGL on Intel iGPU while Vulkan/Proton games auto-select NVIDIA.
+export LIBVA_DRIVER_NAME=iHD
+export __GLX_VENDOR_LIBRARY_NAME=mesa
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+EOF
+            ;;
+        hybrid-amd-nvidia)
+            cat > "$env_local" <<'EOF'
+# Auto-detected by Veyra install.sh: AMD + NVIDIA hybrid GPU
+# Keeps desktop OpenGL/EGL on AMD iGPU while Vulkan/Proton games auto-select NVIDIA.
+export LIBVA_DRIVER_NAME=radeonsi
+export __GLX_VENDOR_LIBRARY_NAME=mesa
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+EOF
+            ;;
+        nvidia-only)
+            cat > "$env_local" <<'EOF'
+# Auto-detected by Veyra install.sh: NVIDIA-only GPU
+export GBM_BACKEND=nvidia-drm
+export __GLX_VENDOR_LIBRARY_NAME=nvidia
+export LIBVA_DRIVER_NAME=nvidia
+EOF
+            ;;
+    esac
+    log_ok "Auto-seeded GPU overrides -> $(pretty_path "$env_local") ($DETECTED_GPU_PROFILE)"
+}
+
 # Report preserved local files and seed .example templates when absent
 log_step "Preserving user-local settings & seeding templates"
+
+if [[ "$NO_AUTODETECT" -eq 0 ]]; then
+    detect_hardware_defaults
+    log_info "Hardware auto-detect: gpu=$DETECTED_GPU_PROFILE${DETECTED_IGPU_SLOT:+ (iGPU $DETECTED_IGPU_SLOT)}, uwsm=$([[ "$DETECTED_UWSM" -eq 1 ]] && printf 'yes' || printf 'no'), kb=${DETECTED_KB_LAYOUT:-us}"
+fi
 
 seed_or_preserve() {
     local target_file="$1"
     local example_file="$2"
     local label="$3"
+    local is_userprefs="${4:-0}"
 
     if [[ -f "$target_file" ]]; then
         log_ok "Preserved existing $label ($(pretty_path "$target_file"))"
@@ -655,6 +1011,9 @@ seed_or_preserve() {
         else
             mkdir -p -- "$(dirname -- "$target_file")"
             cp -p -- "$example_file" "$target_file"
+            if [[ "$is_userprefs" -eq 1 && "$NO_AUTODETECT" -eq 0 ]]; then
+                apply_autodetected_userprefs "$target_file"
+            fi
             log_ok "Seeded $label -> $(pretty_path "$target_file")"
         fi
     fi
@@ -670,9 +1029,16 @@ HOTSPOT_EXAMPLE="$CONFIG_HOME/quickshell/hotspot_backend.json.example"
 SETTINGS_EXAMPLE="$DATA_HOME/veyra/settings_prefs.json.example"
 [[ ! -f "$SETTINGS_EXAMPLE" ]] && SETTINGS_EXAMPLE="$SCRIPT_DIR/.local/share/veyra/settings_prefs.json.example"
 
-seed_or_preserve "$CONFIG_HOME/hypr/userprefs.local.lua" "$USERPREFS_EXAMPLE" "Hyprland local prefs"
-seed_or_preserve "$CONFIG_HOME/quickshell/hotspot_backend.json" "$HOTSPOT_EXAMPLE" "Hotspot backend config"
-seed_or_preserve "$STATE_HOME/veyra/settings_prefs.json" "$SETTINGS_EXAMPLE" "Veyra shell preferences"
+if component_selected "hypr"; then
+    seed_or_preserve "$CONFIG_HOME/hypr/userprefs.local.lua" "$USERPREFS_EXAMPLE" "Hyprland local prefs" 1
+fi
+if component_selected "uwsm" && [[ "$NO_AUTODETECT" -eq 0 ]]; then
+    seed_uwsm_env_local
+fi
+if component_selected "quickshell"; then
+    seed_or_preserve "$CONFIG_HOME/quickshell/hotspot_backend.json" "$HOTSPOT_EXAMPLE" "Hotspot backend config"
+    seed_or_preserve "$STATE_HOME/veyra/settings_prefs.json" "$SETTINGS_EXAMPLE" "Veyra shell preferences"
+fi
 
 for optional_local in \
     "$CONFIG_HOME/hypr/monitors.lua" \
@@ -741,13 +1107,15 @@ else
     fi
     log_ok "Ensured executable permissions on $CHMOD_COUNT script(s)"
 
-    mkdir -p -- "$CONFIG_HOME"
-    ln -sfn -- "starship/starship.toml" "$CONFIG_HOME/starship.toml"
-    log_ok "Linked $(pretty_path "$CONFIG_HOME/starship.toml") -> starship/starship.toml"
+    if component_selected "starship"; then
+        mkdir -p -- "$CONFIG_HOME"
+        ln -sfn -- "starship/starship.toml" "$CONFIG_HOME/starship.toml"
+        log_ok "Linked $(pretty_path "$CONFIG_HOME/starship.toml") -> starship/starship.toml"
+    fi
 
     # Build the GTK 4 / Libadwaita live CSS hot-reload GIO module
     GIO_BUILD_PY="$CONFIG_HOME/quickshell/Scripts/theme/gio_gtk4_reload/build.py"
-    if command -v python3 >/dev/null 2>&1 && [[ -f "$GIO_BUILD_PY" ]]; then
+    if component_selected "quickshell" && command -v python3 >/dev/null 2>&1 && [[ -f "$GIO_BUILD_PY" ]]; then
         if HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 python3 "$GIO_BUILD_PY" >/dev/null 2>&1; then
             log_ok "Built GTK4 live-reload GIO module ($(pretty_path "$HOME/.local/lib/veyra-gio-modules/libgioveyracss.so"))"
         else
@@ -844,6 +1212,19 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     if [[ ! -s "$CONFIG_HOME/kitty/theme.conf" && -s "$CONFIG_HOME/kitty/themes/noctalia.conf" ]]; then
         cp -p -- "$CONFIG_HOME/kitty/themes/noctalia.conf" "$CONFIG_HOME/kitty/theme.conf"
         log_ok "Seeded fallback $(pretty_path "$CONFIG_HOME/kitty/theme.conf")"
+    fi
+
+    # Live reload when running --update inside an active Hyprland session
+    if [[ "$DO_UPDATE" -eq 1 && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" && "$HOME" == "$REAL_HOME" ]]; then
+        log_step "Reloading live session (--update)"
+        if command -v hyprctl >/dev/null 2>&1; then
+            hyprctl reload >/dev/null 2>&1 && log_ok "Reloaded Hyprland configuration" || log_warn "hyprctl reload reported an error"
+        fi
+        if pgrep -u "$CURRENT_UID" -x hypridle >/dev/null 2>&1 && command -v hyprctl >/dev/null 2>&1; then
+            pkill -u "$CURRENT_UID" -x hypridle >/dev/null 2>&1 || true
+            sleep 0.2
+            hyprctl eval 'hl.exec_cmd("hypridle")' >/dev/null 2>&1 && log_ok "Restarted hypridle" || true
+        fi
     fi
 
     # Optional system-wide Veyra Glass SDDM login theme installation

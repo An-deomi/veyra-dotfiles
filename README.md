@@ -8,7 +8,7 @@ Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-C
 
 ![Hyprland >= 0.57 Lua](https://img.shields.io/badge/Hyprland-%3E%3D%200.57%20Lua-58a6ff?style=flat-square&labelColor=181c28)
 ![Shell Quickshell](https://img.shields.io/badge/Shell-Quickshell-4ee2c0?style=flat-square&labelColor=181c28)
-![Templates 7 Built-in · 10 Catalog](https://img.shields.io/badge/Templates-7%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
+![Templates 8 Built-in · 10 Catalog](https://img.shields.io/badge/Templates-8%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
 ![Tests 121 Python Unit Tests](https://img.shields.io/badge/Tests-121%20Python%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-58a6ff?style=flat-square&labelColor=181c28)](LICENSE)
 
@@ -26,13 +26,18 @@ Daily-driver CachyOS + Hyprland + Quickshell desktop with an Indie-Pixel / Neo-C
 ## Quick Start
 
 ```bash
-git clone https://github.com/An-deomi/veyra-dotfiles.git ~/dotfiles
+# Fast 1-line bootstrap (shallow clone + installer; pass any install.sh flags after --)
+curl -fsSL https://raw.githubusercontent.com/An-deomi/veyra-dotfiles/main/bootstrap.sh | bash -s -- --deps
+
+# Or clone manually (--depth 1 avoids downloading historical showcase assets)
+git clone --depth 1 https://github.com/An-deomi/veyra-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 
-./install.sh --dry-run   # preview changes without modifying anything
-./install.sh --deps      # install Arch/CachyOS packages + deploy configs
-# or: ./install.sh --no-deps  (deploy configs only, skips pacman/AUR & sudo)
-./doctor.sh              # verify dependencies, wiring & live daemons
+./install.sh --dry-run                 # preview changes without modifying anything
+./install.sh --deps                    # install Arch/CachyOS packages + auto-detect GPU/UWSM/KB
+# or: ./install.sh --no-deps           # deploy configs only, skips pacman/AUR & sudo
+# or: ./install.sh --only hypr,quickshell  # install only Hyprland + Quickshell (keep your shell/terminal)
+./doctor.sh                            # verify dependencies, wiring & live daemons
 ```
 
 ## Highlights
@@ -50,7 +55,7 @@ cd ~/dotfiles
 
 Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** via a compact 3-tab layout (**Installed**, **Catalog**, **Import**).
 
-- **7 Built-in Templates**: `heroiclauncher`, `kitty` (live `SIGUSR1` + OSC broadcast), `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, `zen-browser`.
+- **8 Built-in Templates**: `gtk_pixel`, `heroiclauncher`, `kitty` (live `SIGUSR1` + OSC broadcast), `papirus-icons`, `steam` (CEF live sync), `telegram`, `vscodium`, `zen-browser`.
 - **10 Community Templates**: On-demand install/update/uninstall from [veyra-templates](https://github.com/An-deomi/veyra-templates) with **App detected** badges (`requires`), preserved color-slot overrides, and default-off per-template script-hook consent.
 
 ## Reference
@@ -60,13 +65,17 @@ Managed in **Settings Studio (`SUPER + Z`) → Theme Studio → App Templates** 
 
 ### Installer Flags (`./install.sh`)
 
-- `--dry-run` (`-n`): Show backups, copied files, and build steps without modifying anything.
+- `--dry-run` (`-n`): Show backups, copied files, auto-detected hardware, and build steps without modifying anything.
 - `--yes` (`-y`): Auto-accept prompts.
 - `--deps` / `--no-deps`: Install missing `pacman`/AUR packages or skip system package checks completely.
+- `--only <csv>` / `--skip <csv>`: Deploy only selected components (or skip ones you manage yourself, e.g. `--skip fish,kitty,starship`).
+- `--no-autodetect`: Skip automatic GPU topology, UWSM, and keyboard layout detection on fresh installs.
+- `--update`: Pull latest changes (`git pull --ff-only`), redeploy safely without touching local files, and reload Hyprland + `hypridle`.
+- `--rollback [latest|list|<snapshot>]`: List or restore previous backups from `~/.local/share/veyra-backups/`.
 - `--sddm`: Sync wallpaper/palette and install `~/.local/share/veyra/sddm-theme/` into `/usr/share/sddm/themes/veyra-glass` (uses `sudo`).
 - `--backup-dir <dir>`: Override backup location (defaults to `~/.local/share/veyra-backups/<timestamp>/`).
 
-`install.sh` backs up existing configs before writing, preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, links `~/.config/starship.toml`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
+`install.sh` backs up existing configs before writing, auto-detects GPU topology / UWSM / keyboard layout on fresh installs, preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/uwsm/env.local`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, links `~/.config/starship.toml`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
 
 To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (including the 121-test Python unit test suite), run `./scripts/sync-from-live.sh`.
 

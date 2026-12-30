@@ -83,6 +83,9 @@ QtObject {
     property bool uiSoundsMuteInMedia: false
     property bool lyricsEnabled: true
     property bool gamingBarTelemetryEnabled: true
+    // Defaults to true so existing installs upgrading never get interrupted;
+    // settings_prefs.json.example seeds false for brand-new fresh installs.
+    property bool firstRunCompleted: true
 
     function notificationAppKey(appName) {
         return String(appName || "").trim().toLowerCase();
@@ -230,6 +233,7 @@ QtObject {
         data.uiSoundsMuteInMedia = cfg.uiSoundsMuteInMedia;
         data.lyricsEnabled = cfg.lyricsEnabled;
         data.gamingBarTelemetryEnabled = cfg.gamingBarTelemetryEnabled;
+        data.firstRunCompleted = cfg.firstRunCompleted;
     }
 
     function loadFromPrefs(prefs) {
@@ -359,6 +363,8 @@ QtObject {
             cfg.lyricsEnabled = Boolean(prefs.lyricsEnabled);
         if (prefs.gamingBarTelemetryEnabled !== undefined)
             cfg.gamingBarTelemetryEnabled = Boolean(prefs.gamingBarTelemetryEnabled);
+        if (prefs.firstRunCompleted !== undefined)
+            cfg.firstRunCompleted = Boolean(prefs.firstRunCompleted);
     }
 
     onAdaptivePowerEnabledChanged: {
@@ -431,4 +437,5 @@ QtObject {
     onUiSoundsMuteInMediaChanged: { if (loaded) dirty(); }
     onLyricsEnabledChanged: { if (loaded) dirty(); }
     onGamingBarTelemetryEnabledChanged: { if (loaded) dirty(); }
+    onFirstRunCompletedChanged: { if (loaded) dirty(); }
 }

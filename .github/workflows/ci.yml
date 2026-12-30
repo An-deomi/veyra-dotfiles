@@ -134,3 +134,58 @@ jobs:
           set -e
           grep -q "ci-local-marker" "$TMP_HOME/.config/hypr/userprefs.local.lua"
           grep -q "ci-uwsm-marker" "$TMP_HOME/.config/uwsm/env.local"
+
+          # 4. Verify --only / --skip / --rollback flags
+          HOME="$TMP_HOME" ./install.sh --dry-run --no-deps --only hypr,quickshell --no-color >/dev/null
+          HOME="$TMP_HOME" ./install.sh --dry-run --no-deps --skip fish,kitty --no-color >/dev/null
+          HOME="$TMP_HOME" ./install.sh --rollback list --no-color | grep -q "Available backups"
+          HOME="$TMP_HOME" ./install.sh --rollback latest --yes --no-color >/dev/null
+
+  arch-packages:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Sync Arch package databases
+        run: pacman -Sy --noconfirm
+
+      - name: Verify install.sh package names exist in Arch repos or AUR
+        run: |
+          bash -euo pipefail -c '
+            # Extract VEYRA_ALL_PACKAGES array from install.sh
+            mapfile -t PKGS < <(awk "/^VEYRA_ALL_PACKAGES=\(/{flag=1; next} /^\)/{flag=0} flag{gsub(/#.*/,\"\"); for(i=1;i<=NF;i++) print \$i}" install.sh)
+            echo "Checking ${#PKGS[@]} packages from install.sh..."
+            AUR_CANDIDATES=()
+            OFFICIAL_OK=0
+            for pkg in "${PKGS[@]}"; do
+              if pacman -Si "$pkg" >/dev/null 2>&1; then
+                OFFICIAL_OK=$((OFFICIAL_OK + 1))
+              else
+                AUR_CANDIDATES+=("$pkg")
+              fi
+            done
+            echo "Official Arch repo packages verified: $OFFICIAL_OK"
+            if (( ${#AUR_CANDIDATES[@]} > 0 )); then
+              echo "Non-official (expected AUR) packages (${#AUR_CANDIDATES[@]}): ${AUR_CANDIDATES[*]}"
+              python3 - "${AUR_CANDIDATES[@]}" <<PY
+          import json, sys, urllib.parse, urllib.request
+          pkgs = sys.argv[1:]
+          qs = "&".join("arg[]=" + urllib.parse.quote(p) for p in pkgs)
+          url = f"https://aur.archlinux.org/rpc/v5/info?{qs}"
+          try:
+              with urllib.request.urlopen(url, timeout=15) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+              found = {r.get("Name") for r in data.get("results", []) if isinstance(r, dict)}
+              missing = [p for p in pkgs if p not in found]
+              if missing:
+                  print("ERROR: Packages missing from both Arch repos and AUR:", ", ".join(missing), file=sys.stderr)
+                  sys.exit(1)
+              print("AUR packages verified:", ", ".join(sorted(found)))
+          except Exception as exc:
+              print(f"WARNING: AUR lookup skipped due to transient error: {exc}")
+          PY
+            fi
+          '

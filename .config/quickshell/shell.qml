@@ -13,6 +13,7 @@ import qs.Modules.Bar.Styles.Gaming
 import qs.Modules.DesktopWidgets
 import qs.Modules.Polkit
 import qs.Modules.Pixel
+import qs.Modules.Welcome
 
 ShellRoot {
     id: root
@@ -31,6 +32,26 @@ ShellRoot {
     // (including autostarted apps and Spotify) see an active tray host before any
     // lazy-loaded Island panel opens.
     readonly property var _eagerSystemTray: SystemTray.items
+    property bool welcomeManuallyOpened: false
+    readonly property bool welcomeActive: SettingsService.settingsLoaded
+        && !AppState.screenLocked
+        && ((!SettingsService.firstRunCompleted && !XdgPaths.safeTestMode) || root.welcomeManuallyOpened)
+
+    IpcHandler {
+        function open() {
+            root.welcomeManuallyOpened = true;
+        }
+
+        function close() {
+            root.welcomeManuallyOpened = false;
+        }
+
+        function toggle() {
+            root.welcomeManuallyOpened = !root.welcomeManuallyOpened;
+        }
+
+        target: "welcome"
+    }
 
     IpcHandler {
         function toggle(widgetId: string) {
@@ -202,6 +223,18 @@ ShellRoot {
     }
 
     PolkitDialog {
+    }
+
+    LazyLoader {
+        id: welcomeLoader
+
+        active: root.welcomeActive
+
+        component: Component {
+            WelcomeDialog {
+                onDismissed: root.welcomeManuallyOpened = false
+            }
+        }
     }
 
     LazyLoader {

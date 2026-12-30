@@ -175,5 +175,6 @@
   "appOpacityMedia": 100,
   "uiSoundsEnabled": true,
   "autoBatteryEyeCandy": true,
-  "autoBatteryDim": true
+  "autoBatteryDim": true,
+  "firstRunCompleted": false
 }
