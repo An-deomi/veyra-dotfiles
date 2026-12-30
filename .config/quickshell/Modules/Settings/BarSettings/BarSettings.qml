@@ -1092,7 +1092,7 @@ AppContainer {
 
                 Layout.fillWidth: true
                 label: "Hidden Tray Apps"
-                placeholderText: "antigravity, steam, discord"
+                placeholderText: "steam, discord, telegram"
                 showSubmitHint: true
 
                 function syncFromSettings() {

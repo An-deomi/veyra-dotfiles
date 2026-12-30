@@ -122,7 +122,7 @@ QtObject {
     property int companionY: 72
     property bool companionLocked: false
     property bool barKbLayoutBadgeEnabled: true
-    property var hiddenTrayApps: ["antigravity"]
+    property var hiddenTrayApps: []
 
     function isTrayItemHidden(trayItem) {
         if (!trayItem || !Array.isArray(cfg.hiddenTrayApps) || cfg.hiddenTrayApps.length === 0)

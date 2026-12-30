@@ -72,7 +72,7 @@ A daily-driver **Hyprland 0.57+ (Lua) + Quickshell** desktop with live wallpaper
 You shouldn't have to pick between a clean modern desktop and an expressive pixel-art rice. Toggle **Pixel Mode** right from the Control Center or First-Run Welcome Wizard to instantly transform the entire shell:
 - **Smooth Mode:** Soft rounded capsules, sculpted concave bar shoulders, and sleek modern typography.
 - **Pixel Mode:** Crisp `2px` outlines, neo-cartoon hard shadows, stepped pixel HUD notches, 200+ recolored pixel SVGs, and custom animated cursors ([veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors)).
-- **3 Bar Styles + Visual Editor:** Switch between **Dynamic Island**, **Convex Bar**, and auto-hidden **Gaming Bar**, then rearrange widgets visually in the **Bar Blueprint Editor** — and hide noisy tray apps (like `antigravity`) right from *Clock & Tray*.
+- **3 Bar Styles + Visual Editor:** Switch between **Dynamic Island**, **Convex Bar**, and auto-hidden **Gaming Bar**, then rearrange widgets visually in the **Bar Blueprint Editor** — and optionally hide any tray apps right from *Clock & Tray*.
 
 ### 2. Zero-Editor Hyprland 0.57 Studio
 Most Hyprland rices make you dig through Lua or `.conf` files just to fix a monitor or tweak an animation. In Veyra, nearly every compositor setting lives in **Settings Studio (`SUPER + Z`)**:
