@@ -89,7 +89,7 @@ AppWindow {
             icon: "pixel-palette",
             items: [
                 { id: 0, label: "Appearance", icon: "pixel-palette", blurb: "Fonts & theme sync", keywords: "font typography app templates" },
-                { id: 17, label: "Theme Studio", icon: "pixel-sparkles", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export pixel shiero boss arena launcher npc" },
+                { id: 17, label: "Theme Studio", icon: "pixel-sparkles", blurb: "Palettes & rice profiles", keywords: "theme colors palette accent wallpaper presets preview import export pixel shiero kuro cat companion boss arena launcher npc" },
                 { id: 8, label: "Wallpaper", icon: "pixel-picture", blurb: "Crop, motion & shuffle", keywords: "background image transition shuffle" }
             ]
         },
@@ -98,7 +98,7 @@ AppWindow {
             label: "Veyra Shell",
             icon: "pixel-bar",
             items: [
-                { id: 1, label: "Shell", icon: "pixel-bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity" },
+                { id: 1, label: "Shell", icon: "pixel-bar", blurb: "Bar style, slots & clock", keywords: "quickshell panel bar widgets island tray opacity companion shiero kuro cat floating overlay" },
                 { id: 21, label: "Desktop Widgets", icon: "pixel-layers", blurb: "Canvas widgets & plugins", keywords: "desktop widgets plugins vinyl player pixel weather pixel visualizer edit mode drag canvas overlay audio bars" }
             ]
         },

@@ -114,7 +114,7 @@ QtObject {
     property var barWidgetConfigs: ({})
     readonly property int barWidgetHeight: 28
     property bool pixelShieroEnabled: true
-    property string companionType: "ren"
+    property string companionType: "shiero"
     property string companionMode: "island"
     property int companionScale: 2
     property bool companionPillBackdrop: true
@@ -694,8 +694,10 @@ QtObject {
 
         if (prefs.pixelShieroEnabled !== undefined)
             cfg.pixelShieroEnabled = Boolean(prefs.pixelShieroEnabled);
-        if (["ren", "shiero", "off"].indexOf(prefs.companionType) !== -1)
+        if (["shiero", "kuro", "off"].indexOf(prefs.companionType) !== -1)
             cfg.companionType = prefs.companionType;
+        else if (prefs.companionType === "ren")
+            cfg.companionType = "shiero";
         else if (prefs.pixelShieroEnabled === false)
             cfg.companionType = "off";
         if (["island", "floating"].indexOf(prefs.companionMode) !== -1)

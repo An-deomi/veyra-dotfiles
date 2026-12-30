@@ -29,7 +29,7 @@ def render_grid(rows: list[str], palette: dict[str, tuple[int, int, int, int]]) 
     return img
 
 
-# ── Milestone 1: Shiero (24x24 x 8 frames = 192x24) ─────────────────────────────
+# ── Milestone 1: Companion Cats — Shiero & Kuro (24x24 x 16 frames = 384x24) ────
 
 SHIERO_PALETTE: dict[str, tuple[int, int, int, int]] = {
     "O": (28, 20, 17, 255),       # Crisp dark espresso outline
@@ -37,7 +37,7 @@ SHIERO_PALETTE: dict[str, tuple[int, int, int, int]] = {
     "F": (232, 152, 68, 255),     # Warm ginger tabby fur
     "H": (247, 192, 118, 255),    # Soft warm highlight
     "C": (255, 240, 214, 255),    # Cream muzzle / belly / paws
-    "P": (240, 148, 166, 255),    # Pink inner ear / nose
+    "P": (240, 148, 166, 255),    # Pink inner ear / nose / blush
     "E": (118, 224, 96, 255),     # Bright green eyes
     "W": (255, 255, 255, 255),    # White highlight / reflection
     "Z": (146, 214, 255, 255),    # Soft sky pixel zZz / note
@@ -45,6 +45,32 @@ SHIERO_PALETTE: dict[str, tuple[int, int, int, int]] = {
     "M": (118, 178, 232, 255),    # Ceramic mug body
     "D": (68, 108, 158, 255),     # Mug shading
     "K": (102, 62, 38, 255),      # Coffee splash
+    "R": (245, 92, 134, 255),     # Rose-pink heart / yawn mouth
+    "Y": (92, 206, 245, 255),     # Sky-cyan yarn ball
+    "U": (46, 138, 196, 255),     # Yarn ball shading
+    "T": (156, 212, 240, 255),    # Silver-blue fish treat
+    "G": (255, 232, 112, 255),    # Golden sparkle
+}
+
+KURO_PALETTE: dict[str, tuple[int, int, int, int]] = {
+    "O": (14, 14, 22, 255),       # Deep obsidian outline
+    "S": (36, 38, 58, 255),       # Deep indigo-charcoal shading
+    "F": (56, 58, 86, 255),       # Velvety midnight slate-black coat
+    "H": (92, 96, 136, 255),      # Moonlit lavender-slate highlight
+    "C": (244, 246, 255, 255),    # Crisp snow-white tuxedo bib / muzzle / paws
+    "P": (238, 142, 178, 255),    # Rosy pink inner ear / nose / blush
+    "E": (255, 206, 72, 255),     # Glowing golden-amber eyes
+    "W": (255, 255, 255, 255),    # Pure white catchlight
+    "Z": (182, 156, 255, 255),    # Soft lavender pixel zZz / note
+    "B": (40, 36, 68, 255),       # Dark indigo accent
+    "M": (186, 138, 242, 255),    # Lavender ceramic mug
+    "D": (118, 78, 172, 255),     # Mug shading
+    "K": (102, 62, 38, 255),      # Coffee splash
+    "R": (255, 108, 168, 255),    # Neon-rose heart / yawn mouth
+    "Y": (255, 194, 88, 255),     # Golden-amber yarn ball
+    "U": (204, 128, 36, 255),     # Yarn ball shading
+    "T": (132, 226, 208, 255),    # Minty fish treat
+    "G": (255, 238, 126, 255),    # Golden sparkle
 }
 
 # Frame 0: Idle sitting fluffy tabby cat (24x24, symmetric face centered at x=10)
@@ -271,7 +297,231 @@ SHIERO_STRESS_B = [
     "........................",
 ]
 
-# Normalize frame 6/7 width check by keeping 24x24 exact row lengths
+# Frame 8: Happy Purr / Pet A (closed ^ ^ eyes, rosy cheeks, floating pixel heart)
+SHIERO_PURR_A = [
+    ".........R.R............",
+    "........RRRRR...........",
+    "....OO...RRR....OO......",
+    "...OPPO...R....OPPO.....",
+    "...OPFOO......OOFPO.....",
+    "...OFFFOOOOOOOOFFFO.....",
+    "...OFHFFSFSFSFFHFFO.....",
+    "..OOFFHFFSFSFFHFFFOO....",
+    "..OFHFOFFFFFFFOFFFO.....",
+    "..OFFOFOFFFFFOFOFFO.....",
+    "..OFPFFCCCPCCCCFFPFO....",
+    "..OOFFCCCCCCCCFFFFOO....",
+    "...OOFFCCCCCCFFFOO......",
+    ".....OOFFFFFFFOOO..OO...",
+    "....OFFCCFFFCCFFO.OFO...",
+    "....OSFCCFFFCCFSO.OSFO..",
+    "....OFFCCCCCCFFFO..OFO..",
+    "....OSFCCCCCCFSFO.OSFO..",
+    "....OFFCCCCCCFFFOOFFO...",
+    ".....OFCFCCFCFCFOOO.....",
+    ".....OOCOOCCOOCCOO......",
+    "......OOO.OO.OOOO.......",
+    "........................",
+    "........................",
+]
+
+# Frame 9: Happy Purr / Pet B (1px joyful bounce + double floating hearts)
+SHIERO_PURR_B = [
+    "........R.R.............",
+    "...OO..RRRRR..OO...R.R..",
+    "..OPPO..RRR..OPPO..RRR..",
+    "..OPFOO..R...OOFPO..R...",
+    "..OFFFOOOOOOOOFFFO......",
+    "..OFHFFSFSFSFFHFFO......",
+    ".OOFFHFFSFSFFHFFFOO.....",
+    ".OFHFOFFFFFFFOFFFO......",
+    ".OFFOFOFFFFFOFOFFO......",
+    ".OFPFFCCCPCCCCFFPFO.....",
+    ".OOFFCCCCCCCCFFFFOO.....",
+    "..OOFFCCCCCCFFFOO..OO...",
+    "....OOFFFFFFFOOO..OFO...",
+    "...OFFCCFFFCCFFO.OSFO...",
+    "...OSFCCFFFCCFSO.OFO....",
+    "...OFFCCCCCCFFFOOSFO....",
+    "...OSFCCCCCCFSFOFFO.....",
+    "...OFFCCCCCCFFFOOO......",
+    "....OFCFCCFCFCFO........",
+    "....OOCOOCCOOCCOO.......",
+    ".....OOO.OO.OOOO........",
+    "........................",
+    "........................",
+    "........................",
+]
+
+# Frame 10: Big Cat Stretch (front paws extended low left, rump & tail curved high right)
+SHIERO_STRETCH = [
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "..................OO....",
+    ".................OFO....",
+    "................OSFO....",
+    "................OFO.....",
+    "...............OSFO.....",
+    "..............OOFFOO....",
+    "....OO...OO..OFFFFFSO...",
+    "...OPPO.OPPOOFFHFFFFO...",
+    "...OPFOOOFPOFFFSFFFFO...",
+    "..OOFFHSFSFFHFFFFFFFO...",
+    "..OFFOOFFOOFFFFFFFFFO...",
+    "..OFFFCCPCCCFFFFFFSO....",
+    "..OOFFCCCCCFFFFHFFFO....",
+    "...OOFFFFFFFSO..OFFO....",
+    "..OOCCFFFFFFO....OFO....",
+    ".OCCCCOFFFFFO....OCFO...",
+    ".OOOOO.OOOOO.....OOCO...",
+    "..................OO....",
+    "........................",
+    "........................",
+]
+
+# Frame 11: Cozy Big Yawn (squinted eyes, open pink yawn mouth, curled tail)
+SHIERO_YAWN = [
+    "........................",
+    "........................",
+    "....OO..........OO......",
+    "...OPPO........OPPO.....",
+    "...OPFOO......OOFPO.....",
+    "...OFFFOOOOOOOOFFFO.....",
+    "...OFHFFSFSFSFFHFFO.....",
+    "..OOFFHFFSFSFFHFFFOO....",
+    "..OFHFOFFFFFFFOFFFO.....",
+    "..OFFFOOFFFFFOOFFFO.....",
+    "..OOFFCCCPCCCCFFFOO.....",
+    "..OOFFCCORROCCFFFOO.....",
+    "...OOFFCCOOCCFFFOO......",
+    ".....OOFFFFFFFOOO.......",
+    "....OFFCCFFFCCFFO...OO..",
+    "....OSFCCFFFCCFSO..OFO..",
+    "....OFFCCCCCCFFFO.OSFO..",
+    "....OSFCCCCCCFSFO.OFO...",
+    "....OFFCCCCCCFFFOOSFO...",
+    ".....OFCFCCFCFCFOFFO....",
+    ".....OOCOOCCOOCCOOO.....",
+    "......OOO.OO.OOOO.......",
+    "........................",
+    "........................",
+]
+
+# Frame 12: Play / Yarn Bat A (paw raised swatting a bouncy yarn ball)
+SHIERO_PLAY_A = [
+    "........................",
+    "........................",
+    "...OO........OO.........",
+    "..OPPO......OPPO........",
+    "..OPFOO....OOFPO........",
+    "..OFFFOOOOOOFFFO........",
+    "..OFHFFSFSFFHFFO........",
+    ".OOFFHFFSFFHFFFOO.......",
+    ".OFHFFFFFFFFFFFFO.......",
+    ".OFFWEFFFFFEWFFO........",
+    ".OFFOEFFFFFEOFFO........",
+    ".OOFFCCCPCCCFFFOO.......",
+    "..OOFFCCCCCFFFOO........",
+    "....OOFFFFFFOOO.........",
+    ".OOOFFCCFFCCFFOO..OOO...",
+    "OFOOSFCCFFCCFFCCO.OYYO..",
+    "OSFOOFFCCCCCCFOCO.OUUYO.",
+    ".OO.OSFCCCCCCFOOO.OYYUO.",
+    "....OFFCCCCCCFO...OUUYO.",
+    ".....OFCFCCFCFO....OOO..",
+    ".....OOCOOCCOO..........",
+    "......OOO.OOO...........",
+    "........................",
+    "........................",
+]
+
+# Frame 13: Play / Pounce B (mid-hop airborne batting bouncing yarn + golden sparkle)
+SHIERO_PLAY_B = [
+    "..................G.....",
+    "...OO........OO..GGG....",
+    "..OPPO......OPPO..G.....",
+    "..OPFOO....OOFPO........",
+    "..OFFFOOOOOOFFFO........",
+    "..OFHFFSFSFFHFFO........",
+    ".OOFFHFFSFFHFFFOO.......",
+    ".OFHFFFFFFFFFFFFO.......",
+    ".OFFWWEFFFFEWWFFO.......",
+    ".OFFWOEFFFFEOWFFO..OOO..",
+    ".OOFFCCCPCCCFFFOO.OYYO..",
+    "..OOFFCCCCCFFFOO..OUUYO.",
+    "....OOFFFFFFOOOCCOOYYUO.",
+    "..OOOFFCCFFCCFFCCOOOUYO.",
+    ".OFOOSFCCFFCCFFOOO.OOO..",
+    ".OSFOFFCCCCCCFO.........",
+    "..OOOSFCCCCCCFO.........",
+    "....OFFCCCCCCFO.........",
+    ".....OOCOOCCOO..........",
+    "......OOO.OOO...........",
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+]
+
+# Frame 14: Groom / Lick Paw (cute paw raised to face with happy squint + sparkle)
+SHIERO_GROOM = [
+    "........................",
+    "....................G...",
+    "....OO..........OO.GGG..",
+    "...OPPO........OPPO.G...",
+    "...OPFOO......OOFPO.....",
+    "...OFFFOOOOOOOOFFFO.....",
+    "...OFHFFSFSFSFFHFFO.....",
+    "..OOFFHFFSFSFFHFFFOO....",
+    "..OFHFOFFFFFFFOFFFO.....",
+    "..OFFOFOFFFFFOFOFFO.....",
+    "..OOFFCCCPCCCCFFFOO.....",
+    "...OOFFCCCOOOCFFOO......",
+    ".....OOFFOCCCOOOO.......",
+    "....OFFCCOCCCOFFO...OO..",
+    "....OSFCCFOOOFFSO..OFO..",
+    "....OFFCCCCCCFFFO.OSFO..",
+    "....OSFCCCCCCFSFO.OFO...",
+    "....OFFCCCCCCFFFOOSFO...",
+    ".....OFCFCCFCFCFOFFO....",
+    ".....OOCOOCCOOCCOOO.....",
+    "......OOO.OO.OOOO.......",
+    "........................",
+    "........................",
+    "........................",
+]
+
+# Frame 15: Treat / Fish Snack (holding a pixel fish snack with starry happy eyes)
+SHIERO_TREAT = [
+    "..........G.............",
+    ".........GGG............",
+    "....OO....G.....OO......",
+    "...OPPO........OPPO.....",
+    "...OPFOO......OOFPO.....",
+    "...OFFFOOOOOOOOFFFO..G..",
+    "...OFHFFSFSFSFFHFFO.GGG.",
+    "..OOFFHFFSFSFFHFFFOO.G..",
+    "..OFHFOFFFFFFFOFFFO.....",
+    "..OFFOFOFFFFFOFOFFO.....",
+    "..OFPFFCCCPCCCCFFPFO....",
+    "...OOFFCCCCCCFFFOO......",
+    ".....OOFFFFFFFOOO.......",
+    "....OFFCCOOOCCFFO...OO..",
+    "....OSFCOTTTCOFSO..OFO..",
+    "....OFFCOTWTTOTTO.OSFO..",
+    "....OSFCOTTTCOFTO.OFO...",
+    "....OFFCCOOOCCFFOOSFO...",
+    ".....OFCFCCFCFCFOFFO....",
+    ".....OOCOOCCOOCCOOO.....",
+    "......OOO.OO.OOOO.......",
+    "........................",
+    "........................",
+    "........................",
+]
+
+# Normalize frame width check by keeping 24x24 exact row lengths
 def _check_frames(frames: list[tuple[str, list[str]]]) -> list[tuple[str, list[str]]]:
     checked = []
     for label, rows in frames:
@@ -291,6 +541,14 @@ SHIERO_FRAMES = _check_frames([
     ("5: Music B", SHIERO_MUSIC_B),
     ("6: Stress A", SHIERO_STRESS_A),
     ("7: Stress B", SHIERO_STRESS_B),
+    ("8: Purr A", SHIERO_PURR_A),
+    ("9: Purr B", SHIERO_PURR_B),
+    ("10: Stretch", SHIERO_STRETCH),
+    ("11: Yawn", SHIERO_YAWN),
+    ("12: Play A", SHIERO_PLAY_A),
+    ("13: Play B", SHIERO_PLAY_B),
+    ("14: Groom", SHIERO_GROOM),
+    ("15: Treat", SHIERO_TREAT),
 ])
 
 
@@ -621,6 +879,9 @@ def generate_all() -> None:
     shiero = build_sprite_sheet(SHIERO_FRAMES, SHIERO_PALETTE)
     shiero.save(ASSETS_DIR / "shiero.png")
 
+    kuro = build_sprite_sheet(SHIERO_FRAMES, KURO_PALETTE)
+    kuro.save(ASSETS_DIR / "kuro.png")
+
     npc = build_sprite_sheet(NPC_FRAMES, NPC_PALETTE)
     npc.save(ASSETS_DIR / "launcher_npc.png")
 
@@ -632,7 +893,7 @@ def generate_all() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--preview", choices=["shiero", "npc", "border"], help="Render 8x nearest-neighbor contact sheet")
+    parser.add_argument("--preview", choices=["shiero", "kuro", "npc", "border"], help="Render 8x nearest-neighbor contact sheet")
     parser.add_argument("--out", default="/tmp/veyra_sprite_preview.png", help="Preview PNG output path")
     args = parser.parse_args()
 
@@ -640,6 +901,9 @@ def main() -> int:
 
     if args.preview == "shiero":
         sheet = Image.open(ASSETS_DIR / "shiero.png")
+        make_contact_sheet(sheet, [label for label, _ in SHIERO_FRAMES], Path(args.out), cols=4, zoom=8)
+    elif args.preview == "kuro":
+        sheet = Image.open(ASSETS_DIR / "kuro.png")
         make_contact_sheet(sheet, [label for label, _ in SHIERO_FRAMES], Path(args.out), cols=4, zoom=8)
     elif args.preview == "npc":
         sheet = Image.open(ASSETS_DIR / "launcher_npc.png")

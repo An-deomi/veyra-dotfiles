@@ -54,7 +54,7 @@ Rectangle {
             id: shieroSlot
 
             visible: root.showBarCompanion
-            Layout.preferredWidth: visible ? (SettingsService.companionType === "ren" ? 40 : 28) : 0
+            Layout.preferredWidth: visible ? 28 : 0
             Layout.preferredHeight: visible ? SettingsService.barWidgetHeight : 0
             Layout.alignment: Qt.AlignVCenter
 
@@ -64,29 +64,13 @@ Rectangle {
                 active: root.showBarCompanion
 
                 component: Component {
-                    Loader {
+                    PixelShiero {
                         parent: shieroSlot
                         anchors.centerIn: parent
-                        sourceComponent: SettingsService.companionType === "ren" ? convexRenComp : convexShieroComp
+                        catVariant: SettingsService.companionType === "kuro" ? "kuro" : "shiero"
+                        barAnchor: "convex-left"
+                        barBottomY: BarStyleConfig.barHeight("convex")
                     }
-                }
-            }
-
-            Component {
-                id: convexRenComp
-
-                PixelRen {
-                    barAnchor: "convex-left"
-                    barBottomY: BarStyleConfig.barHeight("convex")
-                }
-            }
-
-            Component {
-                id: convexShieroComp
-
-                PixelShiero {
-                    barAnchor: "convex-left"
-                    barBottomY: BarStyleConfig.barHeight("convex")
                 }
             }
         }

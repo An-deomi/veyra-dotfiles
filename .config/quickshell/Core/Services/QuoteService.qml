@@ -156,21 +156,110 @@ QtObject {
         "Workspaces are tidy. My fur is not.",
         "Please stop clicking me. Or keep going."
     ]
+    readonly property var kuroDeadpanLines: [
+        "Void cat reporting: zero bugs seen in the dark.",
+        "Staring into your dark theme. It stares back.",
+        "Midnight tuxedo, formal enough for prod deploys.",
+        "I knocked your daemon off the shelf. It restarted.",
+        "Golden eyes see every unclosed bracket.",
+        "Sleeping on the warm GPU exhaust again.",
+        "Silent paws, loud opinions on your dotfiles.",
+        "Your shaders are clean. Almost as sleek as my fur.",
+        "Only 24 pixels of pure midnight chaos.",
+        "Purring in low-latency mode.",
+        "No light mode allowed while I'm on watch.",
+        "Double-click for scritches. Scroll for fish."
+    ]
+    readonly property var catActionLines: ({
+        "shiero": {
+            "pet": [
+                "*purrs at 120Hz*",
+                "Head scritches accepted. Proceed.",
+                "Brrrrp! Right behind the ears!",
+                "Maximum coziness achieved.",
+                "Keep petting. I'll guard your uptime."
+            ],
+            "play": [
+                "Yarn acquired! Target locked!",
+                "Zoomies protocol engaged!",
+                "Pounce accuracy: 100%.",
+                "Look at me bat this pixel yarn!"
+            ],
+            "treat": [
+                "Cronch! Best fish in Wayland.",
+                "Snack received. Your RAM is spared.",
+                "10/10 crispy pixel salmon.",
+                "More fish, fewer merge conflicts!"
+            ],
+            "nap": [
+                "Loaf mode engaged. Wake me for snacks.",
+                "Tucking paws in... zZz."
+            ],
+            "wake": [
+                "*biig stretch* Back on desk duty!",
+                "*yawn* What workspace are we on?"
+            ]
+        },
+        "kuro": {
+            "pet": [
+                "*soft midnight purr* Acceptable.",
+                "You may continue the chin scritches.",
+                "Void affection level +1.",
+                "Sleek fur, happy tuxedo cat."
+            ],
+            "play": [
+                "Golden yarn stands no chance.",
+                "Shadow pounce executed cleanly.",
+                "3 AM zoomies, now available in daylight.",
+                "Catching stray threads in the compositor."
+            ],
+            "treat": [
+                "Minty fish snack. Exquisite.",
+                "Bribe accepted. I shall allow this commit.",
+                "Crunchy fish, smooth frames.",
+                "Fine dining for a tuxedo cat."
+            ],
+            "nap": [
+                "Melting into the dark theme... zZz.",
+                "Entering stealth loaf mode."
+            ],
+            "wake": [
+                "*elongated shadow stretch* I'm awake.",
+                "*yawn* Did anything break while I napped?"
+            ]
+        }
+    })
 
-    function nextDeadpanLine() {
-        if (!deadpanLines || deadpanLines.length === 0)
+    function nextDeadpanLine(catVariant) {
+        const pool = (catVariant === "kuro") ? kuroDeadpanLines : deadpanLines;
+        if (!pool || pool.length === 0)
             return "...";
-        if (deadpanLines.length === 1)
-            return deadpanLines[0];
-        let idx = Math.floor(Math.random() * deadpanLines.length);
+        if (pool.length === 1)
+            return pool[0];
+        let idx = Math.floor(Math.random() * pool.length);
         if (idx === _lastDeadpanIndex)
-            idx = (idx + 1) % deadpanLines.length;
+            idx = (idx + 1) % pool.length;
         _lastDeadpanIndex = idx;
-        return deadpanLines[idx];
+        return pool[idx];
+    }
+
+    function nextCatInteractionLine(catVariant, action, streak) {
+        const key = (catVariant === "kuro") ? "kuro" : "shiero";
+        const bucket = (catActionLines[key] && catActionLines[key][action]) || [];
+        if (bucket.length === 0)
+            return nextDeadpanLine(key);
+        const filtered = bucket.filter(function(line) { return line !== _lastContextualLine; });
+        const src = filtered.length > 0 ? filtered : bucket;
+        let line = src[Math.floor(Math.random() * src.length)];
+        if (action === "pet" && Number(streak) >= 3)
+            line += " (♥ x" + Math.round(Number(streak)) + ")";
+        _lastContextualLine = line;
+        return line;
     }
 
     function nextContextualLine(ctx) {
         const c = ctx || {};
+        const catVariant = c.catVariant === "kuro" ? "kuro" : "shiero";
         const live = [];
         if (c.ram !== undefined && Number(c.ram) >= 75)
             live.push("RAM is at " + Math.round(Number(c.ram)) + "%. Cozy, or crowded?");
@@ -183,7 +272,7 @@ QtObject {
         if (c.isRaining)
             live.push("Rain outside. Good day to stay indoors.");
         if (c.isLateNight)
-            live.push("Past 2 AM. Even NPCs blink slower.");
+            live.push(catVariant === "kuro" ? "Past 2 AM. Peak Kuro hours." : "Past 2 AM. Even NPCs blink slower.");
         if (c.recentArenaSec && Number(c.recentArenaSec) > 0) {
             const label = c.recentArenaLabel ? String(c.recentArenaLabel) : (Math.round(Number(c.recentArenaSec)) + "s");
             const game = c.recentArenaGame ? (" in " + String(c.recentArenaGame)) : "";
@@ -198,9 +287,9 @@ QtObject {
             const src = pool.length > 0 ? pool : live;
             choice = src[Math.floor(Math.random() * src.length)];
         } else {
-            choice = nextDeadpanLine();
+            choice = nextDeadpanLine(catVariant);
             if (choice === _lastContextualLine)
-                choice = nextDeadpanLine();
+                choice = nextDeadpanLine(catVariant);
         }
         _lastContextualLine = choice;
         return choice;

@@ -8,18 +8,28 @@ import qs.Core.Services
 Item {
     id: root
 
+    property string catVariant: SettingsService.companionType === "kuro" ? "kuro" : "shiero"
     property string barAnchor: "island-right"
     property real barBottomY: 42
     property int spriteScale: 1
     property bool handleMouse: true
 
     readonly property int effectiveScale: Math.max(1, Math.min(3, Math.round(Number(root.spriteScale) || 1)))
+    readonly property int totalFrames: 16
     property real cpuPercent: 0
     property real ramPercent: 0
     property double _prevCpuTotal: -1
     property double _prevCpuIdle: -1
     property bool _blinking: false
     property int _animStep: 0
+    property string interactionMode: "" // "", "purr", "play", "treat", "stretch", "groom"
+    property bool manualNap: false
+    property int petStreak: 0
+    property double _lastPetMs: 0
+    property double _lastTreatWheelMs: 0
+    property real hopOffsetY: 0
+    property bool particleBurstActive: false
+    property string particleStyle: "heart" // "heart" | "sparkle"
     property bool bubbleVisible: false
     property string bubbleText: ""
 
@@ -60,6 +70,10 @@ Item {
     readonly property bool isStressed: root.cpuPercent > 85 || root.ramPercent > 85
 
     readonly property string moodState: {
+        if (root.interactionMode !== "")
+            return root.interactionMode;
+        if (root.manualNap)
+            return "sleepy";
         if (isStressed)
             return "stress";
         if (mediaPlaying)
@@ -71,6 +85,16 @@ Item {
 
     readonly property int currentFrame: {
         switch (moodState) {
+        case "purr":
+            return 8 + (_animStep % 2);
+        case "stretch":
+            return (_animStep % 2 === 0) ? 10 : 11;
+        case "play":
+            return 12 + (_animStep % 2);
+        case "groom":
+            return (_animStep % 2 === 0) ? 14 : 1;
+        case "treat":
+            return (_animStep % 2 === 0) ? 15 : 8;
         case "stress":
             return 6 + (_animStep % 2);
         case "music":
@@ -91,15 +115,50 @@ Item {
         return s + "s";
     }
 
+    function showBubble(text, durationMs) {
+        root.bubbleText = String(text || "");
+        root.bubbleVisible = root.bubbleText !== "";
+        if (root.bubbleVisible) {
+            bubbleHideTimer.interval = durationMs || 4600;
+            bubbleHideTimer.restart();
+        }
+    }
+
+    function triggerHop() {
+        hopAnim.restart();
+    }
+
+    function triggerParticles(style) {
+        root.particleStyle = style || "heart";
+        root.particleBurstActive = false;
+        root.particleBurstActive = true;
+        particleAnim.restart();
+    }
+
+    function startInteraction(mode, durationMs) {
+        root._animStep = 0;
+        root.interactionMode = mode;
+        interactionResetTimer.interval = durationMs;
+        interactionResetTimer.restart();
+    }
+
     function poke() {
         SettingsService.playUiSound("shiero-chirp");
+        root.triggerHop();
+        if (root.manualNap) {
+            root.manualNap = false;
+            root.startInteraction("stretch", 2600);
+            root.showBubble(QuoteService.nextCatInteractionLine(root.catVariant, "wake", 0), 3800);
+            return;
+        }
         const recentSec = (AppState.lastArenaExitMs > 0 && (Date.now() - AppState.lastArenaExitMs) < 3600000)
             ? AppState.lastArenaDurationSec
             : 0;
         const trackTitle = (MprisService.activePlayer && MprisService.isPlaying)
             ? String(MprisService.activePlayer.trackTitle || "")
             : "";
-        root.bubbleText = QuoteService.nextContextualLine({
+        root.showBubble(QuoteService.nextContextualLine({
+            "catVariant": root.catVariant,
             "cpu": root.cpuPercent,
             "ram": root.ramPercent,
             "trackTitle": trackTitle,
@@ -109,9 +168,54 @@ Item {
             "recentArenaLabel": recentSec > 0 ? root.formatArenaLabel(recentSec) : "",
             "recentArenaGame": AppState.lastArenaGame,
             "pomoRunning": AppState.pomoRunning
-        });
-        root.bubbleVisible = true;
-        bubbleHideTimer.restart();
+        }), 4800);
+    }
+
+    function pet() {
+        const now = Date.now();
+        if (now - root._lastPetMs < 12000)
+            root.petStreak += 1;
+        else
+            root.petStreak = 1;
+        root._lastPetMs = now;
+        root.manualNap = false;
+        SettingsService.playUiSound("fav-heart");
+        root.triggerHop();
+        root.triggerParticles("heart");
+        root.startInteraction("purr", 3600);
+        root.showBubble(QuoteService.nextCatInteractionLine(root.catVariant, "pet", root.petStreak), 4200);
+    }
+
+    function playYarn() {
+        root.manualNap = false;
+        SettingsService.playUiSound("shiero-chirp");
+        root.triggerHop();
+        root.triggerParticles("sparkle");
+        root.startInteraction("play", 4200);
+        root.showBubble(QuoteService.nextCatInteractionLine(root.catVariant, "play", 0), 4200);
+    }
+
+    function giveTreat() {
+        root.manualNap = false;
+        SettingsService.playUiSound("fav-heart");
+        root.triggerHop();
+        root.triggerParticles("sparkle");
+        root.startInteraction("treat", 3600);
+        root.showBubble(QuoteService.nextCatInteractionLine(root.catVariant, "treat", 0), 4200);
+    }
+
+    function toggleNap() {
+        SettingsService.playUiSound("ui-tick");
+        if (root.manualNap) {
+            root.manualNap = false;
+            root.startInteraction("stretch", 2600);
+            root.showBubble(QuoteService.nextCatInteractionLine(root.catVariant, "wake", 0), 3800);
+        } else {
+            root.interactionMode = "";
+            interactionResetTimer.stop();
+            root.manualNap = true;
+            root.showBubble(QuoteService.nextCatInteractionLine(root.catVariant, "nap", 0), 3800);
+        }
     }
 
     function _parseProcStat(raw) {
@@ -163,6 +267,22 @@ Item {
                 function poke() {
                     root.poke();
                 }
+
+                function pet() {
+                    root.pet();
+                }
+
+                function play() {
+                    root.playYarn();
+                }
+
+                function treat() {
+                    root.giveTreat();
+                }
+
+                function toggleNap() {
+                    root.toggleNap();
+                }
             }
         }
     }
@@ -199,10 +319,54 @@ Item {
     Timer {
         id: moodAnimTimer
 
-        interval: root.moodState === "stress" ? 280 : (root.moodState === "music" ? 360 : 2500)
+        interval: {
+            switch (root.moodState) {
+            case "stress":
+            case "play":
+                return 260;
+            case "purr":
+            case "treat":
+                return 340;
+            case "music":
+                return 360;
+            case "stretch":
+                return 1250;
+            case "groom":
+                return 600;
+            default:
+                return 2400;
+            }
+        }
         repeat: true
         running: root.visible && root.moodState !== "idle" && !AppState.screenLocked && !DisplayProfileService.gameModeActive && !root.ecoMax
         onTriggered: root._animStep = (root._animStep + 1) % 2
+    }
+
+    Timer {
+        id: interactionResetTimer
+
+        interval: 3600
+        repeat: false
+        onTriggered: root.interactionMode = ""
+    }
+
+    // Autonomous cozy idle micro-animations (groom, stretch+yawn, quick yarn bat)
+    Timer {
+        id: idleLifeTimer
+
+        interval: 21000
+        repeat: true
+        running: root.visible && root.moodState === "idle" && !AppState.screenLocked && !DisplayProfileService.gameModeActive && !root.ecoMax
+        onTriggered: {
+            const r = Math.random();
+            if (r < 0.40)
+                root.startInteraction("groom", 2400);
+            else if (r < 0.78)
+                root.startInteraction("stretch", 2600);
+            else
+                root.startInteraction("play", 2000);
+            interval = 18000 + Math.round(Math.random() * 14000);
+        }
     }
 
     Timer {
@@ -226,11 +390,38 @@ Item {
     }
 
     Timer {
+        id: singleClickTimer
+
+        interval: 210
+        repeat: false
+        onTriggered: root.poke()
+    }
+
+    Timer {
         id: bubbleHideTimer
 
         interval: 4800
         repeat: false
         onTriggered: root.bubbleVisible = false
+    }
+
+    SequentialAnimation {
+        id: hopAnim
+
+        NumberAnimation {
+            target: root
+            property: "hopOffsetY"
+            to: -4 * root.effectiveScale
+            duration: 95
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "hopOffsetY"
+            to: 0
+            duration: 150
+            easing.type: Easing.OutBounce
+        }
     }
 
     Item {
@@ -239,12 +430,13 @@ Item {
         width: 24 * root.effectiveScale
         height: 24 * root.effectiveScale
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: Math.round(root.hopOffsetY)
         clip: true
-        scale: (root.handleMouse && shieroMouse.pressed) ? 0.92 : ((root.handleMouse && shieroMouse.containsMouse) ? 1.04 : 1.0)
+        scale: (root.handleMouse && shieroMouse.pressed) ? 0.90 : ((root.handleMouse && shieroMouse.containsMouse) ? 1.06 : 1.0)
 
         Behavior on scale {
             NumberAnimation {
-                duration: 80
+                duration: 90
                 easing.type: Easing.OutCubic
             }
         }
@@ -252,8 +444,8 @@ Item {
         Image {
             id: spriteSheet
 
-            source: "file://" + Quickshell.shellDir + "/assets/pixel/shiero.png"
-            width: 192 * root.effectiveScale
+            source: "file://" + Quickshell.shellDir + "/assets/pixel/" + (root.catVariant === "kuro" ? "kuro.png" : "shiero.png")
+            width: 24 * root.totalFrames * root.effectiveScale
             height: 24 * root.effectiveScale
             x: -root.currentFrame * 24 * root.effectiveScale
             y: 0
@@ -261,6 +453,53 @@ Item {
             mipmap: false
             cache: true
             asynchronous: false
+        }
+    }
+
+    // Floating pixel particle burst on pet / play / treat
+    Item {
+        id: particleLayer
+
+        property real progress: 0
+
+        visible: root.particleBurstActive
+        anchors.fill: parent
+        z: 4
+
+        NumberAnimation {
+            id: particleAnim
+
+            target: particleLayer
+            property: "progress"
+            from: 0
+            to: 1
+            duration: 750
+            easing.type: Easing.OutQuad
+            onFinished: root.particleBurstActive = false
+        }
+
+        Repeater {
+            model: [
+                { dx: -6, dy: -10, delay: 0.0 },
+                { dx: 0,  dy: -14, delay: 0.1 },
+                { dx: 7,  dy: -9,  delay: 0.15 }
+            ]
+
+            delegate: Rectangle {
+                required property var modelData
+                readonly property real p: Math.max(0, Math.min(1, (particleLayer.progress - modelData.delay) / Math.max(0.2, 1 - modelData.delay)))
+                readonly property int px: Math.max(2, 2 * root.effectiveScale)
+
+                x: Math.round(parent.width / 2 + modelData.dx * root.effectiveScale * p - width / 2)
+                y: Math.round(parent.height * 0.25 + modelData.dy * root.effectiveScale * p)
+                width: px
+                height: px
+                radius: 0
+                opacity: p > 0 ? (1 - p) : 0
+                color: root.particleStyle === "heart"
+                    ? (root.catVariant === "kuro" ? "#ff6ca8" : "#f55c86")
+                    : "#ffe870"
+            }
         }
     }
 
@@ -300,8 +539,33 @@ Item {
         enabled: root.handleMouse
         visible: root.handleMouse
         hoverEnabled: root.handleMouse
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.poke()
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.RightButton) {
+                singleClickTimer.stop();
+                root.toggleNap();
+            } else if (mouse.button === Qt.MiddleButton) {
+                singleClickTimer.stop();
+                root.playYarn();
+            } else {
+                singleClickTimer.restart();
+            }
+        }
+        onDoubleClicked: (mouse) => {
+            if (mouse.button === Qt.LeftButton) {
+                singleClickTimer.stop();
+                root.pet();
+            }
+        }
+        onWheel: (wheel) => {
+            const now = Date.now();
+            if (now - root._lastTreatWheelMs > 900) {
+                root._lastTreatWheelMs = now;
+                root.giveTreat();
+            }
+            wheel.accepted = true;
+        }
     }
 
     LazyLoader {

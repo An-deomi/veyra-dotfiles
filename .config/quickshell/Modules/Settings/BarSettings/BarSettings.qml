@@ -341,22 +341,31 @@ AppContainer {
             icon: "pixel-sparkles"
             summary: (SettingsService.companionType === "off"
                 ? "Off"
-                : (SettingsService.companionType === "shiero" ? "Shiero" : "Ren")
+                : (SettingsService.companionType === "kuro" ? "Kuro" : "Shiero")
                   + " · " + (SettingsService.companionMode === "floating" ? "Floating" : "Island")
                   + " · " + SettingsService.companionScale + "x")
             collapsible: false
 
             SettingSegmented {
                 label: "Companion"
-                description: "Choose Pixel Ren (Antigravity companion), Pixel Shiero (tabby cat), or turn off."
+                description: "Choose Pixel Shiero (ginger tabby), Pixel Kuro (midnight tuxedo cat), or turn off."
                 model: [
-                    { "text": "Ren", "value": "ren" },
                     { "text": "Shiero", "value": "shiero" },
+                    { "text": "Kuro", "value": "kuro" },
                     { "text": "Off", "value": "off" }
                 ]
                 currentValue: SettingsService.companionType
-                defaultValue: "ren"
+                defaultValue: "shiero"
                 onActivated: (value) => SettingsService.companionType = value
+            }
+
+            ThemedText {
+                Layout.fillWidth: true
+                visible: SettingsService.companionType !== "off"
+                text: "Tip: Click to chat · Double-click to pet · Middle-click for yarn · Scroll for a fish treat · Right-click to nap or open menu."
+                customSize: Constants.sizeXs + 1
+                color: Tokens.textMuted
+                wrapMode: Text.WordWrap
             }
 
             SettingSegmented {

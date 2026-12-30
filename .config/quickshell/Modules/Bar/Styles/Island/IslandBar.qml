@@ -406,7 +406,6 @@ Item {
                 IslandBackground {
                     id: shieroPill
 
-                    readonly property bool isRen: SettingsService.companionType === "ren"
                     readonly property bool isHovered: shieroPillHover.hovered && !islandBar.isOpen
                     readonly property bool isTranslated: SettingsService.islandAttachment !== "attached" && isHovered
                     readonly property real effectiveGap: shieroPill.attachedTop ? (Tokens.pixelMode ? Math.max(SettingsService.islandGap + 4, 12) : Math.max(SettingsService.islandGap + 12, 22)) : SettingsService.islandGap
@@ -418,9 +417,7 @@ Item {
                     activeOutline: isHovered
                     x: Math.min(maxX, idealX)
                     y: 0
-                    width: shieroPill.isRen
-                        ? Math.max(46, SettingsService.islandRightHeight + 14)
-                        : Math.max(34, SettingsService.islandRightHeight + 2)
+                    width: Math.max(34, SettingsService.islandRightHeight + 2)
                     height: SettingsService.islandRightHeight
                     radius: Math.min(SettingsService.islandCornerRadius, shieroPill.attachedTop ? height * 0.45 : height / 2)
                     opacity: idealX <= maxX ? 1 : Math.min(1, Math.max(0, 1 - (idealX - maxX) / 24))
@@ -432,27 +429,11 @@ Item {
                         enabled: !islandBar.isOpen && shieroPill.opacity > 0.9
                     }
 
-                    Loader {
+                    PixelShiero {
                         anchors.centerIn: parent
-                        sourceComponent: shieroPill.isRen ? islandRenComp : islandShieroComp
-                    }
-
-                    Component {
-                        id: islandRenComp
-
-                        PixelRen {
-                            barAnchor: "island-right"
-                            barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
-                        }
-                    }
-
-                    Component {
-                        id: islandShieroComp
-
-                        PixelShiero {
-                            barAnchor: "island-right"
-                            barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
-                        }
+                        catVariant: SettingsService.companionType === "kuro" ? "kuro" : "shiero"
+                        barAnchor: "island-right"
+                        barBottomY: BarStyleConfig.barMarginTop("island") + shieroPill.height
                     }
 
                     transform: Translate {

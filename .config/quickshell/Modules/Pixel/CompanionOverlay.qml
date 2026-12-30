@@ -7,21 +7,21 @@ import qs.Core
 import qs.Core.Components
 import qs.Core.Services
 
-// Always-on-top Floating Overlay host for Pixel Ren / Pixel Shiero.
+// Always-on-top Floating Overlay host for Pixel Shiero & Pixel Kuro.
 // Uses a tight click-through Region mask around only the companion pill so
-// clicks pass cleanly through to Antigravity and all other apps behind it.
+// clicks pass cleanly through to all apps behind it.
 PanelWindow {
     id: overlayWin
 
-    readonly property bool isRen: SettingsService.companionType === "ren"
+    readonly property string catVariant: SettingsService.companionType === "kuro" ? "kuro" : "shiero"
     readonly property int spriteScale: Math.max(1, Math.min(3, Math.round(Number(SettingsService.companionScale) || 2)))
     readonly property bool useBackdrop: SettingsService.companionPillBackdrop
     readonly property bool isLocked: SettingsService.companionLocked
     readonly property int padH: overlayWin.useBackdrop ? 10 : 0
     readonly property int padV: overlayWin.useBackdrop ? 8 : 0
     readonly property int shadowOffset: overlayWin.useBackdrop ? 4 : 0
-    readonly property int spriteW: (overlayWin.isRen ? 40 : 24) * overlayWin.spriteScale
-    readonly property int spriteH: (overlayWin.isRen ? (overlayWin.spriteScale > 1 ? 36 : 32) : 24) * overlayWin.spriteScale
+    readonly property int spriteW: 24 * overlayWin.spriteScale
+    readonly property int spriteH: 24 * overlayWin.spriteScale
 
     property real liveX: SettingsService.companionX
     property real liveY: SettingsService.companionY
@@ -29,6 +29,7 @@ PanelWindow {
     property bool menuOpen: false
     property real menuX: 0
     property real menuY: 0
+    property double _lastWheelTreatMs: 0
 
     readonly property var companionItem: companionLoader.item
 
@@ -49,12 +50,18 @@ PanelWindow {
         overlayWin.liveY = SettingsService.companionY;
     }
 
-    function interactCompanion() {
+    function interactCompanion(action) {
         const item = companionLoader.item;
         if (!item)
             return;
-        if (typeof item.triggerClick === "function")
-            item.triggerClick();
+        if (action === "pet" && typeof item.pet === "function")
+            item.pet();
+        else if (action === "play" && typeof item.playYarn === "function")
+            item.playYarn();
+        else if (action === "treat" && typeof item.giveTreat === "function")
+            item.giveTreat();
+        else if (action === "nap" && typeof item.toggleNap === "function")
+            item.toggleNap();
         else if (typeof item.poke === "function")
             item.poke();
     }
@@ -64,8 +71,8 @@ PanelWindow {
             overlayWin.menuOpen = false;
             return;
         }
-        const mw = 212;
-        const mh = 224;
+        const mw = 220;
+        const mh = 286;
         const preferredX = companionPill.x + companionPill.width + 8;
         const fallbackX = companionPill.x - mw - 8;
         overlayWin.menuX = Math.max(12, Math.min(Math.max(12, overlayWin.width - mw - 12),
@@ -157,24 +164,14 @@ PanelWindow {
                 id: companionLoader
 
                 anchors.centerIn: parent
-                sourceComponent: overlayWin.isRen ? renComponent : shieroComponent
+                sourceComponent: catComponent
             }
 
             Component {
-                id: renComponent
-
-                PixelRen {
-                    spriteScale: overlayWin.spriteScale
-                    handleMouse: false
-                    barAnchor: "floating-overlay"
-                    barBottomY: companionPill.y + companionPill.height + 6
-                }
-            }
-
-            Component {
-                id: shieroComponent
+                id: catComponent
 
                 PixelShiero {
+                    catVariant: overlayWin.catVariant
                     spriteScale: overlayWin.spriteScale
                     handleMouse: false
                     barAnchor: "floating-overlay"
@@ -183,7 +180,15 @@ PanelWindow {
             }
         }
 
-        // Unified drag / left-click / right-click input surface
+        Timer {
+            id: overlaySingleClickTimer
+
+            interval: 210
+            repeat: false
+            onTriggered: overlayWin.interactCompanion("poke")
+        }
+
+        // Unified drag / left-click / double-click / middle-click / scroll / right-click input surface
         MouseArea {
             id: dragMouse
 
@@ -196,15 +201,23 @@ PanelWindow {
             anchors.fill: parent
             z: 10
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             cursorShape: overlayWin.isDragging
                 ? Qt.ClosedHandCursor
                 : (overlayWin.isLocked ? Qt.PointingHandCursor : Qt.OpenHandCursor)
 
             onPressed: (mouse) => {
                 if (mouse.button === Qt.RightButton) {
+                    overlaySingleClickTimer.stop();
                     SettingsService.playUiSound("ui-tick");
                     overlayWin.toggleMenu();
+                    mouse.accepted = true;
+                    return;
+                }
+                if (mouse.button === Qt.MiddleButton) {
+                    overlaySingleClickTimer.stop();
+                    overlayWin.menuOpen = false;
+                    overlayWin.interactCompanion("play");
                     mouse.accepted = true;
                     return;
                 }
@@ -223,6 +236,7 @@ PanelWindow {
                 const dx = pt.x - startSceneX;
                 const dy = pt.y - startSceneY;
                 if (!dragged && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+                    overlaySingleClickTimer.stop();
                     dragged = true;
                     overlayWin.isDragging = true;
                     overlayWin.menuOpen = false;
@@ -247,8 +261,26 @@ PanelWindow {
                     if (overlayWin.menuOpen)
                         overlayWin.menuOpen = false;
                     else
-                        overlayWin.interactCompanion();
+                        overlaySingleClickTimer.restart();
                 }
+            }
+
+            onDoubleClicked: (mouse) => {
+                if (mouse.button === Qt.LeftButton && !dragged) {
+                    overlaySingleClickTimer.stop();
+                    overlayWin.menuOpen = false;
+                    overlayWin.interactCompanion("pet");
+                }
+            }
+
+            onWheel: (wheel) => {
+                const now = Date.now();
+                if (now - overlayWin._lastWheelTreatMs > 900) {
+                    overlayWin._lastWheelTreatMs = now;
+                    overlayWin.menuOpen = false;
+                    overlayWin.interactCompanion("treat");
+                }
+                wheel.accepted = true;
             }
 
             onCanceled: {
@@ -301,9 +333,9 @@ PanelWindow {
                 anchors.margins: 10
                 spacing: 6
 
-                // Switch Ren / Shiero
+                // Switch Shiero / Kuro
                 ThemedText {
-                    text: "COMPANION"
+                    text: "COMPANION CAT"
                     customSize: Tokens.fontMicro
                     font.family: Tokens.displayFontFamily
                     font.bold: true
@@ -316,8 +348,8 @@ PanelWindow {
 
                     Repeater {
                         model: [
-                            { "label": "REN", "value": "ren" },
-                            { "label": "SHIERO", "value": "shiero" }
+                            { "label": "SHIERO", "value": "shiero" },
+                            { "label": "KURO", "value": "kuro" }
                         ]
 
                         delegate: Rectangle {
@@ -349,6 +381,63 @@ PanelWindow {
                                 onClicked: {
                                     SettingsService.playUiSound("ui-tick");
                                     SettingsService.companionType = parent.modelData.value;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Quick Cat Interactions
+                ThemedText {
+                    text: "INTERACT"
+                    customSize: Tokens.fontMicro
+                    font.family: Tokens.displayFontFamily
+                    font.bold: true
+                    color: Tokens.textMuted
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 4
+                    rowSpacing: 4
+
+                    Repeater {
+                        model: [
+                            { "label": "PET ♥", "action": "pet" },
+                            { "label": "YARN", "action": "play" },
+                            { "label": "TREAT", "action": "treat" },
+                            { "label": (overlayWin.companionItem && overlayWin.companionItem.manualNap) ? "WAKE" : "NAP", "action": "nap" }
+                        ]
+
+                        delegate: Rectangle {
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            implicitHeight: 24
+                            radius: Tokens.radiusSm
+                            color: actMouse.containsMouse ? Tokens.surfaceAccentWarm : Tokens.surface0
+                            border.width: 1
+                            border.color: actMouse.containsMouse ? Tokens.accent : Tokens.outlineSubtle
+
+                            ThemedText {
+                                anchors.centerIn: parent
+                                text: parent.modelData.label
+                                customSize: Tokens.fontMicro
+                                font.family: Tokens.displayFontFamily
+                                font.bold: true
+                                color: Tokens.textPrimary
+                            }
+
+                            MouseArea {
+                                id: actMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    overlayWin.menuOpen = false;
+                                    overlayWin.interactCompanion(parent.modelData.action);
                                 }
                             }
                         }
