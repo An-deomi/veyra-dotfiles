@@ -1,5 +1,5 @@
 export TERMINAL=kitty
-export BROWSER=zen-browser
+command -v zen-browser >/dev/null 2>&1 && export BROWSER=zen-browser
 export QT_QPA_PLATFORM="wayland;xcb"
 export QT_QPA_PLATFORMTHEME=kde
 export QT_QPA_PLATFORMTHEME_QT5="qt5ct"
@@ -7,19 +7,31 @@ export QT_QPA_PLATFORMTHEME_QT6="kde"
 export GTK_MODULES=colorreload-gtk-module
 export GIO_EXTRA_MODULES="$HOME/.local/lib/veyra-gio-modules"
 export ELECTRON_OZONE_PLATFORM_HINT=auto
-export HYPRCURSOR_THEME="Bibata-Modern-Ice"
-export HYPRCURSOR_SIZE=24
 export XCURSOR_THEME="Bibata-Modern-Ice"
 export XCURSOR_SIZE=24
+export HYPRCURSOR_THEME="Bibata-Modern-Ice"
+export HYPRCURSOR_SIZE=24
 
 export __GL_SHADER_DISK_CACHE=1
 export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
-
-
-# export AQ_DRM_DEVICES="/dev/dri/renderD128:/dev/dri/renderD129"
-# If you have an NVIDIA GPU uncommment the following lines
-export GBM_BACKEND=nvidia-drm # force GBM as a backend
-export __GLX_VENDOR_LIBRARY_NAME=nvidia # force GBM as a backend
-export LIBVA_DRIVER_NAME=nvidia # Hardware acceleration on NVIDIA GPUs
-export __GL_GSYNC_ALLOWED=1 # Controls if G-Sync capable monitors should use Variable Refresh Rate (VRR)
 export GTK_USE_PORTAL=1
+
+# Optional GPU-specific overrides belong in ~/.config/uwsm/env.local (gitignored
+# and preserved by install.sh) so the base config stays portable across Intel,
+# AMD, NVIDIA-only, and hybrid laptops. Examples:
+#
+# NVIDIA-only desktop:
+#   export GBM_BACKEND=nvidia-drm
+#   export __GLX_VENDOR_LIBRARY_NAME=nvidia
+#   export LIBVA_DRIVER_NAME=nvidia
+#
+# Intel + NVIDIA hybrid laptop (keep desktop OpenGL/EGL on Intel iGPU,
+# while Vulkan/Proton games can still auto-select the discrete NVIDIA GPU):
+#   export LIBVA_DRIVER_NAME=iHD
+#   export __GLX_VENDOR_LIBRARY_NAME=mesa
+#   export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+
+# Source machine-local overrides when present (preserved by install.sh)
+if [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/uwsm/env.local" ]; then
+    . "${XDG_CONFIG_HOME:-$HOME/.config}/uwsm/env.local"
+fi

@@ -16,7 +16,7 @@ hl.config({
 	general = {
 		gaps_in = 4,
 		gaps_out = 6,
-		border_size = 2,
+		border_size = 4,
 		resize_on_border = true,
 		["col.active_border"] = colors.accent_alpha,
 		["col.inactive_border"] = colors.border_alpha,
@@ -41,11 +41,11 @@ hl.config({
 		rounding = 12,
 		rounding_power = 2,
 		active_opacity = 1,
-		inactive_opacity = 1,
+		inactive_opacity = 0.95,
 		dim_inactive = true,
 		dim_strength = 0.05,
 		blur = {
-			enabled = false,
+			enabled = true,
 			size = 4,
 			passes = 1,
 			new_optimizations = true,
@@ -62,7 +62,7 @@ hl.config({
 			special = false,
 		},
 		shadow = {
-			enabled = false,
+			enabled = true,
 			range = 5,
 			render_power = 4,
 			offset = "0 4",
@@ -100,7 +100,9 @@ hl.config({
 		disable_hyprland_logo = true,
 		initial_workspace_tracking = 0,
 		allow_session_lock_restore = true,
-		vrr = 3,
+		mouse_move_enables_dpms = true,
+		key_press_enables_dpms = true,
+		vrr = 0,
 	},
 	cursor = {
 		inactive_timeout = 0,

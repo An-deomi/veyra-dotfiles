@@ -1,9 +1,11 @@
 # PATH setup (deduplicated once here; no need to re-source cachyos-config.fish)
 fish_add_path "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.spicetify"
 
-# Format man pages with bat
-set -gx MANROFFOPT "-c"
-set -gx MANPAGER "sh -c 'col -bx | bat -l man -p'"
+# Format man pages with bat when installed
+if type -q bat
+    set -gx MANROFFOPT "-c"
+    set -gx MANPAGER "sh -c 'col -bx | bat -l man -p'"
+end
 
 if status is-interactive
     # Run fastfetch as greeting
@@ -70,12 +72,14 @@ if status is-interactive
         end
     end
 
-    # Listing & navigation aliases
-    alias ls='eza -al --color=always --group-directories-first --icons=always'
-    alias la='eza -a --color=always --group-directories-first --icons=always'
-    alias ll='eza -l --color=always --group-directories-first --icons=always'
-    alias lt='eza -aT --color=always --group-directories-first --icons=always'
-    alias l.="eza -a | grep -e '^\.'"
+    # Listing & navigation aliases (use eza when installed)
+    if type -q eza
+        alias ls='eza -al --color=always --group-directories-first --icons=always'
+        alias la='eza -a --color=always --group-directories-first --icons=always'
+        alias ll='eza -l --color=always --group-directories-first --icons=always'
+        alias lt='eza -aT --color=always --group-directories-first --icons=always'
+        alias l.="eza -a | grep -e '^\.'"
+    end
     alias ..='cd ..'
     alias ...='cd ../..'
     alias ....='cd ../../..'
@@ -92,12 +96,20 @@ if status is-interactive
     alias psmem='ps auxf | sort -nr -k 4'
     alias psmem10='ps auxf | sort -nr -k 4 | head -10'
     alias fixpacman='sudo rm /var/lib/pacman/db.lck'
-    alias update='sudo cachyos-rate-mirrors && sudo pacman -Syu'
-    alias mirror='sudo cachyos-rate-mirrors'
-    alias cleanup='sudo pacman -Rns (pacman -Qtdq)'
+    if type -q cachyos-rate-mirrors
+        alias update='sudo cachyos-rate-mirrors && sudo pacman -Syu'
+        alias mirror='sudo cachyos-rate-mirrors'
+    else if type -q pacman
+        alias update='sudo pacman -Syu'
+    end
+    if type -q pacman
+        alias cleanup='sudo pacman -Rns (pacman -Qtdq)'
+    end
     alias jctl='journalctl -p 3 -xb'
-    alias big="expac -H M '%m\t%n' | sort -h | nl"
-    alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
+    if type -q expac
+        alias big="expac -H M '%m\t%n' | sort -h | nl"
+        alias rip="expac --timefmt='%Y-%m-%d %T' '%l\t%n %v' | sort | tail -200 | nl"
+    end
 
     # Cache shell init scripts in ~/.cache/fish to avoid spawning binaries on every start
     set -l fish_cache_dir "$HOME/.cache/fish"

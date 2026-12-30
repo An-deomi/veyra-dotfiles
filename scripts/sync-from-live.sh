@@ -133,7 +133,8 @@ sync_dir "$HOME/.config/btop" "$REPO_DIR/.config/btop" \
 sync_dir "$HOME/.config/cava" "$REPO_DIR/.config/cava" \
     --exclude='/shaders/' \
     --exclude='/themes/'
-sync_dir "$HOME/.config/uwsm" "$REPO_DIR/.config/uwsm"
+sync_dir "$HOME/.config/uwsm" "$REPO_DIR/.config/uwsm" \
+    --exclude='/env.local'
 sync_dir "$HOME/.config/fontconfig" "$REPO_DIR/.config/fontconfig"
 sync_dir "$HOME/.config/autostart" "$REPO_DIR/.config/autostart" \
     --exclude='/luatools-overlay.desktop'
@@ -151,6 +152,7 @@ sync_file "$HOME/.Xresources" "$REPO_DIR/.Xresources"
 sync_dir "$HOME/.local/share/veyra/sddm-theme" \
     "$REPO_DIR/.local/share/veyra/sddm-theme" \
     --exclude='/.bg-source' \
+    --exclude='/.sddm-bg-*' \
     --exclude='/background.jpg' \
     --exclude='/avatar.jpg' \
     --exclude='/theme.conf'

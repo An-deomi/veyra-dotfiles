@@ -48,6 +48,7 @@ Preserved User-Local Files (never overwritten on re-install):
   ~/.config/hypr/veyra-settings.lua
   ~/.config/hypr/keybinds_custom.lua
   ~/.config/hypr/windowrules.local.lua
+  ~/.config/uwsm/env.local
   ~/.config/quickshell/hotspot_backend.json
   ~/.local/share/veyra/todo.json
   ~/.local/state/veyra/settings_prefs.json
@@ -543,7 +544,7 @@ is_excluded_relpath() {
         */.git/*|*/__pycache__/*) return 0 ;;
     esac
     case "$base" in
-        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak*|*.veyra-backup|*.minflair-backup|*.before-*|*.tmp|.userprefs.*|.veyra-settings.*|.bg-source)
+        .git|.DS_Store|*.pyc|*.pyo|*.pyd|*.bak*|*.veyra-backup|*.minflair-backup|*.before-*|*.tmp|.userprefs.*|.veyra-settings.*|.bg-source|.sddm-bg-*)
             return 0
             ;;
     esac
@@ -556,6 +557,7 @@ is_excluded_relpath() {
         .config/hypr/keybinds_custom.lua|\
         .config/hypr/windowrules.local.lua|\
         .config/hypr/colors.local.lua|\
+        .config/uwsm/env.local|\
         .config/quickshell/hotspot_backend.json|\
         .config/kitty/theme.conf|\
         .config/foot/themes/veyra|\
@@ -676,7 +678,8 @@ for optional_local in \
     "$CONFIG_HOME/hypr/monitors.lua" \
     "$CONFIG_HOME/hypr/veyra-settings.lua" \
     "$CONFIG_HOME/hypr/keybinds_custom.lua" \
-    "$CONFIG_HOME/hypr/windowrules.local.lua"; do
+    "$CONFIG_HOME/hypr/windowrules.local.lua" \
+    "$CONFIG_HOME/uwsm/env.local"; do
     if [[ -f "$optional_local" ]]; then
         log_ok "Preserved existing $(pretty_path "$optional_local")"
     fi

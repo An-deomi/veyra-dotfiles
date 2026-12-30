@@ -19,11 +19,13 @@ __pycache__/
 .config/hypr/veyra-settings.lua
 .config/hypr/keybinds_custom.lua
 .config/hypr/windowrules.local.lua
+.config/uwsm/env.local
 .config/quickshell/hotspot_backend.json
 .config/autostart/luatools-overlay.desktop
 .config/fish/fish_variables
 .local/share/veyra/todo.json
 .local/share/veyra/sddm-theme/.bg-source
+.local/share/veyra/sddm-theme/.sddm-bg-*
 .local/share/veyra/sddm-theme/background.jpg
 .local/share/veyra/sddm-theme/avatar.jpg
 .local/share/veyra/backups/
