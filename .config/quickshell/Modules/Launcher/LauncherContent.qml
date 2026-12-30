@@ -63,7 +63,7 @@ Item {
     }
     property int preferredContentWidth: 840
     readonly property int topRowHeight: SettingsService.launcherNpcEnabled ? 64 : 56
-    readonly property int bentoBodyHeight: 332
+    readonly property int bentoBodyHeight: 340
     readonly property int bottomSearchHeight: SettingsService.barConvexMode ? 56 : 0
     readonly property int layoutSpacing: Constants.sizeSm
 
@@ -1089,6 +1089,7 @@ Item {
 
                             anchors.fill: parent
                             clip: true
+                            bottomMargin: 4
                             cacheBuffer: 0
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.filteredApps

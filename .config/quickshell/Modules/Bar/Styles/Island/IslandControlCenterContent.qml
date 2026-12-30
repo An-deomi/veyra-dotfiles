@@ -19,13 +19,47 @@ ColumnLayout {
     }
     spacing: Constants.sizeSm
     implicitWidth: Math.max(420, trayHeader.implicitWidth, activeTrayItem ? (trayMenuLoader.item ? trayMenuLoader.item.implicitWidth : 340) : controlCenter.implicitWidth)
-    implicitHeight: (trayRepeater.count > 0 ? trayHeader.implicitHeight + spacing : 0) + (activeTrayItem ? (menuHeader.implicitHeight + spacing + (trayMenuLoader.item ? trayMenuLoader.item.implicitHeight : 380)) : controlCenter.implicitHeight)
+    implicitHeight: (trayHeader.visible ? trayHeader.implicitHeight + spacing : 0) + (activeTrayItem ? (menuHeader.implicitHeight + spacing + (trayMenuLoader.item ? trayMenuLoader.item.implicitHeight : 380)) : controlCenter.implicitHeight)
 
     RowLayout {
         id: trayHeader
-        visible: trayRepeater.count > 0
+        visible: root.activeTrayItem === null && (trayRepeater.count > 0 || SystemInfoService.hasBattery)
         Layout.fillWidth: true
         spacing: Constants.sizeSm
+
+        RowLayout {
+            spacing: 6
+            Layout.alignment: Qt.AlignVCenter
+
+            ThemedText {
+                text: "CONTROL CENTER"
+                customSize: 10
+                font.family: Tokens.displayFontFamily
+                font.bold: true
+                font.letterSpacing: 0.9
+                color: Tokens.textMuted
+            }
+
+            Rectangle {
+                visible: SystemInfoService.hasBattery
+                implicitWidth: batBadgeText.implicitWidth + 10
+                implicitHeight: 18
+                radius: Tokens.radiusXs
+                color: Tokens.surface0
+                border.width: 1
+                border.color: Tokens.outlineSubtle
+
+                ThemedText {
+                    id: batBadgeText
+                    anchors.centerIn: parent
+                    text: SystemInfoService.batteryPercentage + (SystemInfoService.batteryStatus === "Charging" ? " ⚡" : "")
+                    customSize: 9
+                    font.family: Tokens.displayFontFamily
+                    font.bold: true
+                    color: Tokens.textPrimary
+                }
+            }
+        }
 
         Item { Layout.fillWidth: true; implicitWidth: 8; implicitHeight: 1 }
 
