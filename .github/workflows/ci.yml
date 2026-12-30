@@ -87,8 +87,50 @@ jobs:
           print(f"Validated {len(json_files)} JSON files and {len(svg_files)} SVG files.")
           PY
 
-      - name: Installer dry-run smoke test
+      - name: Installer dry-run & clean-HOME smoke test
         run: |
           TMP_HOME="$(mktemp -d)"
-          trap 'rm -rf "$TMP_HOME"' EXIT
-          HOME="$TMP_HOME" ./install.sh --dry-run
+          trap 'chmod -R u+w "$TMP_HOME" 2>/dev/null || true; rm -rf "$TMP_HOME"' EXIT
+
+          # 1. Dry-run check
+          HOME="$TMP_HOME" ./install.sh --dry-run --no-deps --no-color
+
+          # 2. Real isolated-HOME install (Ubuntu runner lacks Arch/Hyprland binaries,
+          #    so doctor.sh exits non-zero on Core Binaries, while Config & Theme must pass)
+          INSTALL_LOG="$TMP_HOME/install.log"
+          set +e
+          env -i HOME="$TMP_HOME" USER="$(id -un)" PATH="/usr/local/bin:/usr/bin:/bin" TERM=dumb \
+            ./install.sh --yes --no-deps --no-color >"$INSTALL_LOG" 2>&1
+          set -e
+          cat "$INSTALL_LOG"
+
+          # Verify essential deployed & generated files exist
+          for req in \
+            "$TMP_HOME/.config/hypr/hyprland.lua" \
+            "$TMP_HOME/.config/hypr/userprefs.local.lua" \
+            "$TMP_HOME/.config/hypr/colors.local.lua" \
+            "$TMP_HOME/.config/hypr/hyprtoolkit.conf" \
+            "$TMP_HOME/.config/quickshell/shell.qml" \
+            "$TMP_HOME/.config/kitty/theme.conf" \
+            "$TMP_HOME/.config/gtk-4.0/veyra.css" \
+            "$TMP_HOME/.config/uwsm/env" \
+            "$TMP_HOME/.local/state/veyra/colorscheme.json" \
+            "$TMP_HOME/.local/lib/veyra-gio-modules/libgioveyracss.so"; do
+            test -s "$req" || { echo "Missing expected file: $req" >&2; exit 1; }
+          done
+
+          # Ensure zero [FAIL] lines in Config & Wiring or Theme Pipeline sections
+          if awk '/^▸ (Config & Wiring|Theme Pipeline)/{check=1; next} /^▸ /{check=0} check && /\[FAIL\]/' "$INSTALL_LOG" | grep -q .; then
+            echo "Unexpected doctor.sh Config/Theme failure on fresh install!" >&2
+            exit 1
+          fi
+
+          # 3. Verify idempotent re-install preserves user-local files
+          echo "-- ci-local-marker" >> "$TMP_HOME/.config/hypr/userprefs.local.lua"
+          echo "# ci-uwsm-marker" > "$TMP_HOME/.config/uwsm/env.local"
+          set +e
+          env -i HOME="$TMP_HOME" USER="$(id -un)" PATH="/usr/local/bin:/usr/bin:/bin" TERM=dumb \
+            ./install.sh --yes --no-deps --no-color >/dev/null 2>&1
+          set -e
+          grep -q "ci-local-marker" "$TMP_HOME/.config/hypr/userprefs.local.lua"
+          grep -q "ci-uwsm-marker" "$TMP_HOME/.config/uwsm/env.local"

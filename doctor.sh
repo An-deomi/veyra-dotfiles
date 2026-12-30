@@ -616,22 +616,28 @@ else
         "Missing steam-veyra-theme script or systemd user unit" "./install.sh"
 fi
 
-# 4h. Veyra custom_templates / templates & themed/sound assets
+# 4h. Veyra built-in & catalog/custom templates + themed/sound assets
+QS_BUILTIN_TEMPLATES="$CONFIG_HOME/quickshell/Scripts/theme/templates"
 VEYRA_TEMPLATES="$DATA_HOME/veyra/templates"
 VEYRA_CUSTOM_TEMPLATES="$DATA_HOME/veyra/custom_templates"
 VEYRA_ASSETS="$DATA_HOME/veyra/assets"
 QS_BUNDLED_ASSETS="$CONFIG_HOME/quickshell/assets"
 
-TPL_COUNT=0
-[[ -d "$VEYRA_TEMPLATES" ]] && TPL_COUNT=$((TPL_COUNT + $(find "$VEYRA_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')))
-[[ -d "$VEYRA_CUSTOM_TEMPLATES" ]] && TPL_COUNT=$((TPL_COUNT + $(find "$VEYRA_CUSTOM_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')))
+BUILTIN_TPL_COUNT=0
+USER_TPL_COUNT=0
+[[ -d "$QS_BUILTIN_TEMPLATES" ]] && BUILTIN_TPL_COUNT=$(find "$QS_BUILTIN_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
+[[ -d "$VEYRA_TEMPLATES" ]] && USER_TPL_COUNT=$((USER_TPL_COUNT + $(find "$VEYRA_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')))
+[[ -d "$VEYRA_CUSTOM_TEMPLATES" ]] && USER_TPL_COUNT=$((USER_TPL_COUNT + $(find "$VEYRA_CUSTOM_TEMPLATES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')))
 
-if [[ -d "$VEYRA_TEMPLATES" || -d "$VEYRA_CUSTOM_TEMPLATES" ]]; then
-    record_check "$CAT_CFG" "Veyra custom templates" "PASS" \
-        "$TPL_COUNT template pack(s) across templates/ & custom_templates/" ""
+if (( BUILTIN_TPL_COUNT > 0 )); then
+    record_check "$CAT_CFG" "Veyra app templates" "PASS" \
+        "$BUILTIN_TPL_COUNT built-in + $USER_TPL_COUNT catalog/user template pack(s)" ""
+elif [[ -d "$VEYRA_TEMPLATES" || -d "$VEYRA_CUSTOM_TEMPLATES" ]]; then
+    record_check "$CAT_CFG" "Veyra app templates" "WARN" \
+        "Missing built-in templates ($USER_TPL_COUNT user template pack(s) found)" "./install.sh"
 else
-    record_check "$CAT_CFG" "Veyra custom templates" "FAIL" \
-        "Missing $(pretty_path "$VEYRA_CUSTOM_TEMPLATES") (and templates/)" "./install.sh"
+    record_check "$CAT_CFG" "Veyra app templates" "FAIL" \
+        "Missing built-in templates in $(pretty_path "$QS_BUILTIN_TEMPLATES")" "./install.sh"
 fi
 
 ASSET_DETAIL=""
@@ -775,15 +781,19 @@ MISSING_PALETTES=()
 [[ ! -s "$HYPR_COLORS_LOCAL" ]] && MISSING_PALETTES+=("hypr/colors.local.lua")
 [[ ! -s "$CONFIG_HOME/hypr/hyprtoolkit.conf" ]] && MISSING_PALETTES+=("hypr/hyprtoolkit.conf")
 [[ ! -s "$KITTY_THEME" ]] && MISSING_PALETTES+=("kitty/theme.conf")
-[[ ! -s "$CONFIG_HOME/btop/themes/quickshell.theme" ]] && MISSING_PALETTES+=("btop/themes/quickshell.theme")
+if [[ -d "$DATA_HOME/veyra/templates/btop" || -d "$DATA_HOME/veyra/custom_templates/btop" ]]; then
+    [[ ! -s "$CONFIG_HOME/btop/themes/quickshell.theme" ]] && MISSING_PALETTES+=("btop/themes/quickshell.theme")
+fi
 [[ ! -s "$CONFIG_HOME/gtk-4.0/veyra.css" ]] && MISSING_PALETTES+=("gtk-4.0/veyra.css")
 if [[ -f "$STARSHIP_TARGET" ]] && ! grep -q '^\[palettes\.quickshell\]' "$STARSHIP_TARGET" 2>/dev/null; then
     MISSING_PALETTES+=("starship [palettes.quickshell]")
 fi
 
 if (( ${#MISSING_PALETTES[@]} == 0 )); then
+    PALETTE_SUMMARY="$(pretty_path "$ACTIVE_COLORSCHEME"), hypr, hyprtoolkit, kitty, gtk-4.0, starship"
+    [[ -s "$CONFIG_HOME/btop/themes/quickshell.theme" ]] && PALETTE_SUMMARY="$PALETTE_SUMMARY, btop"
     record_check "$CAT_THEME" "Generated palette targets" "PASS" \
-        "$(pretty_path "$ACTIVE_COLORSCHEME"), hypr, hyprtoolkit, kitty, btop, gtk-4.0, starship" ""
+        "$PALETTE_SUMMARY" ""
 else
     JOINED_MISSING="$(IFS=', '; printf '%s' "${MISSING_PALETTES[*]}")"
     record_check "$CAT_THEME" "Generated palette targets" "WARN" \

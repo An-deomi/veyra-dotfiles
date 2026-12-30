@@ -697,6 +697,16 @@ else
     log_ok "Initialized empty task list at $(pretty_path "$TODO_JSON")"
 fi
 
+TEMPLATES_DIR="$DATA_HOME/veyra/templates"
+if [[ ! -d "$TEMPLATES_DIR" ]]; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        log_dry "Would create catalog templates directory at $(pretty_path "$TEMPLATES_DIR")"
+    else
+        mkdir -p -- "$TEMPLATES_DIR"
+        log_ok "Initialized catalog templates directory at $(pretty_path "$TEMPLATES_DIR")"
+    fi
+fi
+
 # ------------------------------------------------------------------------------
 # Step 4: Executable Permissions, Starship Symlink & Theme Generation
 # ------------------------------------------------------------------------------
