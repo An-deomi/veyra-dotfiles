@@ -26,7 +26,7 @@ Item {
         && !DisplayProfileService.gameModeActive
         && !HyprlandService.isTrueFullscreen
         && !AppState.screenLocked
-        && !root.ecoVisualsMax
+        && !SystemInfoService.ecoVisualsActive
         && (SystemInfoService.effectivePowerProfile !== "power-saver")
     readonly property real effectiveBorderWidth: SettingsService.islandBorderEnabled
         ? Math.max(Tokens.outlineWidth, SettingsService.islandBorderWidth)

@@ -21,6 +21,71 @@ SettingRowTemplate {
             root.activated(root.defaultValue);
     }
 
+    FontMetrics {
+        id: segFontMetrics
+
+        font.family: Tokens.fontFamily
+        font.pixelSize: Math.round((Constants.sizeXs + 1) * SettingsService.fontScale)
+        font.weight: Font.Bold
+    }
+
+    readonly property var _normalWidths: {
+        const list = root.model || [];
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+            const label = String((list[i] && list[i].text) || "");
+            out.push(Math.max(50, Math.ceil(segFontMetrics.advanceWidth(label)) + 20));
+        }
+        return out;
+    }
+
+    readonly property int _naturalControlWidth: {
+        let sum = 0;
+        for (let i = 0; i < _normalWidths.length; i++)
+            sum += _normalWidths[i];
+        return sum + 8;
+    }
+
+    readonly property var _resolvedWidths: {
+        const list = root.model || [];
+        if (list.length === 0)
+            return [];
+        const avail = root.availableControlWidth;
+        if (avail <= 0 || _naturalControlWidth <= avail)
+            return _normalWidths;
+
+        const maxInner = Math.max(list.length * 24, Math.floor(avail) - 8);
+        const compact = [];
+        let compactSum = 0;
+        for (let i = 0; i < list.length; i++) {
+            const label = String((list[i] && list[i].text) || "");
+            const w = Math.max(28, Math.ceil(segFontMetrics.advanceWidth(label)) + 12);
+            compact.push(w);
+            compactSum += w;
+        }
+        if (compactSum <= maxInner)
+            return compact;
+
+        const scale = maxInner / Math.max(1, compactSum);
+        const fitted = [];
+        let used = 0;
+        for (let i = 0; i < compact.length; i++) {
+            const w = (i === compact.length - 1)
+                ? Math.max(24, maxInner - used)
+                : Math.max(24, Math.floor(compact[i] * scale));
+            fitted.push(w);
+            used += w;
+        }
+        return fitted;
+    }
+
+    readonly property int _resolvedControlWidth: {
+        let sum = 0;
+        for (let i = 0; i < _resolvedWidths.length; i++)
+            sum += _resolvedWidths[i];
+        return sum + 8;
+    }
+
     Rectangle {
         id: controlContainer
 
@@ -64,7 +129,8 @@ SettingRowTemplate {
 
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         implicitHeight: 38
-        implicitWidth: Math.ceil(row.implicitWidth) + 8
+        implicitWidth: root._naturalControlWidth
+        width: root._resolvedControlWidth
         radius: Tokens.radiusMd
         color: Tokens.surface0
         border.width: Tokens.outlineWidth
@@ -173,9 +239,12 @@ SettingRowTemplate {
                     id: segItem
 
                     required property var modelData
+                    required property int index
                     readonly property bool isActive: root.currentValue === modelData.value
 
-                    width: Math.max(50, Math.ceil(textItem.implicitWidth) + 20)
+                    width: (index >= 0 && index < root._resolvedWidths.length)
+                        ? root._resolvedWidths[index]
+                        : Math.max(50, Math.ceil(textItem.implicitWidth) + 20)
                     height: controlContainer.height - 10
 
                     onIsActiveChanged: controlContainer.syncIndicator()
@@ -197,6 +266,9 @@ SettingRowTemplate {
 
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: mouseArea.pressed && !segItem.isActive ? 1 : 0
+                            width: Math.max(0, parent.width - 8)
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
                             text: segItem.modelData.text
                             font.weight: segItem.isActive ? Font.Bold : Font.DemiBold
                             customSize: Constants.sizeXs + 1
@@ -208,6 +280,10 @@ SettingRowTemplate {
                                 ColorAnimation { duration: Constants.animFast }
                             }
                         }
+
+                        ToolTip.text: segItem.modelData.text
+                        ToolTip.visible: mouseArea.containsMouse && textItem.truncated
+                        ToolTip.delay: 350
 
                         MouseArea {
                             id: mouseArea

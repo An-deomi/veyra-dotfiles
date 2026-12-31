@@ -135,23 +135,32 @@ local function onBattery()
     end
     return false
 end
-local function ecoEyeCandyEnabled()
+local function readEcoSettings()
     local stateHome = os.getenv("XDG_STATE_HOME")
     if not stateHome or stateHome == "" then
         stateHome = home .. "/.local/state"
     end
     local f = io.open(stateHome .. "/veyra/settings_prefs.json", "r")
     if not f then
-        return true
+        return true, "balanced"
     end
     local raw = f:read("*a") or ""
     f:close()
-    return raw:match('"autoBatteryEyeCandy"%s*:%s*(%a+)') ~= "false"
+    local enabled = raw:match('"autoBatteryEyeCandy"%s*:%s*(%a+)') ~= "false"
+    local level = raw:match('"autoBatteryEcoLevel"%s*:%s*"([^"]+)"') or "balanced"
+    return enabled, level
 end
-if onBattery() and ecoEyeCandyEnabled() then
+local ecoEnabled, ecoLevel = readEcoSettings()
+if onBattery() and ecoEnabled then
     borderSpin = false
     blurVariantId = 0
-    hl.config({ decoration = { blur = { passes = 1, variant = 0 }, screen_shader = "" } })
+    if ecoLevel == "light" then
+        hl.config({ decoration = { blur = { passes = 1, variant = 0 }, screen_shader = "" } })
+    elseif ecoLevel == "max" then
+        hl.config({ decoration = { blur = { enabled = false, variant = 0 }, shadow = { enabled = false }, dim_inactive = false, screen_shader = "" } })
+    else
+        hl.config({ decoration = { blur = { enabled = false, variant = 0 }, screen_shader = "" } })
+    end
 elseif blurVariantId ~= 0 then
     hl.config({ decoration = { blur = { variant = blurVariantId } } })
 end

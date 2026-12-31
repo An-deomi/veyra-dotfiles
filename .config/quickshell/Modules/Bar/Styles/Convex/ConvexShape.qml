@@ -49,7 +49,7 @@ Item {
         && !DisplayProfileService.gameModeActive
         && !HyprlandService.isTrueFullscreen
         && !AppState.screenLocked
-        && !root.ecoVisualsMax
+        && !SystemInfoService.ecoVisualsActive
         && (SystemInfoService.effectivePowerProfile !== "power-saver")
 
     Timer {

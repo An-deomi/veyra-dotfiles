@@ -37,5 +37,6 @@ __pycache__/
 .config/foot/themes/veyra
 .config/btop/themes/quickshell.theme
 .config/fastfetch/themes/noctalia.jsonc
+.config/fastfetch/themes/veyra.jsonc
 .local/share/veyra/assets/
 .local/lib/veyra-gio-modules/

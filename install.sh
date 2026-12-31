@@ -789,6 +789,7 @@ is_excluded_relpath() {
         .config/foot/themes/veyra|\
         .config/btop/themes/quickshell.theme|\
         .config/fastfetch/themes/noctalia.jsonc|\
+        .config/fastfetch/themes/veyra.jsonc|\
         .config/fish/fish_variables|\
         .local/share/veyra/todo.json|\
         .local/share/veyra/assets/*|\

@@ -282,10 +282,10 @@ Item {
         const level = SettingsService.autoBatteryEcoLevel || "balanced";
         const stopSpin = "hl.animation({ leaf = 'borderangle', enabled = false, speed = 60, bezier = 'linear', style = 'loop' })";
         if (level === "light")
-            return "hl.config({ decoration = { blur = { passes = 1 }, screen_shader = '' } }); " + stopSpin;
+            return "hl.config({ decoration = { blur = { passes = 1, variant = 0 }, screen_shader = '' } }); " + stopSpin;
         if (level === "max")
-            return "hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false }, dim_inactive = false, screen_shader = '' } }); " + stopSpin;
-        return "hl.config({ decoration = { blur = { enabled = false }, screen_shader = '' } }); " + stopSpin;
+            return "hl.config({ decoration = { blur = { enabled = false, variant = 0 }, shadow = { enabled = false }, dim_inactive = false, screen_shader = '' } }); " + stopSpin;
+        return "hl.config({ decoration = { blur = { enabled = false, variant = 0 }, screen_shader = '' } }); " + stopSpin;
     }
 
     function setEcoVisuals(enabled, reloadFirst) {

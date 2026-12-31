@@ -35,7 +35,7 @@ Item {
         && HyprlandService.enableAnimations
         && !DisplayProfileService.gameModeActive
         && !AppState.screenLocked
-        && !root.ecoVisualsMax
+        && !SystemInfoService.ecoVisualsActive
         && (SystemInfoService.effectivePowerProfile !== "power-saver")
     readonly property color borderStrokeColor: SettingsService.convexBorderColorMode === "subtle" ? Theme.border : Theme.accent
 
