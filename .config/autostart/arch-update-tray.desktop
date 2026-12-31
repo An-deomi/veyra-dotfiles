@@ -4,6 +4,6 @@ Comment=Systray applet for Cachy-Update
 Icon=cachy-update_updates-available-blue
 Type=Application
 TryExec=arch-update
-Exec=/bin/sh -c "command -v arch-update >/dev/null 2>&1 || exit 0; timeout 30 sh -c 'until busctl --user status org.kde.StatusNotifierWatcher >/dev/null 2>&1; do sleep 1; done'; exec arch-update --tray"
+Exec=/bin/sh -c "command -v arch-update >/dev/null 2>&1 || exit 0; timeout 45 sh -c 'until busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher IsStatusNotifierHostRegistered 2>/dev/null | grep -q true; do sleep 1; done'; sleep 1; exec arch-update --tray"
 Categories=Utility
 NoDisplay=true
