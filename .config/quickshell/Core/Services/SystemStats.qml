@@ -102,7 +102,13 @@ Item {
     Process {
         id: statsProc
 
-        command: ["python3", Quickshell.shellDir + "/Scripts/system/get_lock_stats.py", "6000", "--daemon"]
+        command: [
+            "sh",
+            "-c",
+            "if [ -x \"$HOME/.local/bin/veyra-sysmon\" ]; then exec \"$HOME/.local/bin/veyra-sysmon\" --lock 6000; else exec python3 \"$1\" 6000 --daemon; fi",
+            "_",
+            Quickshell.shellDir + "/Scripts/system/get_lock_stats.py"
+        ]
         running: false
         onExited: (exitCode) => {
             if (root.active)

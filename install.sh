@@ -1219,6 +1219,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
     log_dry "Would set chmod +x on helper scripts under ~/.config/{hypr,quickshell}, ~/.local/share/veyra, and ~/.local/bin/steam-veyra-theme"
     log_dry "Would link $(pretty_path "$CONFIG_HOME/starship.toml") -> starship/starship.toml"
     log_dry "Would compile GTK4 live-reload GIO module -> $(pretty_path "$HOME/.local/lib/veyra-gio-modules/libgioveyracss.so")"
+    log_dry "Would compile lightweight C telemetry helper -> $(pretty_path "$HOME/.local/bin/veyra-sysmon")"
     if [[ "$INSTALL_SDDM" -eq 1 ]]; then
         log_dry "Would sync wallpaper/palette and run: sudo $(pretty_path "$DATA_HOME/veyra/sddm-theme/install-sddm.sh")"
     fi
@@ -1257,6 +1258,16 @@ else
             log_ok "Built GTK4 live-reload GIO module ($(pretty_path "$HOME/.local/lib/veyra-gio-modules/libgioveyracss.so"))"
         else
             log_warn "Skipped building GTK4 live-reload GIO module (ensure gcc, pkgconf, and glib2 headers are installed)"
+        fi
+    fi
+
+    # Build the lightweight zero-dependency C telemetry helper (falls back to Python if gcc is absent)
+    SYSMON_BUILD_PY="$CONFIG_HOME/quickshell/Scripts/system/sysmon/build.py"
+    if component_selected "quickshell" && command -v python3 >/dev/null 2>&1 && [[ -f "$SYSMON_BUILD_PY" ]]; then
+        if HOME="$HOME" PYTHONDONTWRITEBYTECODE=1 python3 "$SYSMON_BUILD_PY" >/dev/null 2>&1; then
+            log_ok "Built C telemetry helper ($(pretty_path "$HOME/.local/bin/veyra-sysmon"))"
+        else
+            log_warn "Skipped building C telemetry helper (Quickshell will use Python fallback)"
         fi
     fi
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 from typing import Iterable
 
@@ -78,6 +79,8 @@ def status_from_cli(text: str) -> bool | None:
 def detect_connected() -> bool:
     # Some Proton CLI builds know the app's state more accurately than NetworkManager.
     for command in (["protonvpn-cli", "status"], ["protonvpn", "status"]):
+        if not shutil.which(command[0]):
+            continue
         output = run(list(command), timeout=2.5)
         parsed = status_from_cli(output)
         if parsed is not None:

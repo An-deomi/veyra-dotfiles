@@ -208,7 +208,7 @@ Rectangle {
 
     Timer {
         id: protonStatusTimer
-        interval: 8000
+        interval: 15000
         repeat: true
         running: itemRoot.isProtonVpn && itemRoot.visible && !AppState.screenLocked
         onTriggered: {

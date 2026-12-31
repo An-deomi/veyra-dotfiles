@@ -402,7 +402,7 @@ def apply_all(
             tid, st, detail = _worker(tpl)
             results[tid] = (st, detail)
     else:
-        with ThreadPoolExecutor(max_workers=min(4, len(templates))) as pool:
+        with ThreadPoolExecutor(max_workers=min(8, len(templates))) as pool:
             for tid, st, detail in pool.map(_worker, templates):
                 results[tid] = (st, detail)
     return results

@@ -63,7 +63,13 @@ ColumnLayout {
 
     Process {
         id: sysmon
-        command: ["python3", Quickshell.shellDir + "/Scripts/system/island_stats.py"]
+        command: [
+            "sh",
+            "-c",
+            "if [ -x \"$HOME/.local/bin/veyra-sysmon\" ]; then exec \"$HOME/.local/bin/veyra-sysmon\" --island; else exec python3 \"$1\"; fi",
+            "_",
+            Quickshell.shellDir + "/Scripts/system/island_stats.py"
+        ]
         running: root.visible
 
         stdout: SplitParser {

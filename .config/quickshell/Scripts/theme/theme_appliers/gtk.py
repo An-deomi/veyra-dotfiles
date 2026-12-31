@@ -897,7 +897,8 @@ def apply(home, colors):
     # when color-scheme already matches. Theme slot flip (Veyra-A <-> Veyra-B)
     # happens right after in refresh_live_themes.py.
     if live_session and shutil.which("gsettings"):
-        _gsettings_set("accent-color", accent_token)
+        if _gsettings_get("accent-color") != accent_token:
+            _gsettings_set("accent-color", accent_token)
         current_scheme = _gsettings_get("color-scheme")
         if current_scheme != color_scheme:
             _gsettings_set("color-scheme", opposite_scheme)
