@@ -14,9 +14,12 @@ Item {
     property string description: ""
     property string iconName: "pixel-apps"
 
+    readonly property bool compact: root.width > 0 && root.width < 480
+
     Layout.fillWidth: true
-    implicitHeight: Math.max(82, rowLayout.implicitHeight + Constants.sizeSm * 2) + 2
-    implicitWidth: 420
+    Layout.minimumWidth: 0
+    implicitHeight: Math.max(root.compact ? 102 : 76, contentGrid.implicitHeight + Constants.sizeSm * 2) + 2
+    implicitWidth: 260
 
     function syncIndex() {
         if (!pageRoot || !appSelect)
@@ -61,73 +64,84 @@ Item {
         id: rowHover
     }
 
-    RowLayout {
-        id: rowLayout
+    GridLayout {
+        id: contentGrid
         anchors.fill: parent
         anchors.leftMargin: Constants.sizeMd
         anchors.rightMargin: Constants.sizeMd
         anchors.topMargin: Constants.sizeSm
         anchors.bottomMargin: Constants.sizeSm + 2
-        spacing: Constants.sizeMd
+        columns: root.compact ? 1 : 2
+        columnSpacing: Constants.sizeMd
+        rowSpacing: Constants.sizeSm
 
-        Rectangle {
-            Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 40
-            Layout.preferredHeight: 40
-            radius: Tokens.radiusSm
-            color: rowHover.hovered ? Tokens.surfaceAccentStrong : Tokens.surface2
-            border.width: Tokens.outlineWidth
-            border.color: rowHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
-
-            Behavior on color { ColorAnimation { duration: Constants.animFast } }
-            Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
-
-            SvgIcon {
-                anchors.centerIn: parent
-                icon: root.iconName
-                iconSize: 18
-                iconColor: rowHover.hovered ? Tokens.accent : Tokens.textMuted
-                flat: true
-
-                Behavior on iconColor { ColorAnimation { duration: Constants.animFast } }
-            }
-        }
-
-        ColumnLayout {
+        RowLayout {
             Layout.fillWidth: true
-            Layout.minimumWidth: 70
+            Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
-            spacing: 3
+            spacing: Constants.sizeSm + 2
 
-            ThemedText {
-                Layout.fillWidth: true
-                text: root.label
-                color: Theme.fg
-                customSize: Constants.sizeSm
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: root.compact ? 36 : 40
+                Layout.preferredHeight: root.compact ? 36 : 40
+                radius: Tokens.radiusSm
+                color: rowHover.hovered ? Tokens.surfaceAccentStrong : Tokens.surface2
+                border.width: Tokens.outlineWidth
+                border.color: rowHover.hovered ? Tokens.outlineActive : Tokens.outlineSubtle
+
+                Behavior on color { ColorAnimation { duration: Constants.animFast } }
+                Behavior on border.color { ColorAnimation { duration: Constants.animFast } }
+
+                SvgIcon {
+                    anchors.centerIn: parent
+                    icon: root.iconName
+                    iconSize: root.compact ? 16 : 18
+                    iconColor: rowHover.hovered ? Tokens.accent : Tokens.textMuted
+                    flat: true
+
+                    Behavior on iconColor { ColorAnimation { duration: Constants.animFast } }
+                }
             }
 
-            ThemedText {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: root.description
-                color: Theme.muted
-                customSize: Constants.sizeXs + 2
-                wrapMode: Text.WordWrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                Layout.minimumWidth: 0
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 2
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: root.label
+                    color: Theme.fg
+                    customSize: Constants.sizeSm
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: root.description
+                    color: Theme.muted
+                    customSize: Constants.sizeXs + 1
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
             }
         }
 
         ThemedSelect {
             id: appSelect
             Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: 230
-            Layout.minimumWidth: 170
-            Layout.maximumWidth: 260
+            Layout.fillWidth: root.compact
+            Layout.preferredWidth: root.compact ? -1 : 230
+            Layout.minimumWidth: root.compact ? 0 : 180
+            Layout.maximumWidth: root.compact ? 16777215 : 250
             label: ""
             description: ""
-            comboWidth: Math.max(135, width - Constants.sizeLg * 2)
+            autoFitWidth: false
+            comboWidth: 220
             model: root.pageRoot ? root.pageRoot.optionsFor(root.role) : ["__none__"]
             textMap: root.pageRoot ? root.pageRoot.namesFor(root.role) : ({"__none__": "Loading apps…"})
             onActivated: (index) => {

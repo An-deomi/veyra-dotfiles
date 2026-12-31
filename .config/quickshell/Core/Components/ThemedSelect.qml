@@ -76,6 +76,9 @@ SettingRowTemplate {
         Accessible.name: root.label || root.fallbackText
         Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         implicitWidth: root.computedComboWidth
+        width: (root.isStacked || !root.hasText)
+            ? Math.max(0, root.width)
+            : (root.width > 0 ? Math.min(root.computedComboWidth, Math.max(110, root.availableControlWidth)) : root.computedComboWidth)
         implicitHeight: Math.max(36, Constants.size3Xl)
 
         ToolTip.text: internalCombo.displayText

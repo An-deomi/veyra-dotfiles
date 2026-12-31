@@ -356,8 +356,8 @@ AppWindow {
     }
 
     // Open as a compact utility window instead of filling the entire monitor.
-    implicitWidth: 1060
-    implicitHeight: 720
+    implicitWidth: 1120
+    implicitHeight: 740
     minimumSize: Qt.size(820, 540)
     maximumSize: Qt.size(1440, 920)
 
