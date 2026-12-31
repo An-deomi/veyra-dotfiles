@@ -867,6 +867,9 @@ fi
 if component_selected "quickshell"; then
     deploy_single_file "$SCRIPT_DIR/.local/bin/steam-veyra-theme" "$HOME/.local/bin/steam-veyra-theme" "Steam CEF theme sync script"
 fi
+if component_selected "kitty"; then
+    deploy_single_file "$SCRIPT_DIR/.local/share/applications/kitty.desktop" "$DATA_HOME/applications/kitty.desktop" "Kitty single-instance desktop entry"
+fi
 for unit in "${SYSTEMD_UNITS[@]}"; do
     deploy_single_file "$SCRIPT_DIR/.config/systemd/user/$unit" "$CONFIG_HOME/systemd/user/$unit" "systemd user unit ($unit)"
 done

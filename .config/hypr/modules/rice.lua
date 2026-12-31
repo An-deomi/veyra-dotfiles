@@ -211,7 +211,7 @@ hl.bind("SUPER + grave", function()
         end
     end
     if not hasDropterm then
-        hl.exec_cmd([[sh -c 'if command -v kitty >/dev/null 2>&1; then exec kitty --class dropterm; elif command -v foot >/dev/null 2>&1; then exec foot --app-id=dropterm; elif command -v alacritty >/dev/null 2>&1; then exec alacritty --class dropterm; fi']])
+        hl.exec_cmd([[sh -c 'if command -v kitty >/dev/null 2>&1; then exec kitty -1 --class dropterm; elif command -v foot >/dev/null 2>&1; then exec foot --app-id=dropterm; elif command -v alacritty >/dev/null 2>&1; then exec alacritty --class dropterm; fi']])
     end
     hl.dispatch(hl.dsp.workspace.toggle_special("term"))
 end)

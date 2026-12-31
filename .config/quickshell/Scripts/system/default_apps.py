@@ -385,16 +385,40 @@ def list_apps() -> int:
 
 def uwsm_command(command: list[str]) -> list[str]:
     if shutil.which("uwsm"):
+        # `uwsm app --` is a Python wrapper (~250ms overhead per launch).
+        # Use native `systemd-run --scope` directly into app-graphical.slice (~25ms).
+        runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "")
+        if shutil.which("systemd-run") and runtime_dir and (Path(runtime_dir) / "systemd/private").exists():
+            return [
+                "systemd-run", "--user", "--scope",
+                "--slice=app-graphical.slice", "--quiet", "--",
+                *command,
+            ]
         return ["uwsm", "app", "--", *command]
     return command
 
 
-def spawn(command: list[str]) -> int:
+def _kitty_daemon_running() -> bool:
+    """Return True if a default-group single-instance kitty server is listening."""
+    needle = f"@kitty-ipc-{os.getuid()}"
+    try:
+        with open("/proc/net/unix", "r", encoding="utf-8", errors="ignore") as stream:
+            for line in stream:
+                parts = line.split()
+                if parts and parts[-1] == needle:
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+def spawn(command: list[str], *, use_uwsm: bool = True) -> int:
     if not command or not shutil.which(command[0]):
         print(f"Cannot launch command: {command[0] if command else '(empty command)'}", file=sys.stderr)
         return 127
     try:
-        subprocess.Popen(uwsm_command(command), start_new_session=True, close_fds=True)
+        argv = uwsm_command(command) if use_uwsm else command
+        subprocess.Popen(argv, start_new_session=True, close_fds=True)
         return 0
     except OSError as exc:
         print(f"Launch failed: {exc}", file=sys.stderr)
@@ -503,11 +527,18 @@ def wrap_in_terminal(command: list[str], prefs: dict, floating: bool = False) ->
     if not terminal:
         print("No supported terminal was found. Install a terminal emulator or choose one in Veyra Settings.", file=sys.stderr)
         return 127
+    if terminal == "kitty":
+        # Reuse the persistent single-instance kitty server; skip uwsm app
+        # overhead when attaching to an already-running daemon.
+        use_uwsm = not _kitty_daemon_running()
+        if floating and not command:
+            return spawn([terminal, "-1", "--class", "veyra-floating-terminal"], use_uwsm=use_uwsm)
+        if not command:
+            return spawn([terminal, "-1"], use_uwsm=use_uwsm)
+        return spawn([terminal, "-1", "-e", *command], use_uwsm=use_uwsm)
     if floating and not command:
         if terminal == "foot":
             return spawn([terminal, "--app-id=veyra-floating-terminal"])
-        if terminal == "kitty":
-            return spawn([terminal, "--class", "veyra-floating-terminal"])
         if terminal == "alacritty":
             return spawn([terminal, "--class", "veyra-floating-terminal"])
         if terminal == "ghostty":

@@ -15,6 +15,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1 && wl-paste --type image --watch cliphist store")
 	-- uwsm: complete compositor unit startup (no-op outside a uwsm session)
 	hl.exec_cmd("command -v uwsm >/dev/null 2>&1 && uwsm check is-active >/dev/null 2>&1 && uwsm finalize")
+	-- Pre-warm a persistent single-instance kitty server so new windows open in ~5ms.
+	hl.exec_cmd("sh -c 'if command -v kitty >/dev/null 2>&1 && ! pgrep -x kitty >/dev/null 2>&1; then if command -v systemd-run >/dev/null 2>&1; then exec systemd-run --user --slice=app-graphical.slice --collect --quiet kitty -1 --start-as=hidden; else exec kitty -1 --start-as=hidden; fi; fi'")
 	-- Starts the shell and notifies loudly if it comes up with no surfaces.
 	hl.exec_cmd(string.format("%q", configHome .. "/quickshell/Scripts/system/start_shell.sh"))
 	-- polkit prompts are handled by the Quickshell PolkitDialog module.

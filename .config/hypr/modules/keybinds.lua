@@ -81,7 +81,12 @@ local configHome = os.getenv("XDG_CONFIG_HOME")
 if not configHome or configHome == "" then
     configHome = home .. "/.config"
 end
+local stateHome = os.getenv("XDG_STATE_HOME")
+if not stateHome or stateHome == "" then
+    stateHome = home .. "/.local/state"
+end
 local defaultsHelper = configHome .. "/quickshell/Scripts/system/default_apps.py"
+local prefsFile = stateHome .. "/veyra/settings_prefs.json"
 local hyprScripts = configHome .. "/hypr/scripts/"
 local function scriptCommand(name, args)
     return string.format("%q %s", hyprScripts .. name, args)
@@ -90,23 +95,178 @@ local function defaultsCommand(args)
     return "python3 \"" .. defaultsHelper .. "\" " .. args
 end
 
+local hasSystemdRun = false
+do
+    local f = io.open("/usr/bin/systemd-run", "r")
+    if f then
+        f:close()
+        hasSystemdRun = true
+    end
+end
+
+local function fastScopePrefix()
+    if not useUwsm then
+        return ""
+    end
+    if hasSystemdRun and (os.getenv("XDG_RUNTIME_DIR") or "") ~= "" then
+        return "systemd-run --user --scope --slice=app-graphical.slice --quiet -- "
+    end
+    return launchPrefix
+end
+
+local function kittyDaemonRunning()
+    local uid = (os.getenv("XDG_RUNTIME_DIR") or ""):match("/(%d+)$")
+    if not uid then
+        return false
+    end
+    local needle = "@kitty-ipc-" .. uid
+    local f = io.open("/proc/net/unix", "r")
+    if not f then
+        return false
+    end
+    for line in f:lines() do
+        if line:match("%S+$") == needle then
+            f:close()
+            return true
+        end
+    end
+    f:close()
+    return false
+end
+
+local function readPrefString(key)
+    local f = io.open(prefsFile, "r")
+    if not f then
+        return ""
+    end
+    local raw = f:read("*a") or ""
+    f:close()
+    return raw:match('"' .. key .. '"%s*:%s*"([^"]*)"') or ""
+end
+
+local function readDefaultTerminal()
+    local term = readPrefString("defaultTerminalCommand")
+    if term ~= "" then
+        return term
+    end
+    return "kitty"
+end
+
+local function readDefaultMimeDesktopId(mime)
+    if not mime or mime == "" then
+        return ""
+    end
+    local f = io.open(configHome .. "/mimeapps.list", "r")
+    if not f then
+        return ""
+    end
+    local inDefaults = false
+    local prefix = mime .. "="
+    for line in f:lines() do
+        local trimmed = line:match("^%s*(.-)%s*$")
+        if trimmed:sub(1, 1) == "[" then
+            inDefaults = (trimmed == "[Default Applications]")
+        elseif inDefaults and trimmed:sub(1, #prefix) == prefix then
+            local val = trimmed:sub(#prefix + 1)
+            local first = val:match("^([^;]+)") or ""
+            first = first:match("^%s*(.-)%s*$")
+            if first ~= "" then
+                f:close()
+                return first
+            end
+        end
+    end
+    f:close()
+    return ""
+end
+
+local function launchDesktopRole(role, prefKey, mime)
+    local desktopId = readPrefString(prefKey)
+    if desktopId == "" then
+        desktopId = readDefaultMimeDesktopId(mime)
+    end
+    if desktopId ~= "" and desktopId:match("^[%w%.%-%_]+$") then
+        local appName = desktopId:gsub("%.desktop$", "")
+        hl.exec_cmd(fastScopePrefix() .. "gtk-launch " .. appName)
+        return
+    end
+    hl.exec_cmd(defaultsCommand("launch " .. role))
+end
+
+local function launchTerminal(floating, extraCmd)
+    local term = readDefaultTerminal()
+    local cmd
+    if term == "kitty" then
+        if floating and not extraCmd then
+            cmd = "kitty -1 --class veyra-floating-terminal"
+        elseif extraCmd then
+            cmd = "kitty -1 -e " .. extraCmd
+        else
+            cmd = "kitty -1"
+        end
+        if kittyDaemonRunning() then
+            hl.exec_cmd(cmd)
+        else
+            hl.exec_cmd(fastScopePrefix() .. cmd)
+        end
+        return
+    elseif term == "foot" then
+        if floating and not extraCmd then
+            cmd = "foot --app-id=veyra-floating-terminal"
+        elseif extraCmd then
+            cmd = "foot -e " .. extraCmd
+        else
+            cmd = "foot"
+        end
+    elseif term == "alacritty" then
+        if floating and not extraCmd then
+            cmd = "alacritty --class veyra-floating-terminal"
+        elseif extraCmd then
+            cmd = "alacritty -e " .. extraCmd
+        else
+            cmd = "alacritty"
+        end
+    elseif term == "ghostty" then
+        if floating and not extraCmd then
+            cmd = "ghostty --class=veyra-floating-terminal"
+        elseif extraCmd then
+            cmd = "ghostty -e " .. extraCmd
+        else
+            cmd = "ghostty"
+        end
+    elseif term == "wezterm" then
+        if floating and not extraCmd then
+            cmd = "wezterm start --class veyra-floating-terminal"
+        elseif extraCmd then
+            cmd = "wezterm start -- " .. extraCmd
+        else
+            cmd = "wezterm"
+        end
+    else
+        local role = extraCmd == "btop" and "btop" or (floating and "terminal-floating" or "terminal")
+        hl.exec_cmd(defaultsCommand("launch " .. role))
+        return
+    end
+    hl.exec_cmd(fastScopePrefix() .. cmd)
+end
+
 -- ## Applications
 
 -- # Open Terminal
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(defaultsCommand("launch terminal")))
+hl.bind(mainMod .. " + T", function() launchTerminal(false) end)
 -- # Open Floating Terminal
-hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd(defaultsCommand("launch terminal-floating")))
+hl.bind(mainMod .. " + SHIFT + T", function() launchTerminal(true) end)
 -- # Open File Manager
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(defaultsCommand("launch fileManager")))
+hl.bind(mainMod .. " + E", function() launchDesktopRole("fileManager", "defaultFileManagerAppId", "inode/directory") end)
 -- # Open Editor
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(defaultsCommand("launch coding")))
+hl.bind(mainMod .. " + Return", function() launchDesktopRole("coding", "defaultCodingAppId", "") end)
 -- # Open Calculator
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(calculatorCommand))
 hl.bind("XF86Calculator", hl.dsp.exec_cmd(calculatorCommand))
 -- # Open Browser
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(defaultsCommand("launch browser")))
+hl.bind(mainMod .. " + W", function() launchDesktopRole("browser", "defaultBrowserAppId", "x-scheme-handler/https") end)
 -- # System Monitor (btop)
-hl.bind("CONTROL + SHIFT + Escape", hl.dsp.exec_cmd(defaultsCommand("launch btop")))
+hl.bind("CONTROL + SHIFT + Escape", function() launchTerminal(false, "btop") end)
 -- # Pick Color
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("hyprpicker -a -n"))
 -- # Toggle Hotspot
