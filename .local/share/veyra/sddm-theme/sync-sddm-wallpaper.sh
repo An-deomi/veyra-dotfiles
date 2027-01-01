@@ -9,11 +9,35 @@ fi
 STAGE_DIR="$USER_HOME/.local/share/veyra/sddm-theme"
 SYSTEM_DIR="/usr/share/sddm/themes/veyra-glass"
 SCHEME_JSON="$USER_HOME/.local/state/veyra/colorscheme.json"
+PREFS_JSON="$USER_HOME/.local/state/veyra/settings_prefs.json"
 CURRENT_WP_QS="$USER_HOME/.cache/quickshell/current_wallpaper"
 CURRENT_WP_FILE="$USER_HOME/.cache/current_wallpaper"
 WP_DIR="$USER_HOME/Pictures/Wallpapers"
 
 WP_PATH=""
+if [[ -f "$PREFS_JSON" ]]; then
+    CUSTOM_WP="$(python3 - "$PREFS_JSON" "$USER_HOME" <<'PYEOF'
+import json, os, pathlib, sys
+prefs_path = pathlib.Path(sys.argv[1])
+user_home = sys.argv[2]
+try:
+    data = json.loads(prefs_path.read_text(encoding="utf-8"))
+    raw = str(data.get("lockScreenCustomWallpaper") or "").strip()
+    if raw:
+        if raw.startswith("~/"):
+            raw = os.path.join(user_home, raw[2:])
+        p = pathlib.Path(raw)
+        if p.is_file():
+            print(str(p))
+except Exception:
+    pass
+PYEOF
+    )"
+    if [[ -n "$CUSTOM_WP" && -f "$CUSTOM_WP" ]]; then
+        WP_PATH="$CUSTOM_WP"
+    fi
+fi
+
 for wp_cache in "$CURRENT_WP_QS" "$CURRENT_WP_FILE"; do
     if [[ -z "$WP_PATH" && -f "$wp_cache" ]]; then
         WP_NAME="$(head -n1 "$wp_cache" | tr -d '\r\n')"
@@ -48,11 +72,12 @@ if [[ -f "$USER_HOME/.face" ]]; then
     cp -f "$USER_HOME/.face" "$STAGE_DIR/avatar.jpg"
 fi
 
-python3 - "$SCHEME_JSON" "$STAGE_DIR/theme.conf" <<'PYEOF'
-import json, sys, pathlib
+python3 - "$SCHEME_JSON" "$PREFS_JSON" "$STAGE_DIR/theme.conf" <<'PYEOF'
+import json, math, pathlib, sys
 
 scheme_path = pathlib.Path(sys.argv[1])
-conf_path = pathlib.Path(sys.argv[2])
+prefs_path = pathlib.Path(sys.argv[2])
+conf_path = pathlib.Path(sys.argv[3])
 
 bg = "#08080c"
 fg = "#f0eff4"
@@ -69,6 +94,43 @@ if scheme_path.is_file():
     except Exception:
         pass
 
+prefs = {}
+if prefs_path.is_file():
+    try:
+        loaded = json.loads(prefs_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            prefs = loaded
+    except Exception:
+        pass
+
+def pref_bool(key: str, default: bool) -> str:
+    val = prefs.get(key)
+    if isinstance(val, bool):
+        return "true" if val else "false"
+    return "true" if default else "false"
+
+def pref_float(key: str, default: float, lo: float, hi: float) -> str:
+    val = prefs.get(key)
+    try:
+        num = float(val) if val is not None else default
+        if not math.isfinite(num):
+            num = default
+    except (TypeError, ValueError):
+        num = default
+    clamped = max(lo, min(hi, num))
+    return f"{clamped:.2f}"
+
+raw_auth_style = str(prefs.get("lockScreenAuthStyle") or "regular").strip().lower()
+auth_style = raw_auth_style if raw_auth_style in ("regular", "compact") else "regular"
+
+clock24h = pref_bool("lockScreen24h", True)
+show_clock = pref_bool("lockScreenShowClock", True)
+show_date = pref_bool("lockScreenShowDate", True)
+bg_blur = pref_float("lockScreenBackgroundBlur", 1.0, 0.0, 1.0)
+bg_dim = pref_float("lockScreenBackgroundDim", 0.7, 0.0, 0.95)
+auth_opacity = pref_float("lockScreenAuthOpacity", 1.0, 0.25, 1.0)
+show_mascot = pref_bool("lockScreenShowMascot", True)
+
 conf_path.write_text(
     "[General]\n"
     "background=background.jpg\n"
@@ -77,7 +139,14 @@ conf_path.write_text(
     f"accentComplementary={comp}\n"
     f"bg={bg}\n"
     f"fg={fg}\n"
-    "clock24h=false\n",
+    f"clock24h={clock24h}\n"
+    f"showClock={show_clock}\n"
+    f"showDate={show_date}\n"
+    f"backgroundBlur={bg_blur}\n"
+    f"backgroundDim={bg_dim}\n"
+    f"authStyle={auth_style}\n"
+    f"authOpacity={auth_opacity}\n"
+    f"showMascot={show_mascot}\n",
     encoding="utf-8",
 )
 PYEOF

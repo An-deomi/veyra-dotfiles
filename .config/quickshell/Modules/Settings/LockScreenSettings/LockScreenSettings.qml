@@ -29,6 +29,17 @@ AppContainer {
     property bool hypridleReceivedResponse: false
     property string hypridleProcessMode: "status"
     property string hypridleStatus: "Checking your Hypridle configuration…"
+    property bool sddmSyncBusy: false
+    property string sddmSyncStatus: ""
+
+    function syncLockToSddm() {
+        if (root.sddmSyncBusy || sddmSyncProc.running)
+            return;
+        root.sddmSyncBusy = true;
+        root.sddmSyncStatus = "Syncing lock screen theme to SDDM…";
+        sddmSyncProc.command = ["bash", XdgPaths.dataDir + "/sddm-theme/sync-sddm-wallpaper.sh"];
+        sddmSyncProc.running = true;
+    }
 
     function handleHypridleResponse(data) {
         let result;
@@ -339,6 +350,33 @@ AppContainer {
                         variant: "ghost"
                         enabled: SettingsService.lockScreenCustomWallpaper !== ""
                         onClicked: SettingsService.lockScreenCustomWallpaper = ""
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeSm
+
+                    VeyraButton {
+                        text: root.sddmSyncBusy ? "Syncing…" : "Sync to SDDM"
+                        variant: "secondary"
+                        enabled: !root.sddmSyncBusy
+                        onClicked: root.syncLockToSddm()
+                    }
+
+                    ThemedText {
+                        Layout.fillWidth: true
+                        text: root.sddmSyncStatus !== ""
+                            ? root.sddmSyncStatus
+                            : "Push lock wallpaper, palette, and appearance to SDDM"
+                        customSize: 11
+                        color: root.sddmSyncStatus !== "" ? Tokens.accent : Tokens.textMuted
+                        wrapMode: Text.WordWrap
                     }
                 }
             }
@@ -680,6 +718,35 @@ AppContainer {
                 onRejected: Qt.callLater(() => { lockWallpaperDialogLoader.active = false; })
                 Component.onCompleted: open()
             }
+        }
+    }
+
+    Process {
+        id: sddmSyncProc
+
+        property string lastLine: ""
+
+        stdout: SplitParser {
+            onRead: (data) => {
+                const line = String(data || "").trim();
+                if (line !== "")
+                    sddmSyncProc.lastLine = line;
+            }
+        }
+        stderr: SplitParser {
+            onRead: (data) => {
+                const line = String(data || "").trim();
+                if (line !== "")
+                    sddmSyncProc.lastLine = line;
+            }
+        }
+        onStarted: sddmSyncProc.lastLine = ""
+        onExited: function(exitCode) {
+            root.sddmSyncBusy = false;
+            if (sddmSyncProc.lastLine !== "")
+                root.sddmSyncStatus = sddmSyncProc.lastLine;
+            else
+                root.sddmSyncStatus = exitCode === 0 ? "Synced to SDDM." : ("SDDM sync failed (exit " + exitCode + ").");
         }
     }
 }

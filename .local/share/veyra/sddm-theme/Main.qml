@@ -17,7 +17,39 @@ Item {
     readonly property color compColor: (typeof config !== "undefined" && config.accentComplementary) ? config.accentComplementary : "#8a4562"
     readonly property string fontFamily: (typeof config !== "undefined" && config.font) ? config.font : "Geist"
     readonly property string monoFontFamily: "JetBrainsMono Nerd Font"
-    readonly property bool use24h: (typeof config !== "undefined" && config.clock24h === "true")
+
+    function cfgBool(val, fallback) {
+        if (val === undefined || val === null || val === "")
+            return fallback;
+        if (typeof val === "boolean")
+            return val;
+        const s = String(val).trim().toLowerCase();
+        if (s === "true" || s === "1" || s === "yes")
+            return true;
+        if (s === "false" || s === "0" || s === "no")
+            return false;
+        return fallback;
+    }
+
+    function cfgNumber(val, fallback, minVal, maxVal) {
+        if (val === undefined || val === null || val === "")
+            return fallback;
+        const n = Number(val);
+        if (!Number.isFinite(n))
+            return fallback;
+        return Math.max(minVal, Math.min(maxVal, n));
+    }
+
+    readonly property bool use24h: cfgBool(typeof config !== "undefined" ? config.clock24h : undefined, false)
+    readonly property bool showClock: cfgBool(typeof config !== "undefined" ? config.showClock : undefined, true)
+    readonly property bool showDate: cfgBool(typeof config !== "undefined" ? config.showDate : undefined, true)
+    readonly property real backgroundBlur: cfgNumber(typeof config !== "undefined" ? config.backgroundBlur : undefined, 0.0, 0.0, 1.0)
+    readonly property bool hasCustomDim: (typeof config !== "undefined" && config.backgroundDim !== undefined && config.backgroundDim !== null && String(config.backgroundDim).trim() !== "" && Number.isFinite(Number(config.backgroundDim)))
+    readonly property real backgroundDim: cfgNumber(typeof config !== "undefined" ? config.backgroundDim : undefined, 0.56, 0.0, 0.95)
+    readonly property string authStyle: (typeof config !== "undefined" && String(config.authStyle || "").trim().toLowerCase() === "compact") ? "compact" : "regular"
+    readonly property bool compactMode: authStyle === "compact"
+    readonly property real authOpacity: cfgNumber(typeof config !== "undefined" ? config.authOpacity : undefined, 1.0, 0.25, 1.0)
+    readonly property bool showMascot: cfgBool(typeof config !== "undefined" ? config.showMascot : undefined, true)
 
     function mixOpaque(baseCol, overlayCol, weight) {
         const w = Math.max(0, Math.min(1, weight));
@@ -413,16 +445,32 @@ Item {
             fillMode: Image.PreserveAspectCrop
             smooth: true
             asynchronous: false
+            visible: root.backgroundBlur <= 0.01
+        }
+
+        FastBlur {
+            anchors.fill: bgImage
+            source: bgImage
+            radius: Math.round(root.backgroundBlur * 64)
+            visible: root.backgroundBlur > 0.01
         }
 
         // Atmospheric vignette scrim so pixel sprites & Neo-Cartoon cards pop clearly
         Rectangle {
             anchors.fill: parent
+            visible: !root.hasCustomDim
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.46) }
                 GradientStop { position: 0.5; color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.56) }
                 GradientStop { position: 1.0; color: Qt.rgba(root.surface0.r, root.surface0.g, root.surface0.b, 0.78) }
             }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: root.hasCustomDim
+            color: root.surface0
+            opacity: root.backgroundDim
         }
 
         // Lightweight painted 32px pixel-art dot matrix (paints once on resize)
@@ -812,10 +860,12 @@ Item {
 
             // Hero Pixel-Styled Clock & Date Pill
             ColumnLayout {
+                visible: root.showClock || root.showDate
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 8
 
                 RowLayout {
+                    visible: root.showClock
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
 
@@ -900,6 +950,7 @@ Item {
 
                 // Neo-Cartoon Date Pill
                 Item {
+                    visible: root.showDate
                     Layout.alignment: Qt.AlignHCenter
                     implicitWidth: dateRow.implicitWidth + 24
                     implicitHeight: 28 + 3
@@ -957,8 +1008,8 @@ Item {
             Item {
                 id: authCardWrapper
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 396
-                implicitHeight: authCard.height + 52
+                implicitWidth: root.compactMode ? 356 : 396
+                implicitHeight: authCard.height + (root.compactMode ? 12 : 52)
 
                 transform: Translate { id: cardShake }
 
@@ -979,11 +1030,13 @@ Item {
                     height: authCard.height
                     radius: authCard.radius
                     color: root.hardShadowColor
+                    opacity: root.authOpacity
                 }
 
                 // Perched Pixel Cat sitting on top-left ridge of authCard
                 Item {
                     id: pixelCatHolder
+                    visible: root.showMascot && !root.compactMode
                     width: 34
                     height: 34
                     anchors.bottom: authCard.top
@@ -1033,9 +1086,10 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: root.cardShadowOffset
-                    height: authColumn.implicitHeight + 78
-                    radius: 22
+                    height: authColumn.implicitHeight + (root.compactMode ? 30 : 78)
+                    radius: root.compactMode ? 18 : 22
                     color: root.surface0
+                    opacity: root.authOpacity
                     border.width: root.outlineWidth
                     border.color: root.isError
                         ? root.dangerColor
@@ -1054,6 +1108,7 @@ Item {
                     // 3-Heart Pixel HP Indicator in top-right interior of authCard
                     Row {
                         id: hpRow
+                        visible: !root.compactMode
                         anchors.top: parent.top
                         anchors.right: parent.right
                         anchors.topMargin: 12
@@ -1092,6 +1147,7 @@ Item {
                 // Floating Circular Neo-Cartoon Avatar Overlapping Top Border
                 Item {
                     id: avatarHolder
+                    visible: !root.compactMode
                     width: 88
                     height: 92
                     anchors.horizontalCenter: authCard.horizontalCenter
@@ -1214,11 +1270,12 @@ Item {
                     anchors.bottom: authCard.bottom
                     anchors.leftMargin: 26
                     anchors.rightMargin: 26
-                    anchors.bottomMargin: 20
-                    spacing: 11
+                    anchors.bottomMargin: root.compactMode ? 14 : 20
+                    spacing: root.compactMode ? 8 : 11
 
                     // User Name + Neo-Cartoon Greeting Pill
                     ColumnLayout {
+                        visible: !root.compactMode
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 6
