@@ -97,7 +97,7 @@ Item {
     Timer {
         id: staggerStartTimer
 
-        interval: 280
+        interval: 120
         repeat: false
         onTriggered: {
             if (!root.activeSurface || root.editorMode)
@@ -111,7 +111,7 @@ Item {
     Timer {
         id: staggerStepTimer
 
-        interval: 100
+        interval: 35
         repeat: true
         onTriggered: {
             if (!root.activeSurface || root.editorMode || root.loadBudget >= widgetModel.count) {
@@ -437,7 +437,7 @@ Item {
                     Behavior on opacity {
                         enabled: !root.editorMode
                         NumberAnimation {
-                            duration: 180
+                            duration: 120
                             easing.type: Easing.OutCubic
                         }
                     }
