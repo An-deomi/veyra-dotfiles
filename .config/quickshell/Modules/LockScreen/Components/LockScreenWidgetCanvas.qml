@@ -20,9 +20,9 @@ Item {
     property bool gridSnap: true
     property var snapFn: null
     property var clearGuidesFn: null
-    // In live lock mode, stagger and load widgets asynchronously AFTER the first
-    // WlSessionLockSurface frame commits so SUPER+L locks instantaneously.
-    property int loadBudget: editorMode ? 999 : 0
+    // Always stagger and load widgets asynchronously AFTER the first frame commits
+    // so both SUPER+L and the Lock Screen Editor open instantaneously.
+    property int loadBudget: 0
 
     readonly property var screenWidgets: LockScreenWidgetRegistry.widgetsForScreen(root.screenName)
 
@@ -71,23 +71,21 @@ Item {
 
     Component.onCompleted: {
         syncModel();
-        if (!root.editorMode && root.activeSurface && widgetModel.count > 0)
+        if (root.activeSurface && widgetModel.count > 0)
             staggerStartTimer.restart();
     }
     onScreenWidgetsChanged: {
         syncModel();
-        if (!root.editorMode && root.activeSurface && root.loadBudget < widgetModel.count)
+        if (root.activeSurface && root.loadBudget < widgetModel.count)
             staggerStepTimer.restart();
     }
     onActiveSurfaceChanged: {
         if (root.activeSurface) {
             lockTodoFile.reload();
-            if (!root.editorMode) {
-                root.loadBudget = 0;
-                if (widgetModel.count > 0)
-                    staggerStartTimer.restart();
-            }
-        } else if (!root.editorMode) {
+            root.loadBudget = 0;
+            if (widgetModel.count > 0)
+                staggerStartTimer.restart();
+        } else {
             staggerStartTimer.stop();
             staggerStepTimer.stop();
             root.loadBudget = 0;
@@ -97,10 +95,10 @@ Item {
     Timer {
         id: staggerStartTimer
 
-        interval: 120
+        interval: root.editorMode ? 40 : 80
         repeat: false
         onTriggered: {
-            if (!root.activeSurface || root.editorMode)
+            if (!root.activeSurface)
                 return;
             root.loadBudget = 1;
             if (root.loadBudget < widgetModel.count)
@@ -114,7 +112,7 @@ Item {
         interval: 35
         repeat: true
         onTriggered: {
-            if (!root.activeSurface || root.editorMode || root.loadBudget >= widgetModel.count) {
+            if (!root.activeSurface || root.loadBudget >= widgetModel.count) {
                 stop();
                 return;
             }
@@ -404,7 +402,7 @@ Item {
                 Loader {
                     id: pluginLoader
 
-                    readonly property bool shouldLoad: host.entryUrl !== "" && (root.editorMode || host.registryIndex < root.loadBudget)
+                    readonly property bool shouldLoad: host.entryUrl !== "" && host.registryIndex < root.loadBudget
                     property string _loadedUrl: ""
 
                     function syncSource() {
@@ -423,7 +421,7 @@ Item {
                     }
 
                     anchors.fill: parent
-                    asynchronous: !root.editorMode
+                    asynchronous: true
                     active: shouldLoad
                     opacity: status === Loader.Ready ? host.liveOpacity : 0
                     Component.onCompleted: syncSource()
