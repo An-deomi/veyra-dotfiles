@@ -421,8 +421,8 @@ Item {
                     }
 
                     anchors.fill: parent
-                    asynchronous: true
-                    active: shouldLoad
+                    asynchronous: false
+                    active: true
                     opacity: status === Loader.Ready ? host.liveOpacity : 0
                     Component.onCompleted: syncSource()
                     onShouldLoadChanged: syncSource()

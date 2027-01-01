@@ -420,8 +420,35 @@ function clonePaints(src) {
     return out;
 }
 
+// ---------- module-level read-only scene geometry cache (.pragma library) ----------
+var _sharedStars = null;
+var _sceneCache = Object.create(null);
+
+function getSharedStars() {
+    if (_sharedStars !== null)
+        return _sharedStars;
+    var starMaxY = Math.floor(PH * 0.62);
+    var stars = [];
+    for (var y = 0; y < starMaxY; y++) {
+        for (var x = 0; x < PW; x++) {
+            var v = hash(x, y);
+            if (v > 0.986) {
+                stars.push({
+                    x: x,
+                    y: y,
+                    size: hash(y, x),
+                    big: v > 0.9988,
+                    beat: v * 90000
+                });
+            }
+        }
+    }
+    _sharedStars = stars;
+    return stars;
+}
+
 // ---------- per-instance engine state ----------
-function createState() {
+function createState(initialScene) {
     var artList = [];
     for (var i = 0; i < SCENES; i++)
         artList.push(null);
@@ -485,26 +512,9 @@ function createState() {
         ]
     };
 
-    // Precompute deterministic starfield for 144x112 night skies.
-    var starMaxY = Math.floor(PH * 0.62);
-    var stars = [];
-    for (var y = 0; y < starMaxY; y++) {
-        for (var x = 0; x < PW; x++) {
-            var v = hash(x, y);
-            if (v > 0.986) {
-                stars.push({
-                    x: x,
-                    y: y,
-                    size: hash(y, x),
-                    big: v > 0.9988,
-                    beat: v * 90000
-                });
-            }
-        }
-    }
-    state.stars = stars;
+    state.stars = getSharedStars();
 
-    setScene(state, "coast");
+    setScene(state, initialScene || "coast");
     return state;
 }
 
@@ -2707,6 +2717,36 @@ function setScene(state, kind) {
     if (state.sceneKind === normKind)
         return;
 
+    var cached = _sceneCache[normKind];
+    if (cached) {
+        state.sceneKind = normKind;
+        state.isCastle = cached.isCastle;
+        state.waterMode = cached.waterMode;
+        state.horizonPx = cached.horizonPx;
+        state.shoreY = cached.shoreY;
+        state.mistCenterY = cached.mistCenterY;
+        state.dawnMistY = cached.dawnMistY;
+        state.sunArcHigh = cached.sunArcHigh;
+        state.lanterns = cached.lanterns;
+        state.chimneys = cached.chimneys;
+        state.fountains = cached.fountains;
+        state.fruits = cached.fruits;
+        state.colors = cached.colors;
+        state.paints = cached.paints;
+        state.mat = cached.mat;
+        state.tone = cached.tone;
+        state.surf = cached.surf;
+        state.beachY = cached.beachY;
+        state.skyline = cached.skyline;
+        state.lakeBounds = cached.lakeBounds;
+        state.art = cached.art;
+        state.stillKey = "";
+        state.lastCloudCover = -1;
+        state.lastCloudDrift = -1;
+        state._prevBuf = null;
+        return;
+    }
+
     state.sceneKind = normKind;
     state.isCastle = normKind === "castle";
     if (normKind === "coast") {
@@ -2765,14 +2805,20 @@ function setScene(state, kind) {
     state.fruits = [];
     state.colors = cloneColors(COLORS_BASE);
     state.paints = clonePaints(PAINTS_BASE);
+    state.mat = new Uint8Array(PIXELS);
     state.mat.fill(AIR);
-    state.tone.fill(0);
-    state.surf.fill(0);
+    state.tone = new Float32Array(PIXELS);
+    state.surf = new Uint8Array(PIXELS);
+    state.beachY = new Float32Array(PW);
+    state.skyline = new Int32Array(PW);
+    state.lakeBounds = new Int32Array(PH * 2);
     state.stillKey = "";
     state.lastCloudCover = -1;
     state.lastCloudDrift = -1;
+    state._prevBuf = null;
+    state.art = [];
     for (var i = 0; i < SCENES; i++)
-        state.art[i] = null;
+        state.art.push(null);
 
     if (normKind === "coast") {
         for (var s = 0; s < SCENES; s++) {
@@ -2900,6 +2946,29 @@ function setScene(state, kind) {
         state.lakeBounds[ly * 2] = minX;
         state.lakeBounds[ly * 2 + 1] = maxX;
     }
+
+    _sceneCache[normKind] = {
+        isCastle: state.isCastle,
+        waterMode: state.waterMode,
+        horizonPx: state.horizonPx,
+        shoreY: state.shoreY,
+        mistCenterY: state.mistCenterY,
+        dawnMistY: state.dawnMistY,
+        sunArcHigh: state.sunArcHigh,
+        lanterns: state.lanterns,
+        chimneys: state.chimneys,
+        fountains: state.fountains,
+        fruits: state.fruits,
+        colors: state.colors,
+        paints: state.paints,
+        mat: state.mat,
+        tone: state.tone,
+        surf: state.surf,
+        beachY: state.beachY,
+        skyline: state.skyline,
+        lakeBounds: state.lakeBounds,
+        art: state.art
+    };
 }
 
 // Lazy per-lighting painter (caches art[s] on first view).

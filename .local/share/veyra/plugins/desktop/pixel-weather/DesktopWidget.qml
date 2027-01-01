@@ -753,6 +753,8 @@ Item {
 
     onCurrentTempDigitsChanged: {
         Qt.callLater(() => {
+            if (!root)
+                return;
             if (root.displayTempDigits === "" || root.ecoMax || root.desktopCovered || !root.initialized) {
                 tempRollAnim.stop();
                 root.prevTempDigits = "";
@@ -808,9 +810,8 @@ Item {
     }
 
     Component.onCompleted: {
-        root.engineState = Engine.createState();
         root.syncFromWidgetData();
-        Engine.setScene(root.engineState, root.sceneKind);
+        root.engineState = Engine.createState(root.sceneKind);
         root.applyFallbackData();
         root.displayTempDigits = root.currentTempDigits;
         root.tempRollProgress = 1.0;
