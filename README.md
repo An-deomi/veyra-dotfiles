@@ -17,7 +17,7 @@ A daily-driver **Hyprland 0.57+ (Lua) + Quickshell** desktop with live wallpaper
 ![Hyprland >= 0.57 Lua](https://img.shields.io/badge/Hyprland-%3E%3D%200.57%20Lua-58a6ff?style=flat-square&labelColor=181c28)
 ![Shell Quickshell](https://img.shields.io/badge/Shell-Quickshell-4ee2c0?style=flat-square&labelColor=181c28)
 ![App Templates 8 Built-in · 10 Catalog](https://img.shields.io/badge/App%20Templates-8%20Built--in%20%C2%B7%2010%20Catalog-58a6ff?style=flat-square&labelColor=181c28)
-![Tests 128 Unit Tests](https://img.shields.io/badge/Tests-128%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
+![Tests 129 Unit Tests](https://img.shields.io/badge/Tests-129%20Unit%20Tests-4ee2c0?style=flat-square&labelColor=181c28)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-58a6ff?style=flat-square&labelColor=181c28)](LICENSE)
 
 [Showcase](#showcase) · [Why Veyra](#what-veyra-is-best-at) · [Companions](#meet-shiero--kuro) · [Quick Start](#quick-start) · [Reference](#reference) · [Ecosystem](#veyra-ecosystem)
@@ -83,11 +83,17 @@ Most Hyprland rices make you dig through Lua or `.conf` files just to fix a moni
 
 ### 3. Live Wallpaper-to-Everything Theming
 Pick any image or `.mp4`/`.webm` video wallpaper and **Matugen** recolors your entire desktop live — no logout required:
-- **Core Desktop Sync:** GTK 3 & live-reloading GTK 4 (via a tiny built-in GIO module), Qt5/Qt6, KDE Color Schemes, Hyprland borders/glows, Starship, Kitty, Foot, Btop, Cava, Fastfetch, Lock Screen, and the matching Qt6 **Veyra Glass SDDM** login screen.
+- **Core Desktop Sync:** GTK 3 & live-reloading GTK 4 (via a tiny built-in GIO module), Qt5/Qt6, KDE Color Schemes, Hyprland borders/glows, Starship, Kitty, Foot, Btop, Cava, Fastfetch, Lock Screen, and the matching Qt6 **Veyra Glass SDDM** login screen (with 1-click passwordless **Lock ↔ SDDM Sync** for custom lock wallpaper, blur/dim, clock format, card style & mascot).
 - **18 App Templates (8 Built-in + 10 Catalog):** Manage everything in *Theme Studio → App Templates* — built-in support for `gtk_pixel`, `kitty`, `steam` (live CEF sync), `zen-browser`, `vscodium`, `telegram`, `heroiclauncher`, and `papirus-icons`, plus 1-click installs from [veyra-templates](https://github.com/An-deomi/veyra-templates) with automatic **App detected** badges.
 - **Fine-Tune the Mood:** OKLab **Dark Surface Tint** (*Off / Subtle / Rich*), 5 live GLSL screen shaders (`SUPER + ALT + H`), and 1-click **Rice Profiles** to save and swap whole setups.
 
-### 4. Built for Daily Driving, Laptops & Gaming
+### 4. Customizable Lock Screen & Visual Widget Editor
+Design your lock screen without locking and unlocking ten times:
+- **Full-Screen Unlocked Editor:** Launch **Settings → Lock Screen → Open Lock Screen Editor** (or `qs ipc call lockScreen toggleEdit`) to drag your Clock, Login Box, and any installed [veyra-plugins](https://github.com/An-deomi/veyra-plugins) widget (**Pixel Moon**, **Pixel Terrarium**, **Pixel Weather**, **Vinyl Player**, etc.) with `16px` grid snap and center alignment guides.
+- **Tailored Auth & QoL:** Switch between **Regular** and slim **Compact** login cards, adjust card opacity and Shiero mascot visibility, set a dedicated **Custom Lock Wallpaper**, enable an optional **Passwordless Grace Period** (`0–60s`, auto-revoked on suspend), and toggle 2-click **Lock Power Pills** (Suspend / Reboot / Power Off).
+- **1-Click Lock ↔ SDDM Sync:** Push your lock screen's custom wallpaper, blur, dim, 24h clock, auth style, and mascot straight to `/usr/share/sddm/themes/veyra-glass/` passwordlessly.
+
+### 5. Built for Daily Driving, Laptops & Gaming
 - **First-Run Welcome Wizard:** Pops up once on fresh login so you can pick *Smooth vs Pixel*, *Island vs Convex*, and auto-theme your installed apps in 10 seconds.
 - **Gaming Mode (`SUPER + G`):** Dedicated gaming workspace that hides the bar, pauses background effects, and stays out of your GPU's way.
 - **Smart Battery Eco Visuals:** Automatically tones down heavy blur/animations when unplugged or on low battery, while keeping a lean `~1–2%` idle CPU footprint.
@@ -202,7 +208,7 @@ cd ~/dotfiles
 
 `install.sh` backs up existing configs before writing, auto-detects GPU topology / UWSM / keyboard layout on fresh installs, auto-installs [veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors) (`Veyra-Pixel-Dark`, falling back to `Bibata-Modern-Ice` offline), preserves machine-local files (`~/.config/hypr/{userprefs.local.lua,monitors.lua,veyra-settings.lua,keybinds_custom.lua,windowrules.local.lua}`, `~/.config/uwsm/env.local`, `~/.config/quickshell/hotspot_backend.json`, `~/.local/share/veyra/todo.json`, `~/.local/state/veyra/settings_prefs.json`), compiles `~/.local/lib/veyra-gio-modules/libgioveyracss.so`, runs `apply_theme.py`, and finishes with `./doctor.sh`.
 
-To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (128 Python unit tests + `qmllint` + `luac` + `shellcheck`), run `./scripts/sync-from-live.sh`.
+To sync edits from `$HOME` back into the repo and run leak/lint/unit checks (129 Python unit tests + `qmllint` + `luac` + `shellcheck`), run `./scripts/sync-from-live.sh`.
 
 ### Optional Daemons & SDDM Preview
 
@@ -266,7 +272,7 @@ dotfiles/
 ├── .config/
 │   ├── hypr/                        # Hyprland 0.57+ Lua modules, animations, 5 GLSL shaders, hypridle, alt-tab
 │   │   └── examples/                # Templates for userprefs.local.lua, monitors.lua, veyra-settings.lua
-│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, Settings Studio, ControlCenter, Launcher, Shiero & Kuro, LockScreen, 128-test suite)
+│   ├── quickshell/                  # Veyra shell (Island/Convex/Gaming bars, Settings Studio, ControlCenter, Launcher, Shiero & Kuro, LockScreen, 129-test suite)
 │   ├── kitty/                       # Kitty config + fallback theme
 │   ├── foot/                        # Foot config wired to dynamic veyra palette
 │   ├── btop/                        # Btop config wired to dynamic quickshell theme
@@ -304,7 +310,7 @@ dotfiles/
 | Repository | Description |
 | :--- | :--- |
 | **[veyra-dotfiles](https://github.com/An-deomi/veyra-dotfiles)** | **Hyprland (Lua) + Quickshell desktop shell & live-themed dotfiles** |
-| [veyra-plugins](https://github.com/An-deomi/veyra-plugins) | On-demand community desktop widget plugins (9 plugins) |
+| [veyra-plugins](https://github.com/An-deomi/veyra-plugins) | On-demand community desktop & lock-screen widget plugins (11 plugins) |
 | [veyra-templates](https://github.com/An-deomi/veyra-templates) | On-demand community app-theming templates (10 templates) |
 | [veyra-pixel-steam](https://github.com/An-deomi/veyra-pixel-steam) | Standalone indie-pixel Steam theme for Millennium |
 | [veyra-pixel-cursors](https://github.com/An-deomi/veyra-pixel-cursors) | Animated pixel-art Hyprcursor & XCursor theme (17 shapes, Light & Dark) |
