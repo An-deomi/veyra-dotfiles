@@ -15,7 +15,6 @@ persistentCount = math.max(0, math.min(9, math.floor(persistentCount)))
 
 local gamingRule = {
     workspace = "name:gaming",
-    default = true,
 }
 if primaryMonitor and primaryMonitor ~= "" then
     gamingRule.monitor = primaryMonitor
@@ -25,7 +24,7 @@ hl.workspace_rule(gamingRule)
 for workspace = 1, persistentCount do
     local rule = {
         workspace = tostring(workspace),
-        default = true,
+        default = (workspace == 1),
         persistent = true,
     }
     if primaryMonitor and primaryMonitor ~= "" then

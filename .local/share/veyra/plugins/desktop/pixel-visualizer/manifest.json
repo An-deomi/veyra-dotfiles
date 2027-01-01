@@ -1,7 +1,7 @@
 {
   "id": "pixel-visualizer",
   "name": "Pixel Visualizer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "veyra",
   "icon": "pixel-bar",
   "description": "Neo-Cartoon segmented pixel LED audio visualizer with falling peak-hold caps, mirror and oscilloscope modes, and card/float frames.",

@@ -55,11 +55,24 @@ hl.env("HYPRCURSOR_THEME", cursorTheme)
 hl.env("QT_QPA_PLATFORMTHEME", "kde")
 hl.env("QT_QPA_PLATFORMTHEME_QT5", "qt5ct")
 hl.env("QT_QPA_PLATFORMTHEME_QT6", "kde")
+local function appendEnvList(varName, entry)
+    local current = os.getenv(varName) or ""
+    if current == "" then
+        return entry
+    end
+    for part in current:gmatch("[^:]+") do
+        if part == entry then
+            return current
+        end
+    end
+    return current .. ":" .. entry
+end
+
 -- Wayland GTK 3 ignores gtk-modules in settings.ini unless GTK_MODULES is set;
 -- colorreload-gtk-module watches ~/.config/gtk-3.0/colors.css for live reloads.
-hl.env("GTK_MODULES", "colorreload-gtk-module")
+hl.env("GTK_MODULES", appendEnvList("GTK_MODULES", "colorreload-gtk-module"))
 -- Load Veyra's GIO module in GTK 4 / Libadwaita apps to watch and live-reload gtk-4.0/veyra.css.
-hl.env("GIO_EXTRA_MODULES", home .. "/.local/lib/veyra-gio-modules")
+hl.env("GIO_EXTRA_MODULES", appendEnvList("GIO_EXTRA_MODULES", home .. "/.local/lib/veyra-gio-modules"))
 
 -- Optional GPU/DRM pinning and VA-API driver from userprefs.local.lua.
 local drmDevices = userPrefs.drm_devices

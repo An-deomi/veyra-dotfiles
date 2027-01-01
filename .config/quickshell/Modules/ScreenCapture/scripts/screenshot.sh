@@ -44,7 +44,7 @@ fi
 mkdir -p "$DIR"
 
 # Ensure any dangling slurp instance is terminated
-pkill -x slurp 2>/dev/null
+pkill -u "$UID" -x slurp 2>/dev/null
 
 play_sound() {
   [ "$UI_SOUNDS" = "true" ] || return 0

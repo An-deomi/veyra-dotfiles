@@ -62,11 +62,9 @@ if status is-interactive
     end
 
     function copy
-        set count (count $argv | tr -d \n)
-        if test "$count" = 2; and test -d "$argv[1]"
-            set from (echo $argv[1] | trim-right /)
-            set to (echo $argv[2])
-            command cp -r $from $to
+        if test (count $argv) -eq 2; and test -d "$argv[1]"
+            set -l from (string trim -r -c / -- "$argv[1]")
+            command cp -r -- "$from" "$argv[2]"
         else
             command cp $argv
         end
@@ -103,7 +101,14 @@ if status is-interactive
         alias update='sudo pacman -Syu'
     end
     if type -q pacman
-        alias cleanup='sudo pacman -Rns (pacman -Qtdq)'
+        function cleanup --description 'Remove orphaned pacman packages'
+            set -l orphans (pacman -Qtdq)
+            if test (count $orphans) -gt 0
+                sudo pacman -Rns $orphans
+            else
+                echo "No orphaned packages to remove."
+            end
+        end
     end
     alias jctl='journalctl -p 3 -xb'
     if type -q expac

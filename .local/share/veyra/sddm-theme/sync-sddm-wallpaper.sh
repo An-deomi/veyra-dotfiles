@@ -28,12 +28,20 @@ if [[ -z "$WP_PATH" ]] && command -v awww >/dev/null 2>&1; then
 fi
 
 if [[ -n "$WP_PATH" && -f "$WP_PATH" ]]; then
-    if [[ "${WP_PATH,,}" =~ \.(gif|webp|avif|jxl)$ ]] && command -v magick >/dev/null 2>&1; then
+    if [[ "${WP_PATH,,}" =~ \.(mp4|webm|mkv|mov|m4v)$ ]]; then
+        if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -y -v error -i "$WP_PATH" -frames:v 1 -q:v 2 "$STAGE_DIR/background.jpg"
+            echo "Updated staged SDDM wallpaper (video frame) from: $WP_PATH"
+        else
+            echo "Skipped video wallpaper for SDDM (ffmpeg not installed): $WP_PATH" >&2
+        fi
+    elif [[ "${WP_PATH,,}" =~ \.(gif|webp|avif|jxl)$ ]] && command -v magick >/dev/null 2>&1; then
         magick "${WP_PATH}[0]" -strip -quality 92 "$STAGE_DIR/background.jpg"
+        echo "Updated staged SDDM wallpaper from: $WP_PATH"
     else
         cp -f "$WP_PATH" "$STAGE_DIR/background.jpg"
+        echo "Updated staged SDDM wallpaper from: $WP_PATH"
     fi
-    echo "Updated staged SDDM wallpaper from: $WP_PATH"
 fi
 
 if [[ -f "$USER_HOME/.face" ]]; then
@@ -74,11 +82,25 @@ conf_path.write_text(
 )
 PYEOF
 
-if [[ "${EUID:-$(id -u)}" -eq 0 && -d "$SYSTEM_DIR" ]]; then
-    install -m 0644 "$STAGE_DIR/theme.conf" "$SYSTEM_DIR/theme.conf"
-    [[ -f "$STAGE_DIR/background.jpg" ]] && install -m 0644 "$STAGE_DIR/background.jpg" "$SYSTEM_DIR/background.jpg"
-    [[ -f "$STAGE_DIR/avatar.jpg" ]] && install -m 0644 "$STAGE_DIR/avatar.jpg" "$SYSTEM_DIR/avatar.jpg"
-    echo "Synced into $SYSTEM_DIR"
+if [[ -d "$SYSTEM_DIR" ]]; then
+    if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+        install -m 0644 "$STAGE_DIR/theme.conf" "$SYSTEM_DIR/theme.conf"
+        [[ -f "$STAGE_DIR/background.jpg" ]] && install -m 0644 "$STAGE_DIR/background.jpg" "$SYSTEM_DIR/background.jpg"
+        [[ -f "$STAGE_DIR/avatar.jpg" ]] && install -m 0644 "$STAGE_DIR/avatar.jpg" "$SYSTEM_DIR/avatar.jpg"
+        if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+            for data_file in theme.conf background.jpg avatar.jpg; do
+                [[ -f "$SYSTEM_DIR/$data_file" ]] && chown "${SUDO_USER}:root" "$SYSTEM_DIR/$data_file"
+            done
+        fi
+        echo "Synced into $SYSTEM_DIR"
+    elif [[ -w "$SYSTEM_DIR/theme.conf" ]]; then
+        cat "$STAGE_DIR/theme.conf" > "$SYSTEM_DIR/theme.conf"
+        [[ -f "$STAGE_DIR/background.jpg" && -w "$SYSTEM_DIR/background.jpg" ]] && cat "$STAGE_DIR/background.jpg" > "$SYSTEM_DIR/background.jpg"
+        [[ -f "$STAGE_DIR/avatar.jpg" && -w "$SYSTEM_DIR/avatar.jpg" ]] && cat "$STAGE_DIR/avatar.jpg" > "$SYSTEM_DIR/avatar.jpg"
+        echo "Synced into $SYSTEM_DIR (passwordless)"
+    else
+        echo "Updated staged theme in $STAGE_DIR (run with sudo to push to $SYSTEM_DIR)"
+    fi
 else
-    echo "Updated staged theme in $STAGE_DIR (run with sudo to push to $SYSTEM_DIR)"
+    echo "Updated staged theme in $STAGE_DIR (SDDM theme not installed in $SYSTEM_DIR)"
 fi

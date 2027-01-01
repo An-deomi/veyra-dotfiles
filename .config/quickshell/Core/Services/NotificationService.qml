@@ -421,7 +421,7 @@ Item {
 
     Timer {
         interval: 30000
-        running: true
+        running: SettingsService.notificationQuietHoursEnabled
         repeat: true
         triggeredOnStart: true
         onTriggered: root.updateQuietHours()

@@ -30,8 +30,8 @@ gap can do. Written after the 2026-11-13 session, so it reflects real failures s
 
 ## Should-have
 
-- **Multi-monitor.** Everything assumes a single `eDP-1` (bar style, convex frame, exclusions).
-  Decide whether v1 supports multi-monitor and say so in the README.
+- **Multi-monitor.** Core configs are now monitor-agnostic, though bar/frame polish on
+  multi-monitor setups still needs end-to-end verification before claiming full v1 support.
 - **Missing binaries are referenced.** Window rules mention `satty` and `hyprlock`, neither is
   installed; the power menu used `mpc` until this session. Guard rules and menu entries on
   `command -v`, or document the dependencies.

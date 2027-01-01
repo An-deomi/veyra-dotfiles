@@ -12,7 +12,8 @@ float hash(vec2 p) {
 
 void main() {
     vec4 pix = texture(tex, v_texcoord);
-    float noise = (hash(v_texcoord * vec2(1920.0, 1080.0)) - 0.5) * 0.035;
+    vec2 texSize = vec2(textureSize(tex, 0));
+    float noise = (hash(v_texcoord * texSize) - 0.5) * 0.035;
     vec2 uv = v_texcoord * (1.0 - v_texcoord.yx);
     float vig = clamp(pow(uv.x * uv.y * 16.0, 0.14), 0.78, 1.0);
     vec3 col = clamp((pix.rgb + noise) * vig, 0.0, 1.0);

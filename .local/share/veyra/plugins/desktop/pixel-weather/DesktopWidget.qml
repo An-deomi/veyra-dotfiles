@@ -769,9 +769,13 @@ Item {
     }
 
     onDesktopCoveredChanged: {
-        if (root.desktopCovered && Math.abs(root.targetHour - root.shownHour) >= 0.015) {
-            root.shownHour = root.targetHour;
-            root.lastEaseEpochMs = 0;
+        if (root.desktopCovered) {
+            if (Math.abs(root.targetHour - root.shownHour) >= 0.015) {
+                root.shownHour = root.targetHour;
+                root.lastEaseEpochMs = 0;
+            }
+        } else {
+            root.updateLiveHourFromClock();
         }
     }
 
@@ -894,13 +898,13 @@ Item {
         }
     }
 
-    // Keep city-local current hour updated once per minute.
+    // Keep city-local current hour updated once per minute while visible.
     Timer {
         id: clockTimer
 
         interval: 60000
         repeat: true
-        running: true
+        running: !root.desktopCovered
         onTriggered: root.updateLiveHourFromClock()
     }
 

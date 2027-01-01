@@ -419,23 +419,17 @@ Item {
                     });
                 }
             });
-            if (imageIds.length > 0) {
-                // Ids must be decimal cliphist ids; the decoder also enforces
-                // this and writes into a private cache dir (0700/0600).
-                let numericIds = imageIds.filter((itemId) => /^\d+$/.test(itemId));
-                if (numericIds.length > 0) {
-                    decodeImagesProc.command = [
-                        "python3",
-                        Quickshell.shellDir + "/Modules/Clipboard/scripts/decode_images.py",
-                        XdgPaths.cacheDir + "/clipboard-images"
-                    ].concat(numericIds);
-                    decodeImagesProc.running = true;
-                } else {
-                    root.filterClipboard(root.currentSearchQuery, root.currentFilter);
-                }
-            } else {
-                root.filterClipboard(root.currentSearchQuery, root.currentFilter);
-            }
+            // Ids must be decimal cliphist ids; the decoder also enforces
+            // this, writes into a private cache dir (0700/0600), and prunes
+            // stale PNGs for deleted clipboard items.
+            let numericIds = imageIds.filter((itemId) => /^\d+$/.test(itemId));
+            decodeImagesProc.command = [
+                "python3",
+                Quickshell.shellDir + "/Modules/Clipboard/scripts/decode_images.py",
+                "--prune",
+                XdgPaths.cacheDir + "/clipboard-images"
+            ].concat(numericIds);
+            decodeImagesProc.running = true;
         }
         stdout: StdioCollector { id: clipboardOutput }
     }

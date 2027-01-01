@@ -4,8 +4,16 @@ export QT_QPA_PLATFORM="wayland;xcb"
 export QT_QPA_PLATFORMTHEME=kde
 export QT_QPA_PLATFORMTHEME_QT5="qt5ct"
 export QT_QPA_PLATFORMTHEME_QT6="kde"
-export GTK_MODULES=colorreload-gtk-module
-export GIO_EXTRA_MODULES="$HOME/.local/lib/veyra-gio-modules"
+case ":${GTK_MODULES:-}:" in
+    *:colorreload-gtk-module:*) ;;
+    "::") export GTK_MODULES="colorreload-gtk-module" ;;
+    *) export GTK_MODULES="${GTK_MODULES}:colorreload-gtk-module" ;;
+esac
+case ":${GIO_EXTRA_MODULES:-}:" in
+    *":$HOME/.local/lib/veyra-gio-modules:"*) ;;
+    "::") export GIO_EXTRA_MODULES="$HOME/.local/lib/veyra-gio-modules" ;;
+    *) export GIO_EXTRA_MODULES="${GIO_EXTRA_MODULES}:$HOME/.local/lib/veyra-gio-modules" ;;
+esac
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 export XCURSOR_THEME="Veyra-Pixel-Dark"
 export XCURSOR_SIZE=24

@@ -21,8 +21,12 @@ if ! command -v qs >/dev/null 2>&1; then
     exit 1
 fi
 
+is_veyra_shell_running() {
+    pgrep -u "$UID" -f "(^|/)qs[[:space:]].*-p[[:space:]]+${CONFIG_DIR}([[:space:]]|$)" >/dev/null 2>&1
+}
+
 # Already running? Nothing to supervise.
-if pgrep -x qs >/dev/null 2>&1; then
+if is_veyra_shell_running; then
     exit 0
 fi
 
@@ -62,7 +66,7 @@ QSG_RENDER_LOOP=threaded MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072 setsid
 
 for _ in $(seq 1 "$ATTEMPTS"); do
     sleep "$INTERVAL"
-    if ! pgrep -x qs >/dev/null 2>&1; then
+    if ! is_veyra_shell_running; then
         break
     fi
     if command -v hyprctl >/dev/null 2>&1; then
@@ -74,7 +78,7 @@ for _ in $(seq 1 "$ATTEMPTS"); do
 done
 
 # Still alive but nothing on screen, or it died outright.
-if pgrep -x qs >/dev/null 2>&1; then
+if is_veyra_shell_running; then
     reason="started, but no surfaces were created"
 else
     reason="exited during startup"

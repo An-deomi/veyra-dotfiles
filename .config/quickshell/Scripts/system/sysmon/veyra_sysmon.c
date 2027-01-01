@@ -382,26 +382,42 @@ static bool query_amd_gpu(const char *dev_path, GpuReading *out) {
     return true;
 }
 
+static bool parse_optional_int(const char *tok, int *out) {
+    while (*tok == ' ' || *tok == '\t') tok++;
+    if (!*tok || *tok == '[') return false;
+    char *endp = NULL;
+    long v = strtol(tok, &endp, 10);
+    if (endp == tok) return false;
+    *out = (int)v;
+    return true;
+}
+
 static bool query_nvidia_gpu(GpuReading *out) {
     memset(out, 0, sizeof(*out));
     FILE *fp = popen(
-        "nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total "
+        "timeout -k 1 2 nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total "
         "--format=csv,noheader,nounits 2>/dev/null",
         "r");
     if (!fp) return false;
     char line[256];
     bool ok = false;
     if (fgets(line, sizeof(line), fp)) {
-        int u = 0, t = 0, mu = 0, mt = 0;
-        if (sscanf(line, "%d , %d , %d , %d", &u, &t, &mu, &mt) == 4) {
-            out->valid = true;
-            out->active = true;
-            out->util = u;
-            out->has_temp = true;
-            out->temp = t;
-            out->mem_used = mu;
-            out->mem_total = mt;
-            ok = true;
+        char *saveptr = NULL;
+        char *tok_u = strtok_r(line, ",\r\n", &saveptr);
+        char *tok_t = strtok_r(NULL, ",\r\n", &saveptr);
+        char *tok_mu = strtok_r(NULL, ",\r\n", &saveptr);
+        char *tok_mt = strtok_r(NULL, ",\r\n", &saveptr);
+        if (tok_u && tok_t && tok_mu && tok_mt) {
+            bool has_u = parse_optional_int(tok_u, &out->util);
+            bool has_t = parse_optional_int(tok_t, &out->temp);
+            bool has_mu = parse_optional_int(tok_mu, &out->mem_used);
+            bool has_mt = parse_optional_int(tok_mt, &out->mem_total);
+            if (has_u || has_t || has_mu || has_mt) {
+                out->valid = true;
+                out->active = true;
+                out->has_temp = has_t;
+                ok = true;
+            }
         }
     }
     pclose(fp);
@@ -509,11 +525,12 @@ static void take_proc_snapshot(ProcList *out, long page_kb) {
         char *close_p = strrchr(buf, ')');
         if (!open_p || !close_p || close_p <= open_p) continue;
 
-        /* Skip 11 fields after ") " to reach utime (field 14) and stime (field 15). */
+        /* Parse fields after ") ": utime (14 -> #12), stime (15 -> #13), rss (24 -> #22). */
         char *p = close_p + 1;
         int field = 0;
         unsigned long long utime = 0, stime = 0;
-        while (*p && field < 13) {
+        long rss_pages = 0;
+        while (*p && field < 22) {
             while (*p == ' ') p++;
             if (!*p) break;
             field++;
@@ -521,21 +538,15 @@ static void take_proc_snapshot(ProcList *out, long page_kb) {
                 utime = strtoull(p, &p, 10);
             } else if (field == 13) {
                 stime = strtoull(p, &p, 10);
+            } else if (field == 22) {
+                rss_pages = strtol(p, &p, 10);
             } else {
                 while (*p && *p != ' ') p++;
             }
         }
-        if (field < 13) continue;
+        if (field < 22) continue;
 
-        long rss_kb = 0;
-        snprintf(path, sizeof(path), "/proc/%ld/statm", pid);
-        char sm[128];
-        if (read_small_file(path, sm, sizeof(sm))) {
-            long sz = 0, res = 0;
-            if (sscanf(sm, "%ld %ld", &sz, &res) == 2 && res > 0) {
-                rss_kb = res * page_kb;
-            }
-        }
+        long rss_kb = rss_pages > 0 ? (rss_pages * page_kb) : 0;
 
         if (out->count == out->cap) {
             size_t new_cap = out->cap ? out->cap * 2 : 256;
@@ -785,8 +796,12 @@ static int run_island(bool once) {
 
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
-    signal(SIGTERM, handle_signal);
-    signal(SIGINT, handle_signal);
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = handle_signal;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
 
     bool once = false;
     const char *mode = "island";

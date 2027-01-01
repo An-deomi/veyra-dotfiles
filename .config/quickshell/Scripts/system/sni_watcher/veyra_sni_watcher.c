@@ -422,7 +422,7 @@ static int parse_grace_ms(const char *arg, uint64_t *out) {
     }
     errno = 0;
     val = strtoull(arg, &end, 10);
-    if (errno != 0 || !end || *end != '\0') {
+    if (errno != 0 || !end || *end != '\0' || val > 3600000ULL) {
         return -EINVAL;
     }
     *out = (uint64_t)val;
@@ -514,7 +514,7 @@ int main(int argc, char **argv) {
         goto fail;
     }
 
-    uint64_t name_flags = replace ? SD_BUS_NAME_REPLACE_EXISTING : 0;
+    uint64_t name_flags = SD_BUS_NAME_ALLOW_REPLACEMENT | (replace ? SD_BUS_NAME_REPLACE_EXISTING : 0);
     r = sd_bus_request_name(state.bus, SNI_BUS_NAME, name_flags);
     if (r == -EEXIST) {
         fprintf(stderr, "veyra-sni-watcher: %s is already owned; exiting.\n", SNI_BUS_NAME);

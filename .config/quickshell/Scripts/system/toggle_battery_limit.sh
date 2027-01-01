@@ -145,7 +145,7 @@ write_value() {
   local new_val="$1"
   if [ -w "$TARGET_FILE" ]; then
     printf '%s\n' "$new_val" >"$TARGET_FILE"
-  elif command -v pkexec >/dev/null 2>&1 && [ -z "$SUDO_USER" ] && [ "$EUID" -ne 0 ]; then
+  elif command -v pkexec >/dev/null 2>&1 && [ -z "${SUDO_USER:-}" ] && [ "$EUID" -ne 0 ]; then
     printf '%s\n' "$new_val" >"$TARGET_FILE" 2>/dev/null || printf '%s\n' "$new_val" | pkexec tee "$TARGET_FILE" >/dev/null
   else
     printf '%s\n' "$new_val" >"$TARGET_FILE"
@@ -159,46 +159,46 @@ toggle_limit() {
   case "$TYPE" in
   "standard_threshold")
     if [ "$curr" = "1" ]; then
-      write_value "100"
+      write_value "100" || exit 1
       echo "0"
     else
-      write_value "80"
+      write_value "80" || exit 1
       echo "1"
     fi
     ;;
   "binary_mode")
     if [ "$curr" = "1" ]; then
-      write_value "0"
+      write_value "0" || exit 1
       echo "0"
     else
-      write_value "1"
+      write_value "1" || exit 1
       echo "1"
     fi
     ;;
   "lg_limit")
     if [ "$curr" = "1" ]; then
-      write_value "100"
+      write_value "100" || exit 1
       echo "0"
     else
-      write_value "80"
+      write_value "80" || exit 1
       echo "1"
     fi
     ;;
   "sony_limit")
     if [ "$curr" = "1" ]; then
-      write_value "0"
+      write_value "0" || exit 1
       echo "0"
     else
-      write_value "80"
+      write_value "80" || exit 1
       echo "1"
     fi
     ;;
   "huawei_threshold")
     if [ "$curr" = "1" ]; then
-      write_value "0 100"
+      write_value "0 100" || exit 1
       echo "0"
     else
-      write_value "40 80"
+      write_value "40 80" || exit 1
       echo "1"
     fi
     ;;

@@ -1,7 +1,7 @@
 {
   "id": "pixel-weather",
   "name": "Pixel Weather",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "author": "ravenZ3 (Veyra v2 QML port)",
   "license": "MIT",
   "upstream": "https://github.com/ravenZ3/pixel-weather",

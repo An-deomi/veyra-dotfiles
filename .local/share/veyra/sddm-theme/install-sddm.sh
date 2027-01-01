@@ -210,6 +210,11 @@ Font=${FONT_SPEC}
 EOF
 chmod 0644 "$CONF_FILE"
 
+if [[ ! -d /usr/lib/qt6/qml/Qt5Compat/GraphicalEffects && ! -d /usr/lib64/qt6/qml/Qt5Compat/GraphicalEffects ]]; then
+    echo "WARNING: Qt6 Qt5Compat.GraphicalEffects module was not found (required by Main.qml)." >&2
+    echo "         Install 'qt6-5compat' (e.g. sudo pacman -S qt6-5compat) before rebooting into SDDM." >&2
+fi
+
 echo "Installed Veyra Glass SDDM theme to $TARGET_DIR"
 echo "Active config written to $CONF_FILE"
 echo "Note: SDDM reads $CONF_DIR on service startup, so reboot (or run 'sudo systemctl restart sddm', which closes open apps) to see the new theme."

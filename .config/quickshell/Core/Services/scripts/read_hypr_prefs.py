@@ -72,6 +72,7 @@ def main():
             out = subprocess.check_output(
                 ["hyprctl", "getoption", opt, "-j"],
                 stderr=subprocess.DEVNULL,
+                timeout=3,
             ).decode("utf-8")
             data = json.loads(out)
             if "int" in data:
@@ -95,6 +96,7 @@ def main():
         err_out = subprocess.check_output(
             ["hyprctl", "configerrors"],
             stderr=subprocess.DEVNULL,
+            timeout=3,
         ).decode("utf-8", errors="replace")
         res["_config_errors"] = [line.strip() for line in err_out.splitlines() if line.strip()]
     except Exception:
