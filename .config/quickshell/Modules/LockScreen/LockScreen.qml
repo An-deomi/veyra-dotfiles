@@ -235,8 +235,8 @@ Item {
 
                         PropertyChanges {
                             target: mainContentScale
-                            xScale: 0.98
-                            yScale: 0.98
+                            xScale: 1
+                            yScale: 1
                         }
 
                         PropertyChanges {
@@ -390,81 +390,71 @@ Item {
                                 NumberAnimation {
                                     target: bgRect
                                     property: "opacity"
-                                    duration: Constants.animExpressive
+                                    duration: 200
                                     easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     target: dimOverlay
                                     property: "opacity"
-                                    duration: Constants.animNormal
+                                    duration: 180
                                     easing.type: Easing.OutExpo
                                 }
 
                                 NumberAnimation {
                                     target: mainContent
                                     property: "opacity"
-                                    duration: Constants.animNormal
+                                    duration: 180
                                     easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     target: mainContentTranslate
                                     property: "y"
-                                    duration: Constants.animExpressive
-                                    easing.type: Easing.OutCubic
-                                }
-
-                                NumberAnimation {
-                                    targets: [mainContentScale]
-                                    properties: "xScale,yScale"
-                                    duration: Constants.animExpressive
+                                    duration: 200
                                     easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     target: clockGroup
                                     property: "opacity"
-                                    duration: Constants.animExpressive
+                                    duration: 200
                                     easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     target: clockTranslate
                                     property: "y"
-                                    duration: Math.round(Constants.animExpressive * 1.1)
-                                    easing.type: Easing.OutBack
-                                    easing.overshoot: 1.08
+                                    duration: 220
+                                    easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     target: authBox
                                     property: "opacity"
-                                    duration: Constants.animSlow
+                                    duration: 200
                                     easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     target: authTranslate
                                     property: "y"
-                                    duration: Math.round(Constants.animExpressive * 1.1)
-                                    easing.type: Easing.OutBack
-                                    easing.overshoot: 1.15
+                                    duration: 220
+                                    easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     targets: [topLeftGroup, topRightGroup]
                                     property: "opacity"
-                                    duration: Constants.animNormal
+                                    duration: 180
                                     easing.type: Easing.OutCubic
                                 }
 
                                 NumberAnimation {
                                     targets: [topLeftTranslate, topRightTranslate]
                                     property: "y"
-                                    duration: Constants.animSlow
-                                    easing.type: Easing.OutBack
-                                    easing.overshoot: 1.1
+                                    duration: 200
+                                    easing.type: Easing.OutCubic
                                 }
 
                             }

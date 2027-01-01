@@ -97,7 +97,7 @@ Item {
     Timer {
         id: staggerStartTimer
 
-        interval: 90
+        interval: 280
         repeat: false
         onTriggered: {
             if (!root.activeSurface || root.editorMode)
@@ -111,7 +111,7 @@ Item {
     Timer {
         id: staggerStepTimer
 
-        interval: 55
+        interval: 100
         repeat: true
         onTriggered: {
             if (!root.activeSurface || root.editorMode || root.loadBudget >= widgetModel.count) {
@@ -173,13 +173,15 @@ Item {
         }
     }
 
-    // Eco facade: desktopCovered is false ONLY while this lock/editor surface is active
+    // Eco facade: on the live lock screen (!editorMode), enable Eco Max so
+    // lock-screen Canvas widgets render crisp frame 1 + stay interactive on click
+    // without burning continuous GUI-thread CPU while locked.
     QtObject {
         id: lockEcoApi
 
-        readonly property bool active: SystemInfoService.ecoVisualsActive
-        readonly property string level: SettingsService.autoBatteryEcoLevel || "balanced"
-        readonly property bool isMax: SystemInfoService.ecoVisualsActive && level === "max"
+        readonly property bool active: !root.editorMode || SystemInfoService.ecoVisualsActive
+        readonly property string level: !root.editorMode ? "max" : (SettingsService.autoBatteryEcoLevel || "balanced")
+        readonly property bool isMax: !root.editorMode || (SystemInfoService.ecoVisualsActive && level === "max")
         readonly property string powerProfile: SystemInfoService.effectivePowerProfile
         readonly property bool powerSaver: powerProfile === "power-saver"
         readonly property bool animationsEnabled: HyprlandService.enableAnimations && !isMax
@@ -402,11 +404,36 @@ Item {
                 Loader {
                     id: pluginLoader
 
+                    readonly property bool shouldLoad: host.entryUrl !== "" && (root.editorMode || host.registryIndex < root.loadBudget)
+                    property string _loadedUrl: ""
+
+                    function syncSource() {
+                        if (!shouldLoad) {
+                            if (_loadedUrl !== "") {
+                                _loadedUrl = "";
+                                setSource("");
+                            }
+                            return;
+                        }
+                        if (_loadedUrl === host.entryUrl && status !== Loader.Null)
+                            return;
+                        _loadedUrl = host.entryUrl;
+                        // Inject pluginApi before Component.onCompleted so plugins paint their saved scene once (no double render).
+                        setSource(host.entryUrl, { "pluginApi": lockPluginApi });
+                    }
+
                     anchors.fill: parent
                     asynchronous: !root.editorMode
-                    active: host.entryUrl !== "" && (root.editorMode || host.registryIndex < root.loadBudget)
-                    source: host.entryUrl
+                    active: shouldLoad
                     opacity: status === Loader.Ready ? host.liveOpacity : 0
+                    Component.onCompleted: syncSource()
+                    onShouldLoadChanged: syncSource()
+                    Connections {
+                        target: host
+                        function onEntryUrlChanged() {
+                            pluginLoader.syncSource();
+                        }
+                    }
                     Behavior on opacity {
                         enabled: !root.editorMode
                         NumberAnimation {
@@ -415,7 +442,7 @@ Item {
                         }
                     }
                     onLoaded: {
-                        if (item && "pluginApi" in item)
+                        if (item && "pluginApi" in item && item.pluginApi !== lockPluginApi)
                             item.pluginApi = lockPluginApi;
                     }
                 }
