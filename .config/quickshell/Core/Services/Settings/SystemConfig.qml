@@ -31,6 +31,26 @@ QtObject {
     property real lockScreenBackgroundDim: 0.7
     property string lockScreenClockLayout: "horizontal"
     property string lockScreenClockWeight: "bold"
+    property string lockScreenAuthStyle: "regular"
+    property real lockScreenAuthOpacity: 1.0
+    property int lockScreenAuthRadius: -1
+    property bool lockScreenShowMascot: true
+    property bool lockScreenShowWidgets: true
+    property bool lockScreenShowCornerStatus: true
+    property real lockScreenAuthX: -1
+    property real lockScreenAuthY: -1
+    property real lockScreenClockX: -1
+    property real lockScreenClockY: -1
+    property int lockScreenGraceSeconds: 0
+    property string lockScreenCustomWallpaper: ""
+    property bool lockScreenShowPowerButtons: false
+
+    function resetLockScreenLayout() {
+        cfg.lockScreenAuthX = -1;
+        cfg.lockScreenAuthY = -1;
+        cfg.lockScreenClockX = -1;
+        cfg.lockScreenClockY = -1;
+    }
 
     // Notification preferences
     property bool notificationsPopupsEnabled: true
@@ -223,6 +243,19 @@ QtObject {
         data.uiSoundsEnabled = cfg.uiSoundsEnabled;
         data.lockScreenClockLayout = cfg.lockScreenClockLayout;
         data.lockScreenClockWeight = cfg.lockScreenClockWeight;
+        data.lockScreenAuthStyle = cfg.lockScreenAuthStyle;
+        data.lockScreenAuthOpacity = cfg.lockScreenAuthOpacity;
+        data.lockScreenAuthRadius = cfg.lockScreenAuthRadius;
+        data.lockScreenShowMascot = cfg.lockScreenShowMascot;
+        data.lockScreenShowWidgets = cfg.lockScreenShowWidgets;
+        data.lockScreenShowCornerStatus = cfg.lockScreenShowCornerStatus;
+        data.lockScreenAuthX = cfg.lockScreenAuthX;
+        data.lockScreenAuthY = cfg.lockScreenAuthY;
+        data.lockScreenClockX = cfg.lockScreenClockX;
+        data.lockScreenClockY = cfg.lockScreenClockY;
+        data.lockScreenGraceSeconds = cfg.lockScreenGraceSeconds;
+        data.lockScreenCustomWallpaper = cfg.lockScreenCustomWallpaper;
+        data.lockScreenShowPowerButtons = cfg.lockScreenShowPowerButtons;
         data.autoBatteryEyeCandy = cfg.autoBatteryEyeCandy;
         data.autoBatteryEcoLevel = cfg.autoBatteryEcoLevel;
         data.autoBatteryDim = cfg.autoBatteryDim;
@@ -318,6 +351,44 @@ QtObject {
             cfg.lockScreenBackgroundBlur = Math.max(0, Math.min(1, Number(prefs.lockScreenBackgroundBlur)));
         if (prefs.lockScreenBackgroundDim !== undefined)
             cfg.lockScreenBackgroundDim = Math.max(0, Math.min(0.95, Number(prefs.lockScreenBackgroundDim)));
+        if (prefs.lockScreenAuthStyle !== undefined) {
+            const authStyle = String(prefs.lockScreenAuthStyle);
+            cfg.lockScreenAuthStyle = ["regular", "compact"].includes(authStyle) ? authStyle : "regular";
+        }
+        if (prefs.lockScreenAuthOpacity !== undefined && Number.isFinite(Number(prefs.lockScreenAuthOpacity)))
+            cfg.lockScreenAuthOpacity = Math.max(0.25, Math.min(1.0, Number(prefs.lockScreenAuthOpacity)));
+        if (prefs.lockScreenAuthRadius !== undefined && Number.isFinite(Number(prefs.lockScreenAuthRadius))) {
+            const rad = Math.round(Number(prefs.lockScreenAuthRadius));
+            cfg.lockScreenAuthRadius = rad < 0 ? -1 : Math.max(0, Math.min(32, rad));
+        }
+        if (prefs.lockScreenShowMascot !== undefined)
+            cfg.lockScreenShowMascot = Boolean(prefs.lockScreenShowMascot);
+        if (prefs.lockScreenShowWidgets !== undefined)
+            cfg.lockScreenShowWidgets = Boolean(prefs.lockScreenShowWidgets);
+        if (prefs.lockScreenShowCornerStatus !== undefined)
+            cfg.lockScreenShowCornerStatus = Boolean(prefs.lockScreenShowCornerStatus);
+        if (prefs.lockScreenAuthX !== undefined && Number.isFinite(Number(prefs.lockScreenAuthX))) {
+            const ax = Number(prefs.lockScreenAuthX);
+            cfg.lockScreenAuthX = ax < 0 ? -1 : Math.max(0, Math.min(1, ax));
+        }
+        if (prefs.lockScreenAuthY !== undefined && Number.isFinite(Number(prefs.lockScreenAuthY))) {
+            const ay = Number(prefs.lockScreenAuthY);
+            cfg.lockScreenAuthY = ay < 0 ? -1 : Math.max(0, Math.min(1, ay));
+        }
+        if (prefs.lockScreenClockX !== undefined && Number.isFinite(Number(prefs.lockScreenClockX))) {
+            const cx = Number(prefs.lockScreenClockX);
+            cfg.lockScreenClockX = cx < 0 ? -1 : Math.max(0, Math.min(1, cx));
+        }
+        if (prefs.lockScreenClockY !== undefined && Number.isFinite(Number(prefs.lockScreenClockY))) {
+            const cy = Number(prefs.lockScreenClockY);
+            cfg.lockScreenClockY = cy < 0 ? -1 : Math.max(0, Math.min(1, cy));
+        }
+        if (prefs.lockScreenGraceSeconds !== undefined && Number.isFinite(Number(prefs.lockScreenGraceSeconds)))
+            cfg.lockScreenGraceSeconds = Math.max(0, Math.min(60, Math.round(Number(prefs.lockScreenGraceSeconds))));
+        if (prefs.lockScreenCustomWallpaper !== undefined)
+            cfg.lockScreenCustomWallpaper = String(prefs.lockScreenCustomWallpaper || "").trim();
+        if (prefs.lockScreenShowPowerButtons !== undefined)
+            cfg.lockScreenShowPowerButtons = Boolean(prefs.lockScreenShowPowerButtons);
 
         if (prefs.notificationsPopupsEnabled !== undefined)
             cfg.notificationsPopupsEnabled = Boolean(prefs.notificationsPopupsEnabled);
@@ -418,6 +489,19 @@ QtObject {
     onLockScreenBackgroundDimChanged: { if (loaded) dirty(); }
     onLockScreenClockLayoutChanged: { if (loaded) dirty(); }
     onLockScreenClockWeightChanged: { if (loaded) dirty(); }
+    onLockScreenAuthStyleChanged: { if (loaded) dirty(); }
+    onLockScreenAuthOpacityChanged: { if (loaded) dirty(); }
+    onLockScreenAuthRadiusChanged: { if (loaded) dirty(); }
+    onLockScreenShowMascotChanged: { if (loaded) dirty(); }
+    onLockScreenShowWidgetsChanged: { if (loaded) dirty(); }
+    onLockScreenShowCornerStatusChanged: { if (loaded) dirty(); }
+    onLockScreenAuthXChanged: { if (loaded) dirty(); }
+    onLockScreenAuthYChanged: { if (loaded) dirty(); }
+    onLockScreenClockXChanged: { if (loaded) dirty(); }
+    onLockScreenClockYChanged: { if (loaded) dirty(); }
+    onLockScreenGraceSecondsChanged: { if (loaded) dirty(); }
+    onLockScreenCustomWallpaperChanged: { if (loaded) dirty(); }
+    onLockScreenShowPowerButtonsChanged: { if (loaded) dirty(); }
     onNotificationsPopupsEnabledChanged: { if (loaded) dirty(); }
     onNotificationsDndEnabledChanged: { if (loaded) dirty(); }
     onNotificationsCriticalDuringDndChanged: { if (loaded) dirty(); }

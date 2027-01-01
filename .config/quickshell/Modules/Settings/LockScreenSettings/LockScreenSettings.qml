@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -119,6 +120,19 @@ AppContainer {
         hypridleApplyProcess.running = true;
     }
 
+    function openLockWallpaperDialog() {
+        lockWallpaperDialogLoader.active = false;
+        lockWallpaperDialogLoader.active = true;
+    }
+
+    function lockWallpaperFilename() {
+        const raw = String(SettingsService.lockScreenCustomWallpaper || "").trim();
+        if (raw === "")
+            return "Using desktop wallpaper";
+        const parts = raw.split("/");
+        return parts[parts.length - 1] || raw;
+    }
+
     Component.onCompleted: root.loadHypridleConfig()
 
     SettingsBentoGrid {
@@ -129,8 +143,205 @@ AppContainer {
             Layout.minimumWidth: 0
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
+            title: "Layout & Widgets"
+            icon: "pixel-sparkles"
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeSm
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 36
+                    radius: Tokens.radiusSm
+                    color: editHover.containsMouse ? Qt.lighter(Tokens.accent, 1.08) : Tokens.accent
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineContrast
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        SvgIcon {
+                            icon: "pixel-sparkles"
+                            iconSize: 14
+                            crisp: true
+                            iconColor: Tokens.surface0
+                        }
+                        ThemedText {
+                            text: "Open Lock Screen Editor"
+                            customSize: 12
+                            font.bold: true
+                            color: Tokens.surface0
+                        }
+                    }
+
+                    MouseArea {
+                        id: editHover
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            SettingsService.playUiSound("ui-tick");
+                            LockScreenWidgetRegistry.openEditor();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    readonly property bool hasCustom: SettingsService.lockScreenAuthX >= 0 || SettingsService.lockScreenClockX >= 0
+
+                    width: resetLayoutTxt.implicitWidth + 20
+                    height: 36
+                    radius: Tokens.radiusSm
+                    opacity: hasCustom ? 1.0 : 0.45
+                    color: Tokens.surface2
+                    border.width: Tokens.outlineWidth
+                    border.color: Tokens.outlineStrong
+
+                    ThemedText {
+                        id: resetLayoutTxt
+
+                        anchors.centerIn: parent
+                        text: "Reset Positions"
+                        customSize: 11
+                        font.bold: true
+                        color: Tokens.textPrimary
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: parent.hasCustom
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            SettingsService.playUiSound("ui-tick");
+                            SettingsService.resetLockScreenLayout();
+                        }
+                    }
+                }
+            }
+
+            SettingSegmented {
+                label: "Login Box Style"
+                description: "Regular card with avatar & greeting, or a slim Compact password pill"
+                model: [
+                    { "text": "Regular", "value": "regular" },
+                    { "text": "Compact", "value": "compact" }
+                ]
+                currentValue: SettingsService.lockScreenAuthStyle
+                onActivated: (value) => SettingsService.lockScreenAuthStyle = value
+            }
+
+            SettingSpinBox {
+                label: "Login Card Opacity"
+                description: "Adjust transparency of the password box card"
+                from: 25
+                to: 100
+                stepSize: 5
+                suffix: "%"
+                value: Math.round(SettingsService.lockScreenAuthOpacity * 100)
+                defaultValue: 100
+                onMoved: (val) => SettingsService.lockScreenAuthOpacity = Math.max(0.25, Math.min(1.0, Math.round(val) / 100))
+            }
+
+            SettingToggle {
+                label: "Show Lock Mascot"
+                description: "Display perched Pixel Shiero on the lock screen login card"
+                checked: SettingsService.lockScreenShowMascot
+                onCheckedChanged: {
+                    if (checked !== SettingsService.lockScreenShowMascot)
+                        SettingsService.lockScreenShowMascot = checked;
+                }
+            }
+
+            SettingToggle {
+                label: "Show Lock Screen Widgets"
+                description: "Render Veyra desktop widget plugins placed via the Lock Screen Editor"
+                checked: SettingsService.lockScreenShowWidgets
+                onCheckedChanged: {
+                    if (checked !== SettingsService.lockScreenShowWidgets)
+                        SettingsService.lockScreenShowWidgets = checked;
+                }
+            }
+
+            SettingToggle {
+                label: "Show Corner Status HUD"
+                description: "Show top-left and top-right status groups on the lock screen"
+                checked: SettingsService.lockScreenShowCornerStatus
+                onCheckedChanged: {
+                    if (checked !== SettingsService.lockScreenShowCornerStatus)
+                        SettingsService.lockScreenShowCornerStatus = checked;
+                }
+            }
+
+            SettingToggle {
+                label: "Show Power Buttons"
+                description: "Display bottom-right Suspend, Reboot, and Power Off pills with 2-click confirm"
+                checked: SettingsService.lockScreenShowPowerButtons
+                onCheckedChanged: {
+                    if (checked !== SettingsService.lockScreenShowPowerButtons)
+                        SettingsService.lockScreenShowPowerButtons = checked;
+                }
+            }
+
+            SettingSpinBox {
+                label: "Passwordless Grace Period"
+                description: "Unlock with any key or mouse movement right after locking (0s = disabled; strict/suspend locks skip grace)"
+                from: 0
+                to: 60
+                stepSize: 5
+                suffix: "s"
+                value: SettingsService.lockScreenGraceSeconds
+                defaultValue: 0
+                onMoved: (val) => SettingsService.lockScreenGraceSeconds = Math.max(0, Math.min(60, Math.round(val)))
+            }
+        }
+
+        AppGroup {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 1
+            Layout.alignment: Qt.AlignTop
             title: "Background"
             icon: "pixel-picture"
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Constants.sizeXs
+
+                ThemedText {
+                    text: "Dedicated Lock Wallpaper"
+                    customSize: 12
+                    font.weight: Font.DemiBold
+                    color: Tokens.textPrimary
+                }
+
+                ThemedText {
+                    Layout.fillWidth: true
+                    text: root.lockWallpaperFilename()
+                    customSize: 11
+                    color: SettingsService.lockScreenCustomWallpaper !== "" ? Tokens.accent : Tokens.textMuted
+                    elide: Text.ElideMiddle
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Constants.sizeSm
+
+                    VeyraButton {
+                        text: "Choose Lock Wallpaper"
+                        variant: "secondary"
+                        onClicked: root.openLockWallpaperDialog()
+                    }
+
+                    VeyraButton {
+                        text: "Use Desktop"
+                        variant: "ghost"
+                        enabled: SettingsService.lockScreenCustomWallpaper !== ""
+                        onClicked: SettingsService.lockScreenCustomWallpaper = ""
+                    }
+                }
+            }
 
             SettingSpinBox {
                 label: "Wallpaper Blur"
@@ -445,6 +656,29 @@ AppContainer {
                         root.hypridleStatus = "Applying Hypridle settings failed (exit " + exitCode + "). Check the Quickshell log.";
                     }
                 }
+            }
+        }
+    }
+
+    Loader {
+        id: lockWallpaperDialogLoader
+
+        visible: false
+        active: false
+        sourceComponent: Component {
+            FileDialog {
+                title: "Choose Lock Screen Wallpaper"
+                fileMode: FileDialog.OpenFile
+                nameFilters: ["Images (*.png *.jpg *.jpeg *.webp)"]
+                onAccepted: {
+                    let picked = selectedFile.toString();
+                    if (picked.startsWith("file://"))
+                        picked = decodeURIComponent(picked.slice(7));
+                    SettingsService.lockScreenCustomWallpaper = picked;
+                    Qt.callLater(() => { lockWallpaperDialogLoader.active = false; });
+                }
+                onRejected: Qt.callLater(() => { lockWallpaperDialogLoader.active = false; })
+                Component.onCompleted: open()
             }
         }
     }

@@ -14,6 +14,7 @@ Item {
 
     signal authSucceeded()
     signal lockRequested()
+    signal strictLockRequested()
     signal refocusRequested()
 
     function reset() {
@@ -47,8 +48,24 @@ Item {
             root.lockRequested();
         }
 
+        function lockStrict() {
+            root.strictLockRequested();
+        }
+
         function refocus() {
             root.refocusRequested();
+        }
+
+        function toggleEdit() {
+            LockScreenWidgetRegistry.toggleEditor();
+        }
+
+        function openEdit() {
+            LockScreenWidgetRegistry.openEditor();
+        }
+
+        function closeEdit() {
+            LockScreenWidgetRegistry.closeEditor();
         }
 
         target: "lockScreen"

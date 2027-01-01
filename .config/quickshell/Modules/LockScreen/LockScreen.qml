@@ -15,6 +15,55 @@ Item {
     property string typedPassword: ""
     property bool pausedDirectScanout: false
     property bool lastSyncedLocked: false
+    property double lockedAtMs: 0
+    property bool graceAllowed: false
+    property bool _pendingStrictLock: false
+
+    function isGraceActive() {
+        if (!lockManager.locked || !root.graceAllowed)
+            return false;
+        const graceMs = Math.max(0, Number(SettingsService.lockScreenGraceSeconds || 0)) * 1000;
+        if (graceMs <= 0)
+            return false;
+        if ((Date.now() - root.lockedAtMs) <= graceMs)
+            return true;
+        root.revokeGrace();
+        return false;
+    }
+
+    function revokeGrace() {
+        root.graceAllowed = false;
+        graceExpiryTimer.stop();
+    }
+
+    function tryGraceUnlock() {
+        if (!root.isGraceActive())
+            return false;
+        root.revokeGrace();
+        root.unlockSession();
+        return true;
+    }
+
+    function requestLock(strictMode) {
+        LockScreenWidgetRegistry.closeEditor();
+        if (strictMode)
+            root.revokeGrace();
+        if (!lockManager.locked) {
+            root._pendingStrictLock = Boolean(strictMode);
+            AppState.closeAllWidgets();
+            AppState.screenLocked = true;
+            ipcController.reset();
+            lockManager.locked = true;
+            if (!lockManager.locked) {
+                root._pendingStrictLock = false;
+                AppState.screenLocked = false;
+            } else {
+                root.syncLockState(true);
+            }
+        } else {
+            ipcController.refocusRequested();
+        }
+    }
 
     function syncLockState(isLocked) {
         const lockedNow = Boolean(isLocked);
@@ -26,15 +75,38 @@ Item {
         SettingsService.playUiSound(lockedNow ? "lock" : "unlock");
         if (lockedNow) {
             root.typedPassword = "";
+            root.lockedAtMs = Date.now();
+            const graceSec = Math.max(0, Number(SettingsService.lockScreenGraceSeconds || 0));
+            const allowGrace = !root._pendingStrictLock && graceSec > 0;
+            root._pendingStrictLock = false;
+            root.graceAllowed = allowGrace;
+            if (allowGrace) {
+                graceExpiryTimer.interval = graceSec * 1000;
+                graceExpiryTimer.restart();
+            } else {
+                graceExpiryTimer.stop();
+            }
             if (DisplayProfileService.gameModeActive) {
                 root.pausedDirectScanout = true;
                 root.setDirectScanout(false);
             }
-        } else if (root.pausedDirectScanout) {
-            root.pausedDirectScanout = false;
-            if (DisplayProfileService.gameModeActive)
-                root.setDirectScanout(true);
+        } else {
+            root.revokeGrace();
+            root.lockedAtMs = 0;
+            root._pendingStrictLock = false;
+            if (root.pausedDirectScanout) {
+                root.pausedDirectScanout = false;
+                if (DisplayProfileService.gameModeActive)
+                    root.setDirectScanout(true);
+            }
         }
+    }
+
+    Timer {
+        id: graceExpiryTimer
+
+        repeat: false
+        onTriggered: root.graceAllowed = false
     }
 
     function unlockSession() {
@@ -59,20 +131,8 @@ Item {
     LockScreenIpcController {
         id: ipcController
 
-        onLockRequested: {
-            if (!lockManager.locked) {
-                AppState.closeAllWidgets();
-                AppState.screenLocked = true;
-                ipcController.reset();
-                lockManager.locked = true;
-                if (!lockManager.locked)
-                    AppState.screenLocked = false;
-                else
-                    root.syncLockState(true);
-            } else {
-                ipcController.refocusRequested();
-            }
-        }
+        onLockRequested: root.requestLock(false)
+        onStrictLockRequested: root.requestLock(true)
     }
 
     Component.onCompleted: {
@@ -471,6 +531,10 @@ Item {
                     id: mainContent
 
                     anchors.fill: parent
+                    Keys.onPressed: (event) => {
+                        if (root.tryGraceUnlock())
+                            event.accepted = true;
+                    }
                     transform: [
                         Translate {
                             id: mainContentTranslate
@@ -483,12 +547,28 @@ Item {
                         }
                     ]
 
+                    // User-placed Veyra plugin widgets on the lock screen (zero idle CPU when unlocked)
+                    LockScreenWidgetCanvas {
+                        id: lockWidgetCanvas
+
+                        anchors.fill: parent
+                        visible: SettingsService.lockScreenShowWidgets
+                        screenName: (lockSurface.screen && lockSurface.screen.name)
+                            ? String(lockSurface.screen.name)
+                            : LockScreenWidgetRegistry.defaultScreenName()
+                        editorMode: false
+                        activeSurface: lockManager.locked
+                        z: 1
+                    }
+
                     TopLeftGroup {
                         id: topLeftGroup
 
+                        visible: SettingsService.lockScreenShowCornerStatus
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.margins: Constants.size2Xl
+                        z: 5
 
                         transform: Translate {
                             id: topLeftTranslate
@@ -499,9 +579,11 @@ Item {
                     TopRightGroup {
                         id: topRightGroup
 
+                        visible: SettingsService.lockScreenShowCornerStatus
                         anchors.top: parent.top
                         anchors.right: parent.right
                         anchors.margins: Constants.size2Xl
+                        z: 5
 
                         transform: Translate {
                             id: topRightTranslate
@@ -509,61 +591,116 @@ Item {
 
                     }
 
-                    ColumnLayout {
-                        id: centerGroup
+                    // Positioned ClockGroup (uses default centered stack unless customized in Lock Editor)
+                    ClockGroup {
+                        id: clockGroup
 
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -Constants.sizeLg
-                        spacing: Constants.size2Xl
-                        width: Math.min(parent.width - 48, 480)
+                        readonly property bool hasCustomPos: SettingsService.lockScreenClockX >= 0 && SettingsService.lockScreenClockY >= 0
+                        readonly property real defaultX: Math.round((mainContent.width - width) / 2)
+                        readonly property real defaultY: Math.round((mainContent.height - height - authBox.height - (height > 0 ? Constants.size2Xl : 0)) / 2 - Constants.sizeLg)
 
-                        ClockGroup {
-                            id: clockGroup
+                        x: hasCustomPos
+                            ? Math.max(0, Math.min(Math.max(0, mainContent.width - width), Math.round(SettingsService.lockScreenClockX * mainContent.width - width / 2)))
+                            : defaultX
+                        y: hasCustomPos
+                            ? Math.max(0, Math.min(Math.max(0, mainContent.height - height), Math.round(SettingsService.lockScreenClockY * mainContent.height - height / 2)))
+                            : defaultY
+                        z: 10
 
-                            Layout.alignment: Qt.AlignHCenter
-
-                            transform: Translate {
-                                id: clockTranslate
-                            }
-
-                        }
-
-                        AuthBox {
-                            id: authBox
-
-                            focus: true
-                            Layout.alignment: Qt.AlignHCenter
-                            backgroundItem: bgRect
-                            typedPassword: root.typedPassword
-                            authFailed: ipcController.authFailed
-                            authenticating: ipcController.authenticating
-                            locked: lockManager.locked
-                            onPasswordChanged: (text) => {
-                                root.typedPassword = text;
-                                if (text.length > 0)
-                                    ipcController.authFailed = false;
-
-                            }
-                            onSubmitPassword: (pwd) => {
-                                ipcController.submitPassword(pwd);
-                            }
-                            onClearRequested: () => {
-                                root.typedPassword = "";
-                                ipcController.authFailed = false;
-                            }
-
-                            transform: Translate {
-                                id: authTranslate
-                            }
-
+                        transform: Translate {
+                            id: clockTranslate
                         }
 
                     }
 
+                    // Positioned AuthBox (uses default centered stack unless customized in Lock Editor)
+                    AuthBox {
+                        id: authBox
+
+                        readonly property bool hasCustomPos: SettingsService.lockScreenAuthX >= 0 && SettingsService.lockScreenAuthY >= 0
+                        readonly property real defaultX: Math.round((mainContent.width - width) / 2)
+                        readonly property real defaultY: clockGroup.height > 0
+                            ? Math.round(clockGroup.defaultY + clockGroup.height + Constants.size2Xl)
+                            : Math.round((mainContent.height - height) / 2 - Constants.sizeLg)
+
+                        focus: true
+                        x: hasCustomPos
+                            ? Math.max(0, Math.min(Math.max(0, mainContent.width - width), Math.round(SettingsService.lockScreenAuthX * mainContent.width - width / 2)))
+                            : defaultX
+                        y: hasCustomPos
+                            ? Math.max(0, Math.min(Math.max(0, mainContent.height - height), Math.round(SettingsService.lockScreenAuthY * mainContent.height - height / 2)))
+                            : defaultY
+                        z: 12
+                        backgroundItem: bgRect
+                        typedPassword: root.typedPassword
+                        authFailed: ipcController.authFailed
+                        authenticating: ipcController.authenticating
+                        locked: lockManager.locked
+                        graceActive: root.graceAllowed && SettingsService.lockScreenGraceSeconds > 0
+                        onGraceActivity: root.tryGraceUnlock()
+                        onPasswordChanged: (text) => {
+                            root.typedPassword = text;
+                            if (text.length > 0)
+                                ipcController.authFailed = false;
+
+                        }
+                        onSubmitPassword: (pwd) => {
+                            ipcController.submitPassword(pwd);
+                        }
+                        onClearRequested: () => {
+                            root.typedPassword = "";
+                            ipcController.authFailed = false;
+                        }
+
+                        transform: Translate {
+                            id: authTranslate
+                        }
+
+                    }
+
+                    LockPowerBar {
+                        id: lockPowerBar
+
+                        visible: SettingsService.lockScreenShowPowerButtons
+                        anchors.bottom: parent.bottom
+                        anchors.right: parent.right
+                        anchors.margins: Constants.size2Xl
+                        z: 10
+                        onActionAboutToRun: () => root.revokeGrace()
+                    }
+
                     HoverHandler {
+                        id: lockHoverHandler
+
+                        property bool hasInitPoint: false
+                        property real initX: 0
+                        property real initY: 0
+
                         onPointChanged: {
+                            if (lockManager.locked && root.graceAllowed && SettingsService.lockScreenGraceSeconds > 0) {
+                                const px = point.position.x;
+                                const py = point.position.y;
+                                if (!hasInitPoint) {
+                                    hasInitPoint = true;
+                                    initX = px;
+                                    initY = py;
+                                } else {
+                                    const dx = px - initX;
+                                    const dy = py - initY;
+                                    if ((dx * dx + dy * dy) > 25 && root.tryGraceUnlock())
+                                        return;
+                                }
+                            }
                             if (lockManager.locked && !authBox.hasInputFocus)
                                 lockSurface.focusLockInput();
+                        }
+                    }
+
+                    Connections {
+                        target: lockManager
+                        function onLockedChanged() {
+                            lockHoverHandler.hasInitPoint = false;
+                            lockPowerBar.resetArmed();
                         }
                     }
 
@@ -585,6 +722,16 @@ Item {
 
         }
 
+    }
+
+    // Lazy-loaded full-screen unlocked Lock Screen Editor (zero overhead when closed)
+    LazyLoader {
+        id: lockEditorLoader
+
+        active: LockScreenWidgetRegistry.editorOpen && !lockManager.locked
+        component: Component {
+            LockScreenEditorWindow {}
+        }
     }
 
 }

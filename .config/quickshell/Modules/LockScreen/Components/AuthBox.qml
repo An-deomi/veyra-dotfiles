@@ -15,6 +15,9 @@ FocusScope {
     property bool authFailed: false
     property bool authenticating: false
     property bool locked: true
+    property bool previewMode: false
+    property bool graceActive: false
+    readonly property bool compactMode: SettingsService.lockScreenAuthStyle === "compact"
     readonly property bool hasInputFocus: passwordInput.activeFocus
     readonly property color accentBright: Qt.lighter(Theme.accent, 1.35)
     readonly property color compBright: Qt.lighter(Theme.accentComplementary, 1.35)
@@ -33,9 +36,10 @@ FocusScope {
     signal passwordChanged(string text)
     signal submitPassword(string pwd)
     signal clearRequested()
+    signal graceActivity()
 
     function forceFocus() {
-        if (!rootBox.locked)
+        if (!rootBox.locked || rootBox.previewMode)
             return;
         if (Window.window && typeof Window.window.requestActivate === "function")
             Window.window.requestActivate();
@@ -64,8 +68,8 @@ FocusScope {
             Qt.callLater(rootBox.forceFocus);
         }
     }
-    implicitWidth: 392
-    implicitHeight: cardBg.height + 49
+    implicitWidth: rootBox.compactMode ? 356 : 392
+    implicitHeight: cardBg.height + (rootBox.compactMode ? 12 : 49)
     width: implicitWidth
     height: implicitHeight
     states: [
@@ -132,7 +136,7 @@ FocusScope {
         id: focusEnsureTimer
 
         interval: 60
-        running: rootBox.locked
+        running: rootBox.locked && !rootBox.previewMode
         repeat: false
         onTriggered: {
             rootBox.forceFocus();
@@ -146,7 +150,7 @@ FocusScope {
         id: focusRecoverTimer
 
         interval: 250
-        running: rootBox.locked && !passwordInput.activeFocus
+        running: rootBox.locked && !rootBox.previewMode && !passwordInput.activeFocus
         repeat: true
         onTriggered: {
             rootBox.forceFocus();
@@ -157,11 +161,11 @@ FocusScope {
         target: rootBox.Window.window
         ignoreUnknownSignals: true
         function onActiveChanged() {
-            if (rootBox.locked)
+            if (rootBox.locked && !rootBox.previewMode)
                 Qt.callLater(rootBox.forceFocus);
         }
         function onVisibleChanged() {
-            if (rootBox.locked)
+            if (rootBox.locked && !rootBox.previewMode)
                 Qt.callLater(rootBox.forceFocus);
         }
     }
@@ -183,9 +187,10 @@ FocusScope {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 5
-        height: contentLayout.implicitHeight + 70
-        radius: Tokens.radiusXl
+        height: contentLayout.implicitHeight + (rootBox.compactMode ? 28 : 70)
+        radius: SettingsService.lockScreenAuthRadius >= 0 ? SettingsService.lockScreenAuthRadius : (rootBox.compactMode ? Tokens.radiusLg : Tokens.radiusXl)
         color: Tokens.surface0
+        opacity: SettingsService.lockScreenAuthOpacity
         border.color: rootBox.authFailed ? Tokens.danger : (passwordInput.activeFocus ? Tokens.outlineActive : Tokens.outlineStrong)
         border.width: Tokens.outlineWidth
 
@@ -201,6 +206,7 @@ FocusScope {
     // Floating circular avatar overlapping the top border of the card
     Item {
         id: avatarHolder
+        visible: !rootBox.compactMode
 
         property real floatY: 0
 
@@ -331,7 +337,7 @@ FocusScope {
             _failLineIdx = (_failLineIdx + 1) % failLines.length;
         }
 
-        visible: SettingsService.pixelShieroEnabled
+        visible: SettingsService.pixelShieroEnabled && SettingsService.lockScreenShowMascot && !rootBox.compactMode
         width: 48
         height: 48
         anchors.right: cardBg.right
@@ -449,6 +455,11 @@ FocusScope {
             rootBox.clearRequested();
         }
         Keys.onPressed: function(event) {
+            if (rootBox.locked && !rootBox.previewMode && rootBox.graceActive) {
+                rootBox.graceActivity();
+                event.accepted = true;
+                return;
+            }
             if (!rootBox.locked || rootBox.authenticating || event.text !== "")
                 return;
             const blockedMods = Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier;
@@ -501,7 +512,7 @@ FocusScope {
             event.accepted = true;
         }
         onActiveFocusChanged: {
-            if (rootBox.locked && !activeFocus)
+            if (rootBox.locked && !rootBox.previewMode && !activeFocus)
                 Qt.callLater(rootBox.forceFocus);
         }
     }
@@ -528,11 +539,12 @@ FocusScope {
         anchors.bottom: cardBg.bottom
         anchors.leftMargin: 26
         anchors.rightMargin: 26
-        anchors.bottomMargin: 22
-        spacing: 12
+        anchors.bottomMargin: rootBox.compactMode ? 14 : 22
+        spacing: rootBox.compactMode ? 8 : 12
 
         // Centered User Name + Neo-Cartoon Greeting Pill
         ColumnLayout {
+            visible: !rootBox.compactMode
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter
             spacing: 6

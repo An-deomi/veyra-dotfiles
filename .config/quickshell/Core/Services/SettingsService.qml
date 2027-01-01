@@ -206,6 +206,19 @@ Item {
     property alias lockScreenBackgroundDim: systemConfig.lockScreenBackgroundDim
     property alias lockScreenClockLayout: systemConfig.lockScreenClockLayout
     property alias lockScreenClockWeight: systemConfig.lockScreenClockWeight
+    property alias lockScreenAuthStyle: systemConfig.lockScreenAuthStyle
+    property alias lockScreenAuthOpacity: systemConfig.lockScreenAuthOpacity
+    property alias lockScreenAuthRadius: systemConfig.lockScreenAuthRadius
+    property alias lockScreenShowMascot: systemConfig.lockScreenShowMascot
+    property alias lockScreenShowWidgets: systemConfig.lockScreenShowWidgets
+    property alias lockScreenShowCornerStatus: systemConfig.lockScreenShowCornerStatus
+    property alias lockScreenAuthX: systemConfig.lockScreenAuthX
+    property alias lockScreenAuthY: systemConfig.lockScreenAuthY
+    property alias lockScreenClockX: systemConfig.lockScreenClockX
+    property alias lockScreenClockY: systemConfig.lockScreenClockY
+    property alias lockScreenGraceSeconds: systemConfig.lockScreenGraceSeconds
+    property alias lockScreenCustomWallpaper: systemConfig.lockScreenCustomWallpaper
+    property alias lockScreenShowPowerButtons: systemConfig.lockScreenShowPowerButtons
     property alias notificationsPopupsEnabled: systemConfig.notificationsPopupsEnabled
     property alias notificationsDndEnabled: systemConfig.notificationsDndEnabled
     property alias notificationsCriticalDuringDnd: systemConfig.notificationsCriticalDuringDnd
@@ -366,6 +379,10 @@ Item {
 
     function playUiSound(kind) {
         systemConfig.playUiSound(kind);
+    }
+
+    function resetLockScreenLayout() {
+        systemConfig.resetLockScreenLayout();
     }
 
     SettingsStorage {

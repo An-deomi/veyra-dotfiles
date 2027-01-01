@@ -43,7 +43,8 @@ Rectangle {
         anchors.fill: parent
         sourceSize: Qt.size(480, 270)
         source: {
-            let p = WallpaperManager.currentImagePath;
+            const custom = String(SettingsService.lockScreenCustomWallpaper || "").trim();
+            const p = custom !== "" ? custom : WallpaperManager.currentImagePath;
             if (!p)
                 return "";
 
