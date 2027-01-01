@@ -19,6 +19,9 @@ Item {
     property bool gridSnap: true
     property var snapFn: null
     property var clearGuidesFn: null
+    // In live lock mode, stagger and load widgets asynchronously AFTER the first
+    // WlSessionLockSurface frame commits so SUPER+L locks instantaneously.
+    property int loadBudget: editorMode ? 999 : 0
 
     readonly property var screenWidgets: LockScreenWidgetRegistry.widgetsForScreen(root.screenName)
 
@@ -65,11 +68,57 @@ Item {
         return null;
     }
 
-    Component.onCompleted: syncModel()
-    onScreenWidgetsChanged: syncModel()
+    Component.onCompleted: {
+        syncModel();
+        if (!root.editorMode && root.activeSurface && widgetModel.count > 0)
+            staggerStartTimer.restart();
+    }
+    onScreenWidgetsChanged: {
+        syncModel();
+        if (!root.editorMode && root.activeSurface && root.loadBudget < widgetModel.count)
+            staggerStepTimer.restart();
+    }
     onActiveSurfaceChanged: {
-        if (root.activeSurface)
+        if (root.activeSurface) {
             lockTodoFile.reload();
+            if (!root.editorMode) {
+                root.loadBudget = 0;
+                if (widgetModel.count > 0)
+                    staggerStartTimer.restart();
+            }
+        } else if (!root.editorMode) {
+            staggerStartTimer.stop();
+            staggerStepTimer.stop();
+            root.loadBudget = 0;
+        }
+    }
+
+    Timer {
+        id: staggerStartTimer
+
+        interval: 90
+        repeat: false
+        onTriggered: {
+            if (!root.activeSurface || root.editorMode)
+                return;
+            root.loadBudget = 1;
+            if (root.loadBudget < widgetModel.count)
+                staggerStepTimer.restart();
+        }
+    }
+
+    Timer {
+        id: staggerStepTimer
+
+        interval: 55
+        repeat: true
+        onTriggered: {
+            if (!root.activeSurface || root.editorMode || root.loadBudget >= widgetModel.count) {
+                stop();
+                return;
+            }
+            root.loadBudget += 1;
+        }
     }
 
     ListModel {
@@ -353,9 +402,17 @@ Item {
                     id: pluginLoader
 
                     anchors.fill: parent
-                    active: host.entryUrl !== ""
+                    asynchronous: !root.editorMode
+                    active: host.entryUrl !== "" && (root.editorMode || host.registryIndex < root.loadBudget)
                     source: host.entryUrl
-                    opacity: host.liveOpacity
+                    opacity: status === Loader.Ready ? host.liveOpacity : 0
+                    Behavior on opacity {
+                        enabled: !root.editorMode
+                        NumberAnimation {
+                            duration: 180
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                     onLoaded: {
                         if (item && "pluginApi" in item)
                             item.pluginApi = lockPluginApi;

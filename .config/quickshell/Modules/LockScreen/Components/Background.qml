@@ -81,7 +81,7 @@ Rectangle {
             return Image.AlignVCenter;
         }
         asynchronous: true
-        cache: false
+        cache: true
         layer.enabled: SettingsService.lockScreenBackgroundBlur > 0
         layer.textureSize: Qt.size(480, 270)
 
