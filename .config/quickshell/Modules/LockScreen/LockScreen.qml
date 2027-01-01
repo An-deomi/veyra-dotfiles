@@ -558,6 +558,8 @@ Item {
                             : LockScreenWidgetRegistry.defaultScreenName()
                         editorMode: false
                         activeSurface: lockManager.locked
+                        // Pause widget canvas repaints while typing/unlocking so input stays 60 FPS crisp
+                        pauseAnimations: root.typedPassword.length > 0 || ipcController.authenticating || ipcController.unlocking
                         z: 1
                     }
 

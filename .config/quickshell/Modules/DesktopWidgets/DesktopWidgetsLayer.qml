@@ -190,6 +190,7 @@ Scope {
         readonly property bool animationsEnabled: HyprlandService.enableAnimations && !isMax
         readonly property bool screenLocked: AppState.screenLocked
         readonly property bool desktopCovered: AppState.screenLocked
+            || LockScreenWidgetRegistry.editorOpen
             || HyprlandService.isTrueFullscreen
             || (SettingsService.pauseDesktopWhenCovered && HyprlandService.desktopOccluded)
             || DisplayProfileService.gameModeActive

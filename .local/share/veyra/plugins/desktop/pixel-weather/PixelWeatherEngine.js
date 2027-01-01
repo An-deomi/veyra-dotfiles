@@ -3966,11 +3966,56 @@ function renderFrame(state, hours, shownHour, sunrise, sunset, clock, windKmh) {
     }
 }
 
-// Color-bucketed horizontal run-length painter for Qt6 QML Canvas.
-// Avoids fragile CanvasImageData / putImageData paths and minimizes fillStyle switches.
-function paintCanvasRLE(state, ctx) {
+// Dirty-pixel color-bucketed horizontal run-length painter for Qt6 QML Canvas.
+// Avoids fragile CanvasImageData / putImageData paths, minimizes fillStyle switches,
+// and on incremental ticks paints only pixels that changed since the previous frame.
+function paintCanvasRLE(state, ctx, forceFull) {
     var buf = state.frameBuf;
+    var prev = state._prevBuf;
+    var incremental = !forceFull && prev && prev.length === buf.length;
     var buckets = Object.create(null);
+
+    if (incremental) {
+        var uniqueInc = 0;
+        for (var iy = 0; iy < PH; iy++) {
+            var iRowOff = iy * PW;
+            var ix = 0;
+            while (ix < PW) {
+                var iCol = buf[iRowOff + ix] & 0xffffff;
+                if (iCol === (prev[iRowOff + ix] & 0xffffff)) {
+                    ix += 1;
+                    continue;
+                }
+                var iEnd = ix + 1;
+                while (iEnd < PW
+                    && (buf[iRowOff + iEnd] & 0xffffff) === iCol
+                    && (buf[iRowOff + iEnd] & 0xffffff) !== (prev[iRowOff + iEnd] & 0xffffff)) {
+                    iEnd += 1;
+                }
+                var iArr = buckets[iCol];
+                if (iArr === undefined) {
+                    iArr = [];
+                    buckets[iCol] = iArr;
+                    uniqueInc += 1;
+                }
+                iArr.push(ix, iy, iEnd - ix);
+                ix = iEnd;
+            }
+        }
+        var incRuns = 0;
+        var incKeys = Object.keys(buckets);
+        for (var ii = 0; ii < incKeys.length; ii++) {
+            var iKey = incKeys[ii];
+            var iRuns = buckets[iKey];
+            ctx.fillStyle = hexCached(iKey | 0);
+            for (var ik = 0; ik < iRuns.length; ik += 3)
+                ctx.fillRect(iRuns[ik], iRuns[ik + 1], iRuns[ik + 2], 1);
+            incRuns += iRuns.length / 3;
+        }
+        prev.set(buf);
+        return { colors: uniqueInc, runs: incRuns };
+    }
+
     var counts = Object.create(null);
     var bgCol = 0;
     var bgCount = -1;
@@ -4020,6 +4065,9 @@ function paintCanvasRLE(state, ctx) {
         drawnRuns += runs.length / 3;
     }
 
+    if (!state._prevBuf || state._prevBuf.length !== buf.length)
+        state._prevBuf = new Uint32Array(buf.length);
+    state._prevBuf.set(buf);
     return { colors: uniqueCount, runs: drawnRuns };
 }
 

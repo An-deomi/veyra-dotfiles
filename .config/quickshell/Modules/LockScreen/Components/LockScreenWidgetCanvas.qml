@@ -16,6 +16,7 @@ Item {
     property string screenName: ""
     property bool editorMode: false
     property bool activeSurface: true
+    property bool pauseAnimations: false
     property bool gridSnap: true
     property var snapFn: null
     property var clearGuidesFn: null
@@ -183,7 +184,7 @@ Item {
         readonly property bool powerSaver: powerProfile === "power-saver"
         readonly property bool animationsEnabled: HyprlandService.enableAnimations && !isMax
         readonly property bool screenLocked: AppState.screenLocked
-        readonly property bool desktopCovered: !root.activeSurface
+        readonly property bool desktopCovered: !root.activeSurface || root.pauseAnimations
     }
 
     QtObject {

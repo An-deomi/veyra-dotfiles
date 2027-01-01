@@ -12,9 +12,13 @@ Rectangle {
     property real driftPhase: -1
     readonly property color accentSparkle: Qt.lighter(Theme.accent, 1.35)
     readonly property color compSparkle: Qt.lighter(Theme.accentComplementary, 1.35)
+    // Pause continuous 60 FPS background ambient animations when lock widgets are active or animations are disabled.
+    readonly property bool animateAmbient: bgRect.visible
+        && HyprlandService.enableAnimations
+        && !(SettingsService.lockScreenShowWidgets && LockScreenWidgetRegistry.hasActiveWidgets)
 
     SequentialAnimation on driftPhase {
-        running: bgRect.visible
+        running: bgRect.animateAmbient
         loops: Animation.Infinite
 
         NumberAnimation {
@@ -139,6 +143,8 @@ Rectangle {
         height: parent.height * 2 / 3
         x: (parent.width / 2 + hOff) - width / 2
         y: (parent.height / 2 + vOff) - height / 2
+        layer.enabled: true
+        layer.textureSize: Qt.size(256, 256)
         transform: Scale {
             origin.x: topRadialGlow.width / 2
             origin.y: topRadialGlow.height / 2
@@ -185,6 +191,8 @@ Rectangle {
         height: parent.height * 2 / 3
         x: (parent.width / 2 + hOff) - width / 2
         y: (parent.height / 2 + vOff) - height / 2
+        layer.enabled: true
+        layer.textureSize: Qt.size(256, 256)
         transform: Scale {
             origin.x: bottomRadialGlow.width / 2
             origin.y: bottomRadialGlow.height / 2
@@ -250,7 +258,7 @@ Rectangle {
                 opacity: 0.24
 
                 SequentialAnimation on drift {
-                    running: bgRect.visible && HyprlandService.enableAnimations
+                    running: bgRect.animateAmbient
                     loops: Animation.Infinite
 
                     NumberAnimation {
@@ -269,7 +277,7 @@ Rectangle {
                 }
 
                 SequentialAnimation on opacity {
-                    running: bgRect.visible && HyprlandService.enableAnimations
+                    running: bgRect.animateAmbient
                     loops: Animation.Infinite
 
                     NumberAnimation {

@@ -954,8 +954,11 @@ Item {
             renderStrategy: Canvas.Immediate
 
             onAvailableChanged: {
-                if (available)
+                if (available) {
+                    if (root.engineState)
+                        root.engineState._prevBuf = null;
                     requestPaint();
+                }
             }
 
             onPaint: {
